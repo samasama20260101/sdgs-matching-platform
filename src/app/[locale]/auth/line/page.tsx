@@ -13,7 +13,7 @@ import { Button, Lead, Screen, Spinner } from '@/components/app/ui'
 export default function LineReauthPage() {
   const t = useTranslations('app.me')
   const router = useRouter()
-  const { state, signOut } = useSession()
+  const { state, signOut, refresh } = useSession()
   const [failure, setFailure] = useState<string | null>(null)
   const startedRef = useRef(false)
 
@@ -38,6 +38,8 @@ export default function LineReauthPage() {
           await signOut()
           router.replace('/')
         } else {
+          // 画面の中の移動で戻るので、共有している「わたし」の情報(ログインの方法)を読み直してから移る
+          await refresh()
           router.replace('/me?line=unlinked')
         }
       })
@@ -47,7 +49,7 @@ export default function LineReauthPage() {
           : code === 'LAST_OWNER' ? t('withdrawLastOwner')
             : t('lineFailed'))
       })
-  }, [state.status, router, signOut, t])
+  }, [state.status, router, signOut, refresh, t])
 
   return (
     <Screen>
