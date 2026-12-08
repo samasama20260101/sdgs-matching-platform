@@ -1,0 +1,66 @@
+'use client'
+
+// LINE に入り直したあとに戻る先(#181)。退会と「LINE を外す」の前に、LINE の権限を取り消すために入り直してもらう。
+// LINE が付けた code と state をそのまま /api/me/line/complete に渡し、結果に合わせて「わたし」かトップへ移る。
+// コードは 1 回しか使えないので、二重に送らない(開発時の副作用の二度呼びは startedRef で止める。読み直したときは LINE が断るので「確かめられませんでした」になる)
+import { useEffect, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
+import { apiFetch, ApiError } from '@/lib/client/api'
+import { useRouter } from '@/i18n/navigation'
+import { useSession } from '@/components/app/SessionProvider'
+import { Button, Lead, Screen, Spinner } from '@/components/app/ui'
+
+export default function LineReauthPage() {
+  const t = useTranslations('app.me')
+  const router = useRouter()
+  const { state, signOut } = useSession()
+  const [failure, setFailure] = useState<string | null>(null)
+  const startedRef = useRef(false)
+
+  useEffect(() => {
+    if (startedRef.current || state.status === 'loading') return
+    startedRef.current = true
+    const query = new URLSearchParams(window.location.search)
+    const code = query.get('code')
+    const stateParam = query.get('state')
+    // LINE の画面で取りやめた(error=access_denied など)
+    if (query.get('error') || !code || !stateParam) {
+      router.replace('/me?line=cancelled')
+      return
+    }
+    if (state.status !== 'ready') {
+      router.replace('/start')
+      return
+    }
+    void apiFetch<{ action: 'unlink' | 'withdraw' }>('/api/me/line/complete', { method: 'POST', json: { code, state: stateParam } })
+      .then(async (res) => {
+        if (res.action === 'withdraw') {
+          await signOut()
+          router.replace('/')
+        } else {
+          router.replace('/me?line=unlinked')
+        }
+      })
+      .catch((e: unknown) => {
+        const code = e instanceof ApiError ? e.code : undefined
+        setFailure(code === 'LINE_MISMATCH' ? t('lineMismatch')
+          : code === 'LAST_OWNER' ? t('withdrawLastOwner')
+            : t('lineFailed'))
+      })
+  }, [state.status, router, signOut, t])
+
+  return (
+    <Screen>
+      <div className="flex flex-col gap-3 pt-20">
+        {failure ? (
+          <>
+            <Lead>{failure}</Lead>
+            <Button variant="night" onClick={() => router.replace('/me')}>{t('backToMe')}</Button>
+          </>
+        ) : (
+          <Spinner />
+        )}
+      </div>
+    </Screen>
+  )
+}

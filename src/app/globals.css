@@ -33,6 +33,7 @@
   --color-coral-soft: #FEE9E5;
   --color-steel: #E6EEF6;       /* 支える側・団体・運営の淡い面 */
   --color-steel-faint: #F3F7FB;
+  --color-line-green: #06C755;  /* LINE の緑: 「LINEでログイン」のボタンだけに使う(LINE のボタンのガイドラインの色。白文字) */
 
   --radius-soft: 20px;          /* 相談する側の丸い角(20〜24px) */
   --radius-tool: 12px;          /* 支える側の小さめの角(10〜12px) */

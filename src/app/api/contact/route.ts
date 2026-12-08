@@ -1,5 +1,6 @@
 // src/app/api/contact/route.ts
-// お問い合わせの受付。ログイン中なら Authorization の本人に結び付け、メールは Auth から取る(送られた値を信じない)
+// お問い合わせの受付。ログイン中なら Authorization の本人に結び付け、メールは Auth から取る(送られた値を信じない)。
+// LINE だけで入っている人(#181)は Auth にメールがないので、画面で書いてもらった返事の宛先を使う
 // 受け付けたら運営へ知らせる(#175。載せるのは番号・種類・ログインした人からかだけ。opsNotifyFormat.ts)
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { getBearerToken } from '@/lib/api/auth'
@@ -41,12 +42,12 @@ export async function POST(request: Request) {
             if (userData) {
                 userId = userData.id
                 role = userData.role
-                email = (user.email ?? '').toLowerCase()
+                if (user.email) email = user.email.toLowerCase()
             }
         }
     }
 
-    if (!email || !category || !message || (!userId && !name)) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !category || !message || (!userId && !name)) {
         return NextResponse.json({ error: '必須項目が不足しています' }, { status: 400 })
     }
     if (typeof body.message === 'string' && body.message.length > MAX_MESSAGE_LENGTH) {
