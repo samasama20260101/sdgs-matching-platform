@@ -1,7 +1,8 @@
 'use client'
 
 // わたし(盤 17): 呼び名・地域・言語・年齢 / 知らせの受け取り方 / ログインの方法(メールアドレスの変更 #155、LINE をつなぐ・外す #181) / 支える側にもなる / 退会
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link, useRouter } from '@/i18n/navigation'
 import { isAppLocale, localeLabels, withLocalePath } from '@/i18n/routing'
@@ -22,7 +23,7 @@ import { EmailChange } from '@/components/app/EmailChange'
 import { supabase } from '@/lib/supabase/client'
 import { useStoredValue } from '@/lib/client/storedValue'
 import { LINE_ENABLED, startLineReauth, useOfferLineLogin } from '@/lib/client/lineLogin'
-import { canUnlinkLine, LAST_LOGIN_KEY, LINE_PROVIDER } from '@/lib/domain/lineLogin'
+import { canUnlinkLine, LAST_LOGIN_KEY, LINE_PROVIDER, lineNoticeOf } from '@/lib/domain/lineLogin'
 
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true'
 
@@ -159,21 +160,11 @@ function TextSizeCard() {
 
 // ログインの方法。メールアドレスは本人がここで変えられる(#155)。
 // 電話番号の SMS で入り直した人は /me?email=change に着くので、変える欄を開いておく(ログインの画面の「メールアドレスが使えなくなった方」)
-// LINE から戻ったときの知らせ。?line=linked・unlinked・cancelled と、つなごうとした LINE がほかのアカウントのもの(Supabase が戻り先に error_code を付ける)
-type LineNotice = 'linked' | 'unlinked' | 'cancelled' | 'inUse' | 'failed' | 'suggest'
-
-function readLineNotice(): LineNotice | null {
-  if (typeof window === 'undefined') return null
-  const query = new URLSearchParams(window.location.search)
-  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  const errorCode = query.get('error_code') ?? hash.get('error_code')
-  if (errorCode === 'identity_already_exists') return 'inUse'
-  if (errorCode || query.get('error') || hash.get('error')) return query.get('line') === 'linked' ? 'failed' : null
-  const line = query.get('line')
-  if (line === 'linked' || line === 'unlinked' || line === 'cancelled') return line
-  // メールで入り直した人(はじめるの「前にメールアドレスで使っていた方」)。LINE をつなぐ欄を勧める
-  if (line === 'link') return 'suggest'
-  return null
+// LINE から戻ったときの知らせ(lineNoticeOf)。クエリは useSearchParams で読む。/auth/line から画面の中の移動で
+// 戻ると、最初の描画のときの window.location はまだ前の URL のことがあるため。ハッシュ(Supabase の error_code)は
+// 外から戻ったときだけ付くので、window から読む
+function readHash(): URLSearchParams {
+  return new URLSearchParams(typeof window === 'undefined' ? '' : window.location.hash.replace(/^#/, ''))
 }
 
 // LINE をつなぐ・外す(#181)。外すときは LINE に入り直して権限を取り消す(/auth/line)。ほかのログインの方法がないと外せない
@@ -182,7 +173,9 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
   const locale = useLocale()
   const offer = useOfferLineLogin(residenceCountry)
   const [, setLastLogin] = useStoredValue(LAST_LOGIN_KEY)
-  const [notice] = useState<LineNotice | null>(readLineNotice)
+  const searchParams = useSearchParams()
+  const [hash] = useState(readHash)
+  const notice = lineNoticeOf(new URLSearchParams(searchParams.toString()), hash)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -276,7 +269,9 @@ function LoginMethodsCard({ email, loginMethods, residenceCountry, onChanged }: 
       {/* LINE だけで入っている人はメールアドレスがない。招待と知らせのメールのために登録を勧める(#181) */}
       {!email && <p className="m-0 text-t12_5 leading-[1.7] text-mist">{t('noEmailNote')}</p>}
       <EmailChange current={email} open={open} onOpenChange={setOpen} onChanged={onChanged} />
-      <LineRow loginMethods={loginMethods} residenceCountry={residenceCountry} />
+      <Suspense fallback={null}>
+        <LineRow loginMethods={loginMethods} residenceCountry={residenceCountry} />
+      </Suspense>
       {(GOOGLE_ENABLED || loginMethods.includes('google')) && (
         <div className="flex min-h-[44px] items-center justify-between text-t14">
           <span>Google</span>
