@@ -131,3 +131,18 @@ export async function verifyLineReauthState(token: string, key: string, nowSecon
   if (typeof s.exp !== 'number' || !Number.isFinite(s.exp) || s.exp < nowSeconds) return null
   return { uid: s.uid, action: s.action, exp: s.exp }
 }
+
+// 「わたし」で LINE から戻ったときに出す知らせ。?line=linked・unlinked・cancelled・link と、
+// つなごうとした LINE がほかのアカウントのもの(Supabase が戻り先のクエリかハッシュに error_code を付ける)
+export type LineNotice = 'linked' | 'unlinked' | 'cancelled' | 'inUse' | 'failed' | 'suggest'
+
+export function lineNoticeOf(query: URLSearchParams, hash: URLSearchParams): LineNotice | null {
+  const errorCode = query.get('error_code') ?? hash.get('error_code')
+  if (errorCode === 'identity_already_exists') return 'inUse'
+  if (errorCode || query.get('error') || hash.get('error')) return query.get('line') === 'linked' ? 'failed' : null
+  const line = query.get('line')
+  if (line === 'linked' || line === 'unlinked' || line === 'cancelled') return line
+  // メールで入り直した人(はじめるの「前にメールアドレスで使っていた方」)。LINE をつなぐ欄を勧める
+  if (line === 'link') return 'suggest'
+  return null
+}

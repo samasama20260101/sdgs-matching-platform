@@ -5,12 +5,28 @@ import {
   deauthorizeOutcome,
   isLineOnly,
   lineIdentityOf,
+  lineNoticeOf,
   LINE_PROVIDER,
   shouldOfferLineLogin,
   signLineReauthState,
   verifyLineReauthState,
   withdrawLineStep,
 } from '../../src/lib/domain/lineLogin'
+
+// ---- 「わたし」で LINE から戻ったときの知らせ ----
+const q = (v: string) => new URLSearchParams(v)
+assert.equal(lineNoticeOf(q('line=linked'), q('')), 'linked')
+assert.equal(lineNoticeOf(q('line=unlinked'), q('')), 'unlinked')
+assert.equal(lineNoticeOf(q('line=cancelled'), q('')), 'cancelled')
+assert.equal(lineNoticeOf(q('line=link'), q('')), 'suggest')
+assert.equal(lineNoticeOf(q(''), q('')), null)
+assert.equal(lineNoticeOf(q('line=bogus'), q('')), null)
+// つなごうとした LINE がほかのアカウントのもの(ハッシュでもクエリでも)
+assert.equal(lineNoticeOf(q('line=linked'), q('error=server_error&error_code=identity_already_exists')), 'inUse')
+assert.equal(lineNoticeOf(q('error_code=identity_already_exists'), q('')), 'inUse')
+// つなぐ途中のほかのエラーは「つなげませんでした」、それ以外の画面のエラーは知らせない
+assert.equal(lineNoticeOf(q('line=linked'), q('error=access_denied')), 'failed')
+assert.equal(lineNoticeOf(q('line=unlinked&error=x'), q('')), null)
 
 // ---- ボタンを出すか: 日本からの接続・日本語の画面・前に LINE で入った端末のどれか ----
 assert.equal(shouldOfferLineLogin({ country: 'JP', locale: 'en', usedLineBefore: false }), true)
