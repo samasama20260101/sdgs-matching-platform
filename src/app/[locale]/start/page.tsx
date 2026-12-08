@@ -262,7 +262,10 @@ function ReturningEmailUser({ onRestart }: { onRestart: () => void }) {
     setBusy(true)
     setError(null)
     try {
-      await apiFetch('/api/me/discard-new', { method: 'POST' })
+      // LINE で入った直後のセッションにある LINE のアクセストークンを渡し、消すときに LINE の権限も取り消してもらう
+      const { data } = await supabase.auth.getSession()
+      const lineAccessToken = data.session?.provider_token ?? undefined
+      await apiFetch('/api/me/discard-new', { method: 'POST', json: lineAccessToken ? { lineAccessToken } : {} })
       onRestart()
       await signOut()
     } catch {
