@@ -29,7 +29,7 @@ export function LineLoginButton({ className, children, size = 'md', busy = false
       <img src="/brand/line/line-icon-88.png" alt="" aria-hidden className="relative aspect-square h-full w-auto shrink-0" />
       <span aria-hidden className="relative w-px shrink-0 bg-black/[0.08]" />
       <span className="relative flex flex-1 items-center justify-center whitespace-nowrap">
-        <span className={textPad}>{children}</span>
+        <span className={cx('btn-track', textPad)}>{children}</span>
       </span>
     </button>
   )
