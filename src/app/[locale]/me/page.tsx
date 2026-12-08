@@ -17,6 +17,7 @@ import { draftToPayload, profileDraftErrors, ProfileFields, type ProfileDraft } 
 import type { MePerson } from '@/lib/client/meTypes'
 import { Invitations } from '@/components/support/Invitations'
 import { MfaGate } from '@/components/app/MfaGate'
+import { LineLoginButton } from '@/components/app/LineLoginButton'
 import { EmailChange } from '@/components/app/EmailChange'
 import { supabase } from '@/lib/supabase/client'
 import { useStoredValue } from '@/lib/client/storedValue'
@@ -232,7 +233,7 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
         {linked ? (
           <span className="text-t12_5 text-mist">{t('linked')}</span>
         ) : (
-          <Button variant="outline" disabled={busy} onClick={() => void link()} className="min-h-[40px] px-3 text-t13">{t('linkLine')}</Button>
+          <LineLoginButton size="sm" busy={busy} onClick={() => void link()}>{t('linkLine')}</LineLoginButton>
         )}
       </div>
       {!linked && notice === 'suggest' && <p className="m-0 rounded-tool bg-lamp-faint p-3 text-t13 leading-[1.7] text-ink">{t('linkLineSuggest')}</p>}
