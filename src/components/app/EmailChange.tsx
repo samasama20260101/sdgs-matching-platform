@@ -1,6 +1,7 @@
 'use client'
 
 // ログインに使うメールアドレスを本人が変える(#155)。「わたし」のログインの方法の欄に置く。
+// LINE だけで入っている人(#181)はアドレスがないので、同じ手順で「登録する」になる
 // 新しいアドレスに届く 6 けたのコードで確定し、古いアドレスでは確かめない(Auth の double_confirm_changes = false)。
 // 変わったことは Auth が古いアドレスに知らせる(ops/supabase-auth の email-changed-notification.html)。
 // 知らせのメールは送るたびに Auth からアドレスを読むので、ここで変えれば知らせの宛先も変わる(users にメールは持たない)
@@ -97,7 +98,7 @@ export function EmailChange({ current, open, onOpenChange, onChanged }: {
     return (
       <>
         {done && <p className="m-0 text-t12_5 font-bold text-leaf" role="status">{t('emailChanged')}</p>}
-        <Button variant="outline" onClick={() => { setDone(false); reset(); onOpenChange(true) }} className="min-h-[40px] self-start px-3 text-t13">{t('changeEmail')}</Button>
+        <Button variant="outline" onClick={() => { setDone(false); reset(); onOpenChange(true) }} className="min-h-[40px] self-start px-3 text-t13">{current ? t('changeEmail') : t('addEmail')}</Button>
       </>
     )
   }

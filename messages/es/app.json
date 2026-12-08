@@ -119,7 +119,13 @@
     "phoneInvalid": "Revisa el número de teléfono",
     "phoneSendFailed": "No pudimos enviar el código. Solo funciona con números que hayas verificado. Revisa el número.",
     "smsSentTo": "Enviamos un código por SMS a {phone}.",
-    "backToEmail": "Entrar con el correo"
+    "backToEmail": "Entrar con el correo",
+    "line": "Iniciar sesión con LINE",
+    "linkLineAfterNote": "Después de entrar con tu correo, conecta LINE en «Formas de entrar», dentro de Yo. A partir de entonces podrás entrar con LINE.",
+    "returningEmailUser": "¿Ya usabas el servicio con tu correo?",
+    "returningEmailUserBody": "Si continúas, será una cuenta distinta de la anterior. Borraremos la cuenta que se acaba de crear con LINE. Vuelve a entrar con tu correo y luego conecta LINE en Yo. Tus consultas y registros anteriores siguen en la cuenta de tu correo.",
+    "returningEmailUserRestart": "Volver a entrar con mi correo",
+    "returningEmailUserCancel": "Cerrar"
   },
   "entry": {
     "fromShop": "Vienes del código QR de un punto de ayuda",
@@ -247,7 +253,29 @@
     "emailChanged": "Cambiamos tu correo electrónico.",
     "emailSame": "Es el mismo correo que usas ahora",
     "emailTaken": "Este correo ya lo usa otra cuenta",
-    "emailNeedsMfa": "Completa la segunda verificación y vuelve a intentarlo."
+    "emailNeedsMfa": "Completa la segunda verificación y vuelve a intentarlo.",
+    "linkLine": "Conectar LINE",
+    "linkLineNote": "Una vez conectado, podrás entrar con LINE. Solo recibimos un identificador interno de LINE, no tu nombre ni tu correo.",
+    "linkLineSuggest": "Conecta LINE para entrar con LINE la próxima vez.",
+    "unlinkLine": "Desconectar LINE",
+    "unlinkLineConfirm": "Volverás a entrar en LINE para confirmarlo y luego se desconectará. Se notificará a LY Corporation y se eliminará la conexión entre este servicio y LINE.",
+    "unlinkLineYes": "Confirmar con LINE y desconectar",
+    "unlinkLineNeedsOther": "Para desconectar LINE, añade antes un correo (si no, no tendrías forma de entrar).",
+    "lineLinked": "LINE está conectado. Ya puedes entrar con LINE.",
+    "lineUnlinked": "LINE se ha desconectado.",
+    "lineCancelled": "Cancelaste la confirmación con LINE.",
+    "lineInUse": "Esta cuenta de LINE ya la usa otra cuenta. Entra con esa cuenta o conecta otra cuenta de LINE.",
+    "lineFailed": "No pudimos confirmarlo con LINE. Inténtalo de nuevo.",
+    "lineMismatch": "Entraste con una cuenta de LINE distinta de la conectada. Vuelve a entrar con la cuenta de LINE conectada.",
+    "backToMe": "Volver a Yo",
+    "addEmail": "Añadir un correo",
+    "noEmailNote": "Añade un correo para recibir invitaciones de organizaciones y avisos por correo.",
+    "emailNeedsAddress": "Añade un correo en «Formas de entrar» para recibirlos",
+    "withdrawLineNote": "Al borrar tu cuenta, se notificará a LY Corporation y se eliminará la conexión entre este servicio y LINE. Volverás a entrar en LINE para confirmarlo.",
+    "withdrawWithLine": "Confirmar con LINE y borrar",
+    "withdrawNoLine": "Si no puedes entrar en LINE",
+    "withdrawNoLineBody": "Si no puedes entrar en LINE, puedes borrar tu cuenta dejando la conexión con LINE. Puedes quitar la conexión en la app de LINE, en Ajustes > Cuenta > Apps autorizadas.",
+    "withdrawNoLineYes": "Borrar mi cuenta y dejar la conexión con LINE"
   },
   "contact": {
     "title": "Contacto",
@@ -277,7 +305,9 @@
     "doneTitle": "Recibido",
     "doneBody": "El equipo de samasama lo leerá y, si hace falta, te responderá por correo.",
     "receipt": "Número de referencia",
-    "back": "Volver"
+    "back": "Volver",
+    "replyEmail": "Correo para nuestra respuesta",
+    "replyEmailHint": "Entraste con LINE, así que indica dónde responderte"
   },
   "mfa": {
     "title": "Segunda verificación",

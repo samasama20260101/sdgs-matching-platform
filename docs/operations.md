@@ -92,6 +92,8 @@
 | `APP_ORIGIN` | 知らせのメールに書くアプリの URL(既定 https://app.samasama.site) |
 | `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2つ目の確認を外す(既定は要る) |
 | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `true` で「Google で続ける」を出す(Supabase に Google の設定が要る)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-11-10 から `true`、本番は未設定)。Google の設定は `ops/supabase-auth/staging` |
+| `NEXT_PUBLIC_LINE_LOGIN_ENABLED` | `true` で「LINEでログイン」を出す(#181)。出すのは日本からの接続・日本語の画面・前に LINE で入った端末だけ(`src/lib/domain/lineLogin.ts`)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-12-08 から `true`、本番は規約の改定と一緒)。その環境の Supabase に `custom:line`(`ops/supabase-auth/line-provider.mjs`)と `enable_manual_linking` が要る |
+| `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` | 退会と「LINE を外す」のときに LINE に入り直してもらい、権限を取り消すためのチャネル(LINE ログイン開発ガイドラインの必須事項)。ID は `wrangler.jsonc` の vars、シークレットは Worker の Secret。Supabase の `custom:line` と同じチャネルを使う。チャネルは環境ごとに分ける(Staging は「明日もsamasama 開発用」2013064961。コールバック URL は Staging の Supabase の `/auth/v1/callback` とアプリの `/auth/line`)。どちらかがなければ LINE は使わない扱い |
 | `DEV_PASSWORD` | Staging の入口パスワード。**本番には設定しない** |
 | `MAINTENANCE_MODE` / `MAINTENANCE_BYPASS_TOKEN` | メンテナンスモード(§6) |
 | `APP_ENV` / `VERCEL_ENV` | 動いている環境。Workers は `wrangler.jsonc` の vars `APP_ENV`、Vercel は自動の `VERCEL_ENV`。本番のときだけ 1 日の相談登録上限が効く(`src/lib/deployEnv.ts`) |

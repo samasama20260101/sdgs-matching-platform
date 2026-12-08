@@ -119,7 +119,13 @@
     "phoneInvalid": "Please check the phone number",
     "phoneSendFailed": "We couldn't send the code. This only works for phone numbers you have verified. Please check the number.",
     "smsSentTo": "We sent a code by SMS to {phone}.",
-    "backToEmail": "Sign in with email"
+    "backToEmail": "Sign in with email",
+    "line": "Log in with LINE",
+    "linkLineAfterNote": "After you sign in with your email, connect LINE under “Sign-in methods” in Me. From then on, you can sign in with LINE.",
+    "returningEmailUser": "Used this service with your email before?",
+    "returningEmailUserBody": "If you continue, this will be a separate account from your previous one. We will delete the account just created with LINE. Sign in again with your email, then connect LINE in Me. Your earlier requests and records are still in your email account.",
+    "returningEmailUserRestart": "Sign in again with email",
+    "returningEmailUserCancel": "Close"
   },
   "entry": {
     "fromShop": "You came from a help point QR code",
@@ -247,7 +253,29 @@
     "emailChanged": "Your email address has been changed.",
     "emailSame": "This is the same as your current email",
     "emailTaken": "This email address is already used by another account",
-    "emailNeedsMfa": "Please complete the second verification step, then try again."
+    "emailNeedsMfa": "Please complete the second verification step, then try again.",
+    "linkLine": "Connect LINE",
+    "linkLineNote": "Once connected, you can sign in with LINE. We only receive an internal LINE ID, not your name or email address.",
+    "linkLineSuggest": "Connect LINE to sign in with LINE from next time.",
+    "unlinkLine": "Disconnect LINE",
+    "unlinkLineConfirm": "You will sign in to LINE again to confirm, and then it will be disconnected. LY Corporation will be notified, and the connection between this service and LINE will be removed.",
+    "unlinkLineYes": "Confirm with LINE and disconnect",
+    "unlinkLineNeedsOther": "To disconnect LINE, add an email address first (otherwise you would have no way to sign in).",
+    "lineLinked": "LINE is connected. You can now sign in with LINE.",
+    "lineUnlinked": "LINE has been disconnected.",
+    "lineCancelled": "You cancelled the LINE confirmation.",
+    "lineInUse": "This LINE account is already used by another account. Sign in with that account, or connect a different LINE account.",
+    "lineFailed": "We couldn't confirm with LINE. Please try again.",
+    "lineMismatch": "You signed in with a different LINE account from the one connected. Please sign in with the connected LINE account.",
+    "backToMe": "Back to Me",
+    "addEmail": "Add an email address",
+    "noEmailNote": "Add an email address to receive invitations from organizations and email notifications.",
+    "emailNeedsAddress": "Add an email address under “Sign-in methods” to receive these",
+    "withdrawLineNote": "When you delete your account, LY Corporation will be notified and the connection between this service and LINE will be removed. You will sign in to LINE again to confirm.",
+    "withdrawWithLine": "Confirm with LINE and delete",
+    "withdrawNoLine": "If you can't sign in to LINE",
+    "withdrawNoLineBody": "If you can't sign in to LINE, you can delete your account and leave the LINE connection as it is. You can remove the connection in the LINE app under Settings > Account > Authorized apps.",
+    "withdrawNoLineYes": "Delete my account and keep the LINE connection"
   },
   "contact": {
     "title": "Contact us",
@@ -277,7 +305,9 @@
     "doneTitle": "Received",
     "doneBody": "The samasama team will read it and reply by email if needed.",
     "receipt": "Reference number",
-    "back": "Back"
+    "back": "Back",
+    "replyEmail": "Email address for our reply",
+    "replyEmailHint": "You signed in with LINE, so please tell us where to reply"
   },
   "mfa": {
     "title": "Second check",

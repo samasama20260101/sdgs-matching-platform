@@ -1,10 +1,10 @@
 'use client'
 
-// わたし(盤 17): 呼び名・地域・言語・年齢 / 知らせの受け取り方 / ログインの方法(メールアドレスの変更、#155) / 支える側にもなる / 退会
+// わたし(盤 17): 呼び名・地域・言語・年齢 / 知らせの受け取り方 / ログインの方法(メールアドレスの変更 #155、LINE をつなぐ・外す #181) / 支える側にもなる / 退会
 import { useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Link, useRouter } from '@/i18n/navigation'
-import { isAppLocale, localeLabels } from '@/i18n/routing'
+import { isAppLocale, localeLabels, withLocalePath } from '@/i18n/routing'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { countryName } from '@/lib/constants/countries'
 import { AppFrame } from '@/components/app/AppShell'
@@ -18,6 +18,10 @@ import type { MePerson } from '@/lib/client/meTypes'
 import { Invitations } from '@/components/support/Invitations'
 import { MfaGate } from '@/components/app/MfaGate'
 import { EmailChange } from '@/components/app/EmailChange'
+import { supabase } from '@/lib/supabase/client'
+import { useStoredValue } from '@/lib/client/storedValue'
+import { LINE_ENABLED, startLineReauth, useOfferLineLogin } from '@/lib/client/lineLogin'
+import { canUnlinkLine, LAST_LOGIN_KEY, LINE_PROVIDER } from '@/lib/domain/lineLogin'
 
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true'
 
@@ -95,7 +99,7 @@ function ProfileCard({ person, onSaved }: { person: MePerson; onSaved: () => Pro
   )
 }
 
-function NotificationsCard() {
+function NotificationsCard({ hasEmail }: { hasEmail: boolean }) {
   const t = useTranslations('app.me')
   const [prefs, setPrefs] = useState<{ email: boolean; push: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -123,7 +127,7 @@ function NotificationsCard() {
         <span className="text-t14 font-bold">{t('inApp')}</span>
         <span className="text-t12 text-mist">{t('alwaysOn')}</span>
       </div>
-      <Toggle checked={prefs?.email ?? false} disabled={!prefs} onChange={(v) => void update({ email: v })} label={t('email')} description={t('emailNote')} />
+      <Toggle checked={prefs?.email ?? false} disabled={!prefs} onChange={(v) => void update({ email: v })} label={t('email')} description={hasEmail ? t('emailNote') : t('emailNeedsAddress')} />
       {/* スマホへの通知は、使えるようになったら出す(準備中の行は出さない) */}
       <ErrorNote>{error}</ErrorNote>
     </Card>
@@ -154,7 +158,107 @@ function TextSizeCard() {
 
 // ログインの方法。メールアドレスは本人がここで変えられる(#155)。
 // 電話番号の SMS で入り直した人は /me?email=change に着くので、変える欄を開いておく(ログインの画面の「メールアドレスが使えなくなった方」)
-function LoginMethodsCard({ email, loginMethods, onChanged }: { email: string | null; loginMethods: string[]; onChanged: () => Promise<void> }) {
+// LINE から戻ったときの知らせ。?line=linked・unlinked・cancelled と、つなごうとした LINE がほかのアカウントのもの(Supabase が戻り先に error_code を付ける)
+type LineNotice = 'linked' | 'unlinked' | 'cancelled' | 'inUse' | 'failed' | 'suggest'
+
+function readLineNotice(): LineNotice | null {
+  if (typeof window === 'undefined') return null
+  const query = new URLSearchParams(window.location.search)
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  const errorCode = query.get('error_code') ?? hash.get('error_code')
+  if (errorCode === 'identity_already_exists') return 'inUse'
+  if (errorCode || query.get('error') || hash.get('error')) return query.get('line') === 'linked' ? 'failed' : null
+  const line = query.get('line')
+  if (line === 'linked' || line === 'unlinked' || line === 'cancelled') return line
+  // メールで入り直した人(はじめるの「前にメールアドレスで使っていた方」)。LINE をつなぐ欄を勧める
+  if (line === 'link') return 'suggest'
+  return null
+}
+
+// LINE をつなぐ・外す(#181)。外すときは LINE に入り直して権限を取り消す(/auth/line)。ほかのログインの方法がないと外せない
+function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; residenceCountry: string }) {
+  const t = useTranslations('app.me')
+  const locale = useLocale()
+  const offer = useOfferLineLogin(residenceCountry)
+  const [, setLastLogin] = useStoredValue(LAST_LOGIN_KEY)
+  const [notice] = useState<LineNotice | null>(readLineNotice)
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const linked = loginMethods.includes(LINE_PROVIDER)
+
+  // つないで戻ったら、この端末で LINE を使ったと覚える(次から入口に LINE を出す)
+  useEffect(() => {
+    if (notice === 'linked' && linked) setLastLogin('line')
+  }, [notice, linked, setLastLogin])
+
+  if (!linked && !(LINE_ENABLED && offer)) return null
+
+  const link = async () => {
+    setBusy(true)
+    setError(null)
+    const { error: e } = await supabase.auth.linkIdentity({
+      provider: LINE_PROVIDER,
+      options: { redirectTo: `${window.location.origin}${withLocalePath(locale, '/me')}?line=linked` },
+    })
+    if (e) {
+      setBusy(false)
+      setError(t('lineFailed'))
+    }
+  }
+
+  const unlink = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await startLineReauth('unlink')
+    } catch {
+      setBusy(false)
+      setError(t('lineFailed'))
+    }
+  }
+
+  const noticeText = notice === 'linked' && linked ? t('lineLinked')
+    : notice === 'unlinked' && !linked ? t('lineUnlinked')
+      : notice === 'cancelled' ? t('lineCancelled')
+        : notice === 'inUse' ? t('lineInUse')
+          : notice === 'failed' ? t('lineFailed')
+            : null
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex min-h-[44px] items-center justify-between gap-3 text-t14">
+        <span>LINE</span>
+        {linked ? (
+          <span className="text-t12_5 text-mist">{t('linked')}</span>
+        ) : (
+          <Button variant="outline" disabled={busy} onClick={() => void link()} className="min-h-[40px] px-3 text-t13">{t('linkLine')}</Button>
+        )}
+      </div>
+      {!linked && notice === 'suggest' && <p className="m-0 rounded-tool bg-lamp-faint p-3 text-t13 leading-[1.7] text-ink">{t('linkLineSuggest')}</p>}
+      {!linked && <p className="m-0 text-t12_5 leading-[1.7] text-mist">{t('linkLineNote')}</p>}
+      {noticeText && <p className={cx('m-0 text-t12_5 font-bold', notice === 'inUse' || notice === 'failed' ? 'text-coral-ink' : 'text-leaf')} role="status">{noticeText}</p>}
+      {linked && (canUnlinkLine(loginMethods) ? (
+        confirming ? (
+          <div className="flex flex-col gap-3 rounded-tool bg-steel-faint p-3">
+            <p className="m-0 text-t13 leading-[1.7] text-ink-soft">{t('unlinkLineConfirm')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="night" disabled={busy} onClick={() => void unlink()} className="flex-1">{t('unlinkLineYes')}</Button>
+              <Button variant="outline" onClick={() => setConfirming(false)}>{t('cancel')}</Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="quiet" className="self-start" onClick={() => setConfirming(true)}>{t('unlinkLine')}</Button>
+        )
+      ) : (
+        <p className="m-0 text-t12_5 leading-[1.7] text-mist">{t('unlinkLineNeedsOther')}</p>
+      ))}
+      <ErrorNote>{error}</ErrorNote>
+    </div>
+  )
+}
+
+function LoginMethodsCard({ email, loginMethods, residenceCountry, onChanged }: { email: string | null; loginMethods: string[]; residenceCountry: string; onChanged: () => Promise<void> }) {
   const t = useTranslations('app.me')
   // セッションを読んでから描くので、サーバーの描画と食い違わない
   const [open, setOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('email') === 'change')
@@ -168,7 +272,10 @@ function LoginMethodsCard({ email, loginMethods, onChanged }: { email: string | 
         <span className="shrink-0">{t('emailCode')}</span>
         <span className="min-w-0 break-all text-right text-t12_5 text-mist">{email ?? '—'}</span>
       </div>
+      {/* LINE だけで入っている人はメールアドレスがない。招待と知らせのメールのために登録を勧める(#181) */}
+      {!email && <p className="m-0 text-t12_5 leading-[1.7] text-mist">{t('noEmailNote')}</p>}
       <EmailChange current={email} open={open} onOpenChange={setOpen} onChanged={onChanged} />
+      <LineRow loginMethods={loginMethods} residenceCountry={residenceCountry} />
       {(GOOGLE_ENABLED || loginMethods.includes('google')) && (
         <div className="flex min-h-[44px] items-center justify-between text-t14">
           <span>Google</span>
@@ -179,24 +286,38 @@ function LoginMethodsCard({ email, loginMethods, onChanged }: { email: string | 
   )
 }
 
-function WithdrawCard() {
+// LINE がつながっている人は、LINE に入り直して権限を取り消してから退会する(#181、LINE ログイン開発ガイドラインの必須事項)。
+// LINE に入れない人だけは、取り消さずに退会できる(LINE のアプリの「連動アプリ」から外せると案内する)
+function WithdrawCard({ lineLinked }: { lineLinked: boolean }) {
   const t = useTranslations('app.me')
   const { signOut } = useSession()
   const router = useRouter()
   const [confirming, setConfirming] = useState(false)
+  const [noLine, setNoLine] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const withdraw = async () => {
+  const errorText = (e: unknown) => (e instanceof ApiError && e.code === 'LAST_OWNER' ? t('withdrawLastOwner') : t('withdrawFailed'))
+  const withdraw = async (skipLine = false) => {
     setBusy(true)
     setError(null)
     try {
-      await apiFetch('/api/me/withdraw', { method: 'POST', json: { confirm: true } })
+      await apiFetch('/api/me/withdraw', { method: 'POST', json: skipLine ? { confirm: true, skipLine: true } : { confirm: true } })
       await signOut()
       router.replace('/')
     } catch (e) {
-      setError(e instanceof ApiError && e.code === 'LAST_OWNER' ? t('withdrawLastOwner') : t('withdrawFailed'))
+      setError(errorText(e))
     } finally {
       setBusy(false)
+    }
+  }
+  const withdrawWithLine = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await startLineReauth('withdraw')
+    } catch (e) {
+      setBusy(false)
+      setError(errorText(e))
     }
   }
   return (
@@ -205,7 +326,24 @@ function WithdrawCard() {
         <span className="text-t15 font-bold">{t('withdraw')}</span>
         <Tip kind="warn" label={t('withdrawTipLabel')}>{t('withdrawTip')}</Tip>
       </div>
-      {confirming ? (
+      {confirming && lineLinked ? (
+        <>
+          <p className="m-0 text-t13 leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
+          <p className="m-0 text-t13 leading-[1.7] text-ink-soft">{t('withdrawLineNote')}</p>
+          <div className="flex gap-2">
+            <Button variant="danger" disabled={busy} onClick={() => void withdrawWithLine()} className="flex-1">{t('withdrawWithLine')}</Button>
+            <Button variant="outline" onClick={() => { setConfirming(false); setNoLine(false) }}>{t('cancel')}</Button>
+          </div>
+          {noLine ? (
+            <div className="flex flex-col gap-2 rounded-tool bg-steel-faint p-3">
+              <p className="m-0 text-t12_5 leading-[1.7] text-ink-soft">{t('withdrawNoLineBody')}</p>
+              <Button variant="danger" disabled={busy} onClick={() => void withdraw(true)}>{t('withdrawNoLineYes')}</Button>
+            </div>
+          ) : (
+            <Button variant="quiet" className="self-start" onClick={() => setNoLine(true)}>{t('withdrawNoLine')}</Button>
+          )}
+        </>
+      ) : confirming ? (
         <>
           <p className="m-0 text-t13 leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
           <div className="flex gap-2">
@@ -234,10 +372,10 @@ export default function MePage() {
           <Heading level={2}>{t('title')}</Heading>
           <Invitations />
           <ProfileCard person={me.person} onSaved={refresh} />
-          <NotificationsCard />
+          <NotificationsCard hasEmail={Boolean(me.email)} />
           <TextSizeCard />
 
-          <LoginMethodsCard email={me.email} loginMethods={me.loginMethods} onChanged={refresh} />
+          <LoginMethodsCard email={me.email} loginMethods={me.loginMethods} residenceCountry={me.person.country} onChanged={refresh} />
 
           {/* 2つ目の確認は支え手の団体のメンバーが機微な相談を見るためのもの。相談のための団体だけの人には出さない(#131) */}
           {me.faces.organizations.some((o) => o.supporter) && (
@@ -277,7 +415,7 @@ export default function MePage() {
 
           <SectionLabel>{t('account')}</SectionLabel>
           <Button variant="outline" onClick={() => { void signOut().then(() => router.replace('/')) }}>{t('signOut')}</Button>
-          <WithdrawCard />
+          <WithdrawCard lineLinked={me.loginMethods.includes(LINE_PROVIDER)} />
         </AppFrame>
       )}
     </RequireMe>

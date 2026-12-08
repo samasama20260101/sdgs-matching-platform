@@ -1,6 +1,7 @@
 'use client'
 
-// はじめる(盤 11): 1 ／ 2 ログイン(Google かメールに届くコード。パスワードは作らない。メールが使えなくなった人は確認済みの電話番号の SMS、#155)
+// はじめる(盤 11): 1 ／ 2 ログイン(LINE・Google・メールに届くコード。パスワードは作らない。メールが使えなくなった人は確認済みの電話番号の SMS、#155)
+//                    LINE は日本からの接続・日本語の画面・前に LINE で入った端末だけに出す(#181、src/lib/domain/lineLogin.ts)
 //                    2 ／ 2 呼び名・年齢・国と地域・言語(名前・電話・住所・性別・生年月日は聞かない)
 import { Suspense, useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -17,15 +18,20 @@ import { draftToPayload, emptyProfileDraft, profileDraftErrors, ProfileFields, t
 
 import { safeNext } from '@/lib/domain/safeNext'
 import { normalizePhone } from '@/lib/domain/accountEmail'
+import { isLineOnly, LINE_PROVIDER } from '@/lib/domain/lineLogin'
+import { useOfferLineLogin } from '@/lib/client/lineLogin'
+import { LineLoginButton } from '@/components/app/LineLoginButton'
 
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true'
 const RESEND_SECONDS = 60
 
 
 
-function LoginStep({ next, onLostEmail }: { next: string; onLostEmail?: () => void }) {
+function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string; onLostEmail?: () => void; linkLineAfter?: boolean }) {
   const t = useTranslations('app.start')
   const locale = useLocale()
+  // メールで入り直してから LINE をつなぐ人には、LINE の入口を出さない(また別のアカウントができる)
+  const offerLine = useOfferLineLogin() && !linkLineAfter
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
@@ -41,7 +47,8 @@ function LoginStep({ next, onLostEmail }: { next: string; onLostEmail?: () => vo
 
   // Google とメールのリンクは別のページ(/auth/callback)に戻るので、戻り先をクエリで持たせる
   // (持たせないと、会社として相談する → ログイン のあと、相談の画面でなくホームに着く)
-  const callbackUrl = () => `${window.location.origin}${withLocalePath(locale, '/auth/callback')}?next=${encodeURIComponent(next)}`
+  // via=line は、戻ったときにこの端末で LINE を使ったと覚えるため(次から海外・英語の画面でも LINE を出す)
+  const callbackUrl = (via?: 'line') => `${window.location.origin}${withLocalePath(locale, '/auth/callback')}?next=${encodeURIComponent(next)}${via ? `&via=${via}` : ''}`
 
   const sendCode = async () => {
     const address = email.trim()
@@ -90,19 +97,35 @@ function LoginStep({ next, onLostEmail }: { next: string; onLostEmail?: () => vo
     if (oauthError) setError(t('sendFailed'))
   }
 
+  // LINE から受け取るのは LINE の内部の ID だけ(scope は openid。メールアドレスは受け取らない)
+  const line = async () => {
+    setError(null)
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider: LINE_PROVIDER,
+      options: { redirectTo: callbackUrl('line') },
+    })
+    if (oauthError) setError(t('sendFailed'))
+  }
+
+  const social = (GOOGLE_ENABLED || offerLine) && !sentTo
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         {/* コードを送ったあとは Google の入口を隠すので、「どちらで続けますか」でなくコードを入れる段の見出しにする */}
-        <Heading>{t(sentTo ? 'codeTitle' : GOOGLE_ENABLED ? 'loginTitle' : 'loginTitleEmailOnly')}</Heading>
+        <Heading>{t(sentTo ? 'codeTitle' : social ? 'loginTitle' : 'loginTitleEmailOnly')}</Heading>
         <Tip label={t('loginTipLabel')}>{t('loginTip')}</Tip>
       </div>
-      {GOOGLE_ENABLED && !sentTo && (
+      {linkLineAfter && !sentTo && <p className="m-0 rounded-tool bg-lamp-faint p-3 text-t13_5 leading-[1.7] text-ink">{t('linkLineAfterNote')}</p>}
+      {social && (
         <>
-          <Button variant="outline" onClick={() => void google()}>
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-steel text-t12 font-bold" aria-hidden>G</span>
-            {t('google')}
-          </Button>
+          {offerLine && <LineLoginButton onClick={() => void line()}>{t('line')}</LineLoginButton>}
+          {GOOGLE_ENABLED && (
+            <Button variant="outline" onClick={() => void google()}>
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-steel text-t12 font-bold" aria-hidden>G</span>
+              {t('google')}
+            </Button>
+          )}
           <div className="flex items-center gap-3 text-t12 text-mist" aria-hidden>
             <span className="h-px flex-1 bg-line" />{t('or')}<span className="h-px flex-1 bg-line" />
           </div>
@@ -226,10 +249,47 @@ function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVe
   )
 }
 
-function ProfileStep({ onDone }: { onDone: () => void }) {
+// LINE で入ったばかりの人のうち、前にメールアドレスで使っていた人(#181)。このまま進むと別のアカウントになるので、
+// いまのアカウントを消してメールアドレスで入り直し、「わたし」で LINE をつないでもらう
+function ReturningEmailUser({ onRestart }: { onRestart: () => void }) {
+  const t = useTranslations('app.start')
+  const { signOut } = useSession()
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const restart = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await apiFetch('/api/me/discard-new', { method: 'POST' })
+      onRestart()
+      await signOut()
+    } catch {
+      setError(t('saveFailed'))
+      setBusy(false)
+    }
+  }
+
+  if (!open) return <Button variant="quiet" className="self-start" onClick={() => setOpen(true)}>{t('returningEmailUser')}</Button>
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <span className="text-t15 font-bold">{t('returningEmailUser')}</span>
+      <p className="m-0 text-t13_5 leading-[1.7] text-ink-soft">{t('returningEmailUserBody')}</p>
+      <ErrorNote>{error}</ErrorNote>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="night" disabled={busy} onClick={() => void restart()}>{t('returningEmailUserRestart')}</Button>
+        <Button variant="outline" onClick={() => setOpen(false)}>{t('returningEmailUserCancel')}</Button>
+      </div>
+    </Card>
+  )
+}
+
+function ProfileStep({ onDone, onRestartWithEmail }: { onDone: () => void; onRestartWithEmail: () => void }) {
   const t = useTranslations('app.start')
   const locale = useLocale()
-  const { refresh, signOut } = useSession()
+  const { refresh, signOut, session } = useSession()
+  const lineOnly = isLineOnly((session?.user.identities ?? []).map((i) => i.provider))
   const [draft, setDraft] = useState<ProfileDraft>(() => emptyProfileDraft(isAppLocale(locale) ? locale : 'ja'))
   const [agreed, setAgreed] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
@@ -262,6 +322,7 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
         <Heading>{t('profileTitle')}</Heading>
         <Tip label={t('profileTipLabel')}>{t('profileTip')}</Tip>
       </div>
+      {lineOnly && <ReturningEmailUser onRestart={onRestartWithEmail} />}
       <Card className="p-4">
         <ProfileFields draft={draft} onChange={setDraft} showErrors={showErrors} />
       </Card>
@@ -283,6 +344,8 @@ function StartInner() {
   const [phoneMode, setPhoneMode] = useState(false)
   // 電話番号で入り直した人の着く先。メールアドレスを変えるために入ったので、「わたし」の変える欄を開いて着く
   const [afterLogin, setAfterLogin] = useState<string | null>(null)
+  // LINE で入ったが前にメールで使っていた人。メールで入り直したら、LINE をつなぐ欄を開いた「わたし」に着く(#181)
+  const [linkLineAfter, setLinkLineAfter] = useState(false)
 
   useEffect(() => {
     if (state.status === 'ready') router.replace(state.me.person.role === 'ADMIN' ? '/admin' : afterLogin ?? next)
@@ -296,11 +359,11 @@ function StartInner() {
         {state.status === 'loading' || state.status === 'ready' ? (
           <Spinner />
         ) : state.status === 'needsOnboarding' ? (
-          <ProfileStep onDone={() => router.replace(afterLogin ?? next)} />
+          <ProfileStep onDone={() => router.replace(afterLogin ?? next)} onRestartWithEmail={() => { setLinkLineAfter(true); setAfterLogin('/me?line=link') }} />
         ) : phoneMode ? (
           <PhoneLogin onBack={() => { setPhoneMode(false); setAfterLogin(null) }} onBeforeVerify={() => setAfterLogin('/me?email=change')} />
         ) : (
-          <LoginStep next={next} onLostEmail={() => setPhoneMode(true)} />
+          <LoginStep next={next} onLostEmail={() => setPhoneMode(true)} linkLineAfter={linkLineAfter} />
         )}
       </div>
     </Screen>

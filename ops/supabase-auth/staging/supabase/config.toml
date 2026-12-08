@@ -13,6 +13,9 @@ additional_redirect_urls = [
   "https://samasama-app-staging.samasama.workers.dev/**",
   "http://localhost:3000/**",
 ]
+# 「わたし」で LINE をつなぐ・外す(#181。linkIdentity・identities の削除)。LINE の連携先 custom:line は
+# config push では扱えないので ops/supabase-auth/line-provider.mjs で入れる
+enable_manual_linking = true
 
 [auth.email]
 # パスワードを持たず、メールに届く 6 けたのコードで入る(キャンバス盤 11)

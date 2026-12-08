@@ -17,6 +17,8 @@ export default function ContactPage() {
   const t = useTranslations('app.contact')
   const { state } = useSession()
   const loggedIn = state.status === 'ready'
+  // LINE だけで入っている人はアカウントにメールアドレスがないので、返事の宛先を書いてもらう(#181)
+  const needsReplyEmail = !loggedIn || !state.me.email
   const categories = loggedIn ? CONTACT_CATEGORIES.person : CONTACT_CATEGORIES.guest
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -28,7 +30,7 @@ export default function ContactPage() {
   const [doneId, setDoneId] = useState<string | null>(null)
 
   const submit = async () => {
-    if (!category || !message.trim() || (!loggedIn && (!name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())))) {
+    if (!category || !message.trim() || (!loggedIn && !name.trim()) || (needsReplyEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
       setError(t('required'))
       return
     }
@@ -37,7 +39,7 @@ export default function ContactPage() {
     try {
       const res = await apiFetch<{ display_id: string }>('/api/contact', {
         method: 'POST',
-        json: loggedIn ? { category, message } : { name, email, organization, category, message },
+        json: loggedIn ? (needsReplyEmail ? { category, message, email } : { category, message }) : { name, email, organization, category, message },
       })
       setDoneId(res.display_id)
     } catch {
@@ -60,6 +62,9 @@ export default function ContactPage() {
         </Card>
       ) : (
         <Card className="flex flex-col gap-4 p-4">
+          {loggedIn && needsReplyEmail && (
+            <TextField label={t('replyEmail')} hint={t('replyEmailHint')} type="email" autoComplete="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
+          )}
           {!loggedIn && (
             <>
               <TextField label={t('name')} value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
@@ -76,7 +81,7 @@ export default function ContactPage() {
           </label>
           <TextArea label={t('message')} value={message} maxLength={MESSAGE_MAX} onChange={(e) => setMessage(e.target.value)} />
           <span className="self-end text-t12 text-mist">{message.length} / {MESSAGE_MAX}</span>
-          {loggedIn && <p className="m-0 text-t12_5 text-mist">{t('loggedInNote')}</p>}
+          {loggedIn && !needsReplyEmail && <p className="m-0 text-t12_5 text-mist">{t('loggedInNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
           <Button variant="night" disabled={busy} onClick={() => void submit()}>{t('submit')}</Button>
         </Card>
