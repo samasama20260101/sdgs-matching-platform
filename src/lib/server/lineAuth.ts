@@ -5,6 +5,8 @@ import 'server-only'
 //   2. LINE から /auth/line に戻り、画面が code と state を /api/me/line/complete に送る
 //   3. ここでコードをアクセストークンに替え、ID トークンの sub がアカウントの LINE と同じかを確かめてから、外す・退会して取り消す
 // アクセストークンは保存しない(この処理の中で使って捨てる)。
+// 最初の質問の前に「メールアドレスで入り直す」でアカウントを消すときは、LINE で入った直後のセッションにある
+// アクセストークン(provider_token)を画面から受け取り、本人のものかを確かめてから取り消す(/api/me/discard-new)。
 // 要る環境変数: LINE_LOGIN_CHANNEL_ID(公開してよい)・LINE_LOGIN_CHANNEL_SECRET(Worker の Secret)。どちらかがなければ LINE は使えない扱い
 import { LINE_REAUTH_CALLBACK_PATH, deauthorizeOutcome } from '@/lib/domain/lineLogin'
 
@@ -13,6 +15,7 @@ const LINE_TOKEN_URL = 'https://api.line.me/oauth2/v2.1/token'
 const LINE_VERIFY_URL = 'https://api.line.me/oauth2/v2.1/verify'
 const LINE_CHANNEL_TOKEN_URL = 'https://api.line.me/oauth2/v3/token'
 const LINE_DEAUTHORIZE_URL = 'https://api.line.me/user/v1/deauthorize'
+const LINE_USERINFO_URL = 'https://api.line.me/oauth2/v2.1/userinfo'
 const TIMEOUT_MS = 8000
 
 export type LineConfig = { channelId: string; channelSecret: string }
@@ -76,6 +79,21 @@ export async function exchangeLineCode(config: LineConfig, code: string, redirec
   const payload = (await verifyRes.json().catch(() => null)) as { sub?: unknown; aud?: unknown } | null
   if (typeof payload?.sub !== 'string' || payload.aud !== config.channelId) return null
   return { accessToken: token.access_token, sub: payload.sub }
+}
+
+// 画面から受け取ったアクセストークンが、このチャネルのもので、だれのものか(sub)を LINE に聞く。違えば null
+export async function lineSubOfAccessToken(config: LineConfig, accessToken: string): Promise<string | null> {
+  try {
+    const verifyRes = await fetch(`${LINE_VERIFY_URL}?${new URLSearchParams({ access_token: accessToken }).toString()}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const verified = (await verifyRes.json().catch(() => null)) as { client_id?: unknown } | null
+    if (!verifyRes.ok || verified?.client_id !== config.channelId) return null
+    const infoRes = await fetch(LINE_USERINFO_URL, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const info = (await infoRes.json().catch(() => null)) as { sub?: unknown } | null
+    return infoRes.ok && typeof info?.sub === 'string' ? info.sub : null
+  } catch (e) {
+    console.error('[line] access token check error', e instanceof Error ? e.message : e)
+    return null
+  }
 }
 
 // 本人に代わって、このチャネルへの権限を取り消す。チャネルアクセストークンは毎回 15 分のもの(ステートレス)を出して使う
