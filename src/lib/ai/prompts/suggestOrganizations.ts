@@ -1,9 +1,11 @@
-// 相談に合う支援団体を候補から 3 つ選ぶプロンプトと、返事の読み取り(#138。純粋関数。テストする)。
-// 候補は決まり(src/lib/domain/suggestions.ts)で絞った上位だけを渡し、AI は候補の中から選び、相談者の言語で一言の理由を書く。
+// 相談に合う支援団体を候補から選ぶプロンプトと、返事の読み取り(#138。純粋関数。テストする)。
+// 候補は決まり(src/lib/domain/suggestions.ts)で絞った上位と公的な窓口を渡し、AI は合うものを役立つ順に選び、相談者の言語で一言の理由を書く。
+// 3 つに組むのは決まり(pickSuggestions。民間の団体を先に、地域の公的な窓口は民間が足りるときは 1 つまで。#193)なので、
+// AI には 3 つより多く(AI_PICK_LIMIT まで)選ばせ、3 つへの組み方は決まりが行う
 // 相談文は伏せて囲んだもの(maskPii・fenceConsultation)を渡す。返事の形が崩れていたら null(呼ぶ側は決まりの並びを使う)
 import { stripLinks } from '@/lib/aiSafety'
 import type { SubjectType } from '@/lib/domain/intake'
-import { SUGGESTION_COUNT } from '@/lib/domain/suggestions'
+import { AI_PICK_LIMIT } from '@/lib/domain/suggestions'
 
 const REASON_MAX = 80
 
@@ -49,14 +51,14 @@ ${list}
 }
 
 picks のルール:
-- 相談の中身に直接役立つものを、役立つ順に最大${SUGGESTION_COUNT}つ。候補の id だけを使う
-- 受けている相談が相談の中身と合わないものは選ばない。合うものが無ければ []
+- 相談の中身に直接役立つものを、役立つ順に最大${AI_PICK_LIMIT}つ。候補の id だけを使う
+- 受けている相談が相談の中身と合わないものは選ばない。数をそろえるために合わないものを入れない。合うものが無ければ []
 - 同じような団体ばかりにせず、相談のいくつかの面に応えられるように選ぶ
 - 電話やオンラインで相談できる団体は、相談者がすぐ連絡しやすいので、同じくらい合うなら先にする
 - 地域が「相談と同じ都道府県」か「全国」の団体で合うものがあれば、「ほかの都道府県」の団体より先に選ぶ
 - 「ほかの都道府県」の団体のうち、その地域の人や会員のための組織(弁護士会・司法書士会・商工会議所・商工会・社会福祉協議会・地域の労働組合など)は選ばない
 - 「ほかの都道府県」の団体は、電話やオンラインで相談そのものが済む場合だけ選ぶ(食べ物の受け取り・来所・訪問が要る支援のためには選ばない)
-- 地域が「相談者の市区町村の公的な窓口」か「相談者の都道府県の公的な窓口」の候補(自治体などの窓口)は、受けている相談が相談の中身にはっきり合うときだけ、1つまで選ぶ。民間の団体で合うものがあれば、そちらを先にする
+- 公的な窓口(地域が「相談者の市区町村の公的な窓口」か「相談者の都道府県の公的な窓口」の候補と、よろず支援拠点・取引かけこみ寺・知財総合支援窓口・法テラス)も、民間の団体と同じように相談の中身と見比べ、受けている相談が相談の中身にはっきり合うときだけ選ぶ。同じくらい合うなら民間の団体を先にする
 - 地域が「全国の電話窓口」の候補は、命や身の安全に差し迫った危険がある相談のときだけ選ぶ。110・119 から1つまでと、それ以外の電話窓口から相談の中身と相談者(年齢など)に合うものを1つまで
 - 110(警察)は、暴力や事件でいま身に危険が迫っているときに選ぶ。119(消防・救急車)は、火事や、急病・大けが・薬の飲みすぎなどで体にいま危険があるときに選ぶ
 - 死にたい気持ちを打ち明けている相談でも、いま命を絶とうとしている・もう体を傷つけた様子がなければ、110・119 は選ばず、こころの相談の窓口や団体を選ぶ`
@@ -64,7 +66,7 @@ picks のルール:
 
 export type SuggestPick = { id: string; reason: string | null }
 
-// picks が並びでない返事は壊れているとみなす(null)。候補にない id・重なり・4つ目以降は捨てる
+// picks が並びでない返事は壊れているとみなす(null)。候補にない id・重なり・AI_PICK_LIMIT を超えた分は捨てる
 export function parseSuggestPicks(json: Record<string, unknown>, allowedIds: ReadonlySet<string>): SuggestPick[] | null {
   if (!Array.isArray(json.picks)) return null
   const picks: SuggestPick[] = []
@@ -74,7 +76,7 @@ export function parseSuggestPicks(json: Record<string, unknown>, allowedIds: Rea
     if (typeof p.id !== 'string' || !allowedIds.has(p.id) || picks.some((x) => x.id === p.id)) continue
     const reason = typeof p.reason === 'string' ? stripLinks(p.reason).replace(/\s+/g, ' ').trim().slice(0, REASON_MAX) : ''
     picks.push({ id: p.id, reason: reason || null })
-    if (picks.length >= SUGGESTION_COUNT) break
+    if (picks.length >= AI_PICK_LIMIT) break
   }
   return picks
 }

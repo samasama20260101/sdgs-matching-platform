@@ -3,58 +3,114 @@
 // 合意済みだったため、2026-11-27 に岡本さんが見直した。相談者の市区町村(と都道府県)の窓口だけを出す。
 // 種類の名前は directory_entries.categories と同じ(正本は directory-data の mappings/window-types.yaml)。
 // 説明は AI が相談と見比べるために渡す(窓口には団体の調べ = consult_summary が無いため)。
+import type { SubjectType } from './intake'
 
-// 提案 3 つのうち、地域の公的な窓口は 1 つまで。民間の支援団体の後ろに置く
-// (行政は制度の枠で動き、NPO はその枠の外を救う。両方がいることに意味がある = AGENTS.md のサービスの考え方)
+// 民間の支援団体で合うものが 3 つあるとき、地域の公的な窓口は 3 つのうち 1 つまで。民間の支援団体の後ろに置く
+// (行政は制度の枠で動き、NPO はその枠の外を救う。両方がいることに意味がある = AGENTS.md のサービスの考え方)。
+// 民間が 3 つに足りないときは、AI が選んだ公的な窓口で 3 つまで埋める(#193。pickSuggestions)
 export const LOCAL_GOV_WINDOW_LIMIT = 1
 // AI に見せる地域の公的な窓口の数(種類ごとに 1 つにしたあと。種類は 30 ほどで、ふつうはすべて見せられる)
 export const LOCAL_GOV_AI_LIMIT = 20
 
-export const LOCAL_GOV_WINDOW_TYPES: Readonly<Record<string, string>> = {
+export type LocalGovWindowType = {
+  // 個人の相談で AI に渡す説明
+  person: string
+  // 地域(町内会・自治体の課など)の相談で AI に渡す説明。地域の相談に出さない種類は null(#193)。
+  // 出すのは、地域の活動や住民どうしの支え合いを受け持つ窓口と、住民が地域の人のことで相談できる窓口だけ。
+  // 本人の危機の窓口(DV・児童相談所・生活保護・精神保健・性暴力・犯罪被害・自殺対策・住まいを失った人)と、
+  // 本人と家族の相談だけを受ける窓口(自立相談支援・障害・ひきこもり・若者・ひとり親・労働・仕事探し・子どもの権利・
+  // 教育相談)は、町内会や自治体の課が地域として相談する先ではないので出さない。中身の分からない「その他の専門」も出さない
+  community: string | null
+}
+
+export const LOCAL_GOV_WINDOW_TYPES: Readonly<Record<string, LocalGovWindowType>> = {
   // 市区町村の窓口
-  SELF_RELIANCE_SUPPORT: '自立相談支援機関。仕事・お金・住まいなど、暮らしに困ったときの相談(生活困窮者自立支援制度)',
-  WELFARE_OFFICE: '福祉事務所。生活保護など、暮らしが立ち行かないときの相談',
-  COMMUNITY_GENERAL_SUPPORT_CENTER: '地域包括支援センター。高齢者の介護・暮らしの総合相談(本人と家族)',
-  CHILD_FAMILY_CENTER: 'こども家庭センター。子育て・妊娠・家庭の相談',
-  MUNICIPAL_SOCIAL_WELFARE_COUNCIL: '市区町村の社会福祉協議会。暮らしの困りごとの相談や、お金の貸し付けの相談',
-  DISABILITY_CORE_CONSULTATION_CENTER: '基幹相談支援センター。障害のある人と家族の相談',
-  HIKIKOMORI_MUNICIPAL_WINDOW: 'ひきこもりの相談窓口(本人と家族)',
-  WOMEN_DV_MUNICIPAL_WINDOW: '女性相談・DV 相談の窓口',
-  FOREIGN_RESIDENT_CONSULTATION: '外国人住民の相談窓口(暮らし・手続き・言葉)',
-  COMPREHENSIVE_WELFARE_CONSULTATION: '福祉の総合相談窓口。分野を問わず、どこに相談すればよいか分からない困りごとを受ける',
-  CONSUMER_CENTER: '消費生活センター。契約・買い物・悪質な勧誘や詐欺のトラブルの相談',
+  SELF_RELIANCE_SUPPORT: { person: '自立相談支援機関。仕事・お金・住まいなど、暮らしに困ったときの相談(生活困窮者自立支援制度)', community: null },
+  WELFARE_OFFICE: { person: '福祉事務所。生活保護など、暮らしが立ち行かないときの相談', community: null },
+  // 地域包括支援センターは、地域の高齢者の見守りや、住民から気になる高齢者についての相談も受ける(介護保険法の総合相談支援)
+  COMMUNITY_GENERAL_SUPPORT_CENTER: {
+    person: '地域包括支援センター。高齢者の介護・暮らしの総合相談(本人と家族)',
+    community: '地域包括支援センター。高齢者の介護・暮らしの総合相談。地域の高齢者の見守りや、住民からの気になる高齢者についての相談も受ける',
+  },
+  CHILD_FAMILY_CENTER: {
+    person: 'こども家庭センター。子育て・妊娠・家庭の相談',
+    community: 'こども家庭センター。子育て・妊娠・家庭の相談を受け、地域の子育て支援の活動ともつながっている',
+  },
+  // 社会福祉協議会は地域福祉の推進を役目とする団体(社会福祉法 109 条)。ボランティアセンターや地域の活動の立ち上げの相談を受ける
+  MUNICIPAL_SOCIAL_WELFARE_COUNCIL: {
+    person: '市区町村の社会福祉協議会。暮らしの困りごとの相談や、お金の貸し付けの相談',
+    community: '市区町村の社会福祉協議会。地域の支え合いの活動(見守り・サロン・子ども食堂など)やボランティア活動の立ち上げ・運営の相談',
+  },
+  DISABILITY_CORE_CONSULTATION_CENTER: { person: '基幹相談支援センター。障害のある人と家族の相談', community: null },
+  HIKIKOMORI_MUNICIPAL_WINDOW: { person: 'ひきこもりの相談窓口(本人と家族)', community: null },
+  WOMEN_DV_MUNICIPAL_WINDOW: { person: '女性相談・DV 相談の窓口', community: null },
+  FOREIGN_RESIDENT_CONSULTATION: {
+    person: '外国人住民の相談窓口(暮らし・手続き・言葉)',
+    community: '外国人住民の相談窓口(暮らし・手続き・言葉)。地域に住む外国人を手助けするときの相談先にもなる',
+  },
+  // 重層的支援体制整備事業(社会福祉法 106 条の 4)の窓口。分野を問わない相談と、地域づくりへの支援を受け持つ
+  COMPREHENSIVE_WELFARE_CONSULTATION: {
+    person: '福祉の総合相談窓口。分野を問わず、どこに相談すればよいか分からない困りごとを受ける',
+    community: '福祉の総合相談窓口。分野を問わず、どこに相談すればよいか分からない困りごとを受け、地域の支え合いの取り組みにもつなぐ',
+  },
+  // 消費生活センターは、地域で高齢者などを消費者被害から守る見守り(消費者安全法の地域協議会)や出前講座も受け持つ
+  CONSUMER_CENTER: {
+    person: '消費生活センター。契約・買い物・悪質な勧誘や詐欺のトラブルの相談',
+    community: '消費生活センター。契約・悪質な勧誘や詐欺のトラブルの相談。地域で高齢者などを消費者被害から守る見守りや出前講座の相談にも応じる',
+  },
   // 都道府県などが地域ごとに置く窓口
-  CHILD_GUIDANCE_CENTER: '児童相談所。子どもの虐待・養育・非行の相談',
-  SPOUSAL_VIOLENCE_CENTER: '配偶者暴力相談支援センター。配偶者やパートナーからの暴力の相談',
-  WOMEN_SUPPORT_CENTER: '女性相談支援センター。DV・性暴力・生活に困った女性の相談',
-  MENTAL_HEALTH_WELFARE_CENTER: '精神保健福祉センター。こころの病気や依存症の相談',
-  MENTAL_HEALTH_DIAL_WINDOW: 'こころの健康相談の電話窓口',
-  HIKIKOMORI_SUPPORT_CENTER: 'ひきこもり地域支援センター(本人と家族)',
-  YOUTH_SUPPORT_STATION: '地域若者サポートステーション。15〜49歳の、働くことに踏み出す相談',
-  PREF_YOUTH_CONSULTATION: '若者の総合相談',
-  PREF_HOUSING_LOSS_SUPPORT: '住まいを失った人・失いそうな人の相談',
-  PREF_FOREIGN_RESIDENT_CONSULTATION: '外国人の相談',
-  PREF_SUICIDE_PREVENTION: '死にたい気持ち・こころの電話相談',
-  PREF_SINGLE_PARENT_SUPPORT: 'ひとり親家庭の相談',
-  PREF_CRIME_VICTIM_SUPPORT: '犯罪被害者の相談',
-  PREF_SEXUAL_VIOLENCE_ONESTOP: '性犯罪・性暴力の被害の相談(ワンストップ支援センター)',
-  PREF_DEVELOPMENTAL_DISABILITY_CENTER: '発達障害者支援センター',
-  PREF_LABOR_CONSULTATION: '労働相談(解雇・賃金の未払い・ハラスメントなど)',
-  PREF_EMPLOYMENT_SUPPORT: '仕事探しの相談',
-  PREF_CHILD_RIGHTS_CONSULTATION: '子どもの権利・子ども向けの相談',
-  PREF_EDUCATION_CONSULTATION: '教育相談・いじめの相談',
-  PREF_OTHER_SPECIALIZED: '都道府県の専門の相談窓口',
+  CHILD_GUIDANCE_CENTER: { person: '児童相談所。子どもの虐待・養育・非行の相談', community: null },
+  SPOUSAL_VIOLENCE_CENTER: { person: '配偶者暴力相談支援センター。配偶者やパートナーからの暴力の相談', community: null },
+  WOMEN_SUPPORT_CENTER: { person: '女性相談支援センター。DV・性暴力・生活に困った女性の相談', community: null },
+  MENTAL_HEALTH_WELFARE_CENTER: { person: '精神保健福祉センター。こころの病気や依存症の相談', community: null },
+  MENTAL_HEALTH_DIAL_WINDOW: { person: 'こころの健康相談の電話窓口', community: null },
+  HIKIKOMORI_SUPPORT_CENTER: { person: 'ひきこもり地域支援センター(本人と家族)', community: null },
+  YOUTH_SUPPORT_STATION: { person: '地域若者サポートステーション。15〜49歳の、働くことに踏み出す相談', community: null },
+  PREF_YOUTH_CONSULTATION: { person: '若者の総合相談', community: null },
+  PREF_HOUSING_LOSS_SUPPORT: { person: '住まいを失った人・失いそうな人の相談', community: null },
+  PREF_FOREIGN_RESIDENT_CONSULTATION: {
+    person: '外国人の相談',
+    community: '都道府県の外国人の相談窓口(暮らし・手続き・言葉)。地域に住む外国人を手助けするときの相談先にもなる',
+  },
+  PREF_SUICIDE_PREVENTION: { person: '死にたい気持ち・こころの電話相談', community: null },
+  PREF_SINGLE_PARENT_SUPPORT: { person: 'ひとり親家庭の相談', community: null },
+  PREF_CRIME_VICTIM_SUPPORT: { person: '犯罪被害者の相談', community: null },
+  PREF_SEXUAL_VIOLENCE_ONESTOP: { person: '性犯罪・性暴力の被害の相談(ワンストップ支援センター)', community: null },
+  PREF_DEVELOPMENTAL_DISABILITY_CENTER: { person: '発達障害者支援センター', community: null },
+  PREF_LABOR_CONSULTATION: { person: '労働相談(解雇・賃金の未払い・ハラスメントなど)', community: null },
+  PREF_EMPLOYMENT_SUPPORT: { person: '仕事探しの相談', community: null },
+  PREF_CHILD_RIGHTS_CONSULTATION: { person: '子どもの権利・子ども向けの相談', community: null },
+  PREF_EDUCATION_CONSULTATION: { person: '教育相談・いじめの相談', community: null },
+  PREF_OTHER_SPECIALIZED: { person: '都道府県の専門の相談窓口', community: null },
 }
 
 export const LOCAL_GOV_WINDOW_CATEGORIES = Object.keys(LOCAL_GOV_WINDOW_TYPES)
 
-// 窓口の説明(種類が複数なら最初に当たったもの)。種類が一覧に無ければ null
-export function localGovWindowDescription(categories: readonly string[]): string | null {
+// その相談で使う説明(個人の相談は person、地域の相談は community)。会社・国の相談には出さない
+function textFor(type: LocalGovWindowType, subject: SubjectType): string | null {
+  if (subject === 'PERSON') return type.person
+  if (subject === 'COMMUNITY') return type.community
+  return null
+}
+
+// その相談に出せる地域の公的な窓口の種類(DB で引くときの絞り込み)
+export function localGovCategoriesFor(subject: SubjectType): string[] {
+  return LOCAL_GOV_WINDOW_CATEGORIES.filter((c) => textFor(LOCAL_GOV_WINDOW_TYPES[c], subject) !== null)
+}
+
+// 窓口の種類のうち、その相談に出せる最初のもの。無ければ null(その相談には出さない)
+export function localGovWindowType(categories: readonly string[], subject: SubjectType): string | null {
   for (const c of categories) {
-    const text = LOCAL_GOV_WINDOW_TYPES[c]
-    if (text) return text
+    const type = LOCAL_GOV_WINDOW_TYPES[c]
+    if (type && textFor(type, subject) !== null) return c
   }
   return null
+}
+
+// 窓口の説明(その相談に出せる種類のうち最初のもの)。出せる種類が無ければ null
+export function localGovWindowDescription(categories: readonly string[], subject: SubjectType): string | null {
+  const type = localGovWindowType(categories, subject)
+  return type ? textFor(LOCAL_GOV_WINDOW_TYPES[type], subject) : null
 }
 
 // 相談者の市区町村のコードの並び(政令市の区を選んだ人は、区と市の両方。市の窓口は区の人も受けるため)
