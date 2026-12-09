@@ -2,8 +2,9 @@
 //   - 候補は掲載台帳の民間の団体(kind = ORGANIZATION)で、相談を受けていると調べが付いたもの(accepts_consultation = YES)
 //     明日もsamasama に登録済み(claim 済み)の団体は、相談そのものが届いているので出さない
 //   - 営利の会社(org_type = COMPANY)は、提案に入れるかを決めるまで出さない(弁護士会の相談センターは出す)
-//   - 公的な窓口(自治体でない窓口 = よろず支援拠点・取引かけこみ寺・知財総合支援窓口・法テラスと、地域の公的な窓口)も
-//     民間の団体と一緒に AI に見せ、AI が相談と見比べて選んだものだけを出す。AI が合わないと見た窓口で埋めない(#193)
+//   - 公的な窓口(自治体でない窓口 = よろず支援拠点・取引かけこみ寺・知財総合支援窓口・法テラスと directory-data#4 で足した窓口、
+//     と地域の公的な窓口)も民間の団体と一緒に AI に見せ、AI が相談と見比べて選んだものだけを出す。AI が合わないと見た窓口で埋めない(#193)。
+//     自治体でない窓口は種類ごとに 1 つ(相談者の都道府県のもの)をすべて AI に見せる(上位だけにすると、合う窓口が並びの都合で落ちる)
 //   - 地域の公的な窓口(自治体の窓口と、都道府県などが地域ごとに置く窓口。#173): 個人と地域の相談で、相談者の市区町村(政令市の区は市も)を
 //     受け持つ窓口と、相談者の都道府県の窓口を AI に見せる。地域の相談には、地域の活動を受け持つ種類だけ(localGovWindows.ts。#193)。
 //     11/19 定例の「自治体は提案しない」は「市区町村まで分からない」が理由で、10/30 に市区町村まで聞くと合意済みだったので
@@ -14,13 +15,14 @@
 //   - 地域: 全国から選ぶ(2026-11-19 定例「範囲は全国で、優先の高いものから 3 つ」、#148)。同じ都道府県・全国の団体は手段を問わず、
 //     ほかの都道府県の団体は遠隔(電話・オンライン・チャット・メール・フォーム)で相談を受けているものだけ(来所だけの遠い団体は行けないので出さない)
 //   - 候補の並び: AI が選んだ指標との重なり・相談文と団体の要約の意味の近さ(埋め込み、#148)> 同じ大項目 > 電話・オンライン(加点)> 同じ都道府県
-//     その上位を AI が相談の本文と見比べて、合うものを役立つ順に選ぶ。AI が使えないときはこの並びの上から 3 つ(公的な窓口は自治体でないものだけ)
+//     その上位を AI が相談の本文と見比べて、合うものを役立つ順に選ぶ。AI が使えないときはこの並びの上から 3 つ
+//     (公的な窓口は、#193 より前から埋め草にしていた自治体でない 4 種類だけ。RULE_FALLBACK_PUBLIC_CATEGORIES)
 //   - 全国の電話窓口(DV相談ナビ・189・110・119 など)は常には出さず、緊急と判定した個人の相談でだけ AI に候補として見せる
 //     (どれが合うかは AI が相談と見比べて選ぶ。決まりの並びでは埋めない)。分野を問わない総合の電話相談(よりそいホットライン)は見せない
 //     (つながりにくく、行き止まりに案内してしまう。2026-11-23 代表の要望で、119・110 とともにアプリの窓口から外した。#160)
 //     110・119 は 2026-11-24 の代表の提案で候補に戻した(緊急の相談をどこにつないだかを見るため。#163)。
 //     緊急通報(110・119)と分野の電話窓口は、それぞれ 1 つまで(pickSuggestions)
-import { BUSINESS_WINDOW_CATEGORIES, fitsAudience, referralAudience } from './referrals'
+import { COMPANY_WINDOW_CATEGORIES, fitsAudience, referralAudience } from './referrals'
 import { LOCAL_GOV_AI_LIMIT, LOCAL_GOV_WINDOW_LIMIT, localGovWindowDescription, localGovWindowType } from './localGovWindows'
 import type { SubjectType } from './intake'
 
@@ -33,16 +35,28 @@ export const AI_CANDIDATE_LIMIT = 12
 // 3 つだけ返させると、地域の公的な窓口を 1 つまでにしたときに、民間の団体で 3 つになるのかが分からない
 export const AI_PICK_LIMIT = SUGGESTION_COUNT * 2
 
-// 自治体でない公的な窓口の種類(よろず支援拠点・取引かけこみ寺・知財総合支援窓口・法テラス)。民間の団体と一緒に AI に見せる
-export const NON_MUNICIPAL_PUBLIC_CATEGORIES = [...BUSINESS_WINDOW_CATEGORIES, 'LEGAL_SUPPORT_OFFICE'] as const
+// 自治体でない公的な窓口の種類。民間の団体と一緒に AI に見せる。だれの相談に出すかは referrals.ts(事業者だけ・個人と会社の両方)。
+// 全国の電話窓口(取引かけこみ寺・知財総合支援窓口・外国人在留総合インフォメーションセンター)も、この種類なら緊急でない相談の窓口として扱う
+export const NON_MUNICIPAL_PUBLIC_CATEGORIES = [...COMPANY_WINDOW_CATEGORIES, 'LEGAL_SUPPORT_OFFICE'] as const
+// AI が使えないときに、決まりの並びで出してよい自治体でない公的な窓口(#193 より前から埋め草にしていた 4 種類)。
+// directory-data#4 で足した窓口(事業承継・活性化協議会・サイバー被害・労働・在留の手続き)は受ける相談の分野が狭く、合うかを
+// 大項目では見られないので、地域の公的な窓口と同じく AI が選んだときだけ出す(大項目でも絞らずに AI に見せる)
+export const RULE_FALLBACK_PUBLIC_CATEGORIES = ['YOROZU_SUPPORT_CENTER', 'TRADE_DISPUTE_HOTLINE', 'IP_SUPPORT_HOTLINE', 'LEGAL_SUPPORT_OFFICE'] as const
 
 // 自治体でない公的な窓口を AI に見せるときの説明。掲載台帳の行には団体の調べ(consult_summary)が無いので、名前だけでは
-// 相談と見比べられない(#193。12-09 の確かめで、顧客情報の流出の相談に知財総合支援窓口が決まりの並びで足されていた)
-const PUBLIC_FALLBACK_DESCRIPTIONS: Readonly<Record<string, string>> = {
+// 相談と見比べられない(#193。12-09 の確かめで、顧客情報の流出の相談に知財総合支援窓口が決まりの並びで足されていた)。
+// 種類を足したら説明も足す(単体テストが NON_MUNICIPAL_PUBLIC_CATEGORIES のすべてに説明があるかを見る)
+export const PUBLIC_WINDOW_DESCRIPTIONS: Readonly<Record<string, string>> = {
   YOROZU_SUPPORT_CENTER: 'よろず支援拠点。国が都道府県ごとに置く、中小企業・小規模事業者の経営の無料相談所(売上・資金繰り・事業承継・IT の活用など)',
   TRADE_DISPUTE_HOTLINE: '取引かけこみ寺。中小企業の取引の悩み(代金の支払いの遅れ・買いたたき・一方的な取引の条件など)の無料相談',
   IP_SUPPORT_HOTLINE: 'INPIT 知財総合支援窓口。中小企業などの特許・商標・デザイン・ブランドといった知的財産の悩みの無料相談',
   LEGAL_SUPPORT_OFFICE: '法テラス(日本司法支援センター)。法的なトラブルの解決に役立つ制度や相談窓口を無料で案内し、収入の少ない人には無料の法律相談や弁護士費用の立替えを行う',
+  BUSINESS_SUCCESSION_SUPPORT_CENTER: '事業承継・引継ぎ支援センター。国が都道府県ごとに置く、中小企業の事業承継の無料相談所(後継者探し、親族・従業員への承継、第三者への事業の引継ぎ)',
+  SME_REVITALIZATION_COUNCIL: '中小企業活性化協議会。国が都道府県ごとに置く、借入金の返済・資金繰り・収益力の改善・事業再生に悩む中小企業の相談窓口(予約制)',
+  POLICE_CYBER_BUSINESS_WINDOW: '都道府県警察の法人専用のサイバー被害の相談・通報窓口(サイバー被害110番)。会社が受けた不正アクセス・ランサムウェア・情報漏えいなどの被害の相談と通報',
+  IPA_CYBERSECURITY_BUSINESS_WINDOW: 'IPA(情報処理推進機構)の企業組織向けサイバーセキュリティ相談窓口。ウイルス感染・不正アクセス・情報漏えいなどの事故の初動対応について技術的な助言をする(連絡はメールだけ)',
+  GENERAL_LABOR_CONSULTATION_CORNER: '総合労働相談コーナー(都道府県労働局)。解雇・雇止め・賃金・ハラスメントなど職場のトラブルの無料相談。働く人からも事業主からも受ける',
+  IMMIGRATION_INFORMATION_HOTLINE: '外国人在留総合インフォメーションセンター(出入国在留管理庁)。在留資格や入管の手続きの問い合わせに多言語で答える電話窓口。外国人本人からも、外国人を雇う会社からも受ける',
 }
 
 export const CONSULT_CHANNELS = ['PHONE', 'ONLINE', 'EMAIL', 'FORM', 'CHAT', 'VISIT', 'OUTREACH'] as const
@@ -197,13 +211,27 @@ export function isOrganizationCandidate(c: SuggestCandidate, k: SuggestCase): bo
     && fitsAge(c, k.isMinor)
 }
 
-// 民間の候補が足りないときに埋める公的な窓口として使えるか(自治体の窓口は使わない)。
-// 全国の電話窓口は、事業者向け(取引かけこみ寺・知財総合支援窓口)だけを埋め草にする
+function hasCategory(c: Pick<SuggestCandidate, 'categories'>, list: readonly string[]): boolean {
+  return c.categories.some((cat) => list.includes(cat))
+}
+
+// 自治体でない公的な窓口として AI に見せるか(自治体の窓口は使わない)。その相談の主体に出せる種類で、全国か相談者の都道府県のもの。
+// 全国の電話窓口は、自治体でない窓口の種類(取引かけこみ寺・知財総合支援窓口・外国人在留総合インフォメーションセンター)だけ。
+// 緊急の電話窓口(110・119・DV相談ナビなど)の決まり(isUrgentHotline)とは混ぜない
 export function isPublicFallback(c: SuggestCandidate, k: SuggestCase): boolean {
-  const businessHotline = c.kind === 'NATIONAL_HOTLINE' && c.categories.some((cat) => (BUSINESS_WINDOW_CATEGORIES as readonly string[]).includes(cat))
-  if (c.kind !== 'PUBLIC_WINDOW' && !businessHotline) return false
-  if (!c.categories.some((cat) => (NON_MUNICIPAL_PUBLIC_CATEGORIES as readonly string[]).includes(cat))) return false
+  if (c.kind !== 'PUBLIC_WINDOW' && c.kind !== 'NATIONAL_HOTLINE') return false
+  if (!hasCategory(c, NON_MUNICIPAL_PUBLIC_CATEGORIES)) return false
   return fitsAudience(c.categories, referralAudience(k.subject)) && servesRegion(c, k)
+}
+
+// AI が使えないときに決まりの並びで出してよい公的な窓口か(RULE_FALLBACK_PUBLIC_CATEGORIES)
+export function isRuleFallbackPublic(c: Pick<SuggestCandidate, 'categories'>): boolean {
+  return hasCategory(c, RULE_FALLBACK_PUBLIC_CATEGORIES)
+}
+
+// 自治体でない公的な窓口の種類(行に種類が 2 つあれば、一覧で先のもの)。種類ごとに 1 つにするために使う
+export function publicWindowType(c: Pick<SuggestCandidate, 'categories'>): string | null {
+  return NON_MUNICIPAL_PUBLIC_CATEGORIES.find((cat) => c.categories.includes(cat)) ?? null
 }
 
 // 地域の公的な窓口が相談者の住む所を受け持っているか(#173)。市区町村の窓口は相談者の市区町村(政令市の区は市も)、
@@ -263,13 +291,31 @@ export function pickLocalGovWindows(windows: readonly RankedCandidate[], k: Pick
   return result
 }
 
+// 自治体でない公的な窓口を種類ごとに 1 つにする。相談者の都道府県の窓口を全国の窓口より先に、同じなら点数の高いもの(#193)。
+// 並びは点数の順(AI が使えないときの決まりの並びに使う)
+export function pickPublicWindows(windows: readonly RankedCandidate[], k: Pick<SuggestCase, 'regionCode'>): RankedCandidate[] {
+  const local = (c: SuggestCandidate) => (c.serviceScope !== 'NATIONWIDE' && k.regionCode && (c.prefectureCode === k.regionCode || c.serviceCodes.includes(k.regionCode)) ? 0 : 1)
+  const sorted = [...windows].sort((a, b) => local(a.candidate) - local(b.candidate) || b.score - a.score || a.candidate.name.localeCompare(b.candidate.name, 'ja'))
+  const seen = new Set<string>()
+  const result: RankedCandidate[] = []
+  for (const r of sorted) {
+    const type = publicWindowType(r.candidate) ?? r.candidate.id
+    if (seen.has(type)) continue
+    seen.add(type)
+    result.push(r)
+  }
+  return result.sort((a, b) => b.score - a.score || a.candidate.name.localeCompare(b.candidate.name, 'ja'))
+}
+
 // 緊急の相談でも AI に見せない全国の電話窓口の種類(総合の電話相談 = よりそいホットライン。#160)
 const EXCLUDED_HOTLINE_CATEGORIES = new Set(['GENERAL_CONSULTATION_HOTLINE'])
 
-// 緊急と判定した個人の相談で、AI に見せる全国の電話窓口か(事業者向けと総合の電話相談は除く)
+// 緊急と判定した個人の相談で、AI に見せる全国の電話窓口か(総合の電話相談と、自治体でない公的な窓口の種類の電話窓口 =
+// 取引かけこみ寺・知財総合支援窓口・外国人在留総合インフォメーションセンターは除く。後者は緊急でない相談の窓口として isPublicFallback で扱う)
 export function isUrgentHotline(c: SuggestCandidate, k: SuggestCase): boolean {
   return k.urgent && k.subject === 'PERSON' && c.kind === 'NATIONAL_HOTLINE'
     && !c.categories.some((cat) => EXCLUDED_HOTLINE_CATEGORIES.has(cat))
+    && !hasCategory(c, NON_MUNICIPAL_PUBLIC_CATEGORIES)
     && fitsAudience(c.categories, referralAudience(k.subject)) && servesRegion(c, k)
 }
 
@@ -315,7 +361,7 @@ export function nameKey(name: string): string {
   return name.normalize('NFKC').replace(LEGAL_FORMS, '').replace(/[\s・()（）「」『』]/gu, '').toLowerCase()
 }
 
-// 候補を決まりで絞って並べる。民間の団体を先に、公的な窓口(3 つまで)を後ろに足す。同じ名前の団体は 1 つにする
+// 候補を決まりで絞って並べる。民間の団体を先に、公的な窓口(種類ごとに 1 つ)を後ろに足す。同じ名前の団体は 1 つにする
 export function rankCandidates(candidates: readonly SuggestCandidate[], k: SuggestCase): RankedCandidate[] {
   const seen = new Set<string>()
   const scored: RankedCandidate[] = []
@@ -325,11 +371,12 @@ export function rankCandidates(candidates: readonly SuggestCandidate[], k: Sugge
     const tier = isOrganizationCandidate(c, k) ? 'ORGANIZATION' : isPublicFallback(c, k) ? 'PUBLIC' : isLocalGovWindow(c, k) ? 'LOCAL_GOV' : isUrgentHotline(c, k) ? 'HOTLINE' : null
     if (!tier) continue
     const score = relevanceScore(c, k)
-    // 埋め草の公的な窓口も相談の大項目と合うものだけ(命にかかわる相談に法テラスを出さない)。
-    // ただし会社の相談の事業者向けの窓口は、指標が付かなくても出す(経営の相談はどれも受けるため)。
-    // 緊急の電話窓口と地域の公的な窓口は大項目で絞らず(窓口には指標が付いていない)、AI が相談と見比べて選ぶ
-    const businessForCompany = tier === 'PUBLIC' && k.subject === 'COMPANY' && c.categories.some((cat) => (BUSINESS_WINDOW_CATEGORIES as readonly string[]).includes(cat))
-    if (score === 0 && !businessForCompany && tier !== 'HOTLINE' && tier !== 'LOCAL_GOV') continue
+    // 決まりの並びで埋めてよい公的な窓口は、相談の大項目と合うものだけ(命にかかわる相談に法テラスを出さない)。
+    // ただし会社の相談の窓口は、指標が付かなくても出す(経営の相談はどれも受けるため)。
+    // 緊急の電話窓口・地域の公的な窓口・AI が選んだときだけ出す公的な窓口は大項目で絞らず(窓口には指標が付いていない)、AI が相談と見比べて選ぶ
+    const companyWindow = tier === 'PUBLIC' && k.subject === 'COMPANY' && hasCategory(c, COMPANY_WINDOW_CATEGORIES)
+    const aiOnlyPublic = tier === 'PUBLIC' && !isRuleFallbackPublic(c)
+    if (score === 0 && !companyWindow && !aiOnlyPublic && tier !== 'HOTLINE' && tier !== 'LOCAL_GOV') continue
     scored.push({ candidate: c, score, tier })
   }
   const order = (r: RankedCandidate) => (r.tier === 'ORGANIZATION' ? 0 : r.tier === 'PUBLIC' ? 1 : r.tier === 'LOCAL_GOV' ? 2 : 3)
@@ -342,22 +389,43 @@ export function rankCandidates(candidates: readonly SuggestCandidate[], k: Sugge
     return true
   })
   const organizations = ranked.filter((r) => r.tier === 'ORGANIZATION')
-  const publics = ranked.filter((r) => r.tier === 'PUBLIC')
+  const publics = pickPublicWindows(ranked.filter((r) => r.tier === 'PUBLIC'), k)
   const hotlines = ranked.filter((r) => r.tier === 'HOTLINE')
   const localGovs = pickLocalGovWindows(ranked.filter((r) => r.tier === 'LOCAL_GOV'), k)
-  // 公的な窓口は民間の数にかかわらず後ろに残し、民間の団体と一緒に AI に見せる(京都の会社の資金繰りで 0 件になった。#193)
-  return [...organizations, ...publics.slice(0, SUGGESTION_COUNT), ...localGovs, ...hotlines]
+  // 公的な窓口は民間の数にかかわらず後ろに残し、民間の団体と一緒に AI に見せる(京都の会社の資金繰りで 0 件になった。#193)。
+  // 自治体でない窓口は上位 3 つで切らず、種類ごとに 1 つをすべて残す(会社の相談の窓口は 9 種類あり、上位 3 つだと
+  // 電話の手段が付いた労働局などが先に来て、相談に合う窓口が AI に見せる前に落ちる。#193)
+  return [...organizations, ...publics, ...localGovs, ...hotlines]
+}
+
+// AI に見せる候補: 民間の団体の上位(AI_CANDIDATE_LIMIT まで)と、公的な窓口(自治体でない窓口・地域の公的な窓口は種類ごとに 1 つ)・
+// 緊急の電話窓口のすべて。公的な窓口も AI が相談と見比べ、AI が選んだものだけを出す(#193。公的な窓口だけのときも AI を呼ぶ)
+export function candidatesForAi(ranked: readonly RankedCandidate[]): RankedCandidate[] {
+  return [
+    ...ranked.filter((r) => r.tier === 'ORGANIZATION').slice(0, AI_CANDIDATE_LIMIT),
+    ...ranked.filter((r) => r.tier === 'PUBLIC'),
+    ...ranked.filter((r) => r.tier === 'LOCAL_GOV'),
+    ...ranked.filter((r) => r.tier === 'HOTLINE'),
+  ]
+}
+
+// AI に見せる候補の地域の書き方。公的な窓口は「…の公的な窓口」と書き、民間の団体と見分けられるようにする(プロンプトがこの書き方を使う)。
+// 自治体でない全国の電話窓口(外国人在留総合インフォメーションセンターなど)は「全国の公的な窓口」で、緊急の「全国の電話窓口」とは分ける
+export function aiAreaLabel(r: RankedCandidate, regionCode: string | null): string {
+  if (r.tier === 'HOTLINE') return '全国の電話窓口'
+  if (r.tier === 'LOCAL_GOV') return r.candidate.serviceScope === 'MUNICIPALITY' ? '相談者の市区町村の公的な窓口' : '相談者の都道府県の公的な窓口'
+  if (r.tier === 'PUBLIC') return r.candidate.serviceScope === 'NATIONWIDE' ? '全国の公的な窓口' : '相談者の都道府県の公的な窓口'
+  if (r.candidate.serviceScope === 'NATIONWIDE') return '全国'
+  if (regionCode && (r.candidate.prefectureCode === regionCode || r.candidate.serviceCodes.includes(regionCode))) return '相談と同じ都道府県'
+  return 'ほかの都道府県(電話やオンラインなどで相談できる)'
 }
 
 // 公的な窓口を AI に見せるときの説明(窓口には団体の調べ = consult_summary が無い)。民間の団体と全国の電話窓口は null
 export function publicWindowDescription(r: RankedCandidate, subject: SubjectType): string | null {
   if (r.tier === 'LOCAL_GOV') return localGovWindowDescription(r.candidate.categories, subject)
   if (r.tier !== 'PUBLIC') return null
-  for (const cat of r.candidate.categories) {
-    const text = PUBLIC_FALLBACK_DESCRIPTIONS[cat]
-    if (text) return text
-  }
-  return null
+  const type = publicWindowType(r.candidate)
+  return type ? PUBLIC_WINDOW_DESCRIPTIONS[type] ?? null : null
 }
 
 // 全国の電話窓口の分け方: 緊急通報(110・119)か、分野の電話窓口か。全国の電話窓口でなければ null
@@ -373,13 +441,13 @@ export function hotlineClass(r: RankedCandidate): 'EMERGENCY' | 'FIELD' | null {
 //   3. 民間の団体を先に、公的な窓口(自治体でない窓口と地域の公的な窓口)をその後ろに並べ直す
 //   緊急通報(110・119)と分野の電話窓口はそれぞれ 1 つまで(民間の団体の枠を必ず 1 つ残す。AI への指示でも伝えるが、
 //   #163 の確かめで分野の電話窓口を 2 つ選ぶことがあったので、選んだあとにも絞る)。全国の電話窓口の並びは AI の順のまま
-// AI が使えなかったとき(null。失敗・未設定): 決まりの並びの上から 3 つ。緊急の電話窓口と地域の公的な窓口は、
-//   相談に合うかを決まりでは見られないので入れない
+// AI が使えなかったとき(null。失敗・未設定): 決まりの並びの上から 3 つ。緊急の電話窓口・地域の公的な窓口・
+//   AI が選んだときだけ出す公的な窓口(RULE_FALLBACK_PUBLIC_CATEGORIES にないもの)は、相談に合うかを決まりでは見られないので入れない
 export function pickSuggestions(ranked: readonly RankedCandidate[], aiPicks: readonly { id: string; reason: string | null }[] | null): Suggestion[] {
   const byId = new Map(ranked.map((r) => [r.candidate.id, r]))
   if (aiPicks === null) {
     return ranked
-      .filter((r) => r.tier !== 'HOTLINE' && r.tier !== 'LOCAL_GOV')
+      .filter((r) => r.tier === 'ORGANIZATION' || (r.tier === 'PUBLIC' && isRuleFallbackPublic(r.candidate)))
       .slice(0, SUGGESTION_COUNT)
       .map((r, i): Suggestion => ({ id: r.candidate.id, rank: i + 1, reason: null, method: 'RULE' }))
   }

@@ -28,6 +28,13 @@ import {
   isLocalGovWindow,
   publicWindowsAfterOrganizations,
   publicWindowDescription,
+  candidatesForAi,
+  aiAreaLabel,
+  isRuleFallbackPublic,
+  publicWindowType,
+  AI_CANDIDATE_LIMIT,
+  NON_MUNICIPAL_PUBLIC_CATEGORIES,
+  PUBLIC_WINDOW_DESCRIPTIONS,
   type SuggestCandidate,
   type SuggestCase,
 } from '../../src/lib/domain/suggestions'
@@ -291,8 +298,9 @@ assert.ok(prompt.includes('(調べが付いていない)'))
 assert.ok(prompt.includes(`最大${AI_PICK_LIMIT}つ`))
 assert.ok(AI_PICK_LIMIT > SUGGESTION_COUNT)
 assert.ok(prompt.includes('数をそろえるために合わないものを入れない'))
-// 公的な窓口も民間の団体と同じように見比べさせる(地域の公的な窓口を 1 つまでにするのは決まり)
-assert.ok(prompt.includes('よろず支援拠点・取引かけこみ寺・知財総合支援窓口・法テラス'))
+// 公的な窓口も民間の団体と同じように見比べさせる(地域の公的な窓口を 1 つまでにするのは決まり)。
+// 公的な窓口は地域の書き方(aiAreaLabel)で見分けさせる。プロンプトに書いた書き方と aiAreaLabel の書き方をそろえる
+assert.ok(prompt.includes('「相談者の市区町村の公的な窓口」「相談者の都道府県の公的な窓口」「全国の公的な窓口」'))
 assert.ok(!prompt.includes('1つまで選ぶ'))
 // 110・119 をどんなときに選ぶか(死にたい気持ちだけの相談に 119 を選ばせない。#163)
 assert.ok(prompt.includes('110(警察)'))
@@ -419,7 +427,7 @@ for (const t of crisisTypes) {
 }
 assert.deepEqual(rankCandidates(crisisTypes.map((t) => fwin(t, [t])), fukuokaCommunity), [])
 // 地域の相談に出す種類の一覧(変えるときは理由を localGovWindows.ts に書く)。会社の相談には出さない
-assert.deepEqual(localGovCategoriesFor('COMMUNITY').sort(), ['CHILD_FAMILY_CENTER', 'COMMUNITY_GENERAL_SUPPORT_CENTER', 'COMPREHENSIVE_WELFARE_CONSULTATION', 'CONSUMER_CENTER', 'FOREIGN_RESIDENT_CONSULTATION', 'MUNICIPAL_SOCIAL_WELFARE_COUNCIL', 'PREF_FOREIGN_RESIDENT_CONSULTATION'])
+assert.deepEqual(localGovCategoriesFor('COMMUNITY').sort(), ['CHILD_FAMILY_CENTER', 'COMMUNITY_GENERAL_SUPPORT_CENTER', 'COMPREHENSIVE_WELFARE_CONSULTATION', 'CONSUMER_CENTER', 'FOREIGN_RESIDENT_CONSULTATION', 'MUNICIPAL_SOCIAL_WELFARE_COUNCIL', 'POLLUTION_COMPLAINT_WINDOW', 'PREF_FOREIGN_RESIDENT_CONSULTATION'])
 assert.deepEqual(localGovCategoriesFor('PERSON'), LOCAL_GOV_WINDOW_CATEGORIES)
 assert.deepEqual(localGovCategoriesFor('COMPANY'), [])
 // 種類が 2 つある窓口は、その相談に出せる種類で数える(DV のセンターを兼ねる福祉の総合相談は、地域の相談では総合相談として)
@@ -458,5 +466,107 @@ assert.deepEqual(ids(['p1', 'p2', 'p3', 'g1']), ['p1', 'p2', 'p3'])
 // AI が使えないときは、地域の公的な窓口で埋めない(決まりの並びの上から 3 つ)
 assert.deepEqual(pickSuggestions(mixRanked, null).map((p) => p.id), ['p1', 'p2', 'p3'])
 assert.deepEqual(pickSuggestions(rankCandidates(homeWins, fukuokaCommunity), null), [])
+
+// ---- directory-data#4 で足した公的な窓口 7 種類(#193) ----
+
+// 足した窓口の行(Staging の掲載台帳と同じ形: 相談の調べは無く、指標も無い。大項目は種類の対応づけから)
+const tokyoCompany: SuggestCase = { ...company, regionCode: 'JP-13', indicators: ['8.3.1'] }
+const pubWin = (id: string, category: string, over: Partial<SuggestCandidate> = {}): SuggestCandidate =>
+  org({ id, name: `東京都の${id}`, kind: 'PUBLIC_WINDOW', categories: [category], acceptsConsultation: 'UNKNOWN', orgType: null, indicators: [], sdgsGoals: [8, 9], targets: [], subjects: [], channels: [], prefectureCode: 'JP-13', serviceScope: 'PREFECTURE', serviceCodes: ['JP-13'], ...over })
+const succession = pubWin('succ', 'BUSINESS_SUCCESSION_SUPPORT_CENTER')
+const revitalization = pubWin('sme', 'SME_REVITALIZATION_COUNCIL')
+const policeCyber = pubWin('pcyber', 'POLICE_CYBER_BUSINESS_WINDOW', { sdgsGoals: [9, 16] })
+const ipaCyber = pubWin('ipa', 'IPA_CYBERSECURITY_BUSINESS_WINDOW', { name: 'IPA 企業組織向けサイバーセキュリティ相談窓口', serviceScope: 'NATIONWIDE', prefectureCode: null, serviceCodes: [], channels: ['EMAIL'], sdgsGoals: [9, 16] })
+const laborCorner = pubWin('labor', 'GENERAL_LABOR_CONSULTATION_CORNER', { name: '東京労働局 総合労働相談コーナー', channels: ['PHONE', 'VISIT'], sdgsGoals: [5, 8, 10] })
+const immigration = pubWin('immig', 'IMMIGRATION_INFORMATION_HOTLINE', { name: '外国人在留総合インフォメーションセンター', kind: 'NATIONAL_HOTLINE', serviceScope: 'NATIONWIDE', prefectureCode: null, serviceCodes: [], sdgsGoals: [8, 10] })
+const pollution = pubWin('pollution', 'POLLUTION_COMPLAINT_WINDOW', { name: '東京都 環境局（公害苦情相談窓口）', channels: ['VISIT'], sdgsGoals: [3, 6, 11, 12, 15] })
+const newBusinessWindows = [succession, revitalization, policeCyber, ipaCyber]
+
+// 会社の相談で、足した事業者向けの窓口が候補になる(指標が重ならなくても出し、AI が相談と見比べて選ぶ)
+for (const w of [...newBusinessWindows, laborCorner, immigration]) {
+  assert.equal(isPublicFallback(w, tokyoCompany), true, w.id)
+  assert.equal(rankCandidates([w], { ...tokyoCompany, indicators: [] }).map((r) => r.tier).join(), 'PUBLIC', w.id)
+  // AI に見比べさせる説明がある
+  assert.ok(publicWindowDescription({ candidate: w, score: 0, tier: 'PUBLIC' }, 'COMPANY'), w.id)
+}
+// 事業者だけの窓口は個人・地域の相談に出さない
+for (const w of newBusinessWindows) {
+  assert.equal(isPublicFallback(w, person), false, w.id)
+  assert.equal(isPublicFallback(w, community), false, w.id)
+}
+// ほかの都道府県の窓口は出さない
+assert.equal(isPublicFallback(pubWin('osaka-succ', 'BUSINESS_SUCCESSION_SUPPORT_CENTER', { prefectureCode: 'JP-27', serviceCodes: ['JP-27'] }), tokyoCompany), false)
+// 種類を足したら説明も足す
+for (const t of NON_MUNICIPAL_PUBLIC_CATEGORIES) assert.ok(PUBLIC_WINDOW_DESCRIPTIONS[t], t)
+
+// 総合労働相談コーナーは個人と会社の両方で候補になる(働く人と事業主のどちらの相談も受ける)。地域の相談には出さない
+assert.equal(isPublicFallback(laborCorner, person), true)
+assert.equal(isPublicFallback(laborCorner, tokyoCompany), true)
+assert.equal(isPublicFallback(laborCorner, community), false)
+// 個人の相談でも大項目で絞らずに AI に見せる(AI が選んだときだけ出す窓口なので)
+assert.deepEqual(rankCandidates([laborCorner], { ...person, indicators: ['3.4.2'] }).map((r) => [r.candidate.id, r.tier]), [['labor', 'PUBLIC']])
+
+// 外国人在留総合インフォメーションセンター(全国の電話窓口)は個人と会社で候補になる。緊急の電話窓口の決まりとは混ぜない
+assert.equal(isPublicFallback(immigration, person), true)
+assert.equal(isPublicFallback(immigration, tokyoCompany), true)
+assert.equal(isPublicFallback(immigration, community), false)
+assert.equal(isUrgentHotline(immigration, urgentPerson), false)
+const urgentForeign = rankCandidates([a, immigration, dvHotline, police], urgentPerson)
+assert.deepEqual(urgentForeign.map((r) => [r.candidate.id, r.tier]).filter(([id]) => id === 'immig'), [['immig', 'PUBLIC']])
+assert.equal(hotlineClass(urgentForeign.find((r) => r.candidate.id === 'immig')!), null)
+// AI には緊急の「全国の電話窓口」でなく「全国の公的な窓口」として見せる(命の危険があるときだけ選ぶ決まりに入れない)
+assert.equal(aiAreaLabel(urgentForeign.find((r) => r.candidate.id === 'immig')!, 'JP-13'), '全国の公的な窓口')
+assert.equal(aiAreaLabel(urgentForeign.find((r) => r.candidate.id === 'dv')!, 'JP-13'), '全国の電話窓口')
+// 緊急の電話窓口を 2 つ(110 と分野の電話窓口)選んでも、在留の窓口は電話窓口の数に入れない
+assert.deepEqual(pickSuggestions(urgentForeign, [{ id: 'p110', reason: 'x' }, { id: 'dv', reason: 'y' }, { id: 'immig', reason: 'z' }]).map((p) => p.id), ['p110', 'dv', 'immig'])
+// 地域の書き方: 公的な窓口は「…の公的な窓口」、民間の団体は今までどおり
+const tokyoRanked = rankCandidates([org({ id: 'tk', subjects: ['COMPANY'], indicators: ['8.3.1'] }), succession, ipaCyber], tokyoCompany)
+assert.deepEqual(tokyoRanked.map((r) => aiAreaLabel(r, 'JP-13')), ['相談と同じ都道府県', '相談者の都道府県の公的な窓口', '全国の公的な窓口'])
+
+// 公害苦情相談窓口は地域と個人の相談で候補になり(地域の公的な窓口として)、会社の相談には出さない
+assert.equal(isLocalGovWindow(pollution, community), true)
+assert.equal(isLocalGovWindow(pollution, person), true)
+assert.equal(isLocalGovWindow(pollution, tokyoCompany), false)
+assert.equal(isPublicFallback(pollution, tokyoCompany), false)
+assert.deepEqual(rankCandidates([pollution], community).map((r) => [r.candidate.id, r.tier]), [['pollution', 'LOCAL_GOV']])
+assert.deepEqual(rankCandidates([pollution], person).map((r) => [r.candidate.id, r.tier]), [['pollution', 'LOCAL_GOV']])
+assert.deepEqual(rankCandidates([pollution], tokyoCompany), [])
+assert.ok(publicWindowDescription({ candidate: pollution, score: 0, tier: 'LOCAL_GOV' }, 'COMMUNITY')?.includes('公害'))
+assert.equal(aiAreaLabel({ candidate: pollution, score: 0, tier: 'LOCAL_GOV' }, 'JP-13'), '相談者の都道府県の公的な窓口')
+// 配偶者暴力相談支援センターを兼ねる行(福井県の健康福祉センター): 地域の相談では公害の窓口として、個人の相談では DV のセンターとして数える
+assert.equal(localGovWindowType(['SPOUSAL_VIOLENCE_CENTER', 'POLLUTION_COMPLAINT_WINDOW'], 'COMMUNITY'), 'POLLUTION_COMPLAINT_WINDOW')
+assert.equal(localGovWindowType(['SPOUSAL_VIOLENCE_CENTER', 'POLLUTION_COMPLAINT_WINDOW'], 'PERSON'), 'SPOUSAL_VIOLENCE_CENTER')
+
+// 事業者向けの窓口が 4 種類以上あっても、相談者の都道府県の各種類が AI に渡る(上位 3 つで切ると、電話の手段が付いた労働局などが
+// 先に来て、合う窓口が AI に見せる前に落ちる)。同じ種類の窓口は 1 つ、ほかの都道府県の窓口は渡さない。民間の団体の数にもよらない
+const tokyoOrgs = Array.from({ length: AI_CANDIDATE_LIMIT + 3 }, (_, i) => org({ id: `co${i}`, name: `会社の相談${i}`, subjects: ['COMPANY'], indicators: ['8.3.1'], channels: ['PHONE', 'ONLINE'] }))
+const businessAll = [
+  ...newBusinessWindows, laborCorner, immigration,
+  { ...yorozu, name: '東京都よろず支援拠点' }, { ...tradeHotline, name: '取引かけこみ寺' }, ipHotline,
+  // 同じ種類の 2 つ目(東京は事業承継・引継ぎ支援センターが 2 か所)と、ほかの都道府県の窓口
+  pubWin('succ2', 'BUSINESS_SUCCESSION_SUPPORT_CENTER', { name: '東京都事業承継・引継ぎ支援センター 多摩' }),
+  pubWin('osaka-labor', 'GENERAL_LABOR_CONSULTATION_CORNER', { name: '大阪労働局 総合労働相談コーナー', prefectureCode: 'JP-27', serviceCodes: ['JP-27'], channels: ['PHONE', 'VISIT'] }),
+]
+const bizForAi = candidatesForAi(rankCandidates([...tokyoOrgs, ...businessAll], tokyoCompany))
+const bizPublics = bizForAi.filter((r) => r.tier === 'PUBLIC')
+assert.deepEqual(bizPublics.map((r) => publicWindowType(r.candidate)).sort(), [
+  'BUSINESS_SUCCESSION_SUPPORT_CENTER', 'GENERAL_LABOR_CONSULTATION_CORNER', 'IMMIGRATION_INFORMATION_HOTLINE', 'IPA_CYBERSECURITY_BUSINESS_WINDOW',
+  'IP_SUPPORT_HOTLINE', 'POLICE_CYBER_BUSINESS_WINDOW', 'SME_REVITALIZATION_COUNCIL', 'TRADE_DISPUTE_HOTLINE', 'YOROZU_SUPPORT_CENTER',
+])
+assert.equal(bizPublics.some((r) => r.candidate.id === 'osaka-labor'), false)
+assert.equal(bizForAi.filter((r) => r.tier === 'ORGANIZATION').length, AI_CANDIDATE_LIMIT)
+// 民間の団体がないときも、すべての種類を AI に見せる
+assert.equal(candidatesForAi(rankCandidates(businessAll, { ...tokyoCompany, indicators: [] })).length, 9)
+
+// AI が使えないときは、足した窓口(AI が選んだときだけ出す窓口)を決まりの並びで足さない。#193 より前の 4 種類だけ
+assert.equal(isRuleFallbackPublic(yorozu), true)
+assert.equal(isRuleFallbackPublic(houterasu), true)
+for (const w of [...newBusinessWindows, laborCorner, immigration]) assert.equal(isRuleFallbackPublic(w), false, w.id)
+const bizOnlyRanked = rankCandidates(businessAll, tokyoCompany)
+assert.deepEqual(pickSuggestions(bizOnlyRanked, null).map((p) => p.id), ['y', 'tr', 'ip'])
+assert.deepEqual(pickSuggestions(rankCandidates([...newBusinessWindows, laborCorner, immigration], tokyoCompany), null), [])
+assert.deepEqual(pickSuggestions(rankCandidates([a, laborCorner, immigration], person), null).map((p) => p.id), ['a'])
+// AI が選んだときは、足した窓口でも 3 つまで埋める(民間の団体を先に)
+assert.deepEqual(pickSuggestions(bizOnlyRanked, [{ id: 'pcyber', reason: 'x' }, { id: 'ipa', reason: 'y' }, { id: 'labor', reason: 'z' }, { id: 'succ', reason: 'w' }]).map((p) => p.id), ['pcyber', 'ipa', 'labor'])
 
 console.log('suggestions: ok')

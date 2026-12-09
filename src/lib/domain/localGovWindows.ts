@@ -19,7 +19,8 @@ export type LocalGovWindowType = {
   // 出すのは、地域の活動や住民どうしの支え合いを受け持つ窓口と、住民が地域の人のことで相談できる窓口だけ。
   // 本人の危機の窓口(DV・児童相談所・生活保護・精神保健・性暴力・犯罪被害・自殺対策・住まいを失った人)と、
   // 本人と家族の相談だけを受ける窓口(自立相談支援・障害・ひきこもり・若者・ひとり親・労働・仕事探し・子どもの権利・
-  // 教育相談)は、町内会や自治体の課が地域として相談する先ではないので出さない。中身の分からない「その他の専門」も出さない
+  // 教育相談)は、町内会や自治体の課が地域として相談する先ではないので出さない。中身の分からない「その他の専門」も出さない。
+  // 地域の環境の困りごとを受ける公害苦情相談窓口は出す(#193)
   community: string | null
 }
 
@@ -82,6 +83,12 @@ export const LOCAL_GOV_WINDOW_TYPES: Readonly<Record<string, LocalGovWindowType>
   PREF_CHILD_RIGHTS_CONSULTATION: { person: '子どもの権利・子ども向けの相談', community: null },
   PREF_EDUCATION_CONSULTATION: { person: '教育相談・いじめの相談', community: null },
   PREF_OTHER_SPECIALIZED: { person: '都道府県の専門の相談窓口', community: null },
+  // 都道府県の公害苦情相談窓口(公害紛争処理法 49 条。directory-data#4)。地域ごとに置く県では、出先の窓口ごとに行がある(受け持ちは行の担当メモ)。
+  // 住民本人の苦情も、町内会や自治体の課がまとめて相談するときも受ける(#193)
+  POLLUTION_COMPLAINT_WINDOW: {
+    person: '都道府県の公害苦情相談窓口。騒音・振動・悪臭・大気や水・土壌の汚染など、公害の苦情の相談',
+    community: '都道府県の公害苦情相談窓口。地域の騒音・振動・悪臭・大気や水・土壌の汚染など、公害の苦情の相談を受け、調べや助言につなぐ',
+  },
 }
 
 export const LOCAL_GOV_WINDOW_CATEGORIES = Object.keys(LOCAL_GOV_WINDOW_TYPES)
