@@ -11,12 +11,13 @@ import { fenceConsultation } from '@/lib/aiSafety'
 import { maskPii } from '@/lib/pii'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { caseBodyForAi, type SubjectType } from '@/lib/domain/intake'
-import { LOCAL_GOV_WINDOW_CATEGORIES, localGovWindowDescription, municipalityCodesOf, shortWardName } from '@/lib/domain/localGovWindows'
+import { localGovCategoriesFor, municipalityCodesOf, shortWardName } from '@/lib/domain/localGovWindows'
 import {
   AI_CANDIDATE_LIMIT,
   NON_MUNICIPAL_PUBLIC_CATEGORIES,
   goalsOf,
   pickSuggestions,
+  publicWindowDescription,
   rankCandidates,
   type RankedCandidate,
   type Suggestion,
@@ -121,7 +122,9 @@ async function fetchCandidates(k: SuggestCase, body: string): Promise<{ rows: Ca
   const base = () => supabaseAdmin.from('directory_entries').select(CANDIDATE_COLUMNS).eq('visibility', 'PUBLIC').or(regionFilter(region))
   const goals = goalsOf(k.indicators)
   const embedding = (k.regionCountry ?? 'JP') === 'JP' ? await embedConsultation(body) : null
-  const wantsLocalGov = k.subject === 'PERSON' && region !== null && (k.regionCountry ?? 'JP') === 'JP'
+  // 地域の公的な窓口は個人と地域の相談で引く(#173・#193)。地域の相談には、地域の活動を受け持つ種類だけ
+  const localGovCategories = localGovCategoriesFor(k.subject)
+  const wantsLocalGov = localGovCategories.length > 0 && region !== null && (k.regionCountry ?? 'JP') === 'JP'
   const [byIndicators, byEmbedding, publics, hotlines, localGovs] = await Promise.all([
     // 指標・大項目が重なる民間の団体を、重なりの多い順に(全国から。ほかの都道府県は遠隔で受けている団体だけ)
     k.indicators.length > 0 && (k.regionCountry ?? 'JP') === 'JP'
@@ -131,14 +134,14 @@ async function fetchCandidates(k: SuggestCase, body: string): Promise<{ rows: Ca
     embedding
       ? supabaseAdmin.rpc('match_directory_by_embedding', { p_embedding: JSON.stringify(embedding.vector), p_model: embedding.model, p_region: region, p_limit: EMBEDDING_FETCH_LIMIT })
       : Promise.resolve({ data: [], error: null }),
-    // 足りないときに埋める、自治体でない公的な窓口(事業者向けの全国の電話窓口を含む。同じ都道府県だけ)
+    // 自治体でない公的な窓口(事業者向けの全国の電話窓口を含む。同じ都道府県だけ)。民間の団体と一緒に AI に見せる
     base().in('kind', ['PUBLIC_WINDOW', 'NATIONAL_HOTLINE']).overlaps('categories', [...NON_MUNICIPAL_PUBLIC_CATEGORIES]).limit(50),
     // 緊急と判定した相談では、全国の電話窓口も AI に見せる
     k.urgent ? base().eq('kind', 'NATIONAL_HOTLINE').limit(50) : Promise.resolve({ data: [], error: null }),
-    // 個人の相談では、相談者の市区町村と都道府県の公的な窓口も AI に見せる(#173)
+    // 個人と地域の相談では、相談者の市区町村と都道府県の公的な窓口も AI に見せる(#173・#193)
     wantsLocalGov
       ? supabaseAdmin.from('directory_entries').select(CANDIDATE_COLUMNS).eq('visibility', 'PUBLIC').eq('kind', 'PUBLIC_WINDOW')
-        .overlaps('categories', LOCAL_GOV_WINDOW_CATEGORIES).or(localGovFilter(region, k.municipalityCodes ?? [])).limit(200)
+        .overlaps('categories', localGovCategories).or(localGovFilter(region, k.municipalityCodes ?? [])).limit(200)
       : Promise.resolve({ data: [], error: null }),
   ])
   const failed = [byIndicators, byEmbedding, publics, hotlines, localGovs].find((r) => r.error)
@@ -171,14 +174,15 @@ export async function computeSuggestions(k: SuggestCase, body: string, locale: s
   const ranked = rankCandidates(rows.map((r) => ({ ...toCandidate(r), similarity: similarity.get(r.id) ?? null })), k)
 
   let aiPicks: { id: string; reason: string | null }[] | null = null
-  // 民間・公的な窓口の上位に、地域の公的な窓口(種類ごとに 1 つ)と緊急の電話窓口(あれば全部)を足して AI に見せる
+  // 民間の団体の上位に、自治体でない公的な窓口(3 つまで)・地域の公的な窓口(種類ごとに 1 つ)・緊急の電話窓口(あれば全部)を足して AI に見せる。
+  // 公的な窓口も AI が相談と見比べ、AI が選んだものだけを出す(#193。公的な窓口だけのときも AI を呼ぶ)
   const forAi = [
-    ...ranked.filter((r) => r.tier === 'ORGANIZATION' || r.tier === 'PUBLIC').slice(0, AI_CANDIDATE_LIMIT),
+    ...ranked.filter((r) => r.tier === 'ORGANIZATION').slice(0, AI_CANDIDATE_LIMIT),
+    ...ranked.filter((r) => r.tier === 'PUBLIC'),
     ...ranked.filter((r) => r.tier === 'LOCAL_GOV'),
     ...ranked.filter((r) => r.tier === 'HOTLINE'),
   ]
-  // 民間の団体か緊急の電話窓口があるときだけ AI に見比べさせる(公的な窓口だけなら決まりの並びで足りる)
-  if (forAi.some((r) => r.tier !== 'PUBLIC')) {
+  if (forAi.length > 0) {
     const prompt = buildSuggestPrompt({
       subject: k.subject,
       fencedText: fenceConsultation(maskPii(body)),
@@ -187,8 +191,8 @@ export async function computeSuggestions(k: SuggestCase, body: string, locale: s
       candidates: forAi.map((r) => ({
         id: r.candidate.id,
         name: r.candidate.name,
-        // 地域の公的な窓口には団体の調べが無いので、窓口の種類の説明を渡す
-        summary: byId.get(r.candidate.id)?.consult_summary ?? (r.tier === 'LOCAL_GOV' ? localGovWindowDescription(r.candidate.categories) : null),
+        // 公的な窓口には団体の調べが無いので、窓口の種類の説明を渡す
+        summary: byId.get(r.candidate.id)?.consult_summary ?? publicWindowDescription(r, k.subject),
         targets: r.candidate.targets,
         channels: r.candidate.channels,
         area: areaLabel(r, k.regionCode),

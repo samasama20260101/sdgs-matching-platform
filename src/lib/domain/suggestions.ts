@@ -2,33 +2,48 @@
 //   - 候補は掲載台帳の民間の団体(kind = ORGANIZATION)で、相談を受けていると調べが付いたもの(accepts_consultation = YES)
 //     明日もsamasama に登録済み(claim 済み)の団体は、相談そのものが届いているので出さない
 //   - 営利の会社(org_type = COMPANY)は、提案に入れるかを決めるまで出さない(弁護士会の相談センターは出す)
-//   - 民間の候補が足りないときは、自治体でない公的な窓口(よろず支援拠点・法テラスなど)で埋める
-//   - 地域の公的な窓口(自治体の窓口と、都道府県などが地域ごとに置く窓口。#173): 個人の相談で、相談者の市区町村(政令市の区は市も)を
-//     受け持つ窓口と、相談者の都道府県の窓口を AI に見せる。3 つのうち 1 つまでで、民間の支援団体の後ろに置く。
+//   - 公的な窓口(自治体でない窓口 = よろず支援拠点・取引かけこみ寺・知財総合支援窓口・法テラスと、地域の公的な窓口)も
+//     民間の団体と一緒に AI に見せ、AI が相談と見比べて選んだものだけを出す。AI が合わないと見た窓口で埋めない(#193)
+//   - 地域の公的な窓口(自治体の窓口と、都道府県などが地域ごとに置く窓口。#173): 個人と地域の相談で、相談者の市区町村(政令市の区は市も)を
+//     受け持つ窓口と、相談者の都道府県の窓口を AI に見せる。地域の相談には、地域の活動を受け持つ種類だけ(localGovWindows.ts。#193)。
 //     11/19 定例の「自治体は提案しない」は「市区町村まで分からない」が理由で、10/30 に市区町村まで聞くと合意済みだったので
 //     2026-11-27 に岡本さんが見直した。地区ごとの窓口(地域包括支援センターなど)は、相談者の地区が分からないので出さない。
 //     AI が使えないときは、相談に合うかを決まりでは見られないので出さない
+//   - 並べ方(#193、2026-12-09 岡本さん): 民間の団体を先に置く。民間の団体で合うものが 3 つあるときは、地域の公的な窓口は 1 つまでで
+//     民間の後ろ。民間が 3 つに足りないときは、AI が選んだ公的な窓口(地域の公的な窓口を含む)で 3 つまで埋める(pickSuggestions)
 //   - 地域: 全国から選ぶ(2026-11-19 定例「範囲は全国で、優先の高いものから 3 つ」、#148)。同じ都道府県・全国の団体は手段を問わず、
 //     ほかの都道府県の団体は遠隔(電話・オンライン・チャット・メール・フォーム)で相談を受けているものだけ(来所だけの遠い団体は行けないので出さない)
-//   - 並べ方: AI が選んだ指標との重なり・相談文と団体の要約の意味の近さ(埋め込み、#148)> 同じ大項目 > 電話・オンライン(加点)> 同じ都道府県
-//     その上位を AI が相談の本文と見比べて 3 つに絞る。AI が使えないときはこの並びの上から 3 つ
+//   - 候補の並び: AI が選んだ指標との重なり・相談文と団体の要約の意味の近さ(埋め込み、#148)> 同じ大項目 > 電話・オンライン(加点)> 同じ都道府県
+//     その上位を AI が相談の本文と見比べて、合うものを役立つ順に選ぶ。AI が使えないときはこの並びの上から 3 つ(公的な窓口は自治体でないものだけ)
 //   - 全国の電話窓口(DV相談ナビ・189・110・119 など)は常には出さず、緊急と判定した個人の相談でだけ AI に候補として見せる
 //     (どれが合うかは AI が相談と見比べて選ぶ。決まりの並びでは埋めない)。分野を問わない総合の電話相談(よりそいホットライン)は見せない
 //     (つながりにくく、行き止まりに案内してしまう。2026-11-23 代表の要望で、119・110 とともにアプリの窓口から外した。#160)
 //     110・119 は 2026-11-24 の代表の提案で候補に戻した(緊急の相談をどこにつないだかを見るため。#163)。
 //     緊急通報(110・119)と分野の電話窓口は、それぞれ 1 つまで(pickSuggestions)
 import { BUSINESS_WINDOW_CATEGORIES, fitsAudience, referralAudience } from './referrals'
-import { LOCAL_GOV_AI_LIMIT, LOCAL_GOV_WINDOW_LIMIT, LOCAL_GOV_WINDOW_TYPES } from './localGovWindows'
+import { LOCAL_GOV_AI_LIMIT, LOCAL_GOV_WINDOW_LIMIT, localGovWindowDescription, localGovWindowType } from './localGovWindows'
 import type { SubjectType } from './intake'
 
 export const SUGGESTION_COUNT = 3
 // 緊急通報(110・119)の種類。全国の電話窓口のうち、分野の電話窓口(DV相談ナビ・189 など)とは別に数える(#163)
 export const EMERGENCY_CALL_CATEGORIES = ['POLICE_EMERGENCY_CALL', 'FIRE_AMBULANCE_EMERGENCY_CALL'] as const
-// AI に見比べさせる候補の数(多すぎると遅く、少なすぎると選ぶ余地がない)
+// AI に見比べさせる民間の団体の数(多すぎると遅く、少なすぎると選ぶ余地がない)。公的な窓口は別に足す
 export const AI_CANDIDATE_LIMIT = 12
+// AI に選ばせる数(提案の数の 2 倍)。合うものを役立つ順に返させ、決まりで 3 つに組む(#193)。
+// 3 つだけ返させると、地域の公的な窓口を 1 つまでにしたときに、民間の団体で 3 つになるのかが分からない
+export const AI_PICK_LIMIT = SUGGESTION_COUNT * 2
 
-// 民間の候補が足りないときに埋める、自治体でない公的な窓口の種類(よろず支援拠点・取引かけこみ寺・知財総合支援窓口・法テラス)
+// 自治体でない公的な窓口の種類(よろず支援拠点・取引かけこみ寺・知財総合支援窓口・法テラス)。民間の団体と一緒に AI に見せる
 export const NON_MUNICIPAL_PUBLIC_CATEGORIES = [...BUSINESS_WINDOW_CATEGORIES, 'LEGAL_SUPPORT_OFFICE'] as const
+
+// 自治体でない公的な窓口を AI に見せるときの説明。掲載台帳の行には団体の調べ(consult_summary)が無いので、名前だけでは
+// 相談と見比べられない(#193。12-09 の確かめで、顧客情報の流出の相談に知財総合支援窓口が決まりの並びで足されていた)
+const PUBLIC_FALLBACK_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  YOROZU_SUPPORT_CENTER: 'よろず支援拠点。国が都道府県ごとに置く、中小企業・小規模事業者の経営の無料相談所(売上・資金繰り・事業承継・IT の活用など)',
+  TRADE_DISPUTE_HOTLINE: '取引かけこみ寺。中小企業の取引の悩み(代金の支払いの遅れ・買いたたき・一方的な取引の条件など)の無料相談',
+  IP_SUPPORT_HOTLINE: 'INPIT 知財総合支援窓口。中小企業などの特許・商標・デザイン・ブランドといった知的財産の悩みの無料相談',
+  LEGAL_SUPPORT_OFFICE: '法テラス(日本司法支援センター)。法的なトラブルの解決に役立つ制度や相談窓口を無料で案内し、収入の少ない人には無料の法律相談や弁護士費用の立替えを行う',
+}
 
 export const CONSULT_CHANNELS = ['PHONE', 'ONLINE', 'EMAIL', 'FORM', 'CHAT', 'VISIT', 'OUTREACH'] as const
 // 離れた所からでも相談できる手段(ほかの都道府県の団体を候補にする条件)
@@ -222,23 +237,24 @@ export function wardOfWindow(c: Pick<SuggestCandidate, 'localGovCode' | 'name'>,
   return found.size > 0 ? 'OTHER' : null
 }
 
-// 個人の相談で、AI に見せる地域の公的な窓口か(#173)。種類が一覧にあるもの(事業者向け・法テラスなどの埋め草は除く)
+// 個人と地域の相談で、AI に見せる地域の公的な窓口か(#173・#193)。種類が一覧にあり、その相談に出せるもの
+// (地域の相談には、地域の活動を受け持つ種類だけ。本人の危機の窓口は出さない)。事業者向け・法テラスなどは一覧に無い
 export function isLocalGovWindow(c: SuggestCandidate, k: SuggestCase): boolean {
-  return k.subject === 'PERSON'
+  return (k.subject === 'PERSON' || k.subject === 'COMMUNITY')
     && c.kind === 'PUBLIC_WINDOW'
-    && c.categories.some((cat) => cat in LOCAL_GOV_WINDOW_TYPES)
+    && localGovWindowType(c.categories, k.subject) !== null
     && servesHome(c, k)
 }
 
 // 地域の公的な窓口を種類ごとに 1 つにし、相談者の近くのものを残す(政令市の区の窓口 > 市区町村の窓口 > 都道府県の窓口)
-export function pickLocalGovWindows(windows: readonly RankedCandidate[], k: Pick<SuggestCase, 'municipalityCodes' | 'wards'>): RankedCandidate[] {
+export function pickLocalGovWindows(windows: readonly RankedCandidate[], k: Pick<SuggestCase, 'subject' | 'municipalityCodes' | 'wards'>): RankedCandidate[] {
   const own = k.municipalityCodes?.[0] ?? null
   const closeness = (c: SuggestCandidate) => (own && c.localGovCode === own ? 0 : wardOfWindow(c, k) === 'OWN' ? 0 : c.serviceScope === 'MUNICIPALITY' ? 1 : 2)
   const sorted = [...windows].sort((a, b) => closeness(a.candidate) - closeness(b.candidate) || a.candidate.name.localeCompare(b.candidate.name, 'ja'))
   const seen = new Set<string>()
   const result: RankedCandidate[] = []
   for (const r of sorted) {
-    const type = r.candidate.categories.find((cat) => cat in LOCAL_GOV_WINDOW_TYPES) ?? ''
+    const type = localGovWindowType(r.candidate.categories, k.subject) ?? ''
     if (seen.has(type)) continue
     seen.add(type)
     result.push(r)
@@ -329,56 +345,75 @@ export function rankCandidates(candidates: readonly SuggestCandidate[], k: Sugge
   const publics = ranked.filter((r) => r.tier === 'PUBLIC')
   const hotlines = ranked.filter((r) => r.tier === 'HOTLINE')
   const localGovs = pickLocalGovWindows(ranked.filter((r) => r.tier === 'LOCAL_GOV'), k)
-  // 公的な窓口は民間の数にかかわらず後ろに残す(AI が民間の候補を合わないと見たときに埋められるように。京都の会社の資金繰りで 0 件になった)
+  // 公的な窓口は民間の数にかかわらず後ろに残し、民間の団体と一緒に AI に見せる(京都の会社の資金繰りで 0 件になった。#193)
   return [...organizations, ...publics.slice(0, SUGGESTION_COUNT), ...localGovs, ...hotlines]
 }
 
-// AI が選んだもの(候補の中の id だけ・重なりなし)を先に並べる。
-// AI が選んだときは、AI が合わないと見た民間の団体で埋めず、足りない分は公的な窓口(大項目の合うもの)だけで埋める。
+// 公的な窓口を AI に見せるときの説明(窓口には団体の調べ = consult_summary が無い)。民間の団体と全国の電話窓口は null
+export function publicWindowDescription(r: RankedCandidate, subject: SubjectType): string | null {
+  if (r.tier === 'LOCAL_GOV') return localGovWindowDescription(r.candidate.categories, subject)
+  if (r.tier !== 'PUBLIC') return null
+  for (const cat of r.candidate.categories) {
+    const text = PUBLIC_FALLBACK_DESCRIPTIONS[cat]
+    if (text) return text
+  }
+  return null
+}
+
 // 全国の電話窓口の分け方: 緊急通報(110・119)か、分野の電話窓口か。全国の電話窓口でなければ null
 export function hotlineClass(r: RankedCandidate): 'EMERGENCY' | 'FIELD' | null {
   if (r.tier !== 'HOTLINE') return null
   return r.candidate.categories.some((cat) => (EMERGENCY_CALL_CATEGORIES as readonly string[]).includes(cat)) ? 'EMERGENCY' : 'FIELD'
 }
 
-// AI が使えなかったときは決まりの並びの上から 3 つ。緊急の電話窓口は AI が選んだときだけ出し、
-// 緊急通報(110・119)と分野の電話窓口をそれぞれ 1 つまでにする(民間の団体の枠を必ず 1 つ残す)。
-// AI への指示でも伝えるが、#163 の確かめで分野の電話窓口を 2 つ選ぶことがあったので、選んだあとにも絞る
+// 提案の 3 つを組む。
+// AI が選んだとき(aiPicks が並び): AI が選んだもの(候補の中の id・重なりなし)だけを使い、AI が合わないと見たもので埋めない(#193)。
+//   1. AI の順に 3 つまで取る。地域の公的な窓口は 1 つまで(民間の団体で合うものが 3 つあるときの並び。#173)
+//   2. 3 つに足りなければ、1 で外した地域の公的な窓口(AI が選んだもの)で 3 つまで埋める(民間が足りないとき)
+//   3. 民間の団体を先に、公的な窓口(自治体でない窓口と地域の公的な窓口)をその後ろに並べ直す
+//   緊急通報(110・119)と分野の電話窓口はそれぞれ 1 つまで(民間の団体の枠を必ず 1 つ残す。AI への指示でも伝えるが、
+//   #163 の確かめで分野の電話窓口を 2 つ選ぶことがあったので、選んだあとにも絞る)。全国の電話窓口の並びは AI の順のまま
+// AI が使えなかったとき(null。失敗・未設定): 決まりの並びの上から 3 つ。緊急の電話窓口と地域の公的な窓口は、
+//   相談に合うかを決まりでは見られないので入れない
 export function pickSuggestions(ranked: readonly RankedCandidate[], aiPicks: readonly { id: string; reason: string | null }[] | null): Suggestion[] {
   const byId = new Map(ranked.map((r) => [r.candidate.id, r]))
-  const picked: Suggestion[] = []
+  if (aiPicks === null) {
+    return ranked
+      .filter((r) => r.tier !== 'HOTLINE' && r.tier !== 'LOCAL_GOV')
+      .slice(0, SUGGESTION_COUNT)
+      .map((r, i): Suggestion => ({ id: r.candidate.id, rank: i + 1, reason: null, method: 'RULE' }))
+  }
+  const chosen: Suggestion[] = []
   const usedClasses = new Set<string>()
-  let localGovCount = 0
-  for (const p of aiPicks ?? []) {
-    if (picked.length >= SUGGESTION_COUNT) break
+  for (const p of aiPicks) {
     const r = byId.get(p.id)
-    if (!r || picked.some((s) => s.id === p.id)) continue
+    if (!r || chosen.some((s) => s.id === p.id)) continue
     const cls = hotlineClass(r)
     if (cls && usedClasses.has(cls)) continue
-    // 地域の公的な窓口は 1 つまで(#173。AI への指示でも伝えるが、選んだあとにも絞る)
-    if (r.tier === 'LOCAL_GOV' && localGovCount >= LOCAL_GOV_WINDOW_LIMIT) continue
     if (cls) usedClasses.add(cls)
-    if (r.tier === 'LOCAL_GOV') localGovCount += 1
-    picked.push({ id: p.id, rank: picked.length + 1, reason: p.reason, method: 'AI' })
+    chosen.push({ id: p.id, rank: 0, reason: p.reason, method: 'AI' })
   }
-  // 地域の公的な窓口は、相談に合うかを決まりでは見られないので埋め草にしない
-  const fill = aiPicks === null ? ranked.filter((r) => r.tier !== 'HOTLINE' && r.tier !== 'LOCAL_GOV') : ranked.filter((r) => r.tier === 'PUBLIC')
-  for (const r of fill) {
+  const isLocalGov = (s: Suggestion) => byId.get(s.id)?.tier === 'LOCAL_GOV'
+  const picked: Suggestion[] = []
+  const held: Suggestion[] = []
+  for (const s of chosen) {
     if (picked.length >= SUGGESTION_COUNT) break
-    if (picked.some((s) => s.id === r.candidate.id)) continue
-    picked.push({ id: r.candidate.id, rank: picked.length + 1, reason: null, method: 'RULE' })
+    if (isLocalGov(s) && picked.filter(isLocalGov).length >= LOCAL_GOV_WINDOW_LIMIT) held.push(s)
+    else picked.push(s)
   }
-  return localGovAfterOrganizations(picked, byId)
+  picked.push(...held.slice(0, SUGGESTION_COUNT - picked.length))
+  return publicWindowsAfterOrganizations(picked, byId)
 }
 
-// 地域の公的な窓口を、民間の支援団体の後ろに回す(ほかの並びは変えない)。順位を振り直す
-export function localGovAfterOrganizations(picked: readonly Suggestion[], byId: ReadonlyMap<string, RankedCandidate>): Suggestion[] {
+// 公的な窓口(自治体でない窓口と地域の公的な窓口)を、民間の支援団体の後ろに回す(ほかの並びは変えない)。順位を振り直す
+export function publicWindowsAfterOrganizations(picked: readonly Suggestion[], byId: ReadonlyMap<string, RankedCandidate>): Suggestion[] {
   const tierOf = (s: Suggestion) => byId.get(s.id)?.tier
+  const isWindow = (s: Suggestion) => tierOf(s) === 'PUBLIC' || tierOf(s) === 'LOCAL_GOV'
   const lastOrg = picked.reduce((last, s, i) => (tierOf(s) === 'ORGANIZATION' ? i : last), -1)
-  const moved = picked.filter((s, i) => !(tierOf(s) === 'LOCAL_GOV' && i < lastOrg))
-  const local = picked.filter((s, i) => tierOf(s) === 'LOCAL_GOV' && i < lastOrg)
+  const moved = picked.filter((s, i) => !(isWindow(s) && i < lastOrg))
+  const windows = picked.filter((s, i) => isWindow(s) && i < lastOrg)
   const at = moved.findIndex((s) => s === picked[lastOrg]) + 1
-  const ordered = lastOrg >= 0 ? [...moved.slice(0, at), ...local, ...moved.slice(at)] : moved
+  const ordered = lastOrg >= 0 ? [...moved.slice(0, at), ...windows, ...moved.slice(at)] : moved
   return ordered.map((s, i) => ({ ...s, rank: i + 1 }))
 }
 
