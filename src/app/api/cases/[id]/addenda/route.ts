@@ -1,6 +1,7 @@
 // 届けた相談への書き足し(#193、2026-12-09 岡本さん)。POST { body }: 提案が 0 件の受付中の相談に、相談を決められる人が書き足す。
 // 書き足せるかと字数・回数の上限は src/lib/domain/caseAddenda.ts。追記だけで、元の文と前の書き足しは変えない(届けたあとは直せない)。
 // 書き足しを合わせて分類し直し(緊急・機微は上げる方向だけ。18歳未満の印は変えない。intake.ts の raiseWithAddendum)、提案を作り直す。
+// 緊急・機微に上がったときは運営に知らせる(番号と上がった判定だけ。opsNotifyFormat.ts の CASE_RAISED)。
 // 経路は相談を届けるとき(/api/cases の POST)と同じ: 分類は応答の前に待ち(最大 15 秒。AI が使えなければ機微)、提案は応答のあと(after)で作る。
 // Workers は応答のあとの処理を 30 秒で打ち切るので、分類(最大 20 秒)と提案(埋め込み 8 秒 + AI 20 秒)を両方 after に入れない。
 // AI に渡す相談文は caseAi・suggestions の中で maskPii と fenceConsultation を通す
@@ -13,6 +14,7 @@ import { resolveCaseAccess } from '@/lib/server/caseAccess'
 import { classificationRecord, classifyConsultation } from '@/lib/server/caseAi'
 import { loadAddenda } from '@/lib/server/caseAddenda'
 import { generateSuggestions } from '@/lib/server/suggestions'
+import { notifyOps } from '@/lib/server/opsNotify'
 import { addendumBlocker, sanitizeAddendum } from '@/lib/domain/caseAddenda'
 import { caseBodyForAi, optionsFor, raiseWithAddendum } from '@/lib/domain/intake'
 import { normalizeReasons } from '@/lib/domain/sensitivity'
@@ -122,6 +124,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   // 提案は返事のあとで作り直す(画面は作り終えるまで待つ。作れなければ画面を開いたときと毎日の処理が作る)
   after(() => generateSuggestions(id).then(() => undefined).catch((e) => console.error('[api/cases/:id/addenda] suggestions:', e)))
+
+  // 書き足しで緊急・機微に上がったら、運営に知らせる(届けたときの知らせと同じ経路。番号と上がった判定だけで、本文は載せない)。
+  // 上がらなかったときは知らせない。知らせは返事のあとで(返事を待たせない)
+  if (raised.raised.urgent || raised.raised.sensitive) {
+    after(() => notifyOps({
+      kind: 'CASE_RAISED',
+      displayId: c.display_id,
+      caseId: id,
+      urgent: raised.raised.urgent,
+      sensitive: raised.raised.sensitive,
+      aiUnavailable: !classified.ok,
+    }).catch((e) => console.error('[api/cases/:id/addenda] notify:', e)))
+  }
 
   return NextResponse.json({ ok: true })
 }

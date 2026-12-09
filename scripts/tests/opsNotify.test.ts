@@ -7,6 +7,8 @@ const both = { DISCORD_OPS_WEBHOOK_URL: 'https://example.test/cases', DISCORD_OP
 // 相談のことは「新着sos」、団体の申し込みは「サポーター申請」
 assert.equal(opsWebhookFor('NEW_CASE', both), 'https://example.test/cases')
 assert.equal(opsWebhookFor('REFERRAL_CONSENT', both), 'https://example.test/cases')
+// 書き足しで判定が上がった相談も「新着sos」(#193)
+assert.equal(opsWebhookFor('CASE_RAISED', both), 'https://example.test/cases')
 assert.equal(opsWebhookFor('UNMATCHED', both), 'https://example.test/cases')
 assert.equal(opsWebhookFor('ORG_APPLICATION', both), 'https://example.test/apps')
 // お問い合わせも「新着sos」(#175)
@@ -41,6 +43,17 @@ assert.ok(company.includes('入口: 相談所のコード(shop-01) ・ 言語: �
 assert.match(formatOpsEvent({ ...base, subjectType: 'COMPANY', indicators: ['8.7.1'] }, ORIGIN), /\n指標\(AI\): 自団体や取引先で.{22}…\n/u)
 // 代理の登録
 assert.ok(formatOpsEvent({ ...base, entryChannel: 'PROXY', proxyName: 'NPO テスト' }, ORIGIN).includes('入口: 支援団体の代理の登録(NPO テスト)'))
+
+// 書き足しで判定が上がった相談(#193): 番号・上がった判定・運営の画面へのリンクだけ。本文・主体・分野・指標は載せない
+const raisedBoth = formatOpsEvent({ kind: 'CASE_RAISED', displayId: 'CASE-00003', caseId: 'c-3', urgent: true, sensitive: true, aiUnavailable: false }, ORIGIN)
+assert.equal(raisedBoth, '相談者の書き足しで判定が上がった相談 CASE-00003\n上がった判定: 緊急・機微\nhttps://app.example/admin/cases/c-3')
+assert.equal(formatOpsEvent({ kind: 'CASE_RAISED', displayId: 'CASE-00003', caseId: 'c-3', urgent: true, sensitive: false, aiUnavailable: true }, ORIGIN),
+  '相談者の書き足しで判定が上がった相談 CASE-00003\n上がった判定: 緊急\nhttps://app.example/admin/cases/c-3')
+// 書き足しを AI で分類できず機微にしたときは、運営が確かめられるように書き添える
+assert.equal(formatOpsEvent({ kind: 'CASE_RAISED', displayId: 'CASE-00003', caseId: 'c-3', urgent: false, sensitive: true, aiUnavailable: true }, ORIGIN),
+  '相談者の書き足しで判定が上がった相談 CASE-00003\n上がった判定: 機微\n書き足しを AI で分類できなかったので、機微として扱っています。リンク先で確かめ、要らなければ機微を外してください\nhttps://app.example/admin/cases/c-3')
+// 載せる範囲は新しい相談の知らせを超えない(行は 3 つか 4 つで、分野・指標・入口の行がない)
+assert.ok(!raisedBoth.includes('分野') && !raisedBoth.includes('指標') && !raisedBoth.includes('入口'))
 
 // つなぎ先の同意: 伝える先と、運営の画面へのリンク
 assert.equal(formatOpsEvent({ kind: 'REFERRAL_CONSENT', displayId: 'CASE-00002', caseId: 'c-2', entryName: '熊本県よろず支援拠点', entryPhone: '0963113100' }, ORIGIN),

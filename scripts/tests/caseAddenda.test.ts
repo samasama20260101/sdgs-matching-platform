@@ -135,6 +135,19 @@ for (const urgency of ['High', 'Medium', null]) {
 // 理由の並びのない古い機微の相談(v1 から移したものなど)も、書き足しで機微を外さない
 const legacy = raiseWithAddendum({ ...base, isSensitive: true, reasons: [], ai: calm })
 assert.equal(legacy.isSensitive, true)
+assert.equal(legacy.raised.sensitive, false)
+
+// 上がった判定(運営に知らせる): 緊急でなかった相談が緊急に・機微でなかった相談が機微になったときだけ
+assert.deepEqual(raiseWithAddendum({ ...base, ai: calm }).raised, { urgent: false, sensitive: false })
+assert.deepEqual(words.raised, { urgent: true, sensitive: true })
+assert.deepEqual(raiseWithAddendum({ ...base, urgency: 'High', ai: { ok: true, indicatorIds: [], urgent: true, sensitive: true } }).raised, { urgent: false, sensitive: true })
+assert.deepEqual(raiseWithAddendum({ ...base, isSensitive: true, reasons: ['AI'], text: `${base.text}\n書き足し: 助けて`, ai: calm }).raised, { urgent: true, sensitive: false })
+assert.deepEqual(raiseWithAddendum({ ...base, isSensitive: true, urgency: 'High', reasons: ['WORDS'], ai: { ok: true, indicatorIds: ['16.2.1'], urgent: true, sensitive: true } }).raised, { urgent: false, sensitive: false })
+// AI が使えず機微にしたときも知らせる(運営が確かめて外せるように)
+assert.deepEqual(unavailable.raised, { urgent: false, sensitive: true })
+// 運営が機微を外した相談は機微に戻らないので、機微としては知らせない(緊急に上がれば緊急として知らせる)
+assert.deepEqual(cleared.raised, { urgent: false, sensitive: false })
+assert.deepEqual(raiseWithAddendum({ ...base, reasons: ['ADMIN_CLEARED'], text: `${base.text}\n書き足し: 死にたい`, ai: calm }).raised, { urgent: true, sensitive: false })
 
 // 指標: AI が選んだ指標の相談は選び直したものに替える。本人が選んだ v2 の初めの相談は替えない。AI が何も選ばなければ今のまま
 assert.deepEqual(raiseWithAddendum({ ...base, ai: calm }).indicatorIds, ['1.2.1'])

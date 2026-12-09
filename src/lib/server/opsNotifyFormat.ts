@@ -3,6 +3,7 @@
 //   - 載せない: 本文・呼び名・都道府県より細かい地域。機微な相談と18歳未満の相談は、指標も載せない(分野まで)
 //   - AI で分類できず機微として扱った相談は、そう書き添える(運営が確かめて直せるように。#133)
 //   - お問い合わせは、番号・内容の種類(一覧にあるものだけ)・ログインした人からか・運営の画面へのリンクだけ。本文・名前・メールは載せない(#175)
+//   - 相談者の書き足しで緊急・機微に上がった相談(#193)は、番号・上がった判定・運営の画面へのリンクだけ。本文(書き足しを含む)は載せない
 // 中身はリンク先の運営の画面(2つ目の確認まで済んだログインだけが開ける)で読む(2026-11-06 岡本さん「URL と相談の類をもう少し細かく」)
 import sdgsJa from '../../../messages/ja/sdgs.json'
 import supportJa from '../../../messages/ja/support.json'
@@ -33,6 +34,9 @@ export type OpsEvent =
       country: string | null
     })
   | (OpsCaseRef & { kind: 'REFERRAL_CONSENT'; entryName: string; entryPhone: string | null })
+  // 相談者の書き足しで判定が上がった相談(#193)。urgent = 緊急でなかった相談が緊急に、sensitive = 機微でなかった相談が機微に。
+  // aiUnavailable = 書き足しを AI で分類できなかった(機微に上がったのがそのためなら、運営が確かめて外せるように書き添える)
+  | (OpsCaseRef & { kind: 'CASE_RAISED'; urgent: boolean; sensitive: boolean; aiUnavailable: boolean })
   | {
       kind: 'ORG_APPLICATION'
       organizationId: string
@@ -117,6 +121,15 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
         adminCaseUrl(origin, event.caseId),
       ].join('\n')
     }
+    case 'CASE_RAISED': {
+      const raised = [event.urgent ? '緊急' : null, event.sensitive ? '機微' : null].filter(Boolean).join('・')
+      return [
+        `相談者の書き足しで判定が上がった相談 ${event.displayId}`,
+        `上がった判定: ${raised}`,
+        ...(event.sensitive && event.aiUnavailable ? ['書き足しを AI で分類できなかったので、機微として扱っています。リンク先で確かめ、要らなければ機微を外してください'] : []),
+        adminCaseUrl(origin, event.caseId),
+      ].join('\n')
+    }
     case 'REFERRAL_CONSENT':
       return [
         `つなぎ先に伝えてよいと選ばれた相談があります ${event.displayId}`,
@@ -149,7 +162,7 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
   }
 }
 
-// 知らせの種類ごとの行き先。相談のこと(新しい相談・つなぎ先の同意・申し出のない相談)とお問い合わせは Discord の「新着sos」、
+// 知らせの種類ごとの行き先。相談のこと(新しい相談・書き足しで上がった判定・つなぎ先の同意・申し出のない相談)とお問い合わせは Discord の「新着sos」、
 // 団体の申し込みは「サポーター申請」に流す。申し込み用の Webhook がなければ相談のほうに流す
 export type OpsWebhookEnv = { DISCORD_OPS_WEBHOOK_URL?: string; DISCORD_OPS_APPLICATION_WEBHOOK_URL?: string }
 

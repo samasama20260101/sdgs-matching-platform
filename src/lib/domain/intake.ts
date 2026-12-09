@@ -166,12 +166,13 @@ export function caseBodyForAi(input: { description: string | null; since?: strin
 //   - 18歳未満の印は変えない(ここでは扱わない。呼ぶ側も書き換えない)
 //   - 分類に使う指標は、AI が選んだ指標(indicator_source = AI)か指標がまだない相談だけ、AI が選び直したものに替える。
 //     本人が選んだ v2 の初めの相談は本人の選んだものを残す。AI が何も選ばなかったときと AI が使えないときは今のまま
+//   - raised は、書き足しで上がった判定(緊急でなかった相談が緊急に・機微でなかった相談が機微に)。どちらかが true なら運営に知らせる
 export function raiseWithAddendum(input: {
   subject: SubjectType
   currentIndicatorIds: readonly string[]
   indicatorSource: string | null | undefined
   urgency: string | null
-  // 今の機微の扱い(cases.is_sensitive)。機微なら機微のまま
+  // 今の機微の扱い(cases.is_sensitive)。上がったかを見るのに使う
   isSensitive: boolean
   reasons: readonly SensitiveReason[]
   // 書き足しを合わせた相談文(caseBodyForAi)
@@ -184,6 +185,7 @@ export function raiseWithAddendum(input: {
   urgency: 'High' | 'Medium'
   isSensitive: boolean
   sensitiveReasons: SensitiveReason[]
+  raised: { urgent: boolean; sensitive: boolean }
 } {
   const aiIndicatorIds = input.ai.ok ? sanitizeSelection(input.subject, input.ai.indicatorIds) : []
   const replaceable = input.indicatorSource === 'AI' || input.currentIndicatorIds.length === 0
@@ -209,6 +211,7 @@ export function raiseWithAddendum(input: {
     urgency,
     isSensitive,
     sensitiveReasons: sensitivity.reasons,
+    raised: { urgent: input.urgency !== 'High' && urgency === 'High', sensitive: !input.isSensitive && isSensitive },
   }
 }
 
