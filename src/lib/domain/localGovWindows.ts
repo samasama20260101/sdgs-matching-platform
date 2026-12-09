@@ -9,8 +9,6 @@ import type { SubjectType } from './intake'
 // (行政は制度の枠で動き、NPO はその枠の外を救う。両方がいることに意味がある = AGENTS.md のサービスの考え方)。
 // 民間が 3 つに足りないときは、AI が選んだ公的な窓口で 3 つまで埋める(#193。pickSuggestions)
 export const LOCAL_GOV_WINDOW_LIMIT = 1
-// AI に見せる地域の公的な窓口の数(種類ごとに 1 つにしたあと。種類は 30 ほどで、ふつうはすべて見せられる)
-export const LOCAL_GOV_AI_LIMIT = 20
 
 export type LocalGovWindowType = {
   // 個人の相談で AI に渡す説明

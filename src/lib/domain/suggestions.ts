@@ -23,7 +23,7 @@
 //     110・119 は 2026-11-24 の代表の提案で候補に戻した(緊急の相談をどこにつないだかを見るため。#163)。
 //     緊急通報(110・119)と分野の電話窓口は、それぞれ 1 つまで(pickSuggestions)
 import { COMPANY_WINDOW_CATEGORIES, fitsAudience, referralAudience } from './referrals'
-import { LOCAL_GOV_AI_LIMIT, LOCAL_GOV_WINDOW_LIMIT, localGovWindowDescription, localGovWindowType } from './localGovWindows'
+import { LOCAL_GOV_WINDOW_LIMIT, localGovWindowDescription, localGovWindowType } from './localGovWindows'
 import type { SubjectType } from './intake'
 
 export const SUGGESTION_COUNT = 3
@@ -274,7 +274,9 @@ export function isLocalGovWindow(c: SuggestCandidate, k: SuggestCase): boolean {
     && servesHome(c, k)
 }
 
-// 地域の公的な窓口を種類ごとに 1 つにし、相談者の近くのものを残す(政令市の区の窓口 > 市区町村の窓口 > 都道府県の窓口)
+// 地域の公的な窓口を種類ごとに 1 つにし、相談者の近くのものを残す(政令市の区の窓口 > 市区町村の窓口 > 都道府県の窓口)。
+// 種類ごとに 1 つにすれば数は種類の数(32)までなので、すべて AI に見せる(以前は 20 で切っていて、個人の相談で種類が 30 ほどある
+// 福岡市・東京都では都道府県の窓口が名前の順で落ちていた。#193)
 export function pickLocalGovWindows(windows: readonly RankedCandidate[], k: Pick<SuggestCase, 'subject' | 'municipalityCodes' | 'wards'>): RankedCandidate[] {
   const own = k.municipalityCodes?.[0] ?? null
   const closeness = (c: SuggestCandidate) => (own && c.localGovCode === own ? 0 : wardOfWindow(c, k) === 'OWN' ? 0 : c.serviceScope === 'MUNICIPALITY' ? 1 : 2)
@@ -286,7 +288,6 @@ export function pickLocalGovWindows(windows: readonly RankedCandidate[], k: Pick
     if (seen.has(type)) continue
     seen.add(type)
     result.push(r)
-    if (result.length >= LOCAL_GOV_AI_LIMIT) break
   }
   return result
 }

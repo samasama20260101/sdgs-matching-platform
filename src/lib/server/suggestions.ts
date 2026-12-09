@@ -34,6 +34,9 @@ const INDICATOR_FETCH_LIMIT = 60
 const EMBEDDING_FETCH_LIMIT = 40
 // 相談文の埋め込みを待つ長さ(届けた直後の after と画面を開いたときの両方で使う)
 const EMBEDDING_TIMEOUT_MS = 8_000
+// 地域の公的な窓口を引く上限。決まり(pickLocalGovWindows)で種類ごとに 1 つにする前の行の数で、並びを付けずに引くので、
+// 足りないと種類が抜け落ちる(福岡市の個人の相談で 226 行あり、200 で切れていた。#193)
+const LOCAL_GOV_FETCH_LIMIT = 1000
 
 type CandidateRow = {
   id: string
@@ -142,7 +145,7 @@ async function fetchCandidates(k: SuggestCase, body: string): Promise<{ rows: Ca
     // 個人と地域の相談では、相談者の市区町村と都道府県の公的な窓口も AI に見せる(#173・#193)
     wantsLocalGov
       ? supabaseAdmin.from('directory_entries').select(CANDIDATE_COLUMNS).eq('visibility', 'PUBLIC').eq('kind', 'PUBLIC_WINDOW')
-        .overlaps('categories', localGovCategories).or(localGovFilter(region, k.municipalityCodes ?? [])).limit(200)
+        .overlaps('categories', localGovCategories).or(localGovFilter(region, k.municipalityCodes ?? [])).limit(LOCAL_GOV_FETCH_LIMIT)
       : Promise.resolve({ data: [], error: null }),
   ])
   const failed = [byIndicators, byEmbedding, publics, hotlines, localGovs].find((r) => r.error)

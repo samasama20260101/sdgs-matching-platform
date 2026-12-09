@@ -569,4 +569,12 @@ assert.deepEqual(pickSuggestions(rankCandidates([a, laborCorner, immigration], p
 // AI が選んだときは、足した窓口でも 3 つまで埋める(民間の団体を先に)
 assert.deepEqual(pickSuggestions(bizOnlyRanked, [{ id: 'pcyber', reason: 'x' }, { id: 'ipa', reason: 'y' }, { id: 'labor', reason: 'z' }, { id: 'succ', reason: 'w' }]).map((p) => p.id), ['pcyber', 'ipa', 'labor'])
 
+// 地域の公的な窓口は種類ごとに 1 つにしたあと、すべて AI に見せる(以前は 20 で切っていて、種類が 30 ほどある所では
+// 都道府県の窓口が名前の順で落ちていた)
+const everyType = LOCAL_GOV_WINDOW_CATEGORIES.map((t) => pubWin(`all-${t}`, t, { name: `東京都 ${t}`, sdgsGoals: [] }))
+const everyRanked = rankCandidates(everyType, person).filter((r) => r.tier === 'LOCAL_GOV')
+assert.equal(everyRanked.length, LOCAL_GOV_WINDOW_CATEGORIES.length)
+assert.ok(LOCAL_GOV_WINDOW_CATEGORIES.length > 20)
+assert.ok(everyRanked.some((r) => r.candidate.id === 'all-POLLUTION_COMPLAINT_WINDOW'))
+
 console.log('suggestions: ok')
