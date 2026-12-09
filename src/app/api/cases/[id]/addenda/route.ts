@@ -70,6 +70,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     currentIndicatorIds: intake.indicators ?? [],
     indicatorSource: intake.indicator_source,
     urgency: c.urgency,
+    isSensitive: c.is_sensitive,
     reasons: normalizeReasons(meta.sensitive_reasons),
     text,
     ai: classified.ok ? { ok: true, indicatorIds: classified.indicators.map((i) => i.id), urgent: classified.urgent, sensitive: classified.sensitive } : { ok: false },

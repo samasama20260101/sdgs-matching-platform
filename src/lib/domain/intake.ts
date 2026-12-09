@@ -171,11 +171,20 @@ export function raiseWithAddendum(input: {
   currentIndicatorIds: readonly string[]
   indicatorSource: string | null | undefined
   urgency: string | null
+  // 今の機微の扱い(cases.is_sensitive)。機微なら機微のまま
+  isSensitive: boolean
   reasons: readonly SensitiveReason[]
   // 書き足しを合わせた相談文(caseBodyForAi)
   text: string
   ai: IntakeAi
-}): { indicatorIds: string[]; aiIndicatorIds: string[]; replacedIndicators: boolean; urgency: 'High' | 'Medium'; isSensitive: boolean; sensitiveReasons: SensitiveReason[] } {
+}): {
+  indicatorIds: string[]
+  aiIndicatorIds: string[]
+  replacedIndicators: boolean
+  urgency: 'High' | 'Medium'
+  isSensitive: boolean
+  sensitiveReasons: SensitiveReason[]
+} {
   const aiIndicatorIds = input.ai.ok ? sanitizeSelection(input.subject, input.ai.indicatorIds) : []
   const replaceable = input.indicatorSource === 'AI' || input.currentIndicatorIds.length === 0
   const replacedIndicators = replaceable && aiIndicatorIds.length > 0
@@ -190,12 +199,15 @@ export function raiseWithAddendum(input: {
     aiUrgent: input.ai.ok && input.ai.urgent,
     urgentIndicator: hasUrgentIndicator(input.subject, aiIndicatorIds),
   })
+  const urgency = input.urgency === 'High' ? 'High' : raisedUrgency
+  // 今が機微なら、理由の並びが何であっても機微のまま(理由のない古い相談の印を、書き足しで外さない)
+  const isSensitive = input.isSensitive || sensitivity.isSensitive
   return {
     indicatorIds: replacedIndicators ? aiIndicatorIds : [...input.currentIndicatorIds],
     aiIndicatorIds,
     replacedIndicators,
-    urgency: input.urgency === 'High' ? 'High' : raisedUrgency,
-    isSensitive: sensitivity.isSensitive,
+    urgency,
+    isSensitive,
     sensitiveReasons: sensitivity.reasons,
   }
 }

@@ -82,6 +82,7 @@ const base = {
   currentIndicatorIds: ['11.1.1'],
   indicatorSource: 'AI',
   urgency: 'Medium',
+  isSensitive: false,
   reasons: [] as ('WORDS' | 'MINOR' | 'INDICATOR' | 'AI' | 'AI_UNAVAILABLE' | 'ADMIN' | 'ADMIN_CLEARED')[],
   text: '隣の人と言い合いになった\n書き足し: 半年前から',
 }
@@ -103,7 +104,7 @@ const indicatorUp = raiseWithAddendum({ ...base, ai: { ok: true, indicatorIds: [
 assert.equal(indicatorUp.urgency, 'High')
 assert.ok(indicatorUp.sensitiveReasons.includes('INDICATOR'))
 // 今ある理由は消さない(18歳未満・前の指標の印)。AI が機微でないと言っても機微のまま
-const minor = raiseWithAddendum({ ...base, reasons: ['MINOR', 'INDICATOR'], ai: calm })
+const minor = raiseWithAddendum({ ...base, isSensitive: true, reasons: ['MINOR', 'INDICATOR'], ai: calm })
 assert.deepEqual(minor.sensitiveReasons, ['MINOR', 'INDICATOR'])
 assert.equal(minor.isSensitive, true)
 // AI が使えないときは機微(AI_UNAVAILABLE)を足し、指標と緊急度は今のまま
@@ -121,13 +122,19 @@ assert.ok(cleared.sensitiveReasons.includes('ADMIN_CLEARED') && cleared.sensitiv
 for (const urgency of ['High', 'Medium', null]) {
   for (const reasons of [[], ['WORDS'], ['MINOR'], ['AI_UNAVAILABLE'], ['ADMIN'], ['MINOR', 'AI']] as (typeof base.reasons)[]) {
     for (const ai of [calm, { ok: false as const }, { ok: true as const, indicatorIds: [], urgent: false, sensitive: false }]) {
-      const r = raiseWithAddendum({ ...base, urgency, reasons, ai })
-      if (urgency === 'High') assert.equal(r.urgency, 'High')
-      for (const reason of reasons) assert.ok(r.sensitiveReasons.includes(reason), `${reason} が消えた`)
-      if (reasons.length > 0 && !reasons.includes('ADMIN_CLEARED')) assert.equal(r.isSensitive, true)
+      for (const isSensitive of [false, true]) {
+        const r = raiseWithAddendum({ ...base, urgency, isSensitive, reasons, ai })
+        if (urgency === 'High') assert.equal(r.urgency, 'High')
+        for (const reason of reasons) assert.ok(r.sensitiveReasons.includes(reason), `${reason} が消えた`)
+        if (isSensitive || (reasons.length > 0 && !reasons.includes('ADMIN_CLEARED'))) assert.equal(r.isSensitive, true)
+      }
     }
   }
 }
+
+// 理由の並びのない古い機微の相談(v1 から移したものなど)も、書き足しで機微を外さない
+const legacy = raiseWithAddendum({ ...base, isSensitive: true, reasons: [], ai: calm })
+assert.equal(legacy.isSensitive, true)
 
 // 指標: AI が選んだ指標の相談は選び直したものに替える。本人が選んだ v2 の初めの相談は替えない。AI が何も選ばなければ今のまま
 assert.deepEqual(raiseWithAddendum({ ...base, ai: calm }).indicatorIds, ['1.2.1'])
