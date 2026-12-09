@@ -16,6 +16,7 @@ import { Thread } from '@/components/thread/Thread'
 import { Referrals } from '@/components/consult/Referrals'
 import type { ConsulteeCaseView, ConsulteeOffer } from '@/lib/server/consulteeView'
 import { caseTitle } from '@/lib/domain/intake'
+import { addendumDate } from '@/lib/domain/caseAddenda'
 import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
 import { SupporterAvatar } from '@/components/supporters/SupporterAvatar'
 
@@ -237,7 +238,7 @@ function CaseInner({ id }: { id: string }) {
         </section>
       )}
 
-      {c.status === 'OPEN' && <Referrals caseId={c.id} canDecide={data.canDecide} consented={c.consentedReferralIds} />}
+      {c.status === 'OPEN' && <Referrals caseId={c.id} canDecide={data.canDecide} consented={c.consentedReferralIds} onAddendum={reload} />}
 
       <Card className="flex flex-col gap-2 p-4">
         <SectionLabel>{t('whatYouWrote')}</SectionLabel>
@@ -245,6 +246,13 @@ function CaseInner({ id }: { id: string }) {
           <div className="flex flex-wrap gap-1.5">{chips.map((text) => <Chip key={text} color="lamp">{text}</Chip>)}</div>
         )}
         <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.75]">{c.description}</p>
+        {/* 届けたあとの書き足し(#193、盤 K3)。元の文の下に古い順で */}
+        {c.addenda.map((a) => (
+          <div key={a.id} className="flex flex-col gap-1 border-t border-line pt-2">
+            <span className="text-t12 font-bold text-mist">{t('addedOn', { date: addendumDate(a.createdAt, locale) })}</span>
+            <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.75]">{a.body}</p>
+          </div>
+        ))}
       </Card>
 
       {c.status === 'OPEN' && <Link href="/me" className="px-1 text-t13 text-night">{t('notifyMe')}</Link>}

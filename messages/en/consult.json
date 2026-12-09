@@ -117,7 +117,8 @@
     "nextOpen": "Waiting for offers from supporters. If we find support organizations that fit your request, they will appear below.",
     "togetherDone": "Supporters who worked with you",
     "cancelMatched": "End this request",
-    "thanksSent": "You sent your thanks."
+    "thanksSent": "You sent your thanks.",
+    "addedOn": "Added on {date}"
   },
   "offers": {
     "arrived": "{count} offers have arrived",
@@ -175,6 +176,32 @@
       "nationwide": "Nationwide",
       "prefecture": "Based in {name}",
       "otherPrefecture": "Based in another prefecture"
+    },
+    "none": {
+      "title": "We couldn't find a support organization that fits your request",
+      "hint": "Adding what's troubling you, since when, and what you'd like to happen makes it easier to find one.",
+      "add": "Add details"
+    },
+    "add": {
+      "label": "Add details",
+      "placeholder": "e.g. It started six months ago. I'd like to settle it by talking, without moving out.",
+      "note": "Support organizations that make you an offer can also see what you add. You can't edit it after sending.",
+      "submit": "Send",
+      "cancel": "Cancel",
+      "failed": "We couldn't add this. Please try again later."
+    },
+    "general": {
+      "label": "Not sure where to go for help?",
+      "PERSON": {
+        "COMPREHENSIVE_WELFARE_CONSULTATION": "Listens to any kind of everyday trouble and helps you find the services and support you can use.",
+        "MUNICIPAL_SOCIAL_WELFARE_COUNCIL": "Listens to everyday troubles and connects you with services and local support. You can also ask about loans for living expenses."
+      },
+      "COMMUNITY": {
+        "MUNICIPAL_SOCIAL_WELFARE_COUNCIL": "Advises on starting and running local mutual-support and volunteer activities, such as watching over neighbors, community salons, and children's cafeterias."
+      },
+      "COMPANY": {
+        "YOROZU_SUPPORT_CENTER": "A free business consultation center that the national government runs in each prefecture for small and medium-sized businesses. You can ask about anything, from sales and cash flow to staffing and IT."
+      }
     }
   },
   "talk": {

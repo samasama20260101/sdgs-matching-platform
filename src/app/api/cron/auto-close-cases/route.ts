@@ -4,13 +4,15 @@
 // 2. 解決の報告がなく、最後の動きから 30 日たった支援中の相談 → 終了
 // 3. 24 時間申し出のない受付中の相談 → コーディネーターの一覧に回す印(escalated_at)を付け、運営に件数と番号を知らせる
 // 4. 届けたときに AI で分類できなかった相談を分類し直す(緊急・機微は上げる方向だけ。機微を外すのは運営)
-// 5. 回数の上限の古い行(2 日より前)を消す(v2_12)
+// 5. 提案(#138)を作り終えていない相談を作る(届けた直後・書き足した直後の処理が落ちたもの)
+// 6. 回数の上限の古い行(2 日より前)を消す(v2_12)
+// 提案が 0 件だった相談を毎日作り直すこと(#143)は 2026-12-09 にやめた(#193、岡本さん)。0 件の相談は、相談者が書き足したときに作り直す
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { isValidCronAuthorization } from '@/lib/api/cronAuth'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { reclassifyCase } from '@/lib/server/caseAi'
-import { generateSuggestions, regenerateEmptySuggestions } from '@/lib/server/suggestions'
+import { generateSuggestions } from '@/lib/server/suggestions'
 import { autoCloseCutoffs } from '@/lib/domain/schedule'
 import { mapInBatches } from '@/lib/concurrency'
 import { pruneRateLimitHits } from '@/lib/server/rateLimit'
@@ -19,8 +21,6 @@ import { pruneRateLimitHits } from '@/lib/server/rateLimit'
 const CRON_BATCH_MAX = 200
 const CRON_CONCURRENCY = 5
 const CLASSIFY_CONCURRENCY = 3
-// 提案が 0 件だった相談を作り直すまでの間(毎日の処理で 1 日 1 回)
-const RESUGGEST_AFTER_MS = 20 * 3_600_000
 
 type CaseRef = { id: string; owner_user_id: string | null; assignee_user_id: string | null; updated_at: string; created_at: string }
 
@@ -134,7 +134,7 @@ export async function GET(request: Request) {
   })
   classified = classifiedFlags.filter(Boolean).length
 
-  // 5. 提案(#138)が抜けた相談を作り直す(届けた直後の処理が落ちた・AI が時間切れだったもの)。分類が済んだ 7 日以内の受付中の相談を、1 回に 10 件まで
+  // 5. 提案(#138)が抜けた相談を作る(届けた直後・書き足した直後の処理が落ちた・AI が時間切れだったもの)。分類が済んだ 7 日以内の受付中の相談を、1 回に 10 件まで
   let suggested = 0
   const { data: unsuggested, error: sErr } = await supabaseAdmin
     .from('cases')
@@ -157,35 +157,8 @@ export async function GET(request: Request) {
   })
   suggested = suggestedFlags.filter(Boolean).length
 
-  // 6. 提案が 0 件だった 7 日以内の受付中の相談を、1 日 1 回作り直す(掲載台帳の団体があとから増えるため)。1 回に 10 件まで
-  let resuggested = 0
-  const { data: generated, error: gErr } = await supabaseAdmin
-    .from('cases')
-    .select('id')
-    .eq('status', 'OPEN')
-    .not('suggestions_generated_at', 'is', null)
-    .lt('suggestions_generated_at', new Date(Date.now() - RESUGGEST_AFTER_MS).toISOString())
-    .gt('created_at', new Date(Date.now() - 7 * 24 * 3_600_000).toISOString())
-    .order('suggestions_generated_at', { ascending: true })
-    .limit(50)
-  if (gErr) console.error('[cron] resuggest:', gErr)
-  const { data: withSuggestions } = (generated ?? []).length > 0
-    ? await supabaseAdmin.from('case_suggestions').select('case_id').in('case_id', (generated ?? []).map((c) => c.id as string))
-    : { data: [] }
-  const hasSuggestions = new Set((withSuggestions ?? []).map((r) => r.case_id as string))
-  const empty = (generated ?? []).filter((c) => !hasSuggestions.has(c.id as string)).slice(0, 10)
-  const resuggestedFlags = await mapInBatches(empty, CLASSIFY_CONCURRENCY, async (c) => {
-    try {
-      return await regenerateEmptySuggestions(c.id as string, RESUGGEST_AFTER_MS)
-    } catch (e) {
-      console.error('[cron] resuggest:', e)
-      return false
-    }
-  })
-  resuggested = resuggestedFlags.filter(Boolean).length
-
   await pruneRateLimitHits()
 
-  console.log(`[cron] resolved=${resolved} closed=${closed} escalated=${escalated.length} classified=${classified} suggested=${suggested} resuggested=${resuggested}`)
-  return NextResponse.json({ resolved, closed, escalated: escalated.length, classified, suggested, resuggested })
+  console.log(`[cron] resolved=${resolved} closed=${closed} escalated=${escalated.length} classified=${classified} suggested=${suggested}`)
+  return NextResponse.json({ resolved, closed, escalated: escalated.length, classified, suggested })
 }

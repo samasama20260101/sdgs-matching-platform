@@ -24,9 +24,11 @@ type AdminCase = {
   // 分類に使う指標を選んだのは AI(#133 から)か本人(v2 の初め)か
   indicatorsBy: 'AI' | 'SELF'
   indicators: { code: string; text: string; source: string; status: string; confidence: number | null; reason: string | null }[]
-  // 届けるときの AI の分類の記録。分類できなかった相談は null
-  classification: { urgent: boolean; sensitive: boolean; model: string | null; generatedAt: string | null } | null
+  // 届けるときの AI の分類の記録。分類できなかった相談は null。addenda は書き足し(#193)を何回分合わせて分類し直したか(0 = 届けたときの分類)
+  classification: { urgent: boolean; sensitive: boolean; model: string | null; generatedAt: string | null; addenda: number } | null
   description: string
+  // 届けたあとに相談者が書き足したもの(#193、古い順)
+  addenda: { id: string; body: string; createdAt: string }[]
   since: string | null
   wish: string | null
   entryChannel: string
@@ -153,7 +155,7 @@ function Inner({ id }: { id: string }) {
         <span className="text-t12_5 leading-[1.7] text-mist">
           {c.indicatorsBy === 'AI'
             ? c.classification
-              ? `届けたときに AI が選びました(${c.classification.model ?? 'モデル不明'}・${jst(c.classification.generatedAt)})。AI の判定: ${c.classification.urgent ? '緊急' : '緊急でない'}・${c.classification.sensitive ? '機微' : '機微でない'}。`
+              ? `${c.classification.addenda > 0 ? `相談者の書き足し(${c.classification.addenda} 回目)を合わせて AI が選び直しました` : '届けたときに AI が選びました'}(${c.classification.model ?? 'モデル不明'}・${jst(c.classification.generatedAt)})。AI の判定: ${c.classification.urgent ? '緊急' : '緊急でない'}・${c.classification.sensitive ? '機微' : '機微でない'}。`
               : '届けたときに AI で分類できませんでした。毎日の処理(JST 2:00)で分類し直します。'
             : '相談者が選んだもの(困りごとを選ぶ段があった頃の相談)と、AI の候補です。'}
         </span>
@@ -179,6 +181,13 @@ function Inner({ id }: { id: string }) {
             {c.wish && <Row label="どうしたいか">{c.wish}</Row>}
           </dl>
         )}
+        {/* 提案が 0 件だったときに相談者が書き足したもの(#193)。古い順 */}
+        {c.addenda.map((a) => (
+          <div key={a.id} className="flex flex-col gap-1 border-t border-line pt-2">
+            <span className="text-t12 font-bold text-mist">{jst(a.createdAt)} に書き足し</span>
+            <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.75]">{a.body}</p>
+          </div>
+        ))}
       </Card>
 
       <Card tone="support" className="flex flex-col gap-2 p-4">

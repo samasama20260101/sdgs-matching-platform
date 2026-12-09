@@ -6,6 +6,7 @@
 //     - AI が選んだ指標に「機微」の印がある(命・暴力・性・虐待・依存・偏見を受けやすい病気)
 //     - AI が「機微」と判定した
 //   AI が使えない・時間切れ・壊れた応答のときは機微として扱う(AI_UNAVAILABLE。面談済みの支援団体の、2つ目の確認を通った人にだけ見える)。
+//   相談者があとから書き足したときも、書き足しを合わせて判定し直し、上げる方向だけに効かせる(raiseSensitivity。#193)。
 //   運営はどちらにも直せる(ADMIN / ADMIN_CLEARED)。運営が決めたあとは、AI だけでは変えない。
 // 機微な相談は、個人の支え手には出さない。支援団体のメンバーは2つ目の確認(認証アプリ)を通った人だけが中身を見られる(src/lib/domain/visibility.ts)。
 // 印の一覧は運営(久保さん)に確かめてもらう前の案。緊急の印(14)は全部入れ、残りは相談の中身が人に知られると
@@ -86,6 +87,29 @@ export function raiseSensitivityWithAi(
   const reasons = [...current]
   if (ai.indicatorCodes.some((c) => isSensitiveIndicator(c, urgentCodes)) && !reasons.includes('INDICATOR')) reasons.push('INDICATOR')
   if (ai.sensitive && !reasons.includes('AI')) reasons.push('AI')
+  return withReasons(reasons)
+}
+
+// 届いたあとに相談者が書き足したとき(#193)。書き足しを合わせた相談文で判定し直し、上げる方向だけ:
+// 今ある理由は消さず、書いた言葉(WORDS)・AI の判定を足す。AI が使えなければ AI_UNAVAILABLE を足す
+// (書き足した文を AI が読めていないので、届けたときと同じく機微として扱い、外すのは運営)。
+// 運営が外した相談(ADMIN_CLEARED)は、ほかの理由が増えても機微に戻さない(isSensitiveByReasons。運営の決めが先)
+export function raiseSensitivity(
+  current: readonly SensitiveReason[],
+  input: { urgentWords: boolean; ai: AiJudgement },
+  urgentCodes: ReadonlySet<string>,
+): { isSensitive: boolean; reasons: SensitiveReason[] } {
+  const reasons = [...current]
+  const add = (r: SensitiveReason) => {
+    if (!reasons.includes(r)) reasons.push(r)
+  }
+  if (input.urgentWords) add('WORDS')
+  if (input.ai.ok) {
+    if (input.ai.indicatorCodes.some((c) => isSensitiveIndicator(c, urgentCodes))) add('INDICATOR')
+    if (input.ai.sensitive) add('AI')
+  } else {
+    add('AI_UNAVAILABLE')
+  }
   return withReasons(reasons)
 }
 

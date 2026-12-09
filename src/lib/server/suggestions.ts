@@ -1,7 +1,10 @@
 import 'server-only'
 
 // 相談に合う支援団体の提案(#138)を作って残し、読み出す。
-// 届けた直後に応答のあと(after)で作り、画面を開いたときにまだ無ければその場で作る。毎日の処理も抜けを拾う。
+// 届けた直後に応答のあと(after)で作り、画面を開いたときにまだ無ければその場で作る。毎日の処理も抜け(作り終えていない相談)を拾う。
+// 0 件だった相談を作り直すのは、相談者が書き足したときだけ(#193。書き足しの API が作り終えた印を外して after で作る)。
+// 毎日の処理で 0 件の相談を作り直すこと(#143)は 2026-12-09 にやめた(岡本さん)。
+// 提案が 0 件のときに出す分野を問わない窓口(loadGeneralWindow)は提案ではないので残さず、画面を開いたときに選ぶ。
 // 候補の絞り込みと並べ方は src/lib/domain/suggestions.ts、AI のプロンプトは src/lib/ai/prompts/suggestOrganizations.ts。
 // 候補は全国から、指標の重なりの多い順(DB の match_directory_by_indicators)と、相談文と団体の要約の意味の近い順
 // (埋め込み、match_directory_by_embedding)で引いて合わせる(#148)。ほかの都道府県の団体は遠隔で相談を受けているものだけ。
@@ -11,6 +14,8 @@ import { fenceConsultation } from '@/lib/aiSafety'
 import { maskPii } from '@/lib/pii'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { caseBodyForAi, type SubjectType } from '@/lib/domain/intake'
+import { pickGeneralWindow, generalWindowRule, type GeneralWindowRule } from '@/lib/domain/generalWindows'
+import { loadAddenda } from './caseAddenda'
 import { localGovCategoriesFor, municipalityCodesOf, shortWardName } from '@/lib/domain/localGovWindows'
 import {
   NON_MUNICIPAL_PUBLIC_CATEGORIES,
@@ -99,9 +104,15 @@ function toCandidate(r: CandidateRow): SuggestCandidate {
 // 決まり(servesHome)で同じ条件を見直すので、ここは引きすぎてもよい
 function localGovFilter(regionCode: string, municipalityCodes: readonly string[]): string {
   const prefecture = `and(service_scope.eq.PREFECTURE,prefecture_code.eq.${regionCode})`
+  const municipal = municipalityFilter(municipalityCodes)
+  return municipal ? `${prefecture},${municipal}` : prefecture
+}
+
+// 相談者の市区町村(政令市の区は市も)を受け持つ市区町村の窓口の条件。コードが無ければ null
+function municipalityFilter(municipalityCodes: readonly string[]): string | null {
   const codes = municipalityCodes.filter((c) => /^\d{6}$/.test(c))
-  if (codes.length === 0) return prefecture
-  return `${prefecture},and(service_scope.eq.MUNICIPALITY,or(service_codes.ov.{${codes.join(',')}},local_gov_code.in.(${codes.join(',')})))`
+  if (codes.length === 0) return null
+  return `and(service_scope.eq.MUNICIPALITY,or(service_codes.ov.{${codes.join(',')}},local_gov_code.in.(${codes.join(',')})))`
 }
 
 // 地域の条件(全国・相談の都道府県)。都道府県で受けている団体は prefecture_code か service_codes に入っている
@@ -226,9 +237,11 @@ export async function generateSuggestions(caseId: string): Promise<boolean> {
   const c = data as CaseRow
   if (c.suggestions_generated_at || c.status !== 'OPEN') return false
 
+  // 書き足し(#193)も合わせて AI に見せる
+  const [context, addenda] = await Promise.all([municipalityContextFor(c.municipality_code), loadAddenda(caseId)])
   const { picks } = await computeSuggestions(
-    { subject: c.subject_type, regionCountry: c.region_country, regionCode: c.region_code, ...(await municipalityContextFor(c.municipality_code)), indicators: c.intake_qna?.indicators ?? [], isMinor: c.is_minor === true, urgent: c.urgency === 'High' },
-    caseBodyForAi({ description: c.description_free ?? '', since: c.intake_qna?.since, wish: c.intake_qna?.wish }),
+    { subject: c.subject_type, regionCountry: c.region_country, regionCode: c.region_code, ...context, indicators: c.intake_qna?.indicators ?? [], isMinor: c.is_minor === true, urgent: c.urgency === 'High' },
+    caseBodyForAi({ description: c.description_free ?? '', since: c.intake_qna?.since, wish: c.intake_qna?.wish, addenda: addenda.map((a) => a.body) }),
     c.locale ?? 'ja',
   )
 
@@ -249,25 +262,6 @@ export async function generateSuggestions(caseId: string): Promise<boolean> {
     if (insertError) throw insertError
   }
   return true
-}
-
-// 提案が 0 件だった受付中の相談を作り直す(掲載台帳の団体はあとから増えるため)。作り直したら true。
-// 前に作ってから minAgeMs 経ったものだけ。0 件でなければ何もしない
-export async function regenerateEmptySuggestions(caseId: string, minAgeMs: number): Promise<boolean> {
-  const { count, error } = await supabaseAdmin.from('case_suggestions').select('case_id', { count: 'exact', head: true }).eq('case_id', caseId)
-  if (error) throw error
-  if ((count ?? 0) > 0) return false
-  const { data: reset, error: resetError } = await supabaseAdmin
-    .from('cases')
-    .update({ suggestions_generated_at: null })
-    .eq('id', caseId)
-    .eq('status', 'OPEN')
-    .lt('suggestions_generated_at', new Date(Date.now() - minAgeMs).toISOString())
-    .select('id')
-    .maybeSingle()
-  if (resetError) throw resetError
-  if (!reset) return false
-  return generateSuggestions(caseId)
 }
 
 export type SavedSuggestion = {
@@ -307,4 +301,44 @@ export async function loadSuggestions(caseId: string): Promise<SavedSuggestion[]
     method: r.method,
     entry: (Array.isArray(r.entry) ? r.entry[0] : r.entry) ?? null,
   }))
+}
+
+// 分野を問わない窓口(#193)を引く列。札は提案の札と同じ形なので、SavedSuggestion['entry'] の列に種類と団体コードを足す
+const GENERAL_WINDOW_COLUMNS = 'id, kind, categories, name, local_gov_code, phone, website_url, hours_text, consult_summary, consult_channels, verification_status, claim_status, attribution, source_url, service_scope, service_codes, prefecture_code'
+// 引く行の上限。決まり(pickGeneralWindow)で 1 つに絞る前の行の数。1 つの市区町村の福祉の総合相談窓口と社会福祉協議会は
+// 政令市の区の窓口を合わせても数十行、よろず支援拠点は都道府県ごとに 1〜数行
+const GENERAL_WINDOW_FETCH_LIMIT = 200
+
+export type GeneralWindowEntry = NonNullable<SavedSuggestion['entry']> & { categories: string[]; local_gov_code: string | null }
+
+// 提案が 0 件の相談に出す分野を問わない窓口(#193)を 1 つ選ぶ(DB は読むだけ)。出さない相談・合う窓口が無いときは null。
+// type は窓口の種類(札の説明の文言を選ぶ)
+export async function loadGeneralWindow(c: { subject_type: SubjectType; region_country: string | null; region_code: string | null; municipality_code: string | null }): Promise<{ entry: GeneralWindowEntry; type: string } | null> {
+  const k = { subject: c.subject_type, regionCountry: c.region_country, regionCode: c.region_code, ...(await municipalityContextFor(c.municipality_code)) }
+  const rule = generalWindowRule(k)
+  if (!rule || !k.regionCode) return null
+  const filter = generalWindowFilter(rule, k.regionCode, k.municipalityCodes ?? [])
+  if (!filter) return null
+  const { data, error } = await supabaseAdmin
+    .from('directory_entries')
+    .select(GENERAL_WINDOW_COLUMNS)
+    .eq('visibility', 'PUBLIC')
+    .eq('kind', 'PUBLIC_WINDOW')
+    .overlaps('categories', [...rule.categories])
+    .or(filter)
+    .limit(GENERAL_WINDOW_FETCH_LIMIT)
+  if (error) throw error
+  const rows = (data ?? []) as GeneralWindowEntry[]
+  const picked = pickGeneralWindow(
+    rows.map((r) => ({ id: r.id, kind: r.kind, categories: r.categories ?? [], name: r.name, prefectureCode: r.prefecture_code, localGovCode: r.local_gov_code, serviceScope: r.service_scope, serviceCodes: r.service_codes ?? [] })),
+    k,
+  )
+  const entry = picked ? rows.find((r) => r.id === picked.candidate.id) : undefined
+  return picked && entry ? { entry, type: picked.type } : null
+}
+
+// 分野を問わない窓口の受け持ちの条件(決まり pickGeneralWindow で同じ条件を見直すので、ここは引きすぎてもよい)
+function generalWindowFilter(rule: GeneralWindowRule, regionCode: string, municipalityCodes: readonly string[]): string | null {
+  if (rule.scope === 'MUNICIPALITY') return municipalityFilter(municipalityCodes)
+  return `and(service_scope.eq.PREFECTURE,or(prefecture_code.eq.${regionCode},service_codes.cs.{${regionCode}}))`
 }

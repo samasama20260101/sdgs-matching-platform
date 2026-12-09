@@ -124,7 +124,8 @@
     "declineInvitation": "Decline",
     "failed": "Something went wrong",
     "notFound": "Request not found.",
-    "lockedBody": "You can read this request after the second check (authenticator app code)."
+    "lockedBody": "You can read this request after the second check (authenticator app code).",
+    "addedOn": "Added on {date}"
   },
   "talk": {
     "title": "Messages",
