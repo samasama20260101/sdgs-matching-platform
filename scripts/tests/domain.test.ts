@@ -262,7 +262,16 @@ import('../../src/lib/domain/referrals').then(({ fitsAudience, referralAudience 
   assert.equal(fitsAudience(['NPO'], company), false)
   assert.equal(fitsAudience(['YOROZU_SUPPORT_CENTER'], company), true)
   assert.equal(fitsAudience(['IP_SUPPORT_HOTLINE'], company), true)
-  // 地域・国として相談したときに合う窓口はまだないので、何も出さない
+  // directory-data#4 で足した窓口(#193): 事業者だけの窓口は会社だけ、労働局と在留の窓口は個人と会社の両方
+  for (const t of ['BUSINESS_SUCCESSION_SUPPORT_CENTER', 'SME_REVITALIZATION_COUNCIL', 'POLICE_CYBER_BUSINESS_WINDOW', 'IPA_CYBERSECURITY_BUSINESS_WINDOW']) {
+    assert.equal(fitsAudience([t], company), true, t)
+    assert.equal(fitsAudience([t], person), false, t)
+  }
+  for (const t of ['GENERAL_LABOR_CONSULTATION_CORNER', 'IMMIGRATION_INFORMATION_HOTLINE']) {
+    assert.equal(fitsAudience([t], company), true, t)
+    assert.equal(fitsAudience([t], person), true, t)
+  }
+  // 地域・国の相談には自治体でない窓口を出さない(地域の相談に合う公害苦情相談窓口は、地域の公的な窓口として localGovWindows.ts で扱う)
   assert.equal(referralAudience('COMMUNITY').kind, 'none')
   assert.equal(fitsAudience(['PREFECTURAL_SOCIAL_WELFARE_COUNCIL'], referralAudience('COMMUNITY')), false)
   assert.equal(referralAudience('NATION').kind, 'none')

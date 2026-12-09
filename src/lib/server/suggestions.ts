@@ -13,8 +13,9 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { caseBodyForAi, type SubjectType } from '@/lib/domain/intake'
 import { localGovCategoriesFor, municipalityCodesOf, shortWardName } from '@/lib/domain/localGovWindows'
 import {
-  AI_CANDIDATE_LIMIT,
   NON_MUNICIPAL_PUBLIC_CATEGORIES,
+  aiAreaLabel,
+  candidatesForAi,
   goalsOf,
   pickSuggestions,
   publicWindowDescription,
@@ -33,6 +34,9 @@ const INDICATOR_FETCH_LIMIT = 60
 const EMBEDDING_FETCH_LIMIT = 40
 // 相談文の埋め込みを待つ長さ(届けた直後の after と画面を開いたときの両方で使う)
 const EMBEDDING_TIMEOUT_MS = 8_000
+// 地域の公的な窓口を引く上限。決まり(pickLocalGovWindows)で種類ごとに 1 つにする前の行の数で、並びを付けずに引くので、
+// 足りないと種類が抜け落ちる(福岡市の個人の相談で 226 行あり、200 で切れていた。#193)
+const LOCAL_GOV_FETCH_LIMIT = 1000
 
 type CandidateRow = {
   id: string
@@ -134,14 +138,14 @@ async function fetchCandidates(k: SuggestCase, body: string): Promise<{ rows: Ca
     embedding
       ? supabaseAdmin.rpc('match_directory_by_embedding', { p_embedding: JSON.stringify(embedding.vector), p_model: embedding.model, p_region: region, p_limit: EMBEDDING_FETCH_LIMIT })
       : Promise.resolve({ data: [], error: null }),
-    // 自治体でない公的な窓口(事業者向けの全国の電話窓口を含む。同じ都道府県だけ)。民間の団体と一緒に AI に見せる
+    // 自治体でない公的な窓口(その種類の全国の電話窓口を含む。全国と同じ都道府県だけ)。民間の団体と一緒に AI に見せる
     base().in('kind', ['PUBLIC_WINDOW', 'NATIONAL_HOTLINE']).overlaps('categories', [...NON_MUNICIPAL_PUBLIC_CATEGORIES]).limit(50),
     // 緊急と判定した相談では、全国の電話窓口も AI に見せる
     k.urgent ? base().eq('kind', 'NATIONAL_HOTLINE').limit(50) : Promise.resolve({ data: [], error: null }),
     // 個人と地域の相談では、相談者の市区町村と都道府県の公的な窓口も AI に見せる(#173・#193)
     wantsLocalGov
       ? supabaseAdmin.from('directory_entries').select(CANDIDATE_COLUMNS).eq('visibility', 'PUBLIC').eq('kind', 'PUBLIC_WINDOW')
-        .overlaps('categories', localGovCategories).or(localGovFilter(region, k.municipalityCodes ?? [])).limit(200)
+        .overlaps('categories', localGovCategories).or(localGovFilter(region, k.municipalityCodes ?? [])).limit(LOCAL_GOV_FETCH_LIMIT)
       : Promise.resolve({ data: [], error: null }),
   ])
   const failed = [byIndicators, byEmbedding, publics, hotlines, localGovs].find((r) => r.error)
@@ -158,15 +162,6 @@ async function fetchCandidates(k: SuggestCase, body: string): Promise<{ rows: Ca
   }
 }
 
-// AI に見せる団体の地域の書き方
-function areaLabel(r: RankedCandidate, regionCode: string | null): string {
-  if (r.tier === 'HOTLINE') return '全国の電話窓口'
-  if (r.tier === 'LOCAL_GOV') return r.candidate.serviceScope === 'MUNICIPALITY' ? '相談者の市区町村の公的な窓口' : '相談者の都道府県の公的な窓口'
-  if (r.candidate.serviceScope === 'NATIONWIDE') return '全国'
-  if (regionCode && (r.candidate.prefectureCode === regionCode || r.candidate.serviceCodes.includes(regionCode))) return '相談と同じ都道府県'
-  return 'ほかの都道府県(電話やオンラインなどで相談できる)'
-}
-
 // 相談の条件と本文から提案を選ぶ(DB は読むだけ)。相談を保存せずに提案の質を確かめるときもこれを呼ぶ
 export async function computeSuggestions(k: SuggestCase, body: string, locale: string): Promise<{ picks: Suggestion[]; ranked: RankedCandidate[]; aiUsed: boolean }> {
   const { rows, similarity } = await fetchCandidates(k, body)
@@ -174,14 +169,8 @@ export async function computeSuggestions(k: SuggestCase, body: string, locale: s
   const ranked = rankCandidates(rows.map((r) => ({ ...toCandidate(r), similarity: similarity.get(r.id) ?? null })), k)
 
   let aiPicks: { id: string; reason: string | null }[] | null = null
-  // 民間の団体の上位に、自治体でない公的な窓口(3 つまで)・地域の公的な窓口(種類ごとに 1 つ)・緊急の電話窓口(あれば全部)を足して AI に見せる。
-  // 公的な窓口も AI が相談と見比べ、AI が選んだものだけを出す(#193。公的な窓口だけのときも AI を呼ぶ)
-  const forAi = [
-    ...ranked.filter((r) => r.tier === 'ORGANIZATION').slice(0, AI_CANDIDATE_LIMIT),
-    ...ranked.filter((r) => r.tier === 'PUBLIC'),
-    ...ranked.filter((r) => r.tier === 'LOCAL_GOV'),
-    ...ranked.filter((r) => r.tier === 'HOTLINE'),
-  ]
+  // 民間の団体の上位に、公的な窓口(自治体でない窓口と地域の公的な窓口は種類ごとに 1 つ)・緊急の電話窓口(あれば全部)を足して AI に見せる
+  const forAi: RankedCandidate[] = candidatesForAi(ranked)
   if (forAi.length > 0) {
     const prompt = buildSuggestPrompt({
       subject: k.subject,
@@ -195,7 +184,7 @@ export async function computeSuggestions(k: SuggestCase, body: string, locale: s
         summary: byId.get(r.candidate.id)?.consult_summary ?? publicWindowDescription(r, k.subject),
         targets: r.candidate.targets,
         channels: r.candidate.channels,
-        area: areaLabel(r, k.regionCode),
+        area: aiAreaLabel(r, k.regionCode),
       })),
     })
     const result = await generateJson('consultation', prompt, { temperature: 0, maxOutputTokens: 2048, timeoutMs: AFTER_RESPONSE_AI_TIMEOUT_MS })
