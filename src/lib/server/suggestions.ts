@@ -1,7 +1,8 @@
 import 'server-only'
 
 // 相談に合う支援団体の提案(#138)を作って残し、読み出す。
-// 届けた直後に応答のあと(after)で作り、画面を開いたときにまだ無ければその場で作る。毎日の処理も抜けを拾う。
+// 届けた直後に応答のあと(after)で作り、画面を開いたときにまだ無ければその場で作る。毎日の処理も抜け(作り終えていない相談)を拾う。
+// 毎日の処理で 0 件の相談を作り直すこと(#143)は 2026-12-09 にやめた(岡本さん)。
 // 候補の絞り込みと並べ方は src/lib/domain/suggestions.ts、AI のプロンプトは src/lib/ai/prompts/suggestOrganizations.ts。
 // 候補は全国から、指標の重なりの多い順(DB の match_directory_by_indicators)と、相談文と団体の要約の意味の近い順
 // (埋め込み、match_directory_by_embedding)で引いて合わせる(#148)。ほかの都道府県の団体は遠隔で相談を受けているものだけ。
@@ -249,25 +250,6 @@ export async function generateSuggestions(caseId: string): Promise<boolean> {
     if (insertError) throw insertError
   }
   return true
-}
-
-// 提案が 0 件だった受付中の相談を作り直す(掲載台帳の団体はあとから増えるため)。作り直したら true。
-// 前に作ってから minAgeMs 経ったものだけ。0 件でなければ何もしない
-export async function regenerateEmptySuggestions(caseId: string, minAgeMs: number): Promise<boolean> {
-  const { count, error } = await supabaseAdmin.from('case_suggestions').select('case_id', { count: 'exact', head: true }).eq('case_id', caseId)
-  if (error) throw error
-  if ((count ?? 0) > 0) return false
-  const { data: reset, error: resetError } = await supabaseAdmin
-    .from('cases')
-    .update({ suggestions_generated_at: null })
-    .eq('id', caseId)
-    .eq('status', 'OPEN')
-    .lt('suggestions_generated_at', new Date(Date.now() - minAgeMs).toISOString())
-    .select('id')
-    .maybeSingle()
-  if (resetError) throw resetError
-  if (!reset) return false
-  return generateSuggestions(caseId)
 }
 
 export type SavedSuggestion = {
