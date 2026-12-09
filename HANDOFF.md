@@ -13,6 +13,7 @@ v2.0(#72)を Staging で代表に使ってもらい、やりたいことが反�
 - Staging の DB は v2 の形(`migrations/v2_01〜18`。v2_11・12 は 2026-11-06、v2_13 は 2026-11-11、v2_14 は 2026-11-12、v2_15 は 2026-11-17、v2_16〜18 は 2026-11-19 に流した)。つなぎ先 13,506 件を取り込み済み
 - Staging は Vercel(`sdgs-matching-platform-git-dev-samasama.vercel.app`)と Cloudflare Workers(`samasama-app-staging.samasama.workers.dev`)の両方で動いている。**入口のパスワードは 2 つで別の値**(Workers の値は手元の `.env.workers-staging.local`。Git には入れない)。Workers は dev への push で自動で出る
 - 2026-11-09: 支える側は18歳以上(`canSupportAtAge`)、16歳未満の方への保護者の同意の案内(`GuardianConsentNote`)を入れた。案内だけで、同意の記録はしていない(DB に持つものを増やさない約束があるので、リーガルチェックの答えを見て決める)
+- 2026-12-09: 支援団体の提案が 0 件のときの表示・書き足し・分野を問わない窓口を入れた(#193 のやること 3)。書き足しの表 `case_addenda` は `migrations/v2_22_case_addenda.sql`(表を足すだけ)で、Staging に流すまで書き足しと相談の画面は動かない。毎日の処理で 0 件の相談を作り直すこと(#143)はやめた
 ### main(本番)
 - v1 のまま。本番の DB には何も流していない
 
