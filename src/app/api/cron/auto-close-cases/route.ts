@@ -4,9 +4,9 @@
 // 2. 解決の報告がなく、最後の動きから 30 日たった支援中の相談 → 終了
 // 3. 24 時間申し出のない受付中の相談 → コーディネーターの一覧に回す印(escalated_at)を付け、運営に件数と番号を知らせる
 // 4. 届けたときに AI で分類できなかった相談を分類し直す(緊急・機微は上げる方向だけ。機微を外すのは運営)
-// 5. 提案(#138)を作り終えていない相談を作る(届けた直後の処理が落ちたもの)
+// 5. 提案(#138)を作り終えていない相談を作る(届けた直後・書き足した直後の処理が落ちたもの)
 // 6. 回数の上限の古い行(2 日より前)を消す(v2_12)
-// 提案が 0 件だった相談を毎日作り直すこと(#143)は 2026-12-09 にやめた(#193、岡本さん)
+// 提案が 0 件だった相談を毎日作り直すこと(#143)は 2026-12-09 にやめた(#193、岡本さん)。0 件の相談は、相談者が書き足したときに作り直す
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { isValidCronAuthorization } from '@/lib/api/cronAuth'
@@ -134,7 +134,7 @@ export async function GET(request: Request) {
   })
   classified = classifiedFlags.filter(Boolean).length
 
-  // 5. 提案(#138)が抜けた相談を作る(届けた直後の処理が落ちた・AI が時間切れだったもの)。分類が済んだ 7 日以内の受付中の相談を、1 回に 10 件まで
+  // 5. 提案(#138)が抜けた相談を作る(届けた直後・書き足した直後の処理が落ちた・AI が時間切れだったもの)。分類が済んだ 7 日以内の受付中の相談を、1 回に 10 件まで
   let suggested = 0
   const { data: unsuggested, error: sErr } = await supabaseAdmin
     .from('cases')

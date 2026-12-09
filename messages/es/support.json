@@ -124,7 +124,8 @@
     "declineInvitation": "Rechazar",
     "failed": "Algo salió mal",
     "notFound": "No encontramos la consulta.",
-    "lockedBody": "Puedes leer esta consulta tras la segunda verificación (código de una app de autenticación)."
+    "lockedBody": "Puedes leer esta consulta tras la segunda verificación (código de una app de autenticación).",
+    "addedOn": "Añadido el {date}"
   },
   "talk": {
     "title": "Mensajes",

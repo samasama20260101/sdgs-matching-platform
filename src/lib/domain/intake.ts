@@ -3,11 +3,12 @@
 //   - 相談者は選ばない。届けるときに AI が選択肢から3つまで選び、大項目はその指標からサーバーが決める(#133)
 //   - 緊急: 書いた言葉の緊急の言葉が下限。AI の判定と、AI が選んだ指標の緊急の印は上げる方向にだけ効く
 //   - 機微: 書いた言葉と18歳未満が下限。AI は上げる方向だけで、AI が使えないときは機微(src/lib/domain/sensitivity.ts)
+//   - 届いたあとの書き足し(#193)も、書き足しを合わせて判定し直し、緊急・機微は上げる方向だけ(raiseWithAddendum)
 //   - 対象の人数: 個人は 1、会社・地域は登録した人数(スコアの「人口」)
 import { INTAKE_INDICATORS, MAX_INDICATOR_SELECTIONS, indicatorMessageKey } from '@/lib/constants/intakeIndicators'
 import { COMMUNITY_INTAKE_INDICATORS, COMPANY_INTAKE_INDICATORS, NATION_INTAKE_INDICATORS } from '@/lib/constants/orgIntakeIndicators.generated'
 import { detectUrgency } from '@/lib/urgency'
-import { deriveSensitivity, raiseSensitivityWithAi, type SensitiveReason } from './sensitivity'
+import { deriveSensitivity, raiseSensitivity, raiseSensitivityWithAi, type SensitiveReason } from './sensitivity'
 
 export type SubjectType = 'PERSON' | 'COMPANY' | 'COMMUNITY' | 'NATION'
 
@@ -150,12 +151,53 @@ export function caseTitle(input: { locale: string; savedTitle: string; firstIndi
   return input.firstIndicatorLabel ?? (input.ownWords ? shortTitle(input.ownWords) : input.savedTitle)
 }
 
-// AI に渡す相談文の並び(本文 → いつから → どうしたいか)。届けるときの分類(caseAi)と体験ページ(/trial)で同じものを使う。
-// 見出しは AI 向けなので、画面の言語にかかわらず日本語
-export function caseBodyForAi(input: { description: string | null; since?: string | null; wish?: string | null }): string {
+// AI に渡す相談文の並び(本文 → いつから → どうしたいか → 書き足し(古い順))。届けるときの分類(caseAi)・提案(suggestions)・
+// 書き足したあとの分類し直し・体験ページ(/trial)で同じものを使う。見出しは AI 向けなので、画面の言語にかかわらず日本語
+export function caseBodyForAi(input: { description: string | null; since?: string | null; wish?: string | null; addenda?: readonly string[] }): string {
   const since = input.since?.trim()
   const wish = input.wish?.trim()
-  return [input.description?.trim(), since ? `いつから: ${since}` : '', wish ? `どうしたいか: ${wish}` : ''].filter(Boolean).join('\n')
+  const addenda = (input.addenda ?? []).map((a) => a.trim()).filter(Boolean).map((a) => `書き足し: ${a}`)
+  return [input.description?.trim(), since ? `いつから: ${since}` : '', wish ? `どうしたいか: ${wish}` : '', ...addenda].filter(Boolean).join('\n')
+}
+
+// 届いたあとに相談者が書き足したとき(#193)、書き足しを合わせた相談文の分類で判定し直す。
+//   - 緊急・機微は上げる方向だけ(今が緊急なら緊急のまま。機微の理由は消さない。sensitivity.ts の raiseSensitivity)。
+//     書いた言葉の判定は書き足しを合わせた文で行い、AI が使えなければ機微(AI_UNAVAILABLE)を足す
+//   - 18歳未満の印は変えない(ここでは扱わない。呼ぶ側も書き換えない)
+//   - 分類に使う指標は、AI が選んだ指標(indicator_source = AI)か指標がまだない相談だけ、AI が選び直したものに替える。
+//     本人が選んだ v2 の初めの相談は本人の選んだものを残す。AI が何も選ばなかったときと AI が使えないときは今のまま
+export function raiseWithAddendum(input: {
+  subject: SubjectType
+  currentIndicatorIds: readonly string[]
+  indicatorSource: string | null | undefined
+  urgency: string | null
+  reasons: readonly SensitiveReason[]
+  // 書き足しを合わせた相談文(caseBodyForAi)
+  text: string
+  ai: IntakeAi
+}): { indicatorIds: string[]; aiIndicatorIds: string[]; replacedIndicators: boolean; urgency: 'High' | 'Medium'; isSensitive: boolean; sensitiveReasons: SensitiveReason[] } {
+  const aiIndicatorIds = input.ai.ok ? sanitizeSelection(input.subject, input.ai.indicatorIds) : []
+  const replaceable = input.indicatorSource === 'AI' || input.currentIndicatorIds.length === 0
+  const replacedIndicators = replaceable && aiIndicatorIds.length > 0
+  const urgentWords = detectUrgency(input.text)
+  const sensitivity = raiseSensitivity(
+    input.reasons,
+    { urgentWords, ai: input.ai.ok ? { ok: true, indicatorCodes: aiIndicatorIds, sensitive: input.ai.sensitive } : { ok: false } },
+    urgentCodes(),
+  )
+  const raisedUrgency = deriveUrgency({
+    urgentWords,
+    aiUrgent: input.ai.ok && input.ai.urgent,
+    urgentIndicator: hasUrgentIndicator(input.subject, aiIndicatorIds),
+  })
+  return {
+    indicatorIds: replacedIndicators ? aiIndicatorIds : [...input.currentIndicatorIds],
+    aiIndicatorIds,
+    replacedIndicators,
+    urgency: input.urgency === 'High' ? 'High' : raisedUrgency,
+    isSensitive: sensitivity.isSensitive,
+    sensitiveReasons: sensitivity.reasons,
+  }
 }
 
 // 相談所コード(本屋などの QR)。英数字とハイフンだけ、32 字まで

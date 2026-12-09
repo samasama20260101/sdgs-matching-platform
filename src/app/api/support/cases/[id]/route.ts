@@ -7,6 +7,7 @@ import type { OfferRow } from '@/lib/server/caseAccess'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { myOrgRole } from '@/lib/server/orgAccess'
 import { canChangeCaseMember, isMemberChangeableOffer } from '@/lib/domain/caseMember'
+import { loadAddenda } from '@/lib/server/caseAddenda'
 
 // 団体の申し出を受け持つメンバー(#118)。替えられる人には、替える相手(団体の今いるメンバー)も返す
 async function caseMember(rf: ResolvedFace, userId: string, mine: OfferRow | null) {
@@ -41,10 +42,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (!loaded.caseRow) return NextResponse.json({ case: loaded.item, locked: true })
     const c = loaded.caseRow
     const mine = loaded.mine
+    // 書き足し(#193)は本文と同じく、本文を見られる人にだけ渡す(locked の相談には渡さない)
+    const [addenda, member] = await Promise.all([loadAddenda(c.id), caseMember(auth.rf, auth.userId, mine)])
     return NextResponse.json({
       case: {
         ...loaded.item,
         description: c.description_free,
+        addenda,
         since: c.intake_qna?.since ?? null,
         wish: c.intake_qna?.wish ?? null,
         supporterResolvedAt: c.supporter_resolved_at,
@@ -52,7 +56,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       },
       myOffer: mine ? { id: mine.id, status: mine.status, message: mine.message, acceptedOrder: mine.accepted_order, invited: Boolean(mine.invited_by_offer_id) } : null,
       isLead: mine?.status === 'ACCEPTED' && mine.accepted_order === 1,
-      member: await caseMember(auth.rf, auth.userId, mine),
+      member,
       locked: false,
     })
   } catch (e) {

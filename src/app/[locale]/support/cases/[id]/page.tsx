@@ -14,10 +14,11 @@ import { Button, Card, Chip, ErrorNote, Heading, Lead, SectionLabel, Spinner, Te
 import { Thread } from '@/components/thread/Thread'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { waitingLabel } from '@/lib/domain/schedule'
+import { addendumDate } from '@/lib/domain/caseAddenda'
 import { regionText, useSupportCaseTitle, WaitingText } from '@/components/support/caseText'
 
 type Detail = {
-  case: SupportCaseItem & { description: string; since: string | null; wish: string | null; supporterResolvedAt: string | null; createdAt: string }
+  case: SupportCaseItem & { description: string; addenda: { id: string; body: string; createdAt: string }[]; since: string | null; wish: string | null; supporterResolvedAt: string | null; createdAt: string }
   myOffer: { id: string; status: string; message: string; acceptedOrder: number | null; invited: boolean } | null
   isLead: boolean
   member: CaseMember | null
@@ -215,6 +216,13 @@ function Inner({ id }: { id: string }) {
         <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.75]">{c.description}</p>
         {c.since && <p className="m-0 text-t13 text-ink-soft">{t('since')}: {c.since}</p>}
         {c.wish && <p className="m-0 text-t13 text-ink-soft">{t('wish')}: {c.wish}</p>}
+        {/* 届けたあとに相談者が書き足したもの(#193)。古い順 */}
+        {c.addenda.map((a) => (
+          <div key={a.id} className="flex flex-col gap-1 border-t border-line pt-2">
+            <span className="text-t12 font-bold text-mist">{t('addedOn', { date: addendumDate(a.createdAt, locale) })}</span>
+            <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.75]">{a.body}</p>
+          </div>
+        ))}
         <span className="text-t12"><WaitingText wait={waitingLabel(c.waitingHours)} /></span>
       </Card>
 

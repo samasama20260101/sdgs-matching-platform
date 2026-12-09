@@ -21,6 +21,8 @@ const ICONS = {
   external: { d: ['M13.8 4.4h5.8v5.8', 'M19.6 4.4l-8.2 8.2', 'M17.4 13.6v4q0 2-2 2H6.4q-2 0-2-2V8.6q0-2 2-2h4'], lit: [] },
   language: { d: [circle(12, 12, 8.6), 'M3.6 12h16.8', 'M12 3.4c2.3 2.4 3.5 5.3 3.5 8.6s-1.2 6.2-3.5 8.6c-2.3-2.4-3.5-5.3-3.5-8.6s1.2-6.2 3.5-8.6Z'], lit: [] },
   check: { d: ['M5.4 12.6l4.2 4.2 9-9.4'], lit: [] },
+  // 書き足す(#193。盤 K1 の鉛筆)
+  pencil: { d: ['M4 20h4L19 9l-4-4L4 16v4Z', 'M13.5 6.5l4 4'], lit: [] },
 } as const satisfies Record<string, { d: readonly string[]; lit: readonly number[] }>
 
 export type LineIconName = keyof typeof ICONS

@@ -4,7 +4,8 @@ import 'server-only'
 // 相談文は maskPii で伏せ、fenceConsultation で囲んでから渡す(AGENTS.md)。AI は generateJson だけから呼ぶ。
 // 大項目は AI が選んだ指標からサーバーが決め、緊急・機微は書いた言葉と年齢を下限にする(src/lib/domain/intake.ts・sensitivity.ts)。
 // AI が使えない・時間切れ・壊れた応答のときは ok: false を返し、届ける API は機微として扱う。
-// 届けたときに分類できなかった相談は、毎日の処理(reclassifyCase)が分類し直す(上げる方向だけ)
+// 届けたときに分類できなかった相談は、毎日の処理(reclassifyCase)が分類し直す(上げる方向だけ)。
+// 相談者が書き足したとき(#193)は、書き足しの API が書き足しを合わせて分類し直す(上げる方向だけ。intake.ts の raiseWithAddendum)
 import { generateJson } from '@/lib/ai/client'
 import { fenceConsultation } from '@/lib/aiSafety'
 import { maskPii } from '@/lib/pii'
@@ -12,6 +13,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { caseBodyForAi, optionsFor, raiseWithAi, type SubjectType } from '@/lib/domain/intake'
 import { normalizeReasons } from '@/lib/domain/sensitivity'
 import { buildClassifyPrompt, parseClassification, type CaseClassification } from '@/lib/ai/prompts/classifyCase'
+import { loadAddenda } from './caseAddenda'
 
 // 届ける画面で待たせる長さの上限。これを超えたら機微として届ける(相談は失わない)
 export const CLASSIFY_TIMEOUT_MS = 15_000
@@ -35,8 +37,9 @@ export async function classifyConsultation(subject: SubjectType, body: string, t
   return { ok: true, provider: result.provider, model: result.model, ...parsed }
 }
 
-// cases.ai_sdg_suggestion に残す分類の記録(運営の画面で見る)。分類できなかった相談は null のまま(毎日の処理が拾う)
-export function classificationRecord(c: Extract<ClassifyResult, { ok: true }>, now: Date) {
+// cases.ai_sdg_suggestion に残す分類の記録(運営の画面で見る)。分類できなかった相談は null のまま(毎日の処理が拾う)。
+// addenda は、書き足し(#193)を何回分合わせて分類し直したか(届けたときの分類は 0)
+export function classificationRecord(c: Extract<ClassifyResult, { ok: true }>, now: Date, addenda = 0) {
   return {
     version: 4,
     kind: 'CLASSIFICATION',
@@ -47,6 +50,7 @@ export function classificationRecord(c: Extract<ClassifyResult, { ok: true }>, n
     provider: c.provider,
     model: c.model,
     generated_at: now.toISOString(),
+    ...(addenda > 0 ? { addenda } : {}),
   }
 }
 
@@ -62,7 +66,10 @@ export async function reclassifyCase(caseId: string): Promise<boolean> {
 
   const subject = c.subject_type as SubjectType
   const intake = (c.intake_qna ?? {}) as Record<string, unknown> & { indicators?: string[]; since?: string | null; wish?: string | null }
-  const result = await classifyConsultation(subject, caseBodyForAi({ description: c.description_free, since: intake.since, wish: intake.wish }), AFTER_RESPONSE_AI_TIMEOUT_MS)
+  // 書き足し(#193)があれば合わせて分類する
+  const addenda = await loadAddenda(caseId)
+  const body = caseBodyForAi({ description: c.description_free, since: intake.since, wish: intake.wish, addenda: addenda.map((a) => a.body) })
+  const result = await classifyConsultation(subject, body, AFTER_RESPONSE_AI_TIMEOUT_MS)
   if (!result.ok) return false
 
   const raised = raiseWithAi({
@@ -81,7 +88,7 @@ export async function reclassifyCase(caseId: string): Promise<boolean> {
       urgency: raised.urgency,
       is_sensitive: raised.isSensitive,
       sensitive_reasons: raised.sensitiveReasons,
-      ai_sdg_suggestion: classificationRecord(result, new Date()),
+      ai_sdg_suggestion: classificationRecord(result, new Date(), addenda.length),
       ...(filled ? { intake_qna: { ...intake, indicators: raised.indicatorIds, indicator_texts: raised.indicatorIds.map((id) => texts.get(id) ?? id), indicator_source: 'AI' } } : {}),
     })
     .eq('id', caseId)

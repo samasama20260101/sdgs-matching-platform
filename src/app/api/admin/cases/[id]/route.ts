@@ -10,6 +10,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { optionsFor, type SubjectType } from '@/lib/domain/intake'
 import { normalizeReasons, setSensitivityByAdmin } from '@/lib/domain/sensitivity'
 import { areaLabels } from '@/lib/server/opsNotifyFormat'
+import { loadAddenda } from '@/lib/server/caseAddenda'
 
 const patchSchema = z.object({ sensitive: z.boolean() })
 
@@ -24,7 +25,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   if (!c) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const [indicators, offers, referrals, region, suggestions, municipality] = await Promise.all([
+  const [indicators, offers, referrals, region, suggestions, municipality, addenda] = await Promise.all([
     supabaseAdmin.from('case_indicators').select('indicator_code, source, status, confidence, reason').eq('case_id', id).order('created_at', { ascending: true }),
     supabaseAdmin.from('offers').select('id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, created_at').eq('case_id', id).order('created_at', { ascending: true }),
     supabaseAdmin.from('case_referrals').select('status, consented_at, directory_entries(name, phone, kind, website_url)').eq('case_id', id),
@@ -32,8 +33,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     // 相談者に提案した支援団体(#138)
     supabaseAdmin.from('case_suggestions').select('rank, reason, method, directory_entries(name, phone, website_url)').eq('case_id', id).order('rank', { ascending: true }),
     c.municipality_code ? supabaseAdmin.from('municipalities').select('name').eq('code', c.municipality_code).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    // 届けたあとの書き足し(#193)
+    loadAddenda(id).then((rows) => ({ data: rows, error: null }), (error: unknown) => ({ data: null, error })),
   ])
-  const failed = indicators.error ?? offers.error ?? referrals.error ?? region.error ?? suggestions.error ?? municipality.error
+  const failed = indicators.error ?? offers.error ?? referrals.error ?? region.error ?? suggestions.error ?? municipality.error ?? addenda.error
   if (failed) {
     console.error('[api/admin/cases/[id]]', failed)
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
@@ -54,8 +57,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const text = new Map(optionsFor(subject).map((o) => [o.id, o.text]))
   const intake = (c.intake_qna ?? {}) as { indicators?: string[]; indicator_source?: string; since?: string | null; wish?: string | null; proxy_display_name?: string }
   // 分類の記録(version 4、#133)。前の版(相談の時点の要約)の記録はモデル名だけ使う
-  const ai = c.ai_sdg_suggestion as { version?: number; kind?: string; urgent?: boolean; sensitive?: boolean; model?: string; generated_at?: string } | null
-  const classification = ai?.kind === 'CLASSIFICATION' ? { urgent: ai.urgent === true, sensitive: ai.sensitive === true, model: ai.model ?? null, generatedAt: ai.generated_at ?? null } : null
+  // addenda は書き足し(#193)を何回分合わせて分類し直したか(届けたときの分類にはない)
+  const ai = c.ai_sdg_suggestion as { version?: number; kind?: string; urgent?: boolean; sensitive?: boolean; model?: string; generated_at?: string; addenda?: number } | null
+  const classification = ai?.kind === 'CLASSIFICATION' ? { urgent: ai.urgent === true, sensitive: ai.sensitive === true, model: ai.model ?? null, generatedAt: ai.generated_at ?? null, addenda: typeof ai.addenda === 'number' ? ai.addenda : 0 } : null
 
   return NextResponse.json({
     case: {
@@ -74,6 +78,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       indicators: (indicators.data ?? []).map((i) => ({ code: i.indicator_code, text: text.get(i.indicator_code as string) ?? i.indicator_code, source: i.source, status: i.status, confidence: i.confidence, reason: i.reason })),
       classification,
       description: c.description_free,
+      addenda: addenda.data ?? [],
       since: intake.since ?? null,
       wish: intake.wish ?? null,
       entryChannel: c.entry_channel,
