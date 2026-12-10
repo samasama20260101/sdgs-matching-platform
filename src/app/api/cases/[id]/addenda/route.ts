@@ -11,7 +11,8 @@ import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { resolveCaseAccess } from '@/lib/server/caseAccess'
-import { classificationRecord, classifyConsultation } from '@/lib/server/caseAi'
+import { classifyConsultation } from '@/lib/server/caseAi'
+import { classificationRecordFor } from '@/lib/ai/prompts/classifyCase'
 import { loadAddenda } from '@/lib/server/caseAddenda'
 import { generateSuggestions } from '@/lib/server/suggestions'
 import { notifyOps } from '@/lib/server/opsNotify'
@@ -47,7 +48,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return serverError('addenda', e)
   }
   const [{ data: meta, error: metaError }, { count: suggestionCount, error: countError }] = await Promise.all([
-    supabaseAdmin.from('cases').select('suggestions_generated_at, sensitive_reasons').eq('id', id).single(),
+    supabaseAdmin.from('cases').select('suggestions_generated_at, sensitive_reasons, ai_sdg_suggestion').eq('id', id).single(),
     supabaseAdmin.from('case_suggestions').select('case_id', { count: 'exact', head: true }).eq('case_id', id),
   ])
   if (metaError) return serverError('meta', metaError)
@@ -79,6 +80,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   })
   const texts = new Map(optionsFor(c.subject_type).map((o) => [o.id, o.text]))
   const seq = addenda.length + 1
+  // 分類できたら記録を書き替える。断られたときは、記録がまだ無い相談にだけ断りの記録を残す(#198。毎日の分類し直しから外す)
+  const record = classificationRecordFor(classified, new Date(), { addenda: seq, current: meta.ai_sdg_suggestion })
 
   // 書き足しを置く前に、相談の判定(上げる方向だけ)を書き、提案を作り終えた印を外す。
   // 先に判定を上げるので、機微にかかわる書き足しが、機微になる前の相談として支え手に見えることはない。
@@ -93,7 +96,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       ...(raised.replacedIndicators
         ? { intake_qna: { ...intake, indicators: raised.indicatorIds, indicator_texts: raised.indicatorIds.map((code) => texts.get(code) ?? code), indicator_source: 'AI' } }
         : {}),
-      ...(classified.ok ? { ai_sdg_suggestion: classificationRecord(classified, new Date(), seq) } : {}),
+      ...(record ? { ai_sdg_suggestion: record } : {}),
       suggestions_generated_at: null,
     })
     .eq('id', id)

@@ -30,7 +30,7 @@ import {
   type SuggestCandidate,
   type SuggestCase,
 } from '@/lib/domain/suggestions'
-import { buildSuggestPrompt, parseSuggestPicks } from '@/lib/ai/prompts/suggestOrganizations'
+import { SUGGEST_SCHEMA, buildSuggestPrompt, parseSuggestPicks } from '@/lib/ai/prompts/suggestOrganizations'
 import { AFTER_RESPONSE_AI_TIMEOUT_MS } from './caseAi'
 
 const CANDIDATE_COLUMNS = 'id, kind, categories, name, prefecture_code, local_gov_code, service_scope, service_codes, accepts_consultation, claim_status, org_type, consult_indicators, sdgs_goals, consult_targets, consult_subjects, consult_channels, consult_summary'
@@ -42,6 +42,8 @@ const EMBEDDING_TIMEOUT_MS = 8_000
 // 地域の公的な窓口を引く上限。決まり(pickLocalGovWindows)で種類ごとに 1 つにする前の行の数で、並びを付けずに引くので、
 // 足りないと種類が抜け落ちる(福岡市の個人の相談で 226 行あり、200 で切れていた。#193)
 const LOCAL_GOV_FETCH_LIMIT = 1000
+// 提案の出力の上限(考える分を含む)。12-09 の試験で Haiku の low は平均 944(最大 6 つと理由)
+const SUGGEST_MAX_TOKENS = 4096
 
 type CandidateRow = {
   id: string
@@ -198,7 +200,7 @@ export async function computeSuggestions(k: SuggestCase, body: string, locale: s
         area: aiAreaLabel(r, k.regionCode),
       })),
     })
-    const result = await generateJson('consultation', prompt, { temperature: 0, maxOutputTokens: 2048, timeoutMs: AFTER_RESPONSE_AI_TIMEOUT_MS })
+    const result = await generateJson('suggest', prompt, { schema: SUGGEST_SCHEMA, maxTokens: SUGGEST_MAX_TOKENS, timeoutMs: AFTER_RESPONSE_AI_TIMEOUT_MS })
     if (result.ok) aiPicks = parseSuggestPicks(result.json, new Set(forAi.map((r) => r.candidate.id)))
     else console.error(`[suggestions] AI unavailable (${result.code}); using rule order`)
   }

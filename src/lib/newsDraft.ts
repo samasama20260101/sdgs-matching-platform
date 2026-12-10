@@ -4,22 +4,23 @@ import 'server-only'
 
 import { generateJson, isAiConfigured } from '@/lib/ai/client'
 import { NEWS_TITLE_MAX, NEWS_BODY_MAX, type NewsCategory } from '@/lib/constants/news'
-import { buildNewsDraftPrompt, type NewsDraft, type NewsDraftMaterials } from '@/lib/news/draftPrompt'
+import { NEWS_DRAFT_SCHEMA, buildNewsDraftPrompt, type NewsDraft, type NewsDraftMaterials } from '@/lib/news/draftPrompt'
+
+// 下書きの出力の上限(考える分を含む。本文は長くて 600 字ほど)
+const NEWS_MAX_TOKENS = 8192
 
 export type NewsDraftResult =
   | { ok: true; draft: NewsDraft }
   | { ok: false; code: 'NO_API_KEY' | 'EMPTY_MATERIALS' | 'GENERATION_FAILED' }
 
 export async function generateNewsDraft(category: NewsCategory, materials: NewsDraftMaterials, externalUrl?: string): Promise<NewsDraftResult> {
-  if (!isAiConfigured('news')) return { ok: false, code: 'NO_API_KEY' }
+  if (!isAiConfigured()) return { ok: false, code: 'NO_API_KEY' }
 
   const prompt = buildNewsDraftPrompt(category, materials, externalUrl)
   if (!prompt) return { ok: false, code: 'EMPTY_MATERIALS' }
 
   try {
-    // Gemini 2.5 は内部思考にも出力トークンを消費する(参加団体の下書きで実測 3,700 前後)。
-    // 出力の上限が小さいと JSON が途中で切れるため余裕を持たせる。
-    const result = await generateJson('news', prompt, { temperature: 0.4, maxOutputTokens: 8192 })
+    const result = await generateJson('news', prompt, { schema: NEWS_DRAFT_SCHEMA, maxTokens: NEWS_MAX_TOKENS })
     if (!result.ok) return { ok: false, code: 'GENERATION_FAILED' }
     const parsed = result.json as { title?: unknown; body?: unknown }
     if (typeof parsed.title !== 'string' || typeof parsed.body !== 'string') {

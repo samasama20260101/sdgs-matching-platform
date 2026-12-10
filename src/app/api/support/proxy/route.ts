@@ -8,7 +8,8 @@ import { requireFace } from '@/lib/server/supportAuth'
 import { assessIntake, DESCRIPTION_MAX, optionsFor, provisionalTitle } from '@/lib/domain/intake'
 import { newHandoverCode } from '@/lib/server/handover'
 import { notifyOps } from '@/lib/server/opsNotify'
-import { classificationRecord, classifyConsultation } from '@/lib/server/caseAi'
+import { classifyConsultation } from '@/lib/server/caseAi'
+import { classificationRecordFor } from '@/lib/ai/prompts/classifyCase'
 
 const schema = z.object({
   face: z.string(),
@@ -64,7 +65,8 @@ export async function POST(request: Request) {
     sensitive_reasons: assessment.sensitiveReasons,
     affected_population: 1,
     entry_channel: 'PROXY',
-    ai_sdg_suggestion: classified.ok ? classificationRecord(classified, new Date()) : null,
+    // 分類できなかった相談は null(毎日の処理が分類し直す)。断られた相談は断りの記録(#198)
+    ai_sdg_suggestion: classificationRecordFor(classified, new Date()),
   }).select('id, display_id').single()
   if (error) {
     console.error('[api/support/proxy]', error)

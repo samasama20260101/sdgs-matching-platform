@@ -7,7 +7,7 @@ import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { resolveCaseAccess } from '@/lib/server/caseAccess'
 import { generateJson, isAiConfigured } from '@/lib/ai/client'
-import { buildTranslatePrompt, parseTranslations } from '@/lib/ai/prompts/translate'
+import { TRANSLATE_SCHEMA, buildTranslatePrompt, parseTranslations } from '@/lib/ai/prompts/translate'
 import { fenceConsultation } from '@/lib/aiSafety'
 import { maskPii } from '@/lib/pii'
 import { locales } from '@/i18n/routing'
@@ -15,6 +15,8 @@ import { mapInBatches } from '@/lib/concurrency'
 
 const MAX_PER_REQUEST = 20
 const CONCURRENCY = 4
+// 1 通の訳の出力の上限(考える分を含む)。やりとりは 1 通 2,000 字まで(MESSAGE_MAX)
+const TRANSLATE_MAX_TOKENS = 8192
 const schema = z.object({ lang: z.enum(locales) })
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,7 +27,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
   const lang = parsed.data.lang
-  if (!isAiConfigured('translation')) return NextResponse.json({ error: '訳はいま使えません', code: 'NOT_CONFIGURED' }, { status: 503 })
+  if (!isAiConfigured()) return NextResponse.json({ error: '訳はいま使えません', code: 'NOT_CONFIGURED' }, { status: 503 })
 
   const access = await resolveCaseAccess(auth.appUser.id, id, auth.aal).catch(() => null)
   if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -53,7 +55,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const results = await mapInBatches(todo, CONCURRENCY, async (row) => {
     const messageId = row.id as string
     const prompt = buildTranslatePrompt(lang, [{ id: messageId, fenced: fenceConsultation(maskPii(row.content as string)) }])
-    const result = await generateJson('translation', prompt, { temperature: 0.2 })
+    const result = await generateJson('translate', prompt, { schema: TRANSLATE_SCHEMA, maxTokens: TRANSLATE_MAX_TOKENS })
     if (!result.ok) return { messageId, error: result.code as string }
     const text = parseTranslations(result.json, new Set([messageId])).get(messageId)
     return text ? { messageId, text, provider: result.provider, model: result.model } : { messageId, error: 'INVALID_JSON' }
