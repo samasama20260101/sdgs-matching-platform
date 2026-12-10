@@ -14,6 +14,7 @@ v2.0(#72)を Staging で代表に使ってもらい、やりたいことが反�
 - Staging は Vercel(`sdgs-matching-platform-git-dev-samasama.vercel.app`)と Cloudflare Workers(`samasama-app-staging.samasama.workers.dev`)の両方で動いている。**入口のパスワードは 2 つで別の値**(Workers の値は手元の `.env.workers-staging.local`。Git には入れない)。Workers は dev への push で自動で出る
 - 2026-11-09: 支える側は18歳以上(`canSupportAtAge`)、16歳未満の方への保護者の同意の案内(`GuardianConsentNote`)を入れた。案内だけで、同意の記録はしていない(DB に持つものを増やさない約束があるので、リーガルチェックの答えを見て決める)
 - 2026-12-09: 支援団体の提案が 0 件のときの表示・書き足し・分野を問わない窓口を入れた(#193 のやること 3)。書き足しの表 `case_addenda` は `migrations/v2_22_case_addenda.sql`(表を足すだけ)で、Staging に流すまで書き足しと相談の画面は動かない。毎日の処理で 0 件の相談を作り直すこと(#143)はやめた
+- 2026-12-10: 埋め込みを OpenAI から Cloudflare Workers AI(`@cf/baai/bge-m3`、1024 次元。Worker の AI binding)に移した(#198 の 5)。`migrations/v2_23_consult_embedding_bge_m3.sql` で列を `vector(1024)` に作り直し(今の埋め込みは消える)、`scripts/embed-directory-entries.mts --env staging --apply` で台帳を作り直すまで、提案の候補は指標の重なりだけで引く(手順と要るトークンは `docs/operations.md` §5.4)
 ### main(本番)
 - v1 のまま。本番の DB には何も流していない
 
@@ -30,7 +31,7 @@ v2.0(#72)を Staging で代表に使ってもらい、やりたいことが反�
    - 運営は、相談する・支えるとは別のアカウントで入る(v1 と同じ。役割 ADMIN のアカウントは支える側の画面を使えない)。本番は v1 の運営アカウントが ADMIN のまま残り、初めて入るときに認証アプリを登録する。Staging には代表の運営アカウントがまだない(2026-11-11。v1 で使っていたメールを代表に確認中)
    - 個人の支え手は電話番号の確認(SMS)が済むまで申し出られない。SMS は Twilio Verify を Staging に入れた(2026-11-13。日本の番号だけ届く)。Twilio の事業者の審査は 2026-12-02 に通り、Staging で届くのを確かめた(止まっていること 6)
 2. 規約とポリシーのリーガルチェック → 本文を画面に入れる。前もっての告知期間は置かず、公開の日に施行し、今の利用者には初めて入るときに同意をもらい直す(2026-11-05 岡本さん。10/30 の「2週間前に告知」は取りやめ)
-3. 本番の DB を v1 の形のまま読み取りで確かめる → `migrations/v2_01〜18` を本番に流す(v2_18 のあとに掲載台帳の取り込み `scripts/import-directory-entries.mts` と埋め込み `scripts/embed-directory-entries.mts --env production` を流す)(直前に内容を出して確認をもらう。v2_13 は v1 で「ADMIN」にした団体のメンバーを OWNER に移すので、件数も出す)
+3. 本番の DB を v1 の形のまま読み取りで確かめる → `migrations/v2_01〜23` を本番に流す(流し終えたあとに掲載台帳の取り込み `scripts/import-directory-entries.mts` と埋め込み `scripts/embed-directory-entries.mts --env production` を流す。埋め込みは v2_23 のあと)(直前に内容を出して確認をもらう。v2_13 は v1 で「ADMIN」にした団体のメンバーを OWNER に移すので、件数も出す)
    - 本番の Auth の設定(6 けたのコードのメール・戻り先・送り主)も入れる。今は `ops/supabase-auth/staging` しかないので、本番の分を作ってから(権限は 2026-11-06 にそろった。本番に流すのは直前に確認をもらう)
      - メールアドレスの変更(#155)の分も同じく入れる: `double_confirm_changes = false`(新しいアドレスのコードだけで確定)、アドレス変更のメールをコードだけの文面に(`template.email_change`。本番には v1 の件名と文面が残っている見込み)、古いアドレスへの知らせ(`notification.email_changed`)。電話番号で入る入口は `auth.sms`(Twilio Verify)を本番の Auth に入れると動く(Twilio の事業者の審査は 2026-12-02 に済んだ)
 4. DNS は 2026-11-09 に Cloudflare へ移した(レコードは DNS only のまま Vercel 向き、Resend の分も写した)。本番を Workers に切り替える → 本番の目視確認

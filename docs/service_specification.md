@@ -152,7 +152,7 @@ OPEN / MATCHED → CANCELLED     相談者が取り消し
 
 ## 10. AI の使い方と安全対策
 
-AI は `src/lib/ai/client.ts` だけから呼ぶ。提供元は Anthropic(Claude Haiku の系統の最新。#198、`docs/operations.md` §2.2)だけで、埋め込みはまだ OpenAI。本番(main)は v1 のまま Google Gemini(`gemini-2.5-flash`、有料 API)。使う場所は 3 つだけ。
+AI は `src/lib/ai/client.ts` だけから呼ぶ。提供元は Anthropic(Claude Haiku の系統の最新。#198、`docs/operations.md` §2.2)だけで、支援団体の提案の候補を相談の意味で引く埋め込みは Cloudflare Workers AI(`@cf/baai/bge-m3`、Worker の AI binding。#198 の 5)。伏せた相談文を渡す先は、この 2 つだけ(OpenAI・xAI には送らない)。本番(main)は v1 のまま Google Gemini(`gemini-2.5-flash`、有料 API)。使う場所は 3 つだけ。
 
 | 用途 | 何をするか | 誰が動かすか |
 |---|---|---|
