@@ -8,7 +8,7 @@
 //   Models API が読めないときだけ FALLBACK_MODELS の版に落とす(版を書くのはここだけ)。
 // 考える量: `AI_ANTHROPIC_EFFORT`(low・medium・high・xhigh・max。none は考えない)。書かなければ送らず、モデルの既定に任せる。
 //   none(thinking: disabled)を受け付けるのは haiku で effort が high 以下のときだけ(Sonnet 5.5 以降は 400)。
-// 埋め込み(#148)はまだ OpenAI。次の段で Cloudflare Workers AI に移す(#198 の 5)。
+// 埋め込み(#148)は Cloudflare Workers AI(#198 の 5)。モデルは resolveEmbeddingModel、入力と答えの形は src/lib/ai/embedding.ts。
 export type AiProvider = 'anthropic'
 // 記録と知らせに出す用途の名前
 export type AiTask = 'classify' | 'suggest' | 'translate' | 'summarize' | 'news'
@@ -72,17 +72,13 @@ export function chooseModel(listing: readonly ModelListing[] | null, family: str
   return { model: FALLBACK_MODELS[family] ?? null, fromApi: false }
 }
 
-// 埋め込み(支援団体の提案の候補を相談の意味で引く、#148)。OpenAI の鍵と AI_EMBEDDING_MODEL があるときだけ使う。
+// 埋め込み(支援団体の提案の候補を相談の意味で引く、#148)のモデル。Cloudflare Workers AI のモデル(@cf/…)だけを受け付け、
+// Worker の AI binding(wrangler.jsonc の ai)で呼ぶので鍵は要らない(#198 の 5)。書いていない・Workers AI のモデルでなければ null で、
+// 呼ぶ側は指標の重なりだけで候補を引く。
 // 埋め込みはモデルが替わると比べられないので、モデルは wrangler.jsonc の vars で明示し、
-// 掲載台帳の行に保存したモデル(consult_embedding_model)と同じものだけを検索する(上げるときは全件を作り直す)
-export type EmbeddingTarget = { model: string; apiKey: string; baseUrl: string }
-
-const OPENAI_BASE_URL = 'https://api.openai.com/v1'
-
-export function resolveEmbeddingTarget(env: Env): EmbeddingTarget | null {
-  const apiKey = clean(env.OPENAI_API_KEY)
+// 掲載台帳の行に保存したモデル(consult_embedding_model)と同じものだけを検索する(替えるときは全件を作り直す)
+export function resolveEmbeddingModel(env: Env): string | null {
   const model = clean(env.AI_EMBEDDING_MODEL)
-  if (!apiKey || !model) return null
-  const baseUrl = clean(env.AI_OPENAI_BASE_URL) || OPENAI_BASE_URL
-  return { model, apiKey, baseUrl: baseUrl.replace(/\/+$/, '') }
+  // 作者と名前は英数字で始まる(台帳のスクリプトはこの名前を REST の道筋に入れるので、.. などを通さない)
+  return /^@cf\/[a-z0-9][\w.-]*\/[a-z0-9][\w.-]*$/i.test(model) ? model : null
 }

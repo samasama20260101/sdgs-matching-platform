@@ -6,8 +6,11 @@ import 'server-only'
 // プロンプトを組む側の責任。AI にはツールも DB の権限も渡さない。
 // 失敗(鍵がない・時間切れ・断り・出力の上限での打ち切り・壊れた応答)は ok: false で返し、呼ぶ側が用途ごとの失敗の動きに乗せる。
 // SDK の呼び直しは切り(maxRetries: 0)、待ち時間は呼ぶごとに渡す(分類 15 秒・応答のあとの処理は Workers の 30 秒の打ち切りに収める)
+// 埋め込み(generateEmbeddings)だけは Cloudflare Workers AI を Worker の AI binding で呼ぶ(#198 の 5。鍵は要らない)
 import Anthropic from '@anthropic-ai/sdk'
-import { chooseModel, resolveAiTarget, resolveEmbeddingTarget, type AiTarget, type AiTask } from '@/lib/ai/config'
+import { getCloudflareContext } from '@opennextjs/cloudflare'
+import { chooseModel, resolveAiTarget, resolveEmbeddingModel, type AiTarget, type AiTask } from '@/lib/ai/config'
+import { readEmbeddingOutput, splitIntoBatches } from '@/lib/ai/embedding'
 import { parseJsonObject } from '@/lib/ai/json'
 import { readReply } from '@/lib/ai/reply'
 import type { AiPrompt, JsonSchema } from '@/lib/ai/schema'
@@ -131,30 +134,58 @@ export type EmbeddingsResult =
   | { ok: true; vectors: number[][]; model: string }
   | { ok: false; code: 'NOT_CONFIGURED' | 'REQUEST_FAILED' | 'INVALID_SHAPE' }
 
-export function isEmbeddingConfigured(): boolean {
-  return resolveEmbeddingTarget(process.env) !== null
+// wrangler.jsonc の ai(Workers AI の binding)。@cloudflare/workers-types を足さずに使う分だけ書く
+interface WorkersAiBinding {
+  run(model: string, inputs: { text: string[] }, options?: { signal?: AbortSignal }): Promise<unknown>
 }
 
-// 文の埋め込み(#148)。相談文を渡すときは maskPii で伏せてから(AGENTS.md)。まだ OpenAI(#198 の 5 で Workers AI に移す)。
-// model は頼んだモデル(保存したベクトルと同じモデルで検索するため、答えた版ではなく頼んだ名前で比べる)
-export async function generateEmbeddings(texts: string[], options: { timeoutMs?: number } = {}): Promise<EmbeddingsResult> {
-  const target = resolveEmbeddingTarget(process.env)
-  if (!target) return { ok: false, code: 'NOT_CONFIGURED' }
-  if (texts.length === 0) return { ok: true, vectors: [], model: target.model }
+// binding がない環境(手元の next dev・Vercel)では null。呼ぶ側は指標の重なりだけで候補を引く
+async function workersAiBinding(): Promise<WorkersAiBinding | null> {
   try {
-    const response = await fetch(`${target.baseUrl}/embeddings`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${target.apiKey}` },
-      body: JSON.stringify({ model: target.model, input: texts }),
-      signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
-    })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const data = (await response.json()) as { data?: { index?: number; embedding?: number[] }[] }
-    const rows = [...(data.data ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-    if (rows.length !== texts.length || rows.some((r) => !Array.isArray(r.embedding))) return { ok: false, code: 'INVALID_SHAPE' }
-    return { ok: true, vectors: rows.map((r) => r.embedding as number[]), model: target.model }
+    const { env } = await getCloudflareContext({ async: true })
+    return (env as { AI?: WorkersAiBinding }).AI ?? null
+  } catch {
+    return null
+  }
+}
+
+// 待ち時間を過ぎたら、binding が signal を見ていなくても待つのをやめる(提案は指標の重なりだけで作れる)
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason)
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })),
+  ])
+}
+
+export function isEmbeddingConfigured(): boolean {
+  return resolveEmbeddingModel(process.env) !== null
+}
+
+// 文の埋め込み(#148)。相談文を渡すときは maskPii で伏せてから(AGENTS.md)。Cloudflare Workers AI の bge-m3(#198 の 5)を binding で呼ぶ。
+// model は頼んだモデル(保存したベクトルと同じモデルで検索するため)。数・次元が合わない答えは使わない(INVALID_SHAPE)
+export async function generateEmbeddings(texts: string[], options: { timeoutMs?: number } = {}): Promise<EmbeddingsResult> {
+  const model = resolveEmbeddingModel(process.env)
+  if (!model) return { ok: false, code: 'NOT_CONFIGURED' }
+  if (texts.length === 0) return { ok: true, vectors: [], model }
+  const ai = await workersAiBinding()
+  if (!ai) return { ok: false, code: 'NOT_CONFIGURED' }
+  const startedAt = Date.now()
+  const signal = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
+  const vectors: number[][] = []
+  try {
+    for (const batch of splitIntoBatches(texts)) {
+      const read = readEmbeddingOutput(await untilAborted(ai.run(model, { text: batch }, { signal }), signal), batch.length)
+      if (!read.ok) {
+        console.error(`[ai] embed ${model} returned an unexpected shape: ${read.reason}`)
+        return { ok: false, code: 'INVALID_SHAPE' }
+      }
+      vectors.push(...read.vectors)
+    }
   } catch (error) {
-    console.error('[ai] embeddings request failed:', error instanceof Error ? error.message : error)
+    console.error(`[ai] embed ${model} request failed: ${describeError(error)}`)
     return { ok: false, code: 'REQUEST_FAILED' }
   }
+  console.log(`[ai] embed ok ${model} n=${texts.length} ms=${Date.now() - startedAt}`)
+  return { ok: true, vectors, model }
 }

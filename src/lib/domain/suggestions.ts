@@ -322,6 +322,7 @@ export function isUrgentHotline(c: SuggestCandidate, k: SuggestCase): boolean {
 
 // 意味の近さがこれ以上なら、指標が重ならなくても候補にする。相談の例 30 件(text-embedding-3-small)で、合う団体は 0.33〜0.50、
 // 合わない団体はおおむね 0.30 未満だった(重なりはあるので、最後は AI が相談と見比べて選ぶ)。モデルを替えたら測り直す
+// (2026-12-10 に埋め込みを Workers AI の bge-m3 に替えた(#198 の 5)。この値と重みは bge-m3 ではまだ測っていない。#198 の 6 の試験で測り直す)
 export const SEMANTIC_MIN = 0.3
 // 意味の近さの点数の重み(近さ 0.30 で 3 点、0.50 で 3 + 0.2 × 40 = 11 点。指標 1 つの重なり 10 点と同じくらい)
 const SEMANTIC_WEIGHT = 40

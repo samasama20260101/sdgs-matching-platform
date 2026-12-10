@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { DEFAULT_MODEL_FAMILY, FALLBACK_MODELS, chooseModel, pickLatestModel, resolveAiTarget, resolveEmbeddingTarget } from '../../src/lib/ai/config'
+import { DEFAULT_MODEL_FAMILY, FALLBACK_MODELS, chooseModel, pickLatestModel, resolveAiTarget } from '../../src/lib/ai/config'
 import { parseJsonObject } from '../../src/lib/ai/json'
 import { readReply } from '../../src/lib/ai/reply'
 import { strictObject } from '../../src/lib/ai/schema'
@@ -91,11 +91,6 @@ assert.deepEqual(strictObject({ a: { type: 'string' }, b: { type: 'boolean' } })
   type: 'object', properties: { a: { type: 'string' }, b: { type: 'boolean' } }, required: ['a', 'b'], additionalProperties: false,
 })
 
-// --- 埋め込みはまだ OpenAI(#198 の 5 で Workers AI に移す)。鍵とモデルの両方が要る
-assert.equal(resolveEmbeddingTarget({ OPENAI_API_KEY: 'o' }), null)
-assert.deepEqual(resolveEmbeddingTarget({ OPENAI_API_KEY: 'o', AI_EMBEDDING_MODEL: 'text-embedding-3-small' }), { model: 'text-embedding-3-small', apiKey: 'o', baseUrl: 'https://api.openai.com/v1' })
-assert.equal(resolveEmbeddingTarget({ OPENAI_API_KEY: 'o', AI_EMBEDDING_MODEL: 'm', AI_OPENAI_BASE_URL: 'https://proxy.example/v1/' })?.baseUrl, 'https://proxy.example/v1')
-
 // --- JSON の取り出し
 assert.deepEqual(parseJsonObject('{"a":1}'), { a: 1 })
 assert.deepEqual(parseJsonObject('```json\n{"a":1}\n```'), { a: 1 })
@@ -117,7 +112,16 @@ const importers = [...sourceFiles(join(root, 'src')), ...sourceFiles(join(root, 
   .filter((f) => /from\s+['"]@anthropic-ai\/sdk|import\(\s*['"]@anthropic-ai\/sdk/.test(readFileSync(f, 'utf8')))
   .map((f) => relative(root, f))
 assert.deepEqual(importers, ['src/lib/ai/client.ts'])
-const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }
-assert.ok(!Object.keys(pkg.dependencies ?? {}).some((d) => /^(openai|@google\/genai|@google\/generative-ai|@ai-sdk\/)/.test(d)), 'ほかの会社の SDK を入れない')
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> }
+assert.ok(
+  ![...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})].some((d) => /^(openai|@google\/genai|@google\/generative-ai|@ai-sdk\/)/.test(d)),
+  'ほかの会社の SDK を入れない',
+)
+// 埋め込みも OpenAI に送らない(#198 の 5 で Workers AI に移した)。アプリ・Worker・スクリプトに OpenAI の宛先と鍵を書かない
+const openAiUsers = [...sourceFiles(join(root, 'src')), ...sourceFiles(join(root, 'worker')), ...sourceFiles(join(root, 'scripts'))]
+  .filter((f) => !relative(root, f).startsWith(join('scripts', 'tests')))
+  .filter((f) => /api\.openai\.com|OPENAI_API_KEY/.test(readFileSync(f, 'utf8')))
+  .map((f) => relative(root, f))
+assert.deepEqual(openAiUsers, [])
 
 console.log('aiConfig: ok')
