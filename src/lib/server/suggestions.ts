@@ -44,6 +44,8 @@ const EMBEDDING_TIMEOUT_MS = 8_000
 const LOCAL_GOV_FETCH_LIMIT = 1000
 // 提案の出力の上限(考える分を含む)。12-09 の試験で Haiku の low は平均 944(最大 6 つと理由)
 const SUGGEST_MAX_TOKENS = 4096
+// 崩れた答え(候補にない id など、parseSuggestPicks が null)を聞き直すのに要る残り時間。12-11 の試験で 1 回は 1〜10 秒
+const SUGGEST_RETRY_MIN_MS = 6_000
 
 type CandidateRow = {
   id: string
@@ -211,9 +213,20 @@ export async function computeSuggestions(k: SuggestCase, body: string, locale: s
         area: aiAreaLabel(r, k.regionCode),
       })),
     })
-    const result = await generateJson('suggest', prompt, { schema: SUGGEST_SCHEMA, maxTokens: SUGGEST_MAX_TOKENS, timeoutMs: AFTER_RESPONSE_AI_TIMEOUT_MS })
-    if (result.ok) aiPicks = parseSuggestPicks(result.json, new Set(forAi.map((r) => r.candidate.id)))
-    else console.error(`[suggestions] AI unavailable (${result.code}); using rule order`)
+    // 崩れた答えは、待ち時間の上限(AFTER_RESPONSE_AI_TIMEOUT_MS)の残りで 1 回だけ聞き直す。だめなら決まりの並び
+    const allowed = new Set(forAi.map((r) => r.candidate.id))
+    const deadline = Date.now() + AFTER_RESPONSE_AI_TIMEOUT_MS
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const result = await generateJson('suggest', prompt, { schema: SUGGEST_SCHEMA, maxTokens: SUGGEST_MAX_TOKENS, timeoutMs: deadline - Date.now() })
+      if (result.ok) aiPicks = parseSuggestPicks(result.json, allowed)
+      if (aiPicks) break
+      const broken = result.ok || result.code === 'INVALID_JSON'
+      if (!broken || attempt === 2 || deadline - Date.now() < SUGGEST_RETRY_MIN_MS) {
+        console.error(`[suggestions] AI unavailable (${result.ok ? 'BROKEN_PICKS' : result.code}); using rule order`)
+        break
+      }
+      console.warn(`[suggestions] AI returned broken picks (${result.ok ? 'BROKEN_PICKS' : result.code}); asking once more`)
+    }
   }
   return { picks: pickSuggestions(ranked, aiPicks), ranked, aiUsed: aiPicks !== null }
 }
