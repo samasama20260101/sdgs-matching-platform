@@ -46,7 +46,7 @@
 | 多言語 | next-intl(`src/i18n/`、`messages/<言語>/*.json`) |
 | DB・認証・保存場所 | Supabase(PostgreSQL・GoTrue・Storage) |
 | ホスティング | Vercel Pro |
-| AI | `src/lib/ai/client.ts` が唯一の入口。提供元は Anthropic(Claude Haiku の系統の最新。#198)だけ。埋め込みはまだ OpenAI(`text-embedding-3-small`)。本番(main、Vercel)は v1 のまま Gemini `gemini-2.5-flash` |
+| AI | `src/lib/ai/client.ts` が唯一の入口。提供元は Anthropic(Claude Haiku の系統の最新。#198)だけ。埋め込みは Cloudflare Workers AI(`@cf/baai/bge-m3`、Worker の AI binding。#198 の 5)。本番(main、Vercel)は v1 のまま Gemini `gemini-2.5-flash` |
 | 見た目 | Tailwind CSS 4、Radix UI |
 | アクセス解析 | Google Analytics(`G-8S5GP8P7EZ`、`src/app/[locale]/layout.tsx`) |
 | 郵便番号 | zipcloud → 見つからなければ HeartRails Geo API(`/api/zipcode`) |
@@ -60,6 +60,7 @@
 | 仕組み | OpenNext(`@opennextjs/cloudflare`)が `.open-next/worker.js` を作り、`worker/index.ts` がそれを包んで Cron Triggers を足す |
 | 毎日の自動処理 | `wrangler.jsonc` の `triggers.crons`(UTC 17:00 = JST 2:00)→ `worker/index.ts` の `CRON_ROUTES` → `/api/cron/*` を `CRON_SECRET` 付きで内部から呼ぶ |
 | 写真の変換 | Images binding(`IMAGES`)。Workers の外では sharp(`src/lib/images/reencode.ts`) |
+| 埋め込み | Workers AI binding(`AI`、`@cf/baai/bge-m3`。#198 の 5)。鍵は要らない。Workers の外(Vercel・手元の `next dev`)では使わず、提案の候補は指標の重なりだけで引く。掲載台帳の行は §5.4 |
 | デプロイ | `.github/workflows/deploy-cloudflare.yml`。dev への push で Staging、main への push で本番。リポジトリの変数 `CF_STAGING_DEPLOY` / `CF_PRODUCTION_DEPLOY` が `true` のときだけ動く(本番は切り替えの日まで止めておく) |
 | 秘密の値 | Worker の Secret(`npx wrangler secret put <名前> --env staging`)。GitHub には `CLOUDFLARE_API_TOKEN` と `DISCORD_DEPLOY_WEBHOOK_URL` だけ |
 | `CLOUDFLARE_API_TOKEN` | 岡本さんのユーザーの API トークン「samasama GitHub Actions deploy (sdgs-matching-platform)」(2026-11-05、テンプレート Edit Cloudflare Workers、samasama のアカウントだけ、期限なし)。アカウントの API トークンは Super Administrator しか作れないため。岡本さんが抜けるときは、代表がアカウントの API トークンを作って入れ替える |
@@ -73,7 +74,7 @@
 |---|---|
 | URL | https://samasama-app-staging.samasama.workers.dev(入口パスワードあり) |
 | 入口パスワード | Vercel の Staging とは別の値。作った人の手元の `.env.workers-staging.local`(コミットしない)にある |
-| Worker の Secret | `SUPABASE_SERVICE_ROLE_KEY`・`DEV_PASSWORD`・`CRON_SECRET`・`DISCORD_OPS_WEBHOOK_URL`・`DISCORD_OPS_APPLICATION_WEBHOOK_URL`(2026-11-05)。AI の鍵(`OPENAI_API_KEY`・`XAI_API_KEY`)は 2026-11-09 に入れた。#198 で `ANTHROPIC_API_KEY` が要る(`OPENAI_API_KEY` は埋め込みが Workers AI に移るまで残す。`XAI_API_KEY` は使わなくなる)。AI のモデルの系統と考える量は `wrangler.jsonc` の vars |
+| Worker の Secret | `SUPABASE_SERVICE_ROLE_KEY`・`DEV_PASSWORD`・`CRON_SECRET`・`DISCORD_OPS_WEBHOOK_URL`・`DISCORD_OPS_APPLICATION_WEBHOOK_URL`(2026-11-05)。AI の鍵(`OPENAI_API_KEY`・`XAI_API_KEY`)は 2026-11-09 に入れた。#198 で `ANTHROPIC_API_KEY` が要る。`OPENAI_API_KEY`・`XAI_API_KEY` は使わなくなる(埋め込みは Workers AI の binding で鍵は要らない。Secret から外すのは #198 の 8 の後片付け)。AI のモデルの系統と考える量は `wrangler.jsonc` の vars |
 
 ### 2.2 環境変数
 
@@ -84,7 +85,7 @@
 | `ANTHROPIC_API_KEY` | AI の鍵(Anthropic。#198 で提供元を Anthropic だけにした)。Workers では Secret。ない場合、相談は分類されずに機微として届き(`AI_UNAVAILABLE`、#133)、提案は決まりの並び・訳は 502・解決の要約は残らない・お知らせの下書きは手で書く |
 | `AI_ANTHROPIC_MODEL_FAMILY` | モデルの系統(`haiku` など。既定 `haiku`)。版は書かず、Models API(`GET /v1/models`)からその系統の使える(active)最新を選び、isolate の中で 1 時間持つ。読めないときだけ既定の版(`claude-haiku-5-5`。`src/lib/ai/config.ts` の `FALLBACK_MODELS`)で、5 分後に読み直す。答えたモデルの版は分類の記録・訳・解決の要約の行と、Workers Logs の `[ai]` の行に残る |
 | `AI_ANTHROPIC_EFFORT` | 考える量(`low`・`medium`・`high`・`xhigh`・`max`。`none` は考えない)。書かなければ送らずモデルの既定(Haiku 5.5 は medium)。Workers では `wrangler.jsonc` の vars に `low`(2026-12-10) |
-| `OPENAI_API_KEY`・`AI_EMBEDDING_MODEL` | 埋め込み(支援団体の提案の候補を相談の意味で引く、#148)だけに使う。#198 の 5 で Cloudflare Workers AI に移すまで残す。どちらかがなければ指標の重なりだけで候補を引く |
+| `AI_EMBEDDING_MODEL` と バインディング `AI` | 埋め込み(支援団体の提案の候補を相談の意味で引く、#148)。Cloudflare Workers AI の `@cf/baai/bge-m3`(1024 次元、#198 の 5)を Worker の AI binding で呼ぶので鍵は要らない。モデルは `wrangler.jsonc` の vars で、掲載台帳の行に保存したモデル(`consult_embedding_model`)と DB の列の次元(`migrations/v2_23` の `vector(1024)`)に合わせる。替えるときは §5.4 で全件を作り直してから。どちらかがない・Workers AI のモデル(`@cf/…`)でない・失敗・時間切れ(8 秒)のときは指標の重なりだけで候補を引く |
 | `CRON_SECRET` | cron の認証。未設定なら cron は必ず断る |
 | `DISCORD_OPS_WEBHOOK_URL` | 運営への知らせのうち相談のこと(新しい相談・つなぎ先の同意・申し出のない相談)。Discord の「新着sos」の Webhook。番号・主体・印・分野・選んだもの・入口・言語・国と、運営の相談の画面(`/admin/cases/<id>`)へのリンクを載せる。本文・呼び名・都道府県より細かい地域は載せず、機微と18歳未満の相談は選んだものも載せない(`src/lib/server/opsNotifyFormat.ts`)。リンクの先頭は `APP_ORIGIN`。本番以外は先頭に `[Staging]` が付く。未設定なら送らない |
 | `DISCORD_OPS_APPLICATION_WEBHOOK_URL` | 団体の申し込みの知らせ(団体名・種類・地域と、審査の画面のその団体へのリンク `/admin/vetting#ORG-…`)。Discord の「サポーター申請」の Webhook。未設定なら `DISCORD_OPS_WEBHOOK_URL` に流す |
@@ -204,6 +205,30 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 - RLS は有効。アプリはサーバーから `service_role` で読み書きするので、**認可は API のコードで行う**(§7)。
 - テスト用ユーザーは SQL で直接入れず、`supabaseAdmin.auth.admin.createUser()` で作る(Auth の identities ができないとログインできない)。
 - 地域(`regions`)は外部キーの JOIN を使わず、2 回に分けて取る。
+
+### 5.4 掲載台帳の埋め込み(#148・#198 の 5)
+支援団体の提案の候補は、指標の重なりと、相談文と団体の要約の意味の近さ(埋め込み)で引く。団体の側の埋め込みは `scripts/embed-directory-entries.mts` で作り、`directory_entries.consult_embedding`(`vector(1024)`)・`consult_embedding_model`・`consult_embedding_hash` に持つ。
+
+- 埋め込むのは、民間の団体で公開中・相談を受けている(YES)・要約がある行の「名前 + 改行 + 相談の受け方の要約」。モデルは `wrangler.jsonc` の `--env` の vars の `AI_EMBEDDING_MODEL`(今は `@cf/baai/bge-m3`)で、アプリが相談文に使うモデルと同じ
+- Cloudflare Workers AI の REST(`POST https://api.cloudflare.com/client/v4/accounts/<アカウント>/ai/run/<モデル>`、1 回 100 件)で作る。モデルと文の指紋が変わった行だけを作り直すので、取り込みのあとに流しても作り直すのは変わった行だけ。モデルを替えると全件
+- 流すとき: 掲載台帳を取り込んだあと(`scripts/import-directory-entries.mts`)、モデルを替えたあと、`migrations/v2_23` を流したあと(列を作り直したので全件)
+- 要るもの
+  - その環境の `NEXT_PUBLIC_SUPABASE_URL`・`SUPABASE_SERVICE_ROLE_KEY`
+  - `--apply` のときだけ `CLOUDFLARE_API_TOKEN`: samasama のアカウントだけに絞り、権限は Workers AI の Read と Edit だけを付けた API トークン(Workers AI の画面の「Use REST API」→「Create a Workers AI API Token」のテンプレートと同じ)。アカウントの API トークンは Super Administrator しか作れないので、ユーザーの API トークンで作る。GitHub のデプロイ用のトークンとは別に作り、コミットしない
+  - アカウントは `wrangler.jsonc` の `account_id`(`CLOUDFLARE_ACCOUNT_ID` で上書きできる)
+
+```bash
+# ドライラン(件数だけ。Workers AI は呼ばず、DB は読むだけ)
+NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx scripts/embed-directory-entries.mts --env staging
+# 書き込む(本番は明示の OK のあと --env production で)
+NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=... npx tsx scripts/embed-directory-entries.mts --env staging --apply
+# 確かめる(読むだけ): モデルごとの行数が、上の「対象」の行数と同じになる
+#   select consult_embedding_model, count(*) from directory_entries where consult_embedding is not null group by 1;
+```
+
+- Workers AI の答えの数や次元が合わないときは、書き込まずに止まる(途中までのバッチは書き込み済み。流し直すと残りだけを作る)
+- 費用: bge-m3 は入力 100 万トークンあたり 0.0118 USD(2026-12 の Cloudflare のモデルのページ)。Workers AI は 1 日 1 万 Neurons まで無料で、Staging の台帳(1,791 行)を作り直しても 1 円に届かない
+- 手元の `next dev` には AI の binding がないので、埋め込みを使わない(候補は指標の重なりだけ)。`npx wrangler dev --env staging` では AI の binding が Cloudflare の本物を呼ぶ(手元でまねる仕組みはなく、料金がかかる)
 
 ## 6. メンテナンスモード
 

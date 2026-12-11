@@ -30,13 +30,16 @@
         "AI_ANTHROPIC_MODEL_FAMILY": "haiku",
         // 考える量(low〜max、none は考えない)。12-09 の試験は low。low か none かは #198 の 6 の試験で待ち時間と精度を見て決める
         "AI_ANTHROPIC_EFFORT": "low",
-        // 支援団体の提案の候補を相談の意味で引く埋め込み(#148、2026-11-19)。まだ OpenAI で、鍵は Secret の OPENAI_API_KEY(#198 の 5 で Workers AI に移す)。
-        // 保存したベクトルと同じモデルで検索するので版を明示する。上げるときは scripts/embed-directory-entries.mts で全件を作り直してから、ここを替える
-        "AI_EMBEDDING_MODEL": "text-embedding-3-small",
+        // 支援団体の提案の候補を相談の意味で引く埋め込み(#148、2026-11-19)。Cloudflare Workers AI の bge-m3(1024 次元、#198 の 5)を
+        // 下の ai の binding で呼ぶ(鍵は要らない)。保存したベクトルと同じモデルで検索するのでモデルを明示する。
+        // 替えるときは scripts/embed-directory-entries.mts で全件を作り直してから、ここを替える(次元が変わるなら DB の移行も要る。migrations/v2_23)
+        "AI_EMBEDDING_MODEL": "@cf/baai/bge-m3",
         // LINE でログイン(#181)。Staging のチャネル「明日もsamasama 開発用」(開発中のまま)。シークレットは Secret の LINE_LOGIN_CHANNEL_SECRET
         "LINE_LOGIN_CHANNEL_ID": "2013064961"
       },
       "images": { "binding": "IMAGES" },
+      // 埋め込み(#198 の 5)。Workers AI を呼ぶ binding。呼ぶのは src/lib/ai/client.ts の generateEmbeddings だけ
+      "ai": { "binding": "AI" },
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "samasama-app-staging" }],
       // 知らせのメール(#166)。samasama.site は 2026-11-26 に Email Sending を有効化した。差出人を限定する
       "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@samasama.site"] }],
@@ -51,9 +54,10 @@
         "NOTIFY_FROM_EMAIL": "明日もsamasama <no-reply@samasama.site>",
         "AI_ANTHROPIC_MODEL_FAMILY": "haiku",
         "AI_ANTHROPIC_EFFORT": "low",
-        "AI_EMBEDDING_MODEL": "text-embedding-3-small"
+        "AI_EMBEDDING_MODEL": "@cf/baai/bge-m3"
       },
       "images": { "binding": "IMAGES" },
+      "ai": { "binding": "AI" },
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "samasama-app-production" }],
       // 知らせのメール(#166)。samasama.site は 2026-11-26 に Email Sending を有効化した。差出人を限定する
       "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@samasama.site"] }],

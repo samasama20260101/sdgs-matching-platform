@@ -161,9 +161,12 @@ async function fetchCandidates(k: SuggestCase, body: string): Promise<{ rows: Ca
         .overlaps('categories', localGovCategories).or(localGovFilter(region, k.municipalityCodes ?? [])).limit(LOCAL_GOV_FETCH_LIMIT)
       : Promise.resolve({ data: [], error: null }),
   ])
-  const failed = [byIndicators, byEmbedding, publics, hotlines, localGovs].find((r) => r.error)
+  const failed = [byIndicators, publics, hotlines, localGovs].find((r) => r.error)
   if (failed?.error) throw failed.error
-  const similarity = new Map(((byEmbedding.data ?? []) as { id: string; similarity: number }[]).map((r) => [r.id, r.similarity]))
+  // 意味の近さで引けなかったとき(列の次元と埋め込みのモデルが合っていない移行の前後など)は、
+  // 埋め込みを作れなかったときと同じく指標の重なりだけで引く(#198 の 5)
+  if (byEmbedding.error) console.error(`[suggestions] embedding search failed (${byEmbedding.error.code ?? ''} ${byEmbedding.error.message}); using indicators only`)
+  const similarity = new Map(((byEmbedding.error ? [] : byEmbedding.data ?? []) as { id: string; similarity: number }[]).map((r) => [r.id, r.similarity]))
   const orgIds = [...new Set([...((byIndicators.data ?? []) as { id: string }[]).map((r) => r.id), ...similarity.keys()])]
   const { data: orgRows, error: orgError } = orgIds.length > 0
     ? await supabaseAdmin.from('directory_entries').select(CANDIDATE_COLUMNS).in('id', orgIds)
