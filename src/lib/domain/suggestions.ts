@@ -128,7 +128,8 @@ export function servesRegion(c: Pick<SuggestCandidate, 'serviceScope' | 'service
   if (c.serviceScope === 'NATIONWIDE') return true
   if (!k.regionCode) return false
   if (c.serviceScope === 'PREFECTURE') return c.serviceCodes.includes(k.regionCode) || c.prefectureCode === k.regionCode
-  // 市区町村・地区の団体は、相談者の市区町村が分からないので都道府県で合わせる
+  // 市区町村・地区の団体は都道府県で合わせる(電話などで近くの市区町村からも受けることが多い。
+  // その地域の会員組織だけは、相談者の市区町村が分かれば servesMemberArea で市区町村まで見る)
   return c.prefectureCode === k.regionCode
 }
 
@@ -201,6 +202,20 @@ export function fitsAge(c: Pick<SuggestCandidate, 'targets'>, isMinor: boolean):
   return !c.targets.every((t) => ADULT_ONLY_TARGETS.has(t))
 }
 
+// その地域の会員組織(isLocalMembershipBody: 商工会議所・社会福祉協議会など)で市区町村を受け持つものは、
+// 相談者の市区町村が分かれば、その市区町村(政令市の区は市も)を受け持つものだけを候補にする(#193)。
+// ほかの市区町村の会員組織は相談先にならない(12-11 の試験で、高山の会社の相談に大垣商工会議所が出た)。
+// 市区町村が分からない・団体の受け持ちの市区町村が分からないときは、今までどおり都道府県で合わせる(servesRegion)
+export function servesMemberArea(
+  c: Pick<SuggestCandidate, 'name' | 'orgType' | 'serviceScope' | 'serviceCodes' | 'prefectureCode' | 'localGovCode'>,
+  k: Pick<SuggestCase, 'regionCountry' | 'regionCode' | 'municipalityCodes' | 'wards'>,
+): boolean {
+  if (c.serviceScope !== 'MUNICIPALITY' || !isLocalMembershipBody(c)) return true
+  if ((k.municipalityCodes ?? []).length === 0) return true
+  if (!c.serviceCodes.some((code) => /^\d{6}$/.test(code)) && !c.localGovCode) return true
+  return servesHome(c, k)
+}
+
 // 民間の団体として候補にできるか
 export function isOrganizationCandidate(c: SuggestCandidate, k: SuggestCase): boolean {
   return c.kind === 'ORGANIZATION'
@@ -208,6 +223,7 @@ export function isOrganizationCandidate(c: SuggestCandidate, k: SuggestCase): bo
     && c.claimStatus !== 'CLAIMED'
     && !EXCLUDED_ORG_TYPES.has(c.orgType ?? '')
     && reachable(c, k)
+    && servesMemberArea(c, k)
     && fitsSubject(c, k.subject)
     && fitsAge(c, k.isMinor)
 }
