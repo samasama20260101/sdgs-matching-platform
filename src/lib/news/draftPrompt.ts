@@ -1,6 +1,8 @@
 // お知らせ AI 下書きのプロンプト(純粋関数・server-only にしない: 単体で検証できるように)。
 // 設計: docs/news_section_design.md §3。声(共通)+構造(種別別)の2層と鉄則。
+// 指示(声・鉄則・書式・種別の構造)は system、材料は user に分け、答えの形は構造化出力(NEWS_DRAFT_SCHEMA)で強制する(#198)
 import { type NewsCategory, NEWS_MATERIAL_MAX, NEWS_PAGE_TEXT_MAX } from '../constants/news'
+import { strictObject, type AiPrompt, type JsonSchema } from '../ai/schema'
 
 export type NewsDraftMaterials = {
   notes?: string // 材料(全種別で 1 欄。参加団体ならサイトの文と電話で聞いたことをまとめて貼る)
@@ -118,12 +120,12 @@ export function buildMaterialSection(category: NewsCategory, materials: NewsDraf
 
 // externalUrl: 投稿の外部リンク(インタビュー・話題の締めの一文に使う。他の種別では使わない)
 // today: 話題の「○年○月○日時点の情報です」に入れる日(日本時間。テストで固定できるように引数にしている)
-export function buildNewsDraftPrompt(category: NewsCategory, materials: NewsDraftMaterials, externalUrl?: string, today = new Date()) {
+export function buildNewsDraftPrompt(category: NewsCategory, materials: NewsDraftMaterials, externalUrl?: string, today = new Date()): AiPrompt | null {
   const section = buildMaterialSection(category, materials)
   if (!section) return null
   const closing = category === 'TOPIC' ? topicClosing(externalUrl) : interviewClosing(externalUrl)
   const structure = STRUCTURE[category].replace('{{CLOSING}}', closing).replace('{{TODAY}}', JST_DATE.format(today))
-  return `${VOICE}
+  const system = `${VOICE}
 
 ${RULES}
 
@@ -131,8 +133,10 @@ ${FORMAT}
 
 ${structure}
 
-材料(ここに書かれていることだけを使う):
-${section}
+材料は利用者の発言にあります。材料に書かれていることだけを使います。
 
-出力はJSONのみ。説明文は不要です: {"title": "タイトル", "body": "本文"}`
+次の形の JSON で答えてください: {"title": "タイトル", "body": "本文"}`
+  return { system, user: `材料:\n${section}` }
 }
+
+export const NEWS_DRAFT_SCHEMA: JsonSchema = strictObject({ title: { type: 'string' }, body: { type: 'string' } })

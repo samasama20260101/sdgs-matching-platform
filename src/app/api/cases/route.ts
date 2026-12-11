@@ -19,7 +19,8 @@ import {
 } from '@/lib/domain/intake'
 import { canConsultAsOrganization } from '@/lib/domain/orgVetting'
 import { isProductionDeployment } from '@/lib/deployEnv'
-import { classificationRecord, classifyConsultation } from '@/lib/server/caseAi'
+import { classifyConsultation } from '@/lib/server/caseAi'
+import { classificationRecordFor } from '@/lib/ai/prompts/classifyCase'
 import { generateSuggestions } from '@/lib/server/suggestions'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { listMyCases } from '@/lib/server/myCases'
@@ -158,8 +159,8 @@ export async function POST(request: Request) {
       affected_population: assessment.affectedPopulation,
       entry_channel: entryCode ? 'SHOP_CODE' : 'DIRECT',
       entry_code: entryCode,
-      // 分類の記録。分類できなかった相談は null のままにし、毎日の処理が分類し直す
-      ai_sdg_suggestion: classified.ok ? classificationRecord(classified, new Date()) : null,
+      // 分類の記録。分類できなかった相談は null のままにし、毎日の処理が分類し直す(断られた相談は断りの記録を残し、分類し直さない。#198)
+      ai_sdg_suggestion: classificationRecordFor(classified, new Date()),
     })
     .select('id, display_id')
     .single()

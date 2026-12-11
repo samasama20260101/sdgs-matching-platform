@@ -46,7 +46,7 @@
 | 多言語 | next-intl(`src/i18n/`、`messages/<言語>/*.json`) |
 | DB・認証・保存場所 | Supabase(PostgreSQL・GoTrue・Storage) |
 | ホスティング | Vercel Pro |
-| AI | `src/lib/ai/client.ts` が唯一の入口。提供元は環境変数で Gemini・OpenAI・xAI(Grok)から選ぶ(今の本番は Gemini `gemini-2.5-flash`) |
+| AI | `src/lib/ai/client.ts` が唯一の入口。提供元は Anthropic(Claude Haiku の系統の最新。#198)だけ。埋め込みはまだ OpenAI(`text-embedding-3-small`)。本番(main、Vercel)は v1 のまま Gemini `gemini-2.5-flash` |
 | 見た目 | Tailwind CSS 4、Radix UI |
 | アクセス解析 | Google Analytics(`G-8S5GP8P7EZ`、`src/app/[locale]/layout.tsx`) |
 | 郵便番号 | zipcloud → 見つからなければ HeartRails Geo API(`/api/zipcode`) |
@@ -73,7 +73,7 @@
 |---|---|
 | URL | https://samasama-app-staging.samasama.workers.dev(入口パスワードあり) |
 | 入口パスワード | Vercel の Staging とは別の値。作った人の手元の `.env.workers-staging.local`(コミットしない)にある |
-| Worker の Secret | `SUPABASE_SERVICE_ROLE_KEY`・`DEV_PASSWORD`・`CRON_SECRET`・`DISCORD_OPS_WEBHOOK_URL`・`DISCORD_OPS_APPLICATION_WEBHOOK_URL`(2026-11-05)。AI の鍵(`OPENAI_API_KEY`・`XAI_API_KEY`)は 2026-11-09 に入れた。AI のモデル名と考える量は `wrangler.jsonc` の vars |
+| Worker の Secret | `SUPABASE_SERVICE_ROLE_KEY`・`DEV_PASSWORD`・`CRON_SECRET`・`DISCORD_OPS_WEBHOOK_URL`・`DISCORD_OPS_APPLICATION_WEBHOOK_URL`(2026-11-05)。AI の鍵(`OPENAI_API_KEY`・`XAI_API_KEY`)は 2026-11-09 に入れた。#198 で `ANTHROPIC_API_KEY` が要る(`OPENAI_API_KEY` は埋め込みが Workers AI に移るまで残す。`XAI_API_KEY` は使わなくなる)。AI のモデルの系統と考える量は `wrangler.jsonc` の vars |
 
 ### 2.2 環境変数
 
@@ -81,10 +81,10 @@
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase の URL と公開キー(`sb_publishable_` 形式) |
 | `SUPABASE_SERVICE_ROLE_KEY` | サーバー用の秘密キー(`sb_secret_` 形式)。Vercel では Secret |
-| `GOOGLE_GEMINI_API_KEY`(または `GEMINI_API_KEY`)/ `OPENAI_API_KEY` / `XAI_API_KEY` | AI の鍵。どれもない場合、相談は分類されずに機微として届く(`AI_UNAVAILABLE`、#133) |
-| `AI_PROVIDER`・`AI_<用途>_PROVIDER` | 使う提供元(`gemini` / `openai` / `xai`)。用途は `CONSULTATION`(相談を届けるときの分類・体験ページの分類・解決の要約)・`NEWS`・`TRANSLATION`。書かなければ鍵のある提供元を選ぶ(翻訳は xAI が先、ほかは Gemini が先) |
-| `AI_GEMINI_MODEL`・`AI_OPENAI_MODEL`・`AI_XAI_MODEL` | 提供元ごとのモデル名。Gemini だけ既定(`gemini-2.5-flash`)があり、OpenAI と xAI は書かないと使わない。`AI_<用途>_MODEL` は `AI_<用途>_PROVIDER` を書いたときだけ効く(`src/lib/ai/config.ts`)。Workers では `wrangler.jsonc` の vars に `gpt-6-luna`(2026-11-06)・翻訳は別名 `grok-latest` と `AI_XAI_REASONING_EFFORT=low`(2026-11-19。版を書かず常に最新) |
-| `AI_OPENAI_REASONING_EFFORT`・`AI_XAI_REASONING_EFFORT` | 考えてから答える型のモデルに渡す考える量(`none`・`low`・`medium` など)。書かなければ送らず各社の既定(gpt-6-luna は medium で遅い)。考えない型のモデルには書かない |
+| `ANTHROPIC_API_KEY` | AI の鍵(Anthropic。#198 で提供元を Anthropic だけにした)。Workers では Secret。ない場合、相談は分類されずに機微として届き(`AI_UNAVAILABLE`、#133)、提案は決まりの並び・訳は 502・解決の要約は残らない・お知らせの下書きは手で書く |
+| `AI_ANTHROPIC_MODEL_FAMILY` | モデルの系統(`haiku` など。既定 `haiku`)。版は書かず、Models API(`GET /v1/models`)からその系統の使える(active)最新を選び、isolate の中で 1 時間持つ。読めないときだけ既定の版(`claude-haiku-5-5`。`src/lib/ai/config.ts` の `FALLBACK_MODELS`)で、5 分後に読み直す。答えたモデルの版は分類の記録・訳・解決の要約の行と、Workers Logs の `[ai]` の行に残る |
+| `AI_ANTHROPIC_EFFORT` | 考える量(`low`・`medium`・`high`・`xhigh`・`max`。`none` は考えない)。書かなければ送らずモデルの既定(Haiku 5.5 は medium)。Workers では `wrangler.jsonc` の vars に `low`(2026-12-10) |
+| `OPENAI_API_KEY`・`AI_EMBEDDING_MODEL` | 埋め込み(支援団体の提案の候補を相談の意味で引く、#148)だけに使う。#198 の 5 で Cloudflare Workers AI に移すまで残す。どちらかがなければ指標の重なりだけで候補を引く |
 | `CRON_SECRET` | cron の認証。未設定なら cron は必ず断る |
 | `DISCORD_OPS_WEBHOOK_URL` | 運営への知らせのうち相談のこと(新しい相談・つなぎ先の同意・申し出のない相談)。Discord の「新着sos」の Webhook。番号・主体・印・分野・選んだもの・入口・言語・国と、運営の相談の画面(`/admin/cases/<id>`)へのリンクを載せる。本文・呼び名・都道府県より細かい地域は載せず、機微と18歳未満の相談は選んだものも載せない(`src/lib/server/opsNotifyFormat.ts`)。リンクの先頭は `APP_ORIGIN`。本番以外は先頭に `[Staging]` が付く。未設定なら送らない |
 | `DISCORD_OPS_APPLICATION_WEBHOOK_URL` | 団体の申し込みの知らせ(団体名・種類・地域と、審査の画面のその団体へのリンク `/admin/vetting#ORG-…`)。Discord の「サポーター申請」の Webhook。未設定なら `DISCORD_OPS_WEBHOOK_URL` に流す |
@@ -121,7 +121,7 @@ npm run dev
 NEXT_PUBLIC_SUPABASE_URL=https://fzawgdmqewmwdqjsqjwt.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 SUPABASE_SERVICE_ROLE_KEY=...
-GOOGLE_GEMINI_API_KEY=...
+ANTHROPIC_API_KEY=...
 CRON_SECRET=...
 DEV_PASSWORD=...
 # 本番の読み取りが必要な人だけ(アプリは使わない。調査用)

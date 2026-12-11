@@ -25,16 +25,13 @@
         "APP_ORIGIN": "https://samasama-app-staging.samasama.workers.dev",
         // 知らせのメールの差出人。送信は下の send_email(Cloudflare Email Sending、#166)で、同じアドレスに限定している
         "NOTIFY_FROM_EMAIL": "明日もsamasama <no-reply@samasama.site>",
-        // AI のモデル(2026-11-06 岡本さん)。相談の整理・お知らせは OpenAI、翻訳は xAI(Grok)。鍵は Secret で、なければ AI を使わない
-        "AI_OPENAI_MODEL": "gpt-6-luna",
-        // gpt-6-luna の既定は medium で遅い。「近いもの」の 8 秒に収まるかは Staging で測って決める
-        "AI_OPENAI_REASONING_EFFORT": "low",
-        // 翻訳は Grok の最新(別名 grok-latest。2026-11-19 岡本さん「grok-4.7 に替えてよい」、そのとき grok-4.7 を指していた)。
-        // 推論する版なので考える量を low にする(同じ 6 文で 1 文 2.4〜5.2 秒。既定のままだと 5〜11.5 秒)
-        "AI_XAI_MODEL": "grok-latest",
-        "AI_XAI_REASONING_EFFORT": "low",
-        // 支援団体の提案の候補を相談の意味で引く埋め込み(#148、2026-11-19)。保存したベクトルと同じモデルで検索するので版を明示する。
-        // 上げるときは scripts/embed-directory-entries.mts で全件を作り直してから、ここを替える
+        // AI(#198、2026-12-09 岡本さん・代表)。提供元は Anthropic だけで、鍵は Secret の ANTHROPIC_API_KEY(なければ AI を使わない)。
+        // モデルは系統だけを書き、版は Models API からその系統の最新を選ぶ(読めないときだけ claude-haiku-5-5。src/lib/ai/config.ts)
+        "AI_ANTHROPIC_MODEL_FAMILY": "haiku",
+        // 考える量(low〜max、none は考えない)。12-09 の試験は low。low か none かは #198 の 6 の試験で待ち時間と精度を見て決める
+        "AI_ANTHROPIC_EFFORT": "low",
+        // 支援団体の提案の候補を相談の意味で引く埋め込み(#148、2026-11-19)。まだ OpenAI で、鍵は Secret の OPENAI_API_KEY(#198 の 5 で Workers AI に移す)。
+        // 保存したベクトルと同じモデルで検索するので版を明示する。上げるときは scripts/embed-directory-entries.mts で全件を作り直してから、ここを替える
         "AI_EMBEDDING_MODEL": "text-embedding-3-small",
         // LINE でログイン(#181)。Staging のチャネル「明日もsamasama 開発用」(開発中のまま)。シークレットは Secret の LINE_LOGIN_CHANNEL_SECRET
         "LINE_LOGIN_CHANNEL_ID": "2013064961"
@@ -52,10 +49,8 @@
         "APP_ENV": "production",
         // staging と同じ値にそろえる
         "NOTIFY_FROM_EMAIL": "明日もsamasama <no-reply@samasama.site>",
-        "AI_OPENAI_MODEL": "gpt-6-luna",
-        "AI_OPENAI_REASONING_EFFORT": "low",
-        "AI_XAI_MODEL": "grok-latest",
-        "AI_XAI_REASONING_EFFORT": "low",
+        "AI_ANTHROPIC_MODEL_FAMILY": "haiku",
+        "AI_ANTHROPIC_EFFORT": "low",
         "AI_EMBEDDING_MODEL": "text-embedding-3-small"
       },
       "images": { "binding": "IMAGES" },

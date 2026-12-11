@@ -6,8 +6,9 @@ import { join } from 'node:path'
 import { buildKnowledgePrompt, parseKnowledge } from '../../src/lib/ai/prompts/caseKnowledge'
 
 const prompt = buildKnowledgePrompt('<consultation>家賃が払えない</consultation>')
-assert.ok(prompt.includes('<consultation>家賃が払えない</consultation>'))
-assert.ok(!prompt.includes('やりとり(同じく'), 'やりとりの欄を戻さない')
+assert.ok(prompt.user.includes('<consultation>家賃が払えない</consultation>'))
+assert.ok(!prompt.system.includes('家賃が払えない'), '相談を system に入れない')
+assert.ok(!`${prompt.system}\n${prompt.user}`.includes('やりとり(同じく'), 'やりとりの欄を戻さない')
 
 assert.deepEqual(parseKnowledge({ content: '家賃の相談。https://example.com' }), { content: '家賃の相談。', actions: '', aftermath: '' })
 assert.equal(parseKnowledge({ content: '' }), null)

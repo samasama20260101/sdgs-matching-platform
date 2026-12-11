@@ -1,81 +1,75 @@
-// AI の提供元とモデルを用途ごとに決める(純粋関数。環境変数を引数で受ける)。
+// AI の提供元とモデルの決め方(純粋関数。環境変数・Models API の答えを引数で受ける)。
 //
-// 提供元: `AI_<用途>_PROVIDER` → `AI_PROVIDER` → 鍵がある提供元(gemini → openai → xai の順)。
-//   翻訳だけは 11/5 の定例で「まず Grok で試す」と決めたので、xAI の鍵があれば xAI を先に選ぶ。
-// モデル: `AI_<用途>_MODEL`(用途の提供元を指定したときだけ)→ `AI_<提供元>_MODEL`(例 AI_OPENAI_MODEL)。
-//   推測で既定値を置かない(Gemini だけ今の本番と同じ値を既定にする)。決まらなければ null を返し、
-//   呼び出し側は AI を使わない動き(デモの結果・下書きなし)に落とす。
-// 考える量: `AI_<提供元>_REASONING_EFFORT`(OpenAI・xAI だけ)。書かなければ送らず、各社の既定に任せる。
-//   考えてから答える型(gpt-6-luna など)は既定のままだと遅く、「近いもの」の 8 秒に間に合わないことがある。
-//   考えない型(grok-4.20-0309-non-reasoning など)には書かない(受け付けない型がある)。
-export type AiProvider = 'gemini' | 'openai' | 'xai'
-export type AiTask = 'consultation' | 'news' | 'translation'
+// 提供元は Anthropic だけ(#198、2026-12-09 岡本さん・代表)。規約・プライバシーポリシーに書く送り先と一致させるため、
+// 鍵の有無でほかの会社に切り替わる作りは置かない。鍵(Workers の Secret `ANTHROPIC_API_KEY`)がなければ AI を使わず、
+// 呼ぶ側は用途ごとの失敗の動き(分類=機微として届ける・提案=決まりの並び・訳=502・要約=残らない)に落とす。
+// モデルは系統(`AI_ANTHROPIC_MODEL_FAMILY`、既定 haiku)だけを持ち、版はコードにも設定にも書かない。
+//   呼ぶ前に Models API からその系統の最新を選ぶ(chooseModel。client.ts が isolate の中で一定時間持つ)。
+//   Models API が読めないときだけ FALLBACK_MODELS の版に落とす(版を書くのはここだけ)。
+// 考える量: `AI_ANTHROPIC_EFFORT`(low・medium・high・xhigh・max。none は考えない)。書かなければ送らず、モデルの既定に任せる。
+//   none(thinking: disabled)を受け付けるのは haiku で effort が high 以下のときだけ(Sonnet 5.5 以降は 400)。
+// 埋め込み(#148)はまだ OpenAI。次の段で Cloudflare Workers AI に移す(#198 の 5)。
+export type AiProvider = 'anthropic'
+// 記録と知らせに出す用途の名前
+export type AiTask = 'classify' | 'suggest' | 'translate' | 'summarize' | 'news'
+
+export const AI_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+export type AiEffort = (typeof AI_EFFORTS)[number]
 
 export type AiTarget = {
   provider: AiProvider
-  model: string
   apiKey: string
-  baseUrl: string
-  // Chat Completions の reasoning_effort に渡す値。null なら送らない
-  reasoningEffort: string | null
+  // モデルの系統(Models API の line。haiku・sonnet など)
+  family: string
+  // output_config.effort に渡す値。null なら送らない
+  effort: AiEffort | null
+  // true なら thinking: { type: 'disabled' } を送る(AI_ANTHROPIC_EFFORT=none)
+  thinkingDisabled: boolean
 }
 
 type Env = Record<string, string | undefined>
 
-const PROVIDERS: readonly AiProvider[] = ['gemini', 'openai', 'xai']
-// OpenAI(none〜max)と xAI(low〜xhigh)が受け付ける値を合わせたもの。綴りの誤りはここで落とす
-const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
-const BASE_URLS: Record<AiProvider, string> = {
-  gemini: 'https://generativelanguage.googleapis.com/v1beta',
-  openai: 'https://api.openai.com/v1',
-  xai: 'https://api.x.ai/v1',
-}
+export const DEFAULT_MODEL_FAMILY = 'haiku'
+// Models API が読めないときに使う版。系統ごとに 1 つ。書いていない系統は、読めなければ AI を使わない
+export const FALLBACK_MODELS: Readonly<Record<string, string>> = { haiku: 'claude-haiku-5-5' }
 
 function clean(value: string | undefined): string {
   return (value ?? '').trim()
 }
 
-export function apiKeyFor(provider: AiProvider, env: Env): string {
-  switch (provider) {
-    case 'gemini':
-      return clean(env.GOOGLE_GEMINI_API_KEY) || clean(env.GEMINI_API_KEY)
-    case 'openai':
-      return clean(env.OPENAI_API_KEY)
-    case 'xai':
-      return clean(env.XAI_API_KEY)
-  }
-}
-
-function parseProvider(value: string | undefined): AiProvider | null {
-  const v = clean(value).toLowerCase()
-  return (PROVIDERS as readonly string[]).includes(v) ? (v as AiProvider) : null
-}
-
-export function resolveAiTarget(task: AiTask, env: Env): AiTarget | null {
-  const prefix = `AI_${task.toUpperCase()}_`
-  const explicit = parseProvider(env[`${prefix}PROVIDER`]) ?? parseProvider(env.AI_PROVIDER)
-  const order: AiProvider[] = task === 'translation' ? ['xai', 'gemini', 'openai'] : ['gemini', 'openai', 'xai']
-  const provider = explicit ?? order.find((p) => apiKeyFor(p, env)) ?? null
-  if (!provider) return null
-
-  const apiKey = apiKeyFor(provider, env)
+export function resolveAiTarget(env: Env): AiTarget | null {
+  const apiKey = clean(env.ANTHROPIC_API_KEY)
   if (!apiKey) return null
-
-  const taskProviderExplicit = parseProvider(env[`${prefix}PROVIDER`]) !== null
-  const taskModel = taskProviderExplicit ? clean(env[`${prefix}MODEL`]) : ''
-  const providerModel = clean(env[`AI_${provider.toUpperCase()}_MODEL`])
-  const model = taskModel || providerModel || (provider === 'gemini' ? DEFAULT_GEMINI_MODEL : '')
-  if (!model) return null
-
-  const baseUrl = clean(env[`AI_${provider.toUpperCase()}_BASE_URL`]) || BASE_URLS[provider]
-  return { provider, model, apiKey, baseUrl: baseUrl.replace(/\/+$/, ''), reasoningEffort: reasoningEffortFor(provider, env) }
+  const familyRaw = clean(env.AI_ANTHROPIC_MODEL_FAMILY).toLowerCase()
+  // 綴りの誤り(空白・記号)は既定の系統に戻す
+  const family = /^[a-z]+$/.test(familyRaw) ? familyRaw : DEFAULT_MODEL_FAMILY
+  const effortRaw = clean(env.AI_ANTHROPIC_EFFORT).toLowerCase()
+  const effort = (AI_EFFORTS as readonly string[]).includes(effortRaw) ? (effortRaw as AiEffort) : null
+  return { provider: 'anthropic', apiKey, family, effort, thinkingDisabled: effortRaw === 'none' }
 }
 
-function reasoningEffortFor(provider: AiProvider, env: Env): string | null {
-  if (provider === 'gemini') return null
-  const v = clean(env[`AI_${provider.toUpperCase()}_REASONING_EFFORT`]).toLowerCase()
-  return (REASONING_EFFORTS as readonly string[]).includes(v) ? v : null
+// Models API(GET /v1/models)の 1 件のうち、モデルを選ぶのに使うところ
+export type ModelListing = { id: string; line?: string | null; lifecycle?: string | null; created_at?: string | null }
+
+// 系統の中で、新しい人が使える(lifecycle: active)いちばん新しく出たモデル。系統は id から推測せず line で見る(API の決まり)。
+// 出た日が同じなら API の並び(新しい順)のまま先のもの。見つからなければ null
+export function pickLatestModel(models: readonly ModelListing[], family: string): string | null {
+  let best: { id: string; released: number } | null = null
+  for (const m of models) {
+    if (m.line !== family || m.lifecycle !== 'active' || !m.id) continue
+    const t = Date.parse(m.created_at ?? '')
+    const released = Number.isFinite(t) ? t : 0
+    if (!best || released > best.released) best = { id: m.id, released }
+  }
+  return best?.id ?? null
+}
+
+// 使うモデルを決める。listing は Models API の答え(読めなかったら null)。
+// fromApi: Models API で選べたか(client.ts は選べたときだけ長く持ち、落とした版は短く持ってから読み直す)
+export function chooseModel(listing: readonly ModelListing[] | null, family: string): { model: string | null; fromApi: boolean } {
+  const latest = listing ? pickLatestModel(listing, family) : null
+  if (latest) return { model: latest, fromApi: true }
+  return { model: FALLBACK_MODELS[family] ?? null, fromApi: false }
 }
 
 // 埋め込み(支援団体の提案の候補を相談の意味で引く、#148)。OpenAI の鍵と AI_EMBEDDING_MODEL があるときだけ使う。
@@ -83,10 +77,12 @@ function reasoningEffortFor(provider: AiProvider, env: Env): string | null {
 // 掲載台帳の行に保存したモデル(consult_embedding_model)と同じものだけを検索する(上げるときは全件を作り直す)
 export type EmbeddingTarget = { model: string; apiKey: string; baseUrl: string }
 
+const OPENAI_BASE_URL = 'https://api.openai.com/v1'
+
 export function resolveEmbeddingTarget(env: Env): EmbeddingTarget | null {
-  const apiKey = apiKeyFor('openai', env)
+  const apiKey = clean(env.OPENAI_API_KEY)
   const model = clean(env.AI_EMBEDDING_MODEL)
   if (!apiKey || !model) return null
-  const baseUrl = clean(env.AI_OPENAI_BASE_URL) || BASE_URLS.openai
+  const baseUrl = clean(env.AI_OPENAI_BASE_URL) || OPENAI_BASE_URL
   return { model, apiKey, baseUrl: baseUrl.replace(/\/+$/, '') }
 }

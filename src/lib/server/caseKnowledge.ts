@@ -7,7 +7,10 @@ import { AFTER_RESPONSE_AI_TIMEOUT_MS } from './caseAi'
 import { fenceConsultation } from '@/lib/aiSafety'
 import { maskPii } from '@/lib/pii'
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { buildKnowledgePrompt, parseKnowledge } from '@/lib/ai/prompts/caseKnowledge'
+import { KNOWLEDGE_SCHEMA, buildKnowledgePrompt, parseKnowledge } from '@/lib/ai/prompts/caseKnowledge'
+
+// 要約の出力の上限(考える分を含む。答えは 2〜4 文)
+const SUMMARY_MAX_TOKENS = 2048
 
 export async function summarizeResolvedCase(caseId: string): Promise<void> {
   const { data: existing } = await supabaseAdmin.from('case_summaries').select('case_id').eq('case_id', caseId).maybeSingle()
@@ -17,7 +20,7 @@ export async function summarizeResolvedCase(caseId: string): Promise<void> {
   const intake = (c.intake_qna ?? {}) as { indicator_texts?: string[] }
   const caseText = [(intake.indicator_texts ?? []).join('、'), c.description_free].filter(Boolean).join('\n')
   if (!caseText.trim()) return
-  const result = await generateJson('consultation', buildKnowledgePrompt(fenceConsultation(maskPii(caseText))), { temperature: 0.2, timeoutMs: AFTER_RESPONSE_AI_TIMEOUT_MS })
+  const result = await generateJson('summarize', buildKnowledgePrompt(fenceConsultation(maskPii(caseText))), { schema: KNOWLEDGE_SCHEMA, maxTokens: SUMMARY_MAX_TOKENS, timeoutMs: AFTER_RESPONSE_AI_TIMEOUT_MS })
   if (!result.ok) return
   const k = parseKnowledge(result.json)
   if (!k) return

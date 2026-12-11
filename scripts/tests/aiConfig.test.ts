@@ -1,60 +1,123 @@
-// AI の提供元とモデルの決め方、返事から JSON を取り出す処理。実行: npm run test:units
+// AI の提供元・モデルの選び方、応答の読み取り、返事から JSON を取り出す処理(#198)。実行: npm run test:units
+// 外部の API は呼ばない(Models API と Messages API の答えは、ここで作った形を渡す)
 import assert from 'node:assert/strict'
-import { resolveAiTarget } from '../../src/lib/ai/config'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { DEFAULT_MODEL_FAMILY, FALLBACK_MODELS, chooseModel, pickLatestModel, resolveAiTarget, resolveEmbeddingTarget } from '../../src/lib/ai/config'
 import { parseJsonObject } from '../../src/lib/ai/json'
+import { readReply } from '../../src/lib/ai/reply'
+import { strictObject } from '../../src/lib/ai/schema'
 
-// 鍵がなければ AI を使わない
-assert.equal(resolveAiTarget('consultation', {}), null)
+// --- 提供元: Anthropic の鍵がなければ AI を使わない。ほかの会社の鍵があっても切り替えない(規約に書く送り先と一致させる)
+assert.equal(resolveAiTarget({}), null)
+assert.equal(resolveAiTarget({ OPENAI_API_KEY: 'o', XAI_API_KEY: 'x', GOOGLE_GEMINI_API_KEY: 'g', AI_PROVIDER: 'openai', AI_OPENAI_MODEL: 'gpt-6-luna' }), null)
+assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: '   ' }), null)
 
-// 今の本番: Gemini の鍵だけ → Gemini、モデルは今と同じ既定
-assert.deepEqual(resolveAiTarget('consultation', { GOOGLE_GEMINI_API_KEY: 'g' }), {
-  provider: 'gemini', model: 'gemini-2.5-flash', apiKey: 'g', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', reasoningEffort: null,
+// 系統は既定 haiku。版は持たない(Models API から選ぶ)。考える量は書かなければ送らない
+assert.deepEqual(resolveAiTarget({ ANTHROPIC_API_KEY: 'k' }), { provider: 'anthropic', apiKey: 'k', family: 'haiku', effort: null, thinkingDisabled: false })
+assert.equal(DEFAULT_MODEL_FAMILY, 'haiku')
+assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_MODEL_FAMILY: ' Sonnet ' })?.family, 'sonnet')
+// 綴りの誤り(記号・版を書いたもの)は既定の系統に戻す
+assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_MODEL_FAMILY: 'claude-haiku-5-5' })?.family, 'haiku')
+
+// 考える量: low〜max は effort に。none は考えない(thinking: disabled)。知らない値は送らない
+assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_EFFORT: 'Low' })?.effort, 'low')
+assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_EFFORT: 'xhigh' })?.effort, 'xhigh')
+assert.deepEqual(
+  (({ effort, thinkingDisabled }) => ({ effort, thinkingDisabled }))(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_EFFORT: 'none' })!),
+  { effort: null, thinkingDisabled: true },
+)
+assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_EFFORT: 'lowest' })?.effort, null)
+assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_EFFORT: 'lowest' })?.thinkingDisabled, false)
+
+// --- モデルの選び方: 系統(line)が合い、使える(active)ものの中で、いちばん新しく出たもの
+const listing = [
+  { id: 'claude-opus-5-5', line: 'opus', lifecycle: 'active', created_at: '2026-09-21T00:00:00Z' },
+  { id: 'claude-haiku-5-5', line: 'haiku', lifecycle: 'active', created_at: '2026-08-01T00:00:00Z' },
+  { id: 'claude-haiku-4-5-20251001', line: 'haiku', lifecycle: 'active', created_at: '2025-10-01T00:00:00Z' },
+  { id: 'claude-sonnet-5-5', line: 'sonnet', lifecycle: 'active', created_at: '2026-10-01T00:00:00Z' },
+]
+assert.equal(pickLatestModel(listing, 'haiku'), 'claude-haiku-5-5')
+assert.equal(pickLatestModel(listing, 'sonnet'), 'claude-sonnet-5-5')
+// 並びに頼らず出た日で比べる
+assert.equal(pickLatestModel([...listing].reverse(), 'haiku'), 'claude-haiku-5-5')
+// 新しい版が出たら、コードを変えずにそれを使う
+assert.equal(pickLatestModel([{ id: 'claude-haiku-6', line: 'haiku', lifecycle: 'active', created_at: '2027-03-01T00:00:00Z' }, ...listing], 'haiku'), 'claude-haiku-6')
+// 新しく使えない(deprecated・retired)版と、系統を持たない版は選ばない。id から系統を推測しない
+assert.equal(pickLatestModel([
+  { id: 'claude-haiku-9', line: 'haiku', lifecycle: 'deprecated', created_at: '2027-01-01T00:00:00Z' },
+  { id: 'claude-haiku-8', line: 'haiku', lifecycle: 'retired', created_at: '2027-01-01T00:00:00Z' },
+  { id: 'claude-haiku-7', line: null, lifecycle: 'active', created_at: '2027-01-01T00:00:00Z' },
+  ...listing,
+], 'haiku'), 'claude-haiku-5-5')
+// 出た日が同じなら API の並び(新しい順)の先のもの。出た日が読めないものは古い扱い
+assert.equal(pickLatestModel([
+  { id: 'claude-haiku-5-5', line: 'haiku', lifecycle: 'active', created_at: '2026-08-01T00:00:00Z' },
+  { id: 'claude-haiku-5-5-20260801', line: 'haiku', lifecycle: 'active', created_at: '2026-08-01T00:00:00Z' },
+  { id: 'claude-haiku-x', line: 'haiku', lifecycle: 'active', created_at: null },
+], 'haiku'), 'claude-haiku-5-5')
+assert.equal(pickLatestModel(listing, 'fable'), null)
+assert.equal(pickLatestModel([], 'haiku'), null)
+
+// Models API が読めない・系統が見つからないときだけ既定の版に落とす(落とした版は client.ts が短く持つ)
+assert.deepEqual(chooseModel(listing, 'haiku'), { model: 'claude-haiku-5-5', fromApi: true })
+assert.deepEqual(chooseModel(null, 'haiku'), { model: FALLBACK_MODELS.haiku, fromApi: false })
+assert.deepEqual(chooseModel([], 'haiku'), { model: FALLBACK_MODELS.haiku, fromApi: false })
+assert.equal(FALLBACK_MODELS.haiku, 'claude-haiku-5-5')
+// 既定の版を書いていない系統は、読めなければ使わない(黙ってほかの系統で呼ばない)
+assert.deepEqual(chooseModel(null, 'sonnet'), { model: null, fromApi: false })
+
+// --- 応答の読み取り: text の部分だけをつなぐ。先頭に thinking が来ても読める
+const base = { model: 'claude-haiku-5-5', stop_details: null }
+assert.deepEqual(
+  readReply({ ...base, stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '', signature: 's' } as { type: string }, { type: 'text', text: '{"a":' }, { type: 'text', text: '1}' }] }),
+  { ok: true, model: 'claude-haiku-5-5', text: '{"a":1}' },
+)
+// 断り(HTTP 200 のまま)は失敗。答えた版と分類器の種類を返す
+assert.deepEqual(
+  readReply({ model: 'claude-haiku-5-5', stop_reason: 'refusal', stop_details: { category: 'general_harms' }, content: [{ type: 'text', text: '{"title":' }] }),
+  { ok: false, code: 'REFUSED', model: 'claude-haiku-5-5', category: 'general_harms' },
+)
+assert.deepEqual(readReply({ ...base, stop_reason: 'refusal', content: [] }), { ok: false, code: 'REFUSED', model: 'claude-haiku-5-5', category: null })
+// 出力の上限での打ち切りは失敗(JSON が途中で切れている)
+assert.deepEqual(readReply({ ...base, stop_reason: 'max_tokens', content: [{ type: 'text', text: '{"a":1' }] }), { ok: false, code: 'TRUNCATED', model: 'claude-haiku-5-5' })
+assert.deepEqual(readReply({ ...base, stop_reason: 'model_context_window_exceeded', content: [] }), { ok: false, code: 'TRUNCATED', model: 'claude-haiku-5-5' })
+// ツールを渡していないのに来る止まり方は失敗
+assert.deepEqual(readReply({ ...base, stop_reason: 'tool_use', content: [] }), { ok: false, code: 'UNEXPECTED_STOP', model: 'claude-haiku-5-5', stopReason: 'tool_use' })
+assert.deepEqual(readReply({ ...base, stop_reason: null, content: [] }), { ok: false, code: 'UNEXPECTED_STOP', model: 'claude-haiku-5-5', stopReason: null })
+
+// --- 答えの形: オブジェクトはすべて required、additionalProperties: false(構造化出力の決まり)
+assert.deepEqual(strictObject({ a: { type: 'string' }, b: { type: 'boolean' } }), {
+  type: 'object', properties: { a: { type: 'string' }, b: { type: 'boolean' } }, required: ['a', 'b'], additionalProperties: false,
 })
-assert.equal(resolveAiTarget('consultation', { GEMINI_API_KEY: 'g2' })?.apiKey, 'g2')
 
-// OpenAI はモデルを書かないと使わない(推測で既定を置かない)
-assert.equal(resolveAiTarget('consultation', { OPENAI_API_KEY: 'o' }), null)
-assert.equal(resolveAiTarget('consultation', { OPENAI_API_KEY: 'o', AI_OPENAI_MODEL: 'm-o' })?.model, 'm-o')
+// --- 埋め込みはまだ OpenAI(#198 の 5 で Workers AI に移す)。鍵とモデルの両方が要る
+assert.equal(resolveEmbeddingTarget({ OPENAI_API_KEY: 'o' }), null)
+assert.deepEqual(resolveEmbeddingTarget({ OPENAI_API_KEY: 'o', AI_EMBEDDING_MODEL: 'text-embedding-3-small' }), { model: 'text-embedding-3-small', apiKey: 'o', baseUrl: 'https://api.openai.com/v1' })
+assert.equal(resolveEmbeddingTarget({ OPENAI_API_KEY: 'o', AI_EMBEDDING_MODEL: 'm', AI_OPENAI_BASE_URL: 'https://proxy.example/v1/' })?.baseUrl, 'https://proxy.example/v1')
 
-// 全体の提供元を指定すると、他の鍵があってもそれを使う
-const both = { GOOGLE_GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o', AI_OPENAI_MODEL: 'm-o', AI_PROVIDER: 'openai' }
-assert.equal(resolveAiTarget('consultation', both)?.provider, 'openai')
-// 指定した提供元の鍵がなければ使わない(黙って別の会社へ送らない)
-assert.equal(resolveAiTarget('consultation', { GOOGLE_GEMINI_API_KEY: 'g', AI_PROVIDER: 'openai', AI_OPENAI_MODEL: 'm' }), null)
-
-// 翻訳は xAI の鍵があれば xAI を先に選ぶ。ほかの用途は Gemini のまま
-const withXai = { GOOGLE_GEMINI_API_KEY: 'g', XAI_API_KEY: 'x', AI_XAI_MODEL: 'grok-m' }
-assert.equal(resolveAiTarget('translation', withXai)?.provider, 'xai')
-assert.equal(resolveAiTarget('translation', withXai)?.baseUrl, 'https://api.x.ai/v1')
-assert.equal(resolveAiTarget('consultation', withXai)?.provider, 'gemini')
-// xAI の鍵はあるがモデルがない → 翻訳は使えない(Gemini に黙って切り替えない)
-assert.equal(resolveAiTarget('translation', { GOOGLE_GEMINI_API_KEY: 'g', XAI_API_KEY: 'x' }), null)
-
-// 用途ごとの上書き。用途のモデルは用途の提供元を指定したときだけ効く
-const perTask = { GOOGLE_GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o', AI_NEWS_PROVIDER: 'openai', AI_NEWS_MODEL: 'news-m' }
-assert.equal(resolveAiTarget('news', perTask)?.provider, 'openai')
-assert.equal(resolveAiTarget('news', perTask)?.model, 'news-m')
-assert.equal(resolveAiTarget('consultation', perTask)?.provider, 'gemini')
-assert.equal(resolveAiTarget('consultation', { GOOGLE_GEMINI_API_KEY: 'g', AI_CONSULTATION_MODEL: 'ignored' })?.model, 'gemini-2.5-flash')
-
-// 知らない提供元の名前は無視する。base URL は上書きでき、末尾の / を落とす
-assert.equal(resolveAiTarget('consultation', { GOOGLE_GEMINI_API_KEY: 'g', AI_PROVIDER: 'claude' })?.provider, 'gemini')
-assert.equal(resolveAiTarget('consultation', { OPENAI_API_KEY: 'o', AI_OPENAI_MODEL: 'm', AI_OPENAI_BASE_URL: 'https://proxy.example/v1/' })?.baseUrl, 'https://proxy.example/v1')
-
-// 考える量は提供元ごとに書いたときだけ。大文字でもよく、知らない値と Gemini には付けない
-const luna = { OPENAI_API_KEY: 'o', AI_OPENAI_MODEL: 'gpt-6-luna', AI_OPENAI_REASONING_EFFORT: 'Low', XAI_API_KEY: 'x', AI_XAI_MODEL: 'grok-4.20-0309-non-reasoning' }
-assert.equal(resolveAiTarget('consultation', luna)?.reasoningEffort, 'low')
-assert.equal(resolveAiTarget('translation', luna)?.provider, 'xai')
-assert.equal(resolveAiTarget('translation', luna)?.reasoningEffort, null)
-assert.equal(resolveAiTarget('consultation', { OPENAI_API_KEY: 'o', AI_OPENAI_MODEL: 'm', AI_OPENAI_REASONING_EFFORT: 'lowest' })?.reasoningEffort, null)
-assert.equal(resolveAiTarget('consultation', { GOOGLE_GEMINI_API_KEY: 'g', AI_GEMINI_REASONING_EFFORT: 'low' })?.reasoningEffort, null)
-
-// JSON の取り出し
+// --- JSON の取り出し
 assert.deepEqual(parseJsonObject('{"a":1}'), { a: 1 })
 assert.deepEqual(parseJsonObject('```json\n{"a":1}\n```'), { a: 1 })
 assert.deepEqual(parseJsonObject('はい。\n{"a":{"b":2}}\n以上です'), { a: { b: 2 } })
 assert.equal(parseJsonObject('[1,2]'), null)
 assert.equal(parseJsonObject('{"a":'), null)
 assert.equal(parseJsonObject(''), null)
+
+// --- 公式 SDK を import するのは src/lib/ai/client.ts だけ(AGENTS.md)。ほかの会社の SDK も入れない
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return sourceFiles(path)
+    return /\.(ts|tsx|mts)$/.test(name) ? [path] : []
+  })
+}
+const root = process.cwd()
+const importers = [...sourceFiles(join(root, 'src')), ...sourceFiles(join(root, 'worker'))]
+  .filter((f) => /from\s+['"]@anthropic-ai\/sdk|import\(\s*['"]@anthropic-ai\/sdk/.test(readFileSync(f, 'utf8')))
+  .map((f) => relative(root, f))
+assert.deepEqual(importers, ['src/lib/ai/client.ts'])
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }
+assert.ok(!Object.keys(pkg.dependencies ?? {}).some((d) => /^(openai|@google\/genai|@google\/generative-ai|@ai-sdk\/)/.test(d)), 'ほかの会社の SDK を入れない')
 
 console.log('aiConfig: ok')
