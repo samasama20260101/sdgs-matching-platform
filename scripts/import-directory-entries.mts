@@ -8,15 +8,18 @@
 // - entry_key で upsert する。掲載停止 (visibility = HIDDEN) や claim の状態は取り込みで上書きしない
 // - 支援団体と結んだ行 (claim_status = CLAIMED、#140) は、承認のときに登録の内容に合わせた列
 //   (名前・法人番号・活動地域。src/lib/domain/directoryClaim.ts の CLAIM_PRESERVED_COLUMNS) を出典の値で戻さない
-// - 公開できない行 (publishable = false: 出典で確認できなかった行) は取り込まない。ただし前の取り込みで入っている行が
-//   公開できなくなったときは、相談の受け方を UNKNOWN に戻して提案から外す (掲載停止 HIDDEN にはしない。
-//   HIDDEN は取り込みで PUBLIC に戻さないので、あとで公開できるようになっても戻らなくなる)
+// - 公開できない行 (publishable = false: 出典で確認できなかった行・名寄せで組の key でなくなった行の墓標) は取り込まない。
+//   ただし前の取り込みで入っている行が公開できなくなったときは、相談の受け方を UNKNOWN に戻し、取り下げ (visibility = WITHDRAWN) にする。
+//   また公開できるようになれば PUBLIC に戻す。掲載停止 (HIDDEN) と支援団体と結んだ行 (CLAIMED) は取り下げない
+//   (決まりは src/lib/domain/directoryImport.ts の visibilityAfterImport。#193。前は UNKNOWN に戻すだけで、
+//   相談の受け方を見ずに引く窓口の行が提案の候補に残っていた)。WITHDRAWN は migrations/v2_24 のあとに使える
 // - 今回の取り込みに無い既存行は消さずに件数だけ報告する (削除は人が判断する)
 // - Staging で確認してから、本番は明示の OK を得て実行する (AGENTS.md の DB 変更ルール)
 import {readFileSync} from 'node:fs';
 import {createClient} from '@supabase/supabase-js';
 // src の .ts は .mts から静的に名前で import できない (tsx が CommonJS として読むため) ので、動的に読む
 const {CLAIM_PRESERVED_COLUMNS} = await import('../src/lib/domain/directoryClaim');
+const {visibilityAfterImport} = await import('../src/lib/domain/directoryImport');
 
 type ImportRow = Record<string, unknown> & {entry_key: string; publishable: boolean};
 
@@ -59,12 +62,25 @@ const payload = publishable.map(({publishable: _p, ...raw}) => {
     if (current.claim_status === 'CLAIMED') keptClaimed += 1;
     return {...r, ...claimed, claim_status: current.claim_status, imported_at: new Date().toISOString()};
 });
+// 取り下げてあった行で、また公開できるようになったもの。upsert の行に visibility を混ぜると、ほかの行の visibility が
+// 空で上書きされる (配列の upsert は全行の列の和で送る) ので、upsert のあとに別に戻す
+const restored = publishable.filter((r) => {
+    const current = existing.get(r.entry_key);
+    return !!current && visibilityAfterImport({visibility: current.visibility, claimStatus: current.claim_status}, true) === 'PUBLIC';
+}).map((r) => r.entry_key);
 const incoming = new Set(payload.map((r) => r.entry_key));
-// 前に取り込んだ行で、今回の書き出しでは公開できないもの (相談を受けている根拠が取れなくなった団体など)
-const demoted = rows.filter((r) => !r.publishable && existing.has(r.entry_key)).map((r) => r.entry_key);
+// 前に取り込んだ行で、今回の書き出しでは公開できないもの (相談を受けている根拠が取れなくなった団体・名寄せの墓標など)
+const demotedRows = rows.filter((r) => !r.publishable && existing.has(r.entry_key));
+const demoted = demotedRows.map((r) => r.entry_key);
+const demotedSet = new Set(demoted);
+// そのうち取り下げる行 (掲載停止・支援団体と結んだ行・取り下げ済みの行を除く)
+const withdrawn = demotedRows.filter((r) => {
+    const current = existing.get(r.entry_key)!;
+    return visibilityAfterImport({visibility: current.visibility, claimStatus: current.claim_status}, false) === 'WITHDRAWN';
+}).map((r) => r.entry_key);
 const added = payload.filter((r) => !existing.has(r.entry_key)).length;
-const missing = [...existing.keys()].filter((k) => !incoming.has(k)).length;
-console.log(`入力 ${rows.length} 行 / 公開可 ${publishable.length} / 新規 ${added} / 更新 ${publishable.length - added} (うち支援団体と結んだ行 ${keptClaimed} は名前・活動地域を残す) / 公開できなくなった既存行 ${demoted.length} (相談の受け方を UNKNOWN に戻す) / 今回に無い既存行 ${missing} (削除しない)`);
+const missing = [...existing.keys()].filter((k) => !incoming.has(k) && !demotedSet.has(k)).length;
+console.log(`入力 ${rows.length} 行 / 公開可 ${publishable.length} / 新規 ${added} / 更新 ${publishable.length - added} (うち支援団体と結んだ行 ${keptClaimed} は名前・活動地域を残す・取り下げから戻す ${restored.length}) / 公開できなくなった既存行 ${demoted.length} (相談の受け方を UNKNOWN に戻す。うち新たに取り下げる ${withdrawn.length}) / 今回の書き出しに無い既存行 ${missing} (削除しない)`);
 
 if (!apply) {
     console.log('ドライラン。書き込むには --apply を付ける');
@@ -82,4 +98,14 @@ for (let i = 0; i < demoted.length; i += 500) {
     if (error) throw error;
 }
 if (demoted.length) console.log(`  公開できなくなった ${demoted.length} 行を UNKNOWN に戻した`);
+for (let i = 0; i < withdrawn.length; i += 500) {
+    const {error} = await supabase.from('directory_entries').update({visibility: 'WITHDRAWN'}).in('entry_key', withdrawn.slice(i, i + 500)).eq('visibility', 'PUBLIC').neq('claim_status', 'CLAIMED');
+    if (error) throw error;
+}
+if (withdrawn.length) console.log(`  ${withdrawn.length} 行を取り下げた (WITHDRAWN)`);
+for (let i = 0; i < restored.length; i += 500) {
+    const {error} = await supabase.from('directory_entries').update({visibility: 'PUBLIC'}).in('entry_key', restored.slice(i, i + 500)).eq('visibility', 'WITHDRAWN');
+    if (error) throw error;
+}
+if (restored.length) console.log(`  取り下げてあった ${restored.length} 行を公開に戻した`);
 console.log('完了');
