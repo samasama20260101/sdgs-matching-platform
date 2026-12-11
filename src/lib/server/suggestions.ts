@@ -103,11 +103,18 @@ function toCandidate(r: CandidateRow): SuggestCandidate {
 }
 
 // 地域の公的な窓口の受け持ちの条件(#173): 相談者の都道府県の窓口と、相談者の市区町村(政令市の区は市も)の窓口。
-// 決まり(servesHome)で同じ条件を見直すので、ここは引きすぎてもよい
+// 決まり(servesHome)で同じ条件を見直すので、ここは引きすぎてもよい。
+// 都道府県の窓口は prefecture_code か service_codes で見る(servesHome と同じ)。地方運輸局は複数の都道府県を受け持ち、
+// prefecture_code が空で service_codes に都道府県が並ぶので、prefecture_code だけで引くと落ちる(#193)
 function localGovFilter(regionCode: string, municipalityCodes: readonly string[]): string {
-  const prefecture = `and(service_scope.eq.PREFECTURE,prefecture_code.eq.${regionCode})`
+  const prefecture = prefectureFilter(regionCode)
   const municipal = municipalityFilter(municipalityCodes)
   return municipal ? `${prefecture},${municipal}` : prefecture
+}
+
+// 相談者の都道府県を受け持つ都道府県の窓口の条件(分野を問わない窓口と同じ)
+function prefectureFilter(regionCode: string): string {
+  return `and(service_scope.eq.PREFECTURE,or(prefecture_code.eq.${regionCode},service_codes.cs.{${regionCode}}))`
 }
 
 // 相談者の市区町村(政令市の区は市も)を受け持つ市区町村の窓口の条件。コードが無ければ null
@@ -346,5 +353,5 @@ export async function loadGeneralWindow(c: { subject_type: SubjectType; region_c
 // 分野を問わない窓口の受け持ちの条件(決まり pickGeneralWindow で同じ条件を見直すので、ここは引きすぎてもよい)
 function generalWindowFilter(rule: GeneralWindowRule, regionCode: string, municipalityCodes: readonly string[]): string | null {
   if (rule.scope === 'MUNICIPALITY') return municipalityFilter(municipalityCodes)
-  return `and(service_scope.eq.PREFECTURE,or(prefecture_code.eq.${regionCode},service_codes.cs.{${regionCode}}))`
+  return prefectureFilter(regionCode)
 }
