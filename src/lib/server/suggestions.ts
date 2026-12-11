@@ -139,7 +139,8 @@ async function fetchCandidates(k: SuggestCase, body: string): Promise<{ rows: Ca
   const base = () => supabaseAdmin.from('directory_entries').select(CANDIDATE_COLUMNS).eq('visibility', 'PUBLIC').or(regionFilter(region))
   const goals = goalsOf(k.indicators)
   const embedding = (k.regionCountry ?? 'JP') === 'JP' ? await embedConsultation(body) : null
-  // 地域の公的な窓口は個人と地域の相談で引く(#173・#193)。地域の相談には、地域の活動を受け持つ種類だけ
+  // 地域の公的な窓口は個人・地域・会社の相談で引く(#173・#193)。種類は相談の主体ごとに localGovWindows.ts が決める
+  // (地域の相談には地域の活動を受け持つ種類だけ、会社の相談には商工会議所・商工会・市民活動の支援センターだけ)
   const localGovCategories = localGovCategoriesFor(k.subject)
   const wantsLocalGov = localGovCategories.length > 0 && region !== null && (k.regionCountry ?? 'JP') === 'JP'
   const [byIndicators, byEmbedding, publics, hotlines, localGovs] = await Promise.all([
@@ -155,7 +156,7 @@ async function fetchCandidates(k: SuggestCase, body: string): Promise<{ rows: Ca
     base().in('kind', ['PUBLIC_WINDOW', 'NATIONAL_HOTLINE']).overlaps('categories', [...NON_MUNICIPAL_PUBLIC_CATEGORIES]).limit(50),
     // 緊急と判定した相談では、全国の電話窓口も AI に見せる
     k.urgent ? base().eq('kind', 'NATIONAL_HOTLINE').limit(50) : Promise.resolve({ data: [], error: null }),
-    // 個人と地域の相談では、相談者の市区町村と都道府県の公的な窓口も AI に見せる(#173・#193)
+    // 相談者の市区町村と都道府県の公的な窓口も AI に見せる(#173・#193)
     wantsLocalGov
       ? supabaseAdmin.from('directory_entries').select(CANDIDATE_COLUMNS).eq('visibility', 'PUBLIC').eq('kind', 'PUBLIC_WINDOW')
         .overlaps('categories', localGovCategories).or(localGovFilter(region, k.municipalityCodes ?? [])).limit(LOCAL_GOV_FETCH_LIMIT)

@@ -2,7 +2,12 @@
 // 11/19 定例では「市区町村まで分からないと提案しにくい」ので出さないと決めたが、10/30 に市区町村まで聞くと代表と
 // 合意済みだったため、2026-11-27 に岡本さんが見直した。相談者の市区町村(と都道府県)の窓口だけを出す。
 // 種類の名前は directory_entries.categories と同じ(正本は directory-data の mappings/window-types.yaml)。
-// 説明は AI が相談と見比べるために渡す(窓口には団体の調べ = consult_summary が無いため)。
+// 説明は AI が相談と見比べるために渡す(窓口には団体の調べ = consult_summary が無いため)。相談の主体(個人・地域・会社)ごとに持ち、
+// その主体の相談に出さない種類は null にする。会社の相談には事業者向けの窓口だけを出し、個人の相談には事業者向けの窓口を出さない
+// (2026-11-06 代表のメモ)。迷う種類は null(合わない窓口を AI に見せない)。
+// directory-data#6 で、地域の相談に合う窓口 7 種類(市区町村の公害苦情・環境の担当課・市民活動の支援センター・商工会議所・商工会・
+// 地域国際化協会・地方運輸局・都道府県の鳥獣被害対策)を足した(#193、2026-12-11 岡本さん「地域の相談でも提案 3 つを必須にする」)。
+// 説明はそれぞれの出典(directory-data の sources.yaml)の一節に沿って書く
 import type { SubjectType } from './intake'
 
 // 民間の支援団体で合うものが 3 つあるとき、地域の公的な窓口は 3 つのうち 1 つまで。民間の支援団体の後ろに置く
@@ -11,8 +16,8 @@ import type { SubjectType } from './intake'
 export const LOCAL_GOV_WINDOW_LIMIT = 1
 
 export type LocalGovWindowType = {
-  // 個人の相談で AI に渡す説明
-  person: string
+  // 個人の相談で AI に渡す説明。個人の相談に出さない種類(地域の活動・事業者の窓口)は null(#193)
+  person: string | null
   // 地域(町内会・自治体の課など)の相談で AI に渡す説明。地域の相談に出さない種類は null(#193)。
   // 出すのは、地域の活動や住民どうしの支え合いを受け持つ窓口と、住民が地域の人のことで相談できる窓口だけ。
   // 本人の危機の窓口(DV・児童相談所・生活保護・精神保健・性暴力・犯罪被害・自殺対策・住まいを失った人)と、
@@ -20,82 +25,148 @@ export type LocalGovWindowType = {
   // 教育相談)は、町内会や自治体の課が地域として相談する先ではないので出さない。中身の分からない「その他の専門」も出さない。
   // 地域の環境の困りごとを受ける公害苦情相談窓口は出す(#193)
   community: string | null
+  // 会社(相談者の会社)の相談で AI に渡す説明。会社の相談に出さない種類は null(#193)。
+  // 出すのは、事業者や団体の運営の相談を受ける窓口(商工会議所・商工会・市民活動の支援センター)だけ
+  company: string | null
 }
 
 export const LOCAL_GOV_WINDOW_TYPES: Readonly<Record<string, LocalGovWindowType>> = {
   // 市区町村の窓口
-  SELF_RELIANCE_SUPPORT: { person: '自立相談支援機関。仕事・お金・住まいなど、暮らしに困ったときの相談(生活困窮者自立支援制度)', community: null },
-  WELFARE_OFFICE: { person: '福祉事務所。生活保護など、暮らしが立ち行かないときの相談', community: null },
+  SELF_RELIANCE_SUPPORT: { person: '自立相談支援機関。仕事・お金・住まいなど、暮らしに困ったときの相談(生活困窮者自立支援制度)', community: null, company: null },
+  WELFARE_OFFICE: { person: '福祉事務所。生活保護など、暮らしが立ち行かないときの相談', community: null, company: null },
   // 地域包括支援センターは、地域の高齢者の見守りや、住民から気になる高齢者についての相談も受ける(介護保険法の総合相談支援)
   COMMUNITY_GENERAL_SUPPORT_CENTER: {
     person: '地域包括支援センター。高齢者の介護・暮らしの総合相談(本人と家族)',
     community: '地域包括支援センター。高齢者の介護・暮らしの総合相談。地域の高齢者の見守りや、住民からの気になる高齢者についての相談も受ける',
+    company: null,
   },
   CHILD_FAMILY_CENTER: {
     person: 'こども家庭センター。子育て・妊娠・家庭の相談',
     community: 'こども家庭センター。子育て・妊娠・家庭の相談を受け、地域の子育て支援の活動ともつながっている',
+    company: null,
   },
   // 社会福祉協議会は地域福祉の推進を役目とする団体(社会福祉法 109 条)。ボランティアセンターや地域の活動の立ち上げの相談を受ける
   MUNICIPAL_SOCIAL_WELFARE_COUNCIL: {
     person: '市区町村の社会福祉協議会。暮らしの困りごとの相談や、お金の貸し付けの相談',
     community: '市区町村の社会福祉協議会。地域の支え合いの活動(見守り・サロン・子ども食堂など)やボランティア活動の立ち上げ・運営の相談',
+    company: null,
   },
-  DISABILITY_CORE_CONSULTATION_CENTER: { person: '基幹相談支援センター。障害のある人と家族の相談', community: null },
-  HIKIKOMORI_MUNICIPAL_WINDOW: { person: 'ひきこもりの相談窓口(本人と家族)', community: null },
-  WOMEN_DV_MUNICIPAL_WINDOW: { person: '女性相談・DV 相談の窓口', community: null },
+  DISABILITY_CORE_CONSULTATION_CENTER: { person: '基幹相談支援センター。障害のある人と家族の相談', community: null, company: null },
+  HIKIKOMORI_MUNICIPAL_WINDOW: { person: 'ひきこもりの相談窓口(本人と家族)', community: null, company: null },
+  WOMEN_DV_MUNICIPAL_WINDOW: { person: '女性相談・DV 相談の窓口', community: null, company: null },
   FOREIGN_RESIDENT_CONSULTATION: {
     person: '外国人住民の相談窓口(暮らし・手続き・言葉)',
     community: '外国人住民の相談窓口(暮らし・手続き・言葉)。地域に住む外国人を手助けするときの相談先にもなる',
+    company: null,
   },
   // 重層的支援体制整備事業(社会福祉法 106 条の 4)の窓口。分野を問わない相談と、地域づくりへの支援を受け持つ
   COMPREHENSIVE_WELFARE_CONSULTATION: {
     person: '福祉の総合相談窓口。分野を問わず、どこに相談すればよいか分からない困りごとを受ける',
     community: '福祉の総合相談窓口。分野を問わず、どこに相談すればよいか分からない困りごとを受け、地域の支え合いの取り組みにもつなぐ',
+    company: null,
   },
   // 消費生活センターは、地域で高齢者などを消費者被害から守る見守り(消費者安全法の地域協議会)や出前講座も受け持つ
   CONSUMER_CENTER: {
     person: '消費生活センター。契約・買い物・悪質な勧誘や詐欺のトラブルの相談',
     community: '消費生活センター。契約・悪質な勧誘や詐欺のトラブルの相談。地域で高齢者などを消費者被害から守る見守りや出前講座の相談にも応じる',
+    company: null,
   },
   // 都道府県などが地域ごとに置く窓口
-  CHILD_GUIDANCE_CENTER: { person: '児童相談所。子どもの虐待・養育・非行の相談', community: null },
-  SPOUSAL_VIOLENCE_CENTER: { person: '配偶者暴力相談支援センター。配偶者やパートナーからの暴力の相談', community: null },
-  WOMEN_SUPPORT_CENTER: { person: '女性相談支援センター。DV・性暴力・生活に困った女性の相談', community: null },
-  MENTAL_HEALTH_WELFARE_CENTER: { person: '精神保健福祉センター。こころの病気や依存症の相談', community: null },
-  MENTAL_HEALTH_DIAL_WINDOW: { person: 'こころの健康相談の電話窓口', community: null },
-  HIKIKOMORI_SUPPORT_CENTER: { person: 'ひきこもり地域支援センター(本人と家族)', community: null },
-  YOUTH_SUPPORT_STATION: { person: '地域若者サポートステーション。15〜49歳の、働くことに踏み出す相談', community: null },
-  PREF_YOUTH_CONSULTATION: { person: '若者の総合相談', community: null },
-  PREF_HOUSING_LOSS_SUPPORT: { person: '住まいを失った人・失いそうな人の相談', community: null },
+  CHILD_GUIDANCE_CENTER: { person: '児童相談所。子どもの虐待・養育・非行の相談', community: null, company: null },
+  SPOUSAL_VIOLENCE_CENTER: { person: '配偶者暴力相談支援センター。配偶者やパートナーからの暴力の相談', community: null, company: null },
+  WOMEN_SUPPORT_CENTER: { person: '女性相談支援センター。DV・性暴力・生活に困った女性の相談', community: null, company: null },
+  MENTAL_HEALTH_WELFARE_CENTER: { person: '精神保健福祉センター。こころの病気や依存症の相談', community: null, company: null },
+  MENTAL_HEALTH_DIAL_WINDOW: { person: 'こころの健康相談の電話窓口', community: null, company: null },
+  HIKIKOMORI_SUPPORT_CENTER: { person: 'ひきこもり地域支援センター(本人と家族)', community: null, company: null },
+  YOUTH_SUPPORT_STATION: { person: '地域若者サポートステーション。15〜49歳の、働くことに踏み出す相談', community: null, company: null },
+  PREF_YOUTH_CONSULTATION: { person: '若者の総合相談', community: null, company: null },
+  PREF_HOUSING_LOSS_SUPPORT: { person: '住まいを失った人・失いそうな人の相談', community: null, company: null },
   PREF_FOREIGN_RESIDENT_CONSULTATION: {
     person: '外国人の相談',
     community: '都道府県の外国人の相談窓口(暮らし・手続き・言葉)。地域に住む外国人を手助けするときの相談先にもなる',
+    company: null,
   },
-  PREF_SUICIDE_PREVENTION: { person: '死にたい気持ち・こころの電話相談', community: null },
-  PREF_SINGLE_PARENT_SUPPORT: { person: 'ひとり親家庭の相談', community: null },
-  PREF_CRIME_VICTIM_SUPPORT: { person: '犯罪被害者の相談', community: null },
-  PREF_SEXUAL_VIOLENCE_ONESTOP: { person: '性犯罪・性暴力の被害の相談(ワンストップ支援センター)', community: null },
-  PREF_DEVELOPMENTAL_DISABILITY_CENTER: { person: '発達障害者支援センター', community: null },
-  PREF_LABOR_CONSULTATION: { person: '労働相談(解雇・賃金の未払い・ハラスメントなど)', community: null },
-  PREF_EMPLOYMENT_SUPPORT: { person: '仕事探しの相談', community: null },
-  PREF_CHILD_RIGHTS_CONSULTATION: { person: '子どもの権利・子ども向けの相談', community: null },
-  PREF_EDUCATION_CONSULTATION: { person: '教育相談・いじめの相談', community: null },
-  PREF_OTHER_SPECIALIZED: { person: '都道府県の専門の相談窓口', community: null },
+  PREF_SUICIDE_PREVENTION: { person: '死にたい気持ち・こころの電話相談', community: null, company: null },
+  PREF_SINGLE_PARENT_SUPPORT: { person: 'ひとり親家庭の相談', community: null, company: null },
+  PREF_CRIME_VICTIM_SUPPORT: { person: '犯罪被害者の相談', community: null, company: null },
+  PREF_SEXUAL_VIOLENCE_ONESTOP: { person: '性犯罪・性暴力の被害の相談(ワンストップ支援センター)', community: null, company: null },
+  PREF_DEVELOPMENTAL_DISABILITY_CENTER: { person: '発達障害者支援センター', community: null, company: null },
+  PREF_LABOR_CONSULTATION: { person: '労働相談(解雇・賃金の未払い・ハラスメントなど)', community: null, company: null },
+  PREF_EMPLOYMENT_SUPPORT: { person: '仕事探しの相談', community: null, company: null },
+  PREF_CHILD_RIGHTS_CONSULTATION: { person: '子どもの権利・子ども向けの相談', community: null, company: null },
+  PREF_EDUCATION_CONSULTATION: { person: '教育相談・いじめの相談', community: null, company: null },
+  PREF_OTHER_SPECIALIZED: { person: '都道府県の専門の相談窓口', community: null, company: null },
   // 都道府県の公害苦情相談窓口(公害紛争処理法 49 条。directory-data#4)。地域ごとに置く県では、出先の窓口ごとに行がある(受け持ちは行の担当メモ)。
   // 住民本人の苦情も、町内会や自治体の課がまとめて相談するときも受ける(#193)
   POLLUTION_COMPLAINT_WINDOW: {
     person: '都道府県の公害苦情相談窓口。騒音・振動・悪臭・大気や水・土壌の汚染など、公害の苦情の相談',
     community: '都道府県の公害苦情相談窓口。地域の騒音・振動・悪臭・大気や水・土壌の汚染など、公害の苦情の相談を受け、調べや助言につなぐ',
+    company: null,
+  },
+
+  // ---- directory-data#6 で足した、地域の相談に合う窓口(#193) ----
+  // 市区町村の公害苦情・環境の担当課(総務省公害等調整委員会「公害苦情相談窓口」の市区町村の表)。行の名前は課・係の名前
+  // (「…市市民課戸籍住民係」など)で種類が分からないので、説明の頭に種類を書く。住民本人の苦情も、地域としての相談も受ける
+  MUNICIPAL_POLLUTION_COMPLAINT_WINDOW: {
+    person: '市区町村の公害苦情・環境の担当課。騒音・振動・悪臭・大気や水・土の汚染・不法投棄など、身の回りの公害の苦情の相談',
+    community: '市区町村の公害苦情・環境の担当課。地域の騒音・振動・悪臭・大気や水・土の汚染・不法投棄など、公害の苦情の相談を受け、調べや助言につなぐ',
+    company: null,
+  },
+  // 市民活動・NPO の支援センター(日本NPOセンター「NPO支援センター一覧」。掲載の条件は「NPOの組織相談に対応できるスタッフが常勤している」)。
+  // 地域の活動と、NPO など団体の運営の相談を受ける。個人の暮らしの相談の窓口ではない
+  CIVIC_ACTIVITY_SUPPORT_CENTER: {
+    person: null,
+    community: '市民活動・NPO の支援センター。地域の活動(子ども食堂・祭り・防災・住民の乗り合いなど)の立ち上げ・運営・担い手・資金の相談',
+    company: '市民活動・NPO の支援センター。NPO など市民活動の団体の立ち上げ・運営(組織・担い手・資金)の相談',
+  },
+  // 商工会議所(日本商工会議所「商工会議所検索」)と商工会(全国商工会連合会「商工会WEBサーチ」)。市の中心は商工会議所、
+  // 町村は商工会と受け持ちが分かれる。会社の経営の相談と、商店街・地域の経済の相談を受ける。個人には出さない(事業者向け)
+  CHAMBER_OF_COMMERCE: {
+    person: null,
+    community: '商工会議所。商店街・観光など、地域の経済・商工業の振興の相談',
+    company: '商工会議所。地域の中小企業・小規模事業者の経営(資金繰り・販路・創業など)の相談',
+  },
+  SHOKOKAI: {
+    person: null,
+    community: '商工会。町村の商店街・観光など、地域の経済・商工業の振興の相談',
+    company: '商工会。町村など地域の小規模事業者の経営(資金繰り・販路・創業など)の相談',
+  },
+  // 地域国際化協会(自治体国際化協会「地域国際化協会ダイレクトリー」。「様々な生活相談や専門相談を多言語でお受けしています」)。
+  // 都道府県と政令市に 1 つ。会社の外国人の雇用の相談は外国人在留総合インフォメーションセンター(referrals.ts)が受ける
+  REGIONAL_INTERNATIONAL_ASSOCIATION: {
+    person: '地域国際化協会(国際交流協会)。外国人住民の暮らしの相談を多言語で受ける',
+    community: '地域国際化協会(国際交流協会)。地域に住む外国人との共生(多文化共生)の取り組みや、外国人住民の手助けの相談',
+    company: null,
+  },
+  // 地方運輸局(沖縄は沖縄総合事務局)の地域公共交通の担当(国土交通省「地域公共交通に関して、もっとお聞きになりたい場合は、
+  // お住まいの地域の運輸局にお尋ねください」)。受け持ちは複数の都道府県(service_codes)
+  TRANSPORT_BUREAU_PUBLIC_TRANSIT: {
+    person: null,
+    community: '地方運輸局の地域公共交通の担当。路線バスの廃止・減便や住民の移動手段の確保など、地域公共交通の制度の相談',
+    company: null,
+  },
+  // 都道府県の鳥獣被害対策の担当部署(農林水産省「都道府県における鳥獣被害対策担当部署一覧」)
+  PREF_WILDLIFE_DAMAGE_WINDOW: {
+    person: null,
+    community: '都道府県の鳥獣被害対策の担当部署。イノシシ・シカ・サルなどによる農作物などの被害の対策の相談',
+    company: null,
   },
 }
 
 export const LOCAL_GOV_WINDOW_CATEGORIES = Object.keys(LOCAL_GOV_WINDOW_TYPES)
 
-// その相談で使う説明(個人の相談は person、地域の相談は community)。会社・国の相談には出さない
+// その相談で使う説明(個人の相談は person、地域の相談は community、会社の相談は company)。国の相談には出さない
 function textFor(type: LocalGovWindowType, subject: SubjectType): string | null {
-  if (subject === 'PERSON') return type.person
-  if (subject === 'COMMUNITY') return type.community
-  return null
+  switch (subject) {
+    case 'PERSON':
+      return type.person
+    case 'COMMUNITY':
+      return type.community
+    case 'COMPANY':
+      return type.company
+    case 'NATION':
+      return null
+  }
 }
 
 // その相談に出せる地域の公的な窓口の種類(DB で引くときの絞り込み)

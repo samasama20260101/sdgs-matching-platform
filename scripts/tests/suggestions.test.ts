@@ -35,11 +35,12 @@ import {
   AI_CANDIDATE_LIMIT,
   NON_MUNICIPAL_PUBLIC_CATEGORIES,
   PUBLIC_WINDOW_DESCRIPTIONS,
+  type RankedCandidate,
   type SuggestCandidate,
   type SuggestCase,
 } from '../../src/lib/domain/suggestions'
 import { SUGGEST_SCHEMA, buildSuggestPrompt, parseSuggestPicks } from '../../src/lib/ai/prompts/suggestOrganizations'
-import { LOCAL_GOV_WINDOW_CATEGORIES, localGovCategoriesFor, localGovWindowDescription, localGovWindowType, municipalityCodesOf, shortWardName } from '../../src/lib/domain/localGovWindows'
+import { LOCAL_GOV_WINDOW_CATEGORIES, LOCAL_GOV_WINDOW_TYPES, localGovCategoriesFor, localGovWindowDescription, localGovWindowType, municipalityCodesOf, shortWardName } from '../../src/lib/domain/localGovWindows'
 
 const org = (over: Partial<SuggestCandidate> = {}): SuggestCandidate => ({
   id: 'o1',
@@ -439,10 +440,18 @@ for (const t of crisisTypes) {
   assert.equal(isLocalGovWindow(w, { ...fukuokaCommunity, subject: 'PERSON' }), true, t)
 }
 assert.deepEqual(rankCandidates(crisisTypes.map((t) => fwin(t, [t])), fukuokaCommunity), [])
-// 地域の相談に出す種類の一覧(変えるときは理由を localGovWindows.ts に書く)。会社の相談には出さない
-assert.deepEqual(localGovCategoriesFor('COMMUNITY').sort(), ['CHILD_FAMILY_CENTER', 'COMMUNITY_GENERAL_SUPPORT_CENTER', 'COMPREHENSIVE_WELFARE_CONSULTATION', 'CONSUMER_CENTER', 'FOREIGN_RESIDENT_CONSULTATION', 'MUNICIPAL_SOCIAL_WELFARE_COUNCIL', 'POLLUTION_COMPLAINT_WINDOW', 'PREF_FOREIGN_RESIDENT_CONSULTATION'])
-assert.deepEqual(localGovCategoriesFor('PERSON'), LOCAL_GOV_WINDOW_CATEGORIES)
-assert.deepEqual(localGovCategoriesFor('COMPANY'), [])
+// 地域の相談に出す種類の一覧(変えるときは理由を localGovWindows.ts に書く)。directory-data#6 で足した 7 種類はすべて地域の相談に出す
+assert.deepEqual(localGovCategoriesFor('COMMUNITY').sort(), [
+  'CHAMBER_OF_COMMERCE', 'CHILD_FAMILY_CENTER', 'CIVIC_ACTIVITY_SUPPORT_CENTER', 'COMMUNITY_GENERAL_SUPPORT_CENTER', 'COMPREHENSIVE_WELFARE_CONSULTATION',
+  'CONSUMER_CENTER', 'FOREIGN_RESIDENT_CONSULTATION', 'MUNICIPAL_POLLUTION_COMPLAINT_WINDOW', 'MUNICIPAL_SOCIAL_WELFARE_COUNCIL', 'POLLUTION_COMPLAINT_WINDOW',
+  'PREF_FOREIGN_RESIDENT_CONSULTATION', 'PREF_WILDLIFE_DAMAGE_WINDOW', 'REGIONAL_INTERNATIONAL_ASSOCIATION', 'SHOKOKAI', 'TRANSPORT_BUREAU_PUBLIC_TRANSIT',
+])
+// 個人の相談には、地域の活動と事業者向けの窓口(市民活動の支援センター・商工会議所・商工会・地方運輸局・鳥獣被害対策)のほかをすべて出す
+const notForPerson = ['CHAMBER_OF_COMMERCE', 'CIVIC_ACTIVITY_SUPPORT_CENTER', 'PREF_WILDLIFE_DAMAGE_WINDOW', 'SHOKOKAI', 'TRANSPORT_BUREAU_PUBLIC_TRANSIT']
+assert.deepEqual(localGovCategoriesFor('PERSON'), LOCAL_GOV_WINDOW_CATEGORIES.filter((c) => !notForPerson.includes(c)))
+// 会社の相談には、事業者や団体の運営の相談を受ける 3 種類だけ(2026-11-06 代表のメモ: 会社の相談には事業者向けの窓口だけ)
+assert.deepEqual(localGovCategoriesFor('COMPANY').sort(), ['CHAMBER_OF_COMMERCE', 'CIVIC_ACTIVITY_SUPPORT_CENTER', 'SHOKOKAI'])
+assert.deepEqual(localGovCategoriesFor('NATION'), [])
 // 種類が 2 つある窓口は、その相談に出せる種類で数える(DV のセンターを兼ねる福祉の総合相談は、地域の相談では総合相談として)
 assert.equal(localGovWindowType(['WOMEN_DV_MUNICIPAL_WINDOW', 'COMPREHENSIVE_WELFARE_CONSULTATION'], 'COMMUNITY'), 'COMPREHENSIVE_WELFARE_CONSULTATION')
 assert.equal(localGovWindowType(['WOMEN_DV_MUNICIPAL_WINDOW', 'COMPREHENSIVE_WELFARE_CONSULTATION'], 'PERSON'), 'WOMEN_DV_MUNICIPAL_WINDOW')
@@ -586,8 +595,82 @@ assert.deepEqual(pickSuggestions(bizOnlyRanked, [{ id: 'pcyber', reason: 'x' }, 
 // 都道府県の窓口が名前の順で落ちていた)
 const everyType = LOCAL_GOV_WINDOW_CATEGORIES.map((t) => pubWin(`all-${t}`, t, { name: `東京都 ${t}`, sdgsGoals: [] }))
 const everyRanked = rankCandidates(everyType, person).filter((r) => r.tier === 'LOCAL_GOV')
-assert.equal(everyRanked.length, LOCAL_GOV_WINDOW_CATEGORIES.length)
+assert.equal(everyRanked.length, localGovCategoriesFor('PERSON').length)
 assert.ok(LOCAL_GOV_WINDOW_CATEGORIES.length > 20)
 assert.ok(everyRanked.some((r) => r.candidate.id === 'all-POLLUTION_COMPLAINT_WINDOW'))
+
+// ---- directory-data#6 で足した、地域の相談に合う窓口 7 種類(#193、2026-12-11 岡本さん「地域の相談でも提案 3 つを必須にする」) ----
+// 行の形は Staging の掲載台帳と同じ(相談の調べ・指標なし)。地方運輸局は prefecture_code が空で、受け持ちの都道府県を service_codes に持つ
+const nakano = (subject: SuggestCase['subject']): SuggestCase => ({ subject, regionCountry: 'JP', regionCode: 'JP-20', municipalityCodes: ['202118'], indicators: [], isMinor: false, urgent: false })
+const cw = (id: string, categories: string[], over: Partial<SuggestCandidate> = {}): SuggestCandidate =>
+  win({ id, name: `窓口${id}`, categories, prefectureCode: 'JP-20', serviceScope: 'MUNICIPALITY', serviceCodes: ['202118'], localGovCode: '202118', ...over })
+const muniPollution = cw('mpol', ['MUNICIPAL_POLLUTION_COMPLAINT_WINDOW'], { name: '中野市 環境課' })
+const civicCenter = cw('civic', ['CIVIC_ACTIVITY_SUPPORT_CENTER'], { name: '中野市 市民活動の支援センター' })
+const prefCivicCenter = cw('pcivic', ['CIVIC_ACTIVITY_SUPPORT_CENTER', 'NPO'], { name: '長野県の NPO センター', serviceScope: 'PREFECTURE', serviceCodes: ['202011', 'JP-20'], localGovCode: '202011' })
+const chamber = cw('cci', ['CHAMBER_OF_COMMERCE'], { name: '中野の商工会議所' })
+const shokokai = cw('sho', ['SHOKOKAI'], { name: '中野市の商工会' })
+const intlAssoc = cw('intl', ['REGIONAL_INTERNATIONAL_ASSOCIATION'], { name: '長野県の国際化協会', serviceScope: 'PREFECTURE', serviceCodes: ['JP-20'], localGovCode: '202011' })
+const transitBureau = cw('bus', ['TRANSPORT_BUREAU_PUBLIC_TRANSIT'], { name: '北陸信越運輸局 交通政策部 交通企画課', serviceScope: 'PREFECTURE', prefectureCode: null, serviceCodes: ['JP-15', 'JP-16', 'JP-17', 'JP-20'], localGovCode: null })
+const wildlife = cw('beast', ['PREF_WILDLIFE_DAMAGE_WINDOW'], { name: '長野県 鳥獣対策の担当', serviceScope: 'PREFECTURE', serviceCodes: ['JP-20'], localGovCode: null })
+const communityWindows = [muniPollution, civicCenter, prefCivicCenter, chamber, shokokai, intlAssoc, transitBureau, wildlife]
+const tierIds = (ranked: RankedCandidate[]) => ranked.map((r) => [r.candidate.id, r.tier])
+
+// 地域の相談で、7 種類すべてが地域の公的な窓口として候補になる(種類ごとに 1 つ。市区町村の窓口 > 都道府県の窓口)
+const nakanoCommunity = rankCandidates(communityWindows, nakano('COMMUNITY'))
+assert.deepEqual(tierIds(nakanoCommunity).sort(), [['beast', 'LOCAL_GOV'], ['bus', 'LOCAL_GOV'], ['cci', 'LOCAL_GOV'], ['civic', 'LOCAL_GOV'], ['intl', 'LOCAL_GOV'], ['mpol', 'LOCAL_GOV'], ['sho', 'LOCAL_GOV']])
+assert.equal(candidatesForAi(nakanoCommunity).length, 7)
+// AI に渡す説明は地域の相談に向けたもの
+const descOf = (ranked: RankedCandidate[], id: string, subject: SuggestCase['subject']) => publicWindowDescription(ranked.find((r) => r.candidate.id === id)!, subject)
+assert.ok(descOf(nakanoCommunity, 'bus', 'COMMUNITY')?.includes('路線バス'))
+assert.ok(descOf(nakanoCommunity, 'beast', 'COMMUNITY')?.includes('鳥獣'))
+assert.ok(descOf(nakanoCommunity, 'civic', 'COMMUNITY')?.includes('担い手'))
+assert.ok(descOf(nakanoCommunity, 'cci', 'COMMUNITY')?.includes('商店街'))
+assert.ok(descOf(nakanoCommunity, 'intl', 'COMMUNITY')?.includes('共生'))
+assert.ok(descOf(nakanoCommunity, 'mpol', 'COMMUNITY')?.includes('不法投棄'))
+// AI が窓口だけを選んだら、窓口で 3 つまで埋める(民間の団体が無いとき)
+assert.deepEqual(pickSuggestions(nakanoCommunity, [{ id: 'bus', reason: 'x' }, { id: 'civic', reason: 'y' }, { id: 'cci', reason: 'z' }]).map((p) => p.id), ['bus', 'civic', 'cci'])
+// 地方運輸局は service_codes の都道府県を受け持つ(prefecture_code が空でも)。受け持ちの外の都道府県には出さない
+assert.equal(servesHome(transitBureau, nakano('COMMUNITY')), true)
+assert.equal(isLocalGovWindow(transitBureau, { ...nakano('COMMUNITY'), regionCode: 'JP-13', municipalityCodes: ['131016'] }), false)
+// ほかの市区町村の商工会・公害の担当課は出さない
+assert.equal(isLocalGovWindow(cw('sho2', ['SHOKOKAI'], { serviceCodes: ['205419'], localGovCode: '205419' }), nakano('COMMUNITY')), false)
+assert.equal(isLocalGovWindow(cw('mpol2', ['MUNICIPAL_POLLUTION_COMPLAINT_WINDOW'], { serviceCodes: ['205419'], localGovCode: '205419' }), nakano('COMMUNITY')), false)
+
+// 会社の相談で、相談者の市区町村と都道府県の商工会議所・商工会・市民活動の支援センターが候補になり、ほかの 4 種類は出ない
+const nakanoCompany = rankCandidates(communityWindows, nakano('COMPANY'))
+assert.deepEqual(tierIds(nakanoCompany).sort(), [['cci', 'LOCAL_GOV'], ['civic', 'LOCAL_GOV'], ['sho', 'LOCAL_GOV']])
+assert.ok(descOf(nakanoCompany, 'cci', 'COMPANY')?.includes('経営'))
+assert.ok(descOf(nakanoCompany, 'sho', 'COMPANY')?.includes('小規模事業者'))
+assert.ok(descOf(nakanoCompany, 'civic', 'COMPANY')?.includes('NPO'))
+assert.equal(aiAreaLabel(nakanoCompany.find((r) => r.candidate.id === 'cci')!, 'JP-20'), '相談者の市区町村の公的な窓口')
+// 事業者向けの自治体でない窓口(よろず支援拠点)と一緒に AI に見せる。並びは民間の団体が先で、地域の公的な窓口は民間が足りるときは 1 つまで
+const naganoYorozu = pubWin('ny', 'YOROZU_SUPPORT_CENTER', { name: '長野県よろず支援拠点', prefectureCode: 'JP-20', serviceCodes: ['JP-20'] })
+const naganoBiz = [1, 2, 3].map((i) => org({ id: `nb${i}`, name: `長野の会社の相談${i}`, subjects: ['COMPANY'], indicators: ['8.3.1'], prefectureCode: 'JP-20', serviceCodes: ['JP-20'] }))
+const nakanoBizRanked = rankCandidates([...naganoBiz, naganoYorozu, chamber, shokokai, transitBureau], { ...nakano('COMPANY'), indicators: ['8.3.1'] })
+assert.deepEqual(tierIds(candidatesForAi(nakanoBizRanked)), [['nb1', 'ORGANIZATION'], ['nb2', 'ORGANIZATION'], ['nb3', 'ORGANIZATION'], ['ny', 'PUBLIC'], ['cci', 'LOCAL_GOV'], ['sho', 'LOCAL_GOV']])
+assert.deepEqual(pickSuggestions(nakanoBizRanked, [{ id: 'cci', reason: 'x' }, { id: 'sho', reason: 'y' }, { id: 'nb1', reason: 'z' }, { id: 'nb2', reason: 'w' }]).map((p) => p.id), ['nb1', 'nb2', 'cci'])
+// 民間が足りなければ、AI が選んだ商工会議所・商工会で 3 つまで埋める
+assert.deepEqual(pickSuggestions(nakanoBizRanked, [{ id: 'cci', reason: 'x' }, { id: 'sho', reason: 'y' }, { id: 'nb1', reason: 'z' }]).map((p) => p.id), ['nb1', 'cci', 'sho'])
+// AI が使えないときは、地域の公的な窓口で埋めない
+assert.equal(pickSuggestions(nakanoBizRanked, null).some((p) => p.id === 'cci' || p.id === 'sho'), false)
+
+// 個人の相談で、市区町村の公害の担当課と地域国際化協会が候補になる。商工会議所・商工会などの事業者・地域の活動の窓口は出さない
+const nakanoPerson = rankCandidates(communityWindows, nakano('PERSON'))
+assert.deepEqual(tierIds(nakanoPerson).sort(), [['intl', 'LOCAL_GOV'], ['mpol', 'LOCAL_GOV']])
+assert.ok(descOf(nakanoPerson, 'intl', 'PERSON')?.includes('多言語'))
+assert.ok(descOf(nakanoPerson, 'mpol', 'PERSON')?.includes('騒音'))
+for (const w of [chamber, shokokai, civicCenter, transitBureau, wildlife]) assert.equal(isLocalGovWindow(w, nakano('PERSON')), false, w.id)
+
+// その主体の説明が null の種類は、その主体の相談に出さない(すべての種類で。会社の説明が null の種類は会社の相談に出ない)
+for (const [type, def] of Object.entries(LOCAL_GOV_WINDOW_TYPES)) {
+  const w = cw(`t-${type}`, [type])
+  assert.equal(isLocalGovWindow(w, nakano('COMPANY')), def.company !== null, `COMPANY ${type}`)
+  assert.equal(isLocalGovWindow(w, nakano('PERSON')), def.person !== null, `PERSON ${type}`)
+  assert.equal(isLocalGovWindow(w, nakano('COMMUNITY')), def.community !== null, `COMMUNITY ${type}`)
+  assert.equal(isLocalGovWindow(w, nakano('NATION')), false, `NATION ${type}`)
+  assert.equal(localGovWindowDescription([type], 'COMPANY'), def.company, type)
+}
+// どの種類も、いずれかの主体には出す(説明がすべて null の種類を足さない)
+for (const [type, def] of Object.entries(LOCAL_GOV_WINDOW_TYPES)) assert.ok(def.person !== null || def.community !== null || def.company !== null, type)
 
 console.log('suggestions: ok')
