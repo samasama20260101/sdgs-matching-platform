@@ -13,6 +13,7 @@ import {
   hotlineClass,
   reachable,
   isLocalMembershipBody,
+  servesMemberArea,
   isPhysicalLocalService,
   prefectureInName,
   areaNoteFor,
@@ -106,6 +107,22 @@ assert.equal(isLocalMembershipBody(org({ name: 'X', orgType: 'BAR_ASSOCIATION' }
 assert.equal(reachable(farBar, person), false)
 assert.equal(reachable({ ...farBar, prefectureCode: 'JP-13', serviceCodes: ['JP-13'] }, person), true)
 assert.equal(reachable(org({ name: '日本司法書士会連合会', serviceScope: 'NATIONWIDE', prefectureCode: 'JP-04', serviceCodes: [], channels: ['PHONE'] }), person), true)
+
+// 市区町村を受け持つ地域の会員組織は、相談者の市区町村が分かれば、その市区町村のものだけ(#193。12-11 の試験で、高山の会社の相談に大垣商工会議所が出た)
+const ogaki = org({ name: '大垣商工会議所', prefectureCode: 'JP-21', serviceScope: 'MUNICIPALITY', serviceCodes: ['212024'], subjects: ['COMPANY'], channels: ['PHONE'] })
+const takayamaCompany: SuggestCase = { subject: 'COMPANY', regionCountry: 'JP', regionCode: 'JP-21', municipalityCodes: ['212032'], indicators: ['8.3.1'], isMinor: false, urgent: false }
+assert.equal(servesMemberArea(ogaki, takayamaCompany), false)
+assert.equal(isOrganizationCandidate(ogaki, takayamaCompany), false)
+assert.equal(isOrganizationCandidate(ogaki, { ...takayamaCompany, municipalityCodes: ['212024'] }), true)
+// 相談者の市区町村が分からない・団体の受け持ちの市区町村が分からないときは、都道府県で合わせる(今までどおり)
+assert.equal(isOrganizationCandidate(ogaki, { ...takayamaCompany, municipalityCodes: [] }), true)
+assert.equal(servesMemberArea({ ...ogaki, serviceCodes: [], localGovCode: null }, takayamaCompany), true)
+assert.equal(servesMemberArea({ ...ogaki, serviceCodes: ['JP-21'], localGovCode: null }, takayamaCompany), true)
+// 団体コードで受け持ちが分かる行も市区町村で見る
+assert.equal(servesMemberArea({ ...ogaki, serviceCodes: [], localGovCode: '212024' }, takayamaCompany), false)
+// 会員組織でない市区町村の団体と、県全体の会員組織は今までどおり
+assert.equal(servesMemberArea({ ...ogaki, name: '特定非営利活動法人ぎふNPO' }, takayamaCompany), true)
+assert.equal(servesMemberArea({ ...ogaki, name: '岐阜県商工会連合会', serviceScope: 'PREFECTURE', serviceCodes: ['JP-21'] }, takayamaCompany), true)
 
 // 受け取りに行く支援(フードバンク・子ども食堂)は、ほかの都道府県の相談者に出さない。同じ都道府県なら出す
 const farFoodbank = org({ categories: ['FOOD_BANK'], prefectureCode: 'JP-15', serviceCodes: ['JP-15'], channels: ['PHONE'] })
