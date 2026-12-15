@@ -9,7 +9,7 @@ import 'server-only'
 // 埋め込み(generateEmbeddings)だけは Cloudflare Workers AI を Worker の AI binding で呼ぶ(#198 の 5。鍵は要らない)
 import Anthropic from '@anthropic-ai/sdk'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
-import { chooseModel, resolveAiTarget, resolveEmbeddingModel, type AiTarget, type AiTask } from '@/lib/ai/config'
+import { chooseModel, resolveAiTarget, resolveEmbeddingModel, type AiEffort, type AiTarget, type AiTask } from '@/lib/ai/config'
 import { readEmbeddingOutput, splitIntoBatches } from '@/lib/ai/embedding'
 import { parseJsonObject } from '@/lib/ai/json'
 import { readReply } from '@/lib/ai/reply'
@@ -33,6 +33,8 @@ export type GenerateJsonOptions = {
   maxTokens: number
   // 待つ時間の上限(ミリ秒)。モデルを選ぶ時間も含む。書いていなければ 45 秒
   timeoutMs?: number
+  // 考える量。書けば環境変数(AI_ANTHROPIC_EFFORT)より優先する。環境変数が none(考えない)のときは効かない
+  effort?: AiEffort
 }
 
 export type GenerateJsonFailureCode = 'NOT_CONFIGURED' | 'REQUEST_FAILED' | 'INVALID_JSON' | 'REFUSED' | 'TRUNCATED'
@@ -61,6 +63,8 @@ export async function generateJson(task: AiTask, prompt: AiPrompt, options: Gene
   const remaining = deadline - Date.now()
   if (remaining <= 0) return { ok: false, code: 'REQUEST_FAILED' }
 
+  const effort = target.thinkingDisabled ? null : options.effort ?? target.effort
+
   let message: Anthropic.Message
   try {
     message = await client.messages.create(
@@ -69,7 +73,7 @@ export async function generateJson(task: AiTask, prompt: AiPrompt, options: Gene
         max_tokens: options.maxTokens,
         system: prompt.system,
         messages: [{ role: 'user', content: prompt.user }],
-        output_config: { format: { type: 'json_schema', schema: options.schema }, ...(target.effort ? { effort: target.effort } : {}) },
+        output_config: { format: { type: 'json_schema', schema: options.schema }, ...(effort ? { effort } : {}) },
         ...(target.thinkingDisabled ? { thinking: { type: 'disabled' as const } } : {}),
       },
       { timeout: remaining },
