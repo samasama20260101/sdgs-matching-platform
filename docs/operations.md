@@ -230,6 +230,60 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 - 費用: bge-m3 は入力 100 万トークンあたり 0.0118 USD(2026-12 の Cloudflare のモデルのページ)。Workers AI は 1 日 1 万 Neurons まで無料で、Staging の台帳(1,791 行)を作り直しても 1 円に届かない
 - 手元の `next dev` には AI の binding がないので、埋め込みを使わない(候補は指標の重なりだけ)。`npx wrangler dev --env staging` では AI の binding が Cloudflare の本物を呼ぶ(手元でまねる仕組みはなく、料金がかかる)
 
+### 5.5 本番の DB を v1 から v2 に移す(#191。切り替えの日に 1 回だけ)
+
+**切り替えの日より前に流さない。** `v2_01` が `users.role` の `SOS`・`SUPPORTER` を `PERSON` に書き換えるので、v1 の画面(main)はログインのあとの行き先を決められなくなる。v1 を止めてから流し、v2 を出す。
+流す人・時刻・この節の内容を見せて、直前に明示の OK をもらう(代表の了承が要る操作。`AGENTS.md`)。
+
+確かめてあること(2026-12-15):
+- 本番の表の形は `000_baseline_schema_20261105.sql` と同じ(違いは `users.member_approved_at`・`users.parent_supporter_id` の 2 列が本番に無いことだけ。移行の SQL も v2 のコードも使わない)
+- 本番と同じ形の作り物のデータに `v2_01`〜`v2_24` を手元の Postgres 17 で通しで流し、24 本で 1 秒、エラーなし。出来上がりの形は Staging と同じ。もう 1 回流しても同じ結果
+- 掲載台帳の取り込み(17,872 行)と埋め込み(1,788 行)は Staging で流してあり、合わせて数分。DB は 80 MB ほど増える
+- 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
+
+リポジトリが公開なので、本番の件数はここに書かない(手順 1 で数え、手元に控える)。
+
+| 変わるもの | 戻せるか |
+|---|---|
+| `users.role` の `SOS`・`SUPPORTER` が `PERSON` に(`ADMIN` はそのまま) | 前の値が残らない → 手順 3 で写しを取る |
+| `users.city`(自由入力)を消す(`v2_20`) | 戻らない(「住所は持たない」の決まり。`v2_19` が一覧の市区町村に当たるものをコードに移す) |
+| 団体のメンバーの `ADMIN` を `OWNER` に(`v2_13`) | 監査ログに残る |
+| 今ある団体がすべて承認済み(`APPROVED`)になる | 列を足すだけ |
+| 相談・申し出・やり取り | 行は消えない(列と指標の表を足すだけ) |
+
+手順:
+1. 読み取りで、役割・相談の状態・申し出の状態・団体のメンバーの役割ごとの件数を控え、次の 2 つを見る。**18 歳未満の持ち主の相談が 1 件でもあれば止める**(`v2_02` は「生年月日を持つ人は 0 人」を前提に 18 歳未満の印を写さないが、本番には生年月日を持つ人がいる。2026-12-15 は 18 歳未満 0 人)
+   ```sql
+   select count(*) from cases c join users u on u.id = c.owner_user_id
+   where u.birth_date is not null and age(c.created_at::date, u.birth_date) < interval '18 years';  -- 0 であること
+   select count(*) from users where locale not in ('ja','en','es','zh','ko','vi','id');             -- 0 であること
+   ```
+2. メンテナンスモードにする(§6)。その日の 1:56 のバックアップが `COMPLETED` かを Supabase の画面(Database → Backups)で見る。バックアップのあとに増えた行があるか(`created_at` の件数)も見る
+3. 役割の写しを取る
+   ```sql
+   create table public.v1_users_role_backup as select id, role from public.users;
+   alter table public.v1_users_role_backup enable row level security;
+   ```
+4. `migrations/v2_01`〜`v2_24` を番号の順に 1 本ずつ流す。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない
+5. 確かめる
+   ```sql
+   select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
+   select status, count(*) from cases group by 1;                  -- 手順 1 と同じ
+   select vetting_status, count(*) from organizations group by 1;  -- APPROVED だけ。数は手順 1 の団体と同じ
+   select count(*) from municipalities;                            -- 1912
+   ```
+6. 掲載台帳を入れる。ドライランの件数(新規 = 公開可、更新 0)を見てから `--apply`。`directory_entries.jsonl` は directory-data の main で `npx tsx scripts/export/build.ts` を流して作り直したもの。本番の秘密キーは環境変数でその場だけ渡し、ファイルに残さない
+   ```bash
+   npx tsx scripts/import-directory-entries.mts <directory_entries.jsonl> [--apply]
+   ```
+7. 埋め込みを作る(§5.4、`--env production`)。ドライランの「作り直す」が 0 行になるまで
+8. v2 を出す(main へのマージと DNS は #191)。画面を確かめてからメンテナンスモードを外す
+
+戻し方:
+- 手順 4 の途中で止まった・v2 を出す前に取りやめる: Supabase の画面でその日のバックアップに戻す(v1 の関数・制約も v2 が置き換えているので、SQL で 1 つずつ戻さない)。手順 2 で見た、バックアップのあとに増えた行は失われる
+- v2 を出したあと: 戻すと v2 で入った相談が消えるので、戻さずに直す
+- 切り替えから 1 か月たって問題がなければ `drop table public.v1_users_role_backup;`
+
 ## 6. メンテナンスモード
 
 本番 DB の作業中に、利用者の書き込みを止めるために使う。ログアウトはさせない。
