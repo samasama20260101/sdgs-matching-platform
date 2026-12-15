@@ -151,9 +151,52 @@ export const LOCAL_GOV_WINDOW_TYPES: Readonly<Record<string, LocalGovWindowType>
     community: '都道府県の鳥獣被害対策の担当部署。イノシシ・シカ・サルなどによる農作物などの被害の対策の相談',
     company: null,
   },
+
+  // ---- 市区町村の役所の担当課(#193。directory-data#6 のやること 3 で、市区町村ごとに公式サイトを調べたもの) ----
+  // 地域の相談のうち、津波の避難・路線バス・祭りの担い手・獣害・空き家は、都道府県や国の窓口しか無く 3 つに届かなかった。
+  // 説明は directory-data の mappings/window-types.yaml の hint(その仕事の担当としてページに載っている課だけを挙げる)に沿って書く。
+  // 地域づくりと防災の担当課は、町内会・自主防災会などの活動を支える窓口なので個人の相談には出さない
+  MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW: {
+    person: null,
+    community: '市区町村の役所の、地域づくり・市民協働の担当課。自治会・町内会や地域の団体の活動(行事・祭り・集会所・担い手づくりなど)への助成や支援の相談',
+    company: null,
+  },
+  MUNICIPAL_DISASTER_PREVENTION_WINDOW: {
+    person: null,
+    community: '市区町村の役所の防災の担当課。自主防災組織(自主防災会)の活動への支援、地区の避難の計画・訓練、避難場所の相談',
+    company: null,
+  },
+  MUNICIPAL_PUBLIC_TRANSIT_WINDOW: {
+    person: '市区町村の役所の地域公共交通の担当課。コミュニティバスや乗り合いタクシーなど、車を運転できない人の移動手段の相談',
+    community: '市区町村の役所の地域公共交通の担当課。路線バスの廃止・減便、コミュニティバス、住民による乗り合いなど、地域の移動手段の確保の相談',
+    company: null,
+  },
+  MUNICIPAL_WILDLIFE_DAMAGE_WINDOW: {
+    person: '市区町村の役所の鳥獣被害対策の担当課。イノシシ・シカ・サル・クマなどの被害や出没、電気柵などの補助の相談',
+    community: '市区町村の役所の鳥獣被害対策の担当課。イノシシ・シカ・サル・クマなどの被害や出没、電気柵などの補助、捕獲の相談',
+    company: null,
+  },
+  MUNICIPAL_VACANT_HOUSE_WINDOW: {
+    person: '市区町村の役所の空き家の担当課。近所の管理されていない空き家や、自分や親の空き家の管理・活用の相談',
+    community: '市区町村の役所の空き家の担当課。管理されていない危険な空き家への対応や、空き家の活用(空き家バンクなど)の相談',
+    company: null,
+  },
 }
 
 export const LOCAL_GOV_WINDOW_CATEGORIES = Object.keys(LOCAL_GOV_WINDOW_TYPES)
+
+// 政令市で、市の全体を受け持つ窓口の種類。台帳の団体コードは建物のある区になるので、区だけで見ると「ほかの区の窓口」に見えて、
+// その区の人にしか出なかった(仙台市の社会福祉協議会の本所は青葉区にあり、太白区の人の相談に出なかった。20 の政令市すべてで、
+// 消費生活センター・精神保健福祉センター・商工会議所なども同じ。#193)。名前に区の名前が入っている窓口は、この種類でも区の窓口として扱う
+// (suggestions.ts の wardOfWindow)。区ごと・地域ごとに置く種類(福祉事務所・こども家庭センター・自立相談支援・基幹相談支援・
+// 児童相談所・商工会・福祉の総合相談)は入れない。それらは市に 1 つだけのときに市の窓口とみなす(soleCityWindowIds)
+export const CITY_WIDE_WINDOW_CATEGORIES: ReadonlySet<string> = new Set([
+  'MUNICIPAL_SOCIAL_WELFARE_COUNCIL', 'CONSUMER_CENTER', 'MENTAL_HEALTH_WELFARE_CENTER', 'MENTAL_HEALTH_DIAL_WINDOW',
+  'HIKIKOMORI_SUPPORT_CENTER', 'HIKIKOMORI_MUNICIPAL_WINDOW', 'FOREIGN_RESIDENT_CONSULTATION', 'REGIONAL_INTERNATIONAL_ASSOCIATION',
+  'CIVIC_ACTIVITY_SUPPORT_CENTER', 'CHAMBER_OF_COMMERCE', 'MUNICIPAL_POLLUTION_COMPLAINT_WINDOW',
+  'MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW', 'MUNICIPAL_DISASTER_PREVENTION_WINDOW', 'MUNICIPAL_PUBLIC_TRANSIT_WINDOW',
+  'MUNICIPAL_WILDLIFE_DAMAGE_WINDOW', 'MUNICIPAL_VACANT_HOUSE_WINDOW',
+])
 
 // その相談で使う説明(個人の相談は person、地域の相談は community、会社の相談は company)。国の相談には出さない
 function textFor(type: LocalGovWindowType, subject: SubjectType): string | null {
@@ -183,10 +226,16 @@ export function localGovWindowType(categories: readonly string[], subject: Subje
   return null
 }
 
-// 窓口の説明(その相談に出せる種類のうち最初のもの)。出せる種類が無ければ null
+// 窓口の種類のうち、その相談に出せるものすべて(行の並びのまま)。小さな町村では 1 つの課が防災・地域づくり・交通を兼ねる
+export function localGovWindowTypes(categories: readonly string[], subject: SubjectType): string[] {
+  return [...new Set(categories)].filter((c) => LOCAL_GOV_WINDOW_TYPES[c] !== undefined && textFor(LOCAL_GOV_WINDOW_TYPES[c], subject) !== null)
+}
+
+// 窓口の説明(その相談に出せる種類の説明をすべて並べる)。出せる種類が無ければ null。
+// 最初の種類だけを渡すと、兼ねているほかの仕事(防災と路線バスを受け持つ総務課の路線バス)が AI に伝わらない(#193)
 export function localGovWindowDescription(categories: readonly string[], subject: SubjectType): string | null {
-  const type = localGovWindowType(categories, subject)
-  return type ? textFor(LOCAL_GOV_WINDOW_TYPES[type], subject) : null
+  const texts = localGovWindowTypes(categories, subject).map((t) => textFor(LOCAL_GOV_WINDOW_TYPES[t], subject)!)
+  return texts.length > 0 ? texts.join(' / ') : null
 }
 
 // 相談者の市区町村のコードの並び(政令市の区を選んだ人は、区と市の両方。市の窓口は区の人も受けるため)
