@@ -84,7 +84,7 @@
 | `SUPABASE_SERVICE_ROLE_KEY` | サーバー用の秘密キー(`sb_secret_` 形式)。Vercel では Secret |
 | `ANTHROPIC_API_KEY` | AI の鍵(Anthropic。#198 で提供元を Anthropic だけにした)。Workers では Secret。ない場合、相談は分類されずに機微として届き(`AI_UNAVAILABLE`、#133)、提案は決まりの並び・訳は 502・解決の要約は残らない・お知らせの下書きは手で書く |
 | `AI_ANTHROPIC_MODEL_FAMILY` | モデルの系統(`haiku` など。既定 `haiku`)。版は書かず、Models API(`GET /v1/models`)からその系統の使える(active)最新を選び、isolate の中で 1 時間持つ。読めないときだけ既定の版(`claude-haiku-5-5`。`src/lib/ai/config.ts` の `FALLBACK_MODELS`)で、5 分後に読み直す。答えたモデルの版は分類の記録・訳・解決の要約の行と、Workers Logs の `[ai]` の行に残る |
-| `AI_ANTHROPIC_EFFORT` | 考える量(`low`・`medium`・`high`・`xhigh`・`max`。`none` は考えない)。書かなければ送らずモデルの既定(Haiku 5.5 は medium)。Workers では `wrangler.jsonc` の vars に `low`(2026-12-10) |
+| `AI_ANTHROPIC_EFFORT` | 考える量(`low`・`medium`・`high`・`xhigh`・`max`。`none` は考えない)。書かなければ送らずモデルの既定(Haiku 5.5 は medium)。Workers では `wrangler.jsonc` の vars に `low`(2026-12-10)。提案だけはコードで `medium` にしている(`src/lib/server/suggestions.ts` の `SUGGEST_EFFORT`。2026-12-15、#193)。`none` のときは提案も考えない |
 | `AI_EMBEDDING_MODEL` と バインディング `AI` | 埋め込み(支援団体の提案の候補を相談の意味で引く、#148)。Cloudflare Workers AI の `@cf/baai/bge-m3`(1024 次元、#198 の 5)を Worker の AI binding で呼ぶので鍵は要らない。モデルは `wrangler.jsonc` の vars で、掲載台帳の行に保存したモデル(`consult_embedding_model`)と DB の列の次元(`migrations/v2_23` の `vector(1024)`)に合わせる。替えるときは §5.4 で全件を作り直してから。どちらかがない・Workers AI のモデル(`@cf/…`)でない・失敗・時間切れ(8 秒)のときは指標の重なりだけで候補を引く |
 | `CRON_SECRET` | cron の認証。未設定なら cron は必ず断る |
 | `DISCORD_OPS_WEBHOOK_URL` | 運営への知らせのうち相談のこと(新しい相談・つなぎ先の同意・申し出のない相談)。Discord の「新着sos」の Webhook。番号・主体・印・分野・選んだもの・入口・言語・国と、運営の相談の画面(`/admin/cases/<id>`)へのリンクを載せる。本文・呼び名・都道府県より細かい地域は載せず、機微と18歳未満の相談は選んだものも載せない(`src/lib/server/opsNotifyFormat.ts`)。リンクの先頭は `APP_ORIGIN`。本番以外は先頭に `[Staging]` が付く。未設定なら送らない |
@@ -214,7 +214,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 - 流すとき: 掲載台帳を取り込んだあと(`scripts/import-directory-entries.mts`)、モデルを替えたあと、`migrations/v2_23` を流したあと(列を作り直したので全件)
 - 要るもの
   - その環境の `NEXT_PUBLIC_SUPABASE_URL`・`SUPABASE_SERVICE_ROLE_KEY`
-  - `--apply` のときだけ `CLOUDFLARE_API_TOKEN`: samasama のアカウントだけに絞り、権限は Workers AI の Read と Edit だけを付けた API トークン(Workers AI の画面の「Use REST API」→「Create a Workers AI API Token」のテンプレートと同じ)。アカウントの API トークンは Super Administrator しか作れないので、ユーザーの API トークンで作る。GitHub のデプロイ用のトークンとは別に作り、コミットしない
+  - `--apply` のときだけ `CLOUDFLARE_API_TOKEN`: samasama のアカウントだけに絞り、権限は Workers AI の Read と Edit だけを付けた API トークン(Workers AI の画面の「Use REST API」→「Create a Workers AI API Token」のテンプレートと同じ)。アカウントの API トークンは Super Administrator しか作れないので、ユーザーの API トークンで作る。GitHub のデプロイ用のトークンとは別に作り、コミットしない。samasama のアカウントに入れる人が wrangler でログインしていれば、トークンを作らずに `CLOUDFLARE_API_TOKEN="$(npx wrangler auth token | tail -1)"` で流せる(ログインの権限に `ai (write)` があること。`npx wrangler whoami` で見る。2026-12-15 に Staging で確かめた)
   - アカウントは `wrangler.jsonc` の `account_id`(`CLOUDFLARE_ACCOUNT_ID` で上書きできる)
 
 ```bash
