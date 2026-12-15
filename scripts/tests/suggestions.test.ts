@@ -25,6 +25,7 @@ import {
   relevanceScore,
   servesRegion,
   servesHome,
+  soleCityWindowIds,
   wardOfWindow,
   isLocalGovWindow,
   publicWindowsAfterOrganizations,
@@ -41,7 +42,7 @@ import {
   type SuggestCase,
 } from '../../src/lib/domain/suggestions'
 import { SUGGEST_SCHEMA, buildSuggestPrompt, parseSuggestPicks } from '../../src/lib/ai/prompts/suggestOrganizations'
-import { LOCAL_GOV_WINDOW_CATEGORIES, LOCAL_GOV_WINDOW_TYPES, localGovCategoriesFor, localGovWindowDescription, localGovWindowType, municipalityCodesOf, shortWardName } from '../../src/lib/domain/localGovWindows'
+import { LOCAL_GOV_WINDOW_CATEGORIES, LOCAL_GOV_WINDOW_TYPES, localGovCategoriesFor, localGovWindowDescription, localGovWindowType, localGovWindowTypes, municipalityCodesOf, shortWardName } from '../../src/lib/domain/localGovWindows'
 
 const org = (over: Partial<SuggestCandidate> = {}): SuggestCandidate => ({
   id: 'o1',
@@ -503,9 +504,12 @@ assert.deepEqual(localGovCategoriesFor('COMMUNITY').sort(), [
   'CHAMBER_OF_COMMERCE', 'CHILD_FAMILY_CENTER', 'CIVIC_ACTIVITY_SUPPORT_CENTER', 'COMMUNITY_GENERAL_SUPPORT_CENTER', 'COMPREHENSIVE_WELFARE_CONSULTATION',
   'CONSUMER_CENTER', 'FOREIGN_RESIDENT_CONSULTATION', 'MUNICIPAL_POLLUTION_COMPLAINT_WINDOW', 'MUNICIPAL_SOCIAL_WELFARE_COUNCIL', 'POLLUTION_COMPLAINT_WINDOW',
   'PREF_FOREIGN_RESIDENT_CONSULTATION', 'PREF_WILDLIFE_DAMAGE_WINDOW', 'REGIONAL_INTERNATIONAL_ASSOCIATION', 'SHOKOKAI', 'TRANSPORT_BUREAU_PUBLIC_TRANSIT',
-])
-// 個人の相談には、地域の活動と事業者向けの窓口(市民活動の支援センター・商工会議所・商工会・地方運輸局・鳥獣被害対策)のほかをすべて出す
-const notForPerson = ['CHAMBER_OF_COMMERCE', 'CIVIC_ACTIVITY_SUPPORT_CENTER', 'PREF_WILDLIFE_DAMAGE_WINDOW', 'SHOKOKAI', 'TRANSPORT_BUREAU_PUBLIC_TRANSIT']
+  // 市区町村の役所の担当課 5 種類(directory-data#6 のやること 3)
+  'MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW', 'MUNICIPAL_DISASTER_PREVENTION_WINDOW', 'MUNICIPAL_PUBLIC_TRANSIT_WINDOW', 'MUNICIPAL_VACANT_HOUSE_WINDOW', 'MUNICIPAL_WILDLIFE_DAMAGE_WINDOW',
+].sort())
+// 個人の相談には、地域の活動と事業者向けの窓口(市民活動の支援センター・商工会議所・商工会・地方運輸局・都道府県の鳥獣被害対策・
+// 市区町村の地域づくりと防災の担当課)のほかをすべて出す
+const notForPerson = ['CHAMBER_OF_COMMERCE', 'CIVIC_ACTIVITY_SUPPORT_CENTER', 'MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW', 'MUNICIPAL_DISASTER_PREVENTION_WINDOW', 'PREF_WILDLIFE_DAMAGE_WINDOW', 'SHOKOKAI', 'TRANSPORT_BUREAU_PUBLIC_TRANSIT']
 assert.deepEqual(localGovCategoriesFor('PERSON'), LOCAL_GOV_WINDOW_CATEGORIES.filter((c) => !notForPerson.includes(c)))
 // 会社の相談には、事業者や団体の運営の相談を受ける 3 種類だけ(2026-11-06 代表のメモ: 会社の相談には事業者向けの窓口だけ)
 assert.deepEqual(localGovCategoriesFor('COMPANY').sort(), ['CHAMBER_OF_COMMERCE', 'CIVIC_ACTIVITY_SUPPORT_CENTER', 'SHOKOKAI'])
@@ -730,5 +734,55 @@ for (const [type, def] of Object.entries(LOCAL_GOV_WINDOW_TYPES)) {
 }
 // どの種類も、いずれかの主体には出す(説明がすべて null の種類を足さない)
 for (const [type, def] of Object.entries(LOCAL_GOV_WINDOW_TYPES)) assert.ok(def.person !== null || def.community !== null || def.company !== null, type)
+
+// 市区町村の役所の担当課(directory-data#6 のやること 3): 小さな町村では 1 つの課が複数の種類を兼ねる。
+// 最初の種類で 1 つに絞っても、ほかの窓口のどれにも無い種類(この町の路線バス)を持つ課は落とさない(#193)
+const iwaizumi = (subject: SuggestCase['subject']): SuggestCase => ({ ...nakano(subject), regionCode: 'JP-03', municipalityCodes: ['034835'] })
+const dept = (id: string, categories: string[], name: string) =>
+  win({ id, name, categories, prefectureCode: 'JP-03', serviceScope: 'MUNICIPALITY', serviceCodes: ['034835'], localGovCode: null })
+const general = dept('soumu', ['MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW', 'MUNICIPAL_DISASTER_PREVENTION_WINDOW'], '岩泉町 総務課')
+const policy = dept('seisaku', ['MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW', 'MUNICIPAL_PUBLIC_TRANSIT_WINDOW'], '岩泉町 政策推進課')
+const policyBranch = dept('eda', ['MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW'], '岩泉町 政策推進課 別の係')
+const townRanked = rankCandidates([general, policy, policyBranch], iwaizumi('COMMUNITY'))
+assert.ok(townRanked.some((r) => r.candidate.categories.includes('MUNICIPAL_PUBLIC_TRANSIT_WINDOW')))
+assert.ok(townRanked.some((r) => r.candidate.categories.includes('MUNICIPAL_DISASTER_PREVENTION_WINDOW')))
+assert.equal(townRanked.length, 2)
+// 兼ねている種類の説明をすべて AI に渡す。個人の相談には、個人に出せる種類の説明だけ
+assert.ok(descOf(townRanked, 'seisaku', 'COMMUNITY')?.includes('自治会') && descOf(townRanked, 'seisaku', 'COMMUNITY')?.includes('路線バス'))
+assert.deepEqual(localGovWindowTypes(policy.categories, 'PERSON'), ['MUNICIPAL_PUBLIC_TRANSIT_WINDOW'])
+assert.ok(!localGovWindowDescription(policy.categories, 'PERSON')?.includes('自治会'))
+
+// 政令市の市全体の窓口は、建物がほかの区にあっても出す(#193)。仙台市の社会福祉協議会・消費生活センターは青葉区にあり、太白区の人に出ていなかった
+const sendaiWards = [{ code: '041017', name: '青葉区' }, { code: '041025', name: '宮城野区' }, { code: '041041', name: '太白区' }]
+const taihaku = (subject: SuggestCase['subject']): SuggestCase => ({
+  subject, regionCountry: 'JP', regionCode: 'JP-04', municipalityCodes: ['041041', '041009'], indicators: [], isMinor: false, urgent: false,
+  wards: { own: sendaiWards[2], others: sendaiWards.slice(0, 2) },
+})
+const sendai = (id: string, categories: string[], name: string, localGovCode: string | null = '041017') =>
+  win({ id, name, categories, prefectureCode: 'JP-04', serviceScope: 'MUNICIPALITY', serviceCodes: ['041009'], localGovCode })
+const sendaiShakyo = sendai('s-shakyo', ['PREFECTURAL_SOCIAL_WELFARE_COUNCIL', 'MUNICIPAL_SOCIAL_WELFARE_COUNCIL'], '仙台市社会福祉協議会')
+const sendaiConsumer = sendai('s-shohi', ['CONSUMER_CENTER'], '仙台市消費生活センター')
+const sendaiBosai = sendai('s-bosai', ['MUNICIPAL_DISASTER_PREVENTION_WINDOW'], '仙台市 危機管理局減災推進課')
+for (const w of [sendaiShakyo, sendaiConsumer, sendaiBosai]) {
+  assert.equal(wardOfWindow(w, taihaku('COMMUNITY')), null, w.name)
+  assert.equal(isLocalGovWindow(w, taihaku('COMMUNITY')), true, w.name)
+}
+// 市そのものを選んだ人にも出す
+assert.equal(servesHome(sendaiShakyo, { ...taihaku('COMMUNITY'), municipalityCodes: ['041009'], wards: { own: null, others: sendaiWards } }), true)
+// 市全体の種類でも、名前にほかの区が入っていれば区の窓口(区役所のまちづくり推進課)。自分の区の課は市の課より先にする
+const machi = (ward: string, code: string | null) => sendai(`s-${ward}`, ['MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW'], `仙台市${ward} まちづくり推進課`, code)
+const cityMachi = sendai('s-city', ['MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW'], '仙台市 市民局地域政策課')
+assert.equal(isLocalGovWindow(machi('青葉区', '041017'), taihaku('COMMUNITY')), false)
+assert.equal(isLocalGovWindow(machi('宮城野区', null), taihaku('COMMUNITY')), false)
+assert.deepEqual(rankCandidates([cityMachi, machi('青葉区', '041017'), machi('太白区', null)], taihaku('COMMUNITY')).map((r) => r.candidate.id), ['s-太白区'])
+assert.deepEqual(rankCandidates([cityMachi, machi('青葉区', '041017')], taihaku('COMMUNITY')).map((r) => r.candidate.id), ['s-city'])
+// 区ごとに置く種類は、ほかの区に建っていれば今までどおり出さない。市に 1 つだけのときは市の全体の窓口とみなす
+const jiso = sendai('s-jiso', ['CHILD_GUIDANCE_CENTER'], '仙台市児童相談所')
+const jiso2 = sendai('s-jiso2', ['CHILD_GUIDANCE_CENTER'], '仙台市東部児童相談所', '041025')
+assert.equal(isLocalGovWindow(jiso, taihaku('PERSON')), false)
+assert.deepEqual(rankCandidates([jiso], taihaku('PERSON')).map((r) => r.candidate.id), ['s-jiso'])
+assert.deepEqual(rankCandidates([jiso, jiso2], taihaku('PERSON')), [])
+assert.equal(soleCityWindowIds([jiso], { ...taihaku('PERSON'), wards: undefined }).size, 0)
+assert.deepEqual(rankCandidates([sendai('s-fukushi', ['WELFARE_OFFICE'], '仙台市 青葉区保護課')], taihaku('PERSON')), [])
 
 console.log('suggestions: ok')
