@@ -181,6 +181,31 @@ export const LOCAL_GOV_WINDOW_TYPES: Readonly<Record<string, LocalGovWindowType>
     community: '市区町村の役所の空き家の担当課。管理されていない危険な空き家への対応や、空き家の活用(空き家バンクなど)の相談',
     company: null,
   },
+
+  // ---- 農林の担当と教育委員会(#193、2026-12-16 岡本さん「足してみてください」。directory-data#6 で同じように調べたもの) ----
+  // 30 自治体の外の市区町村で測ると、山の境界・田んぼの担い手・部活動の地域移行・神楽の後継者の相談は、受け持つ窓口の種類が
+  // 台帳に無く 3 つに届かなかった。農地と山林は、相続した農地や山をどうするかという個人の相談も受ける。
+  // 部活動と文化財の担当課は、保護者会・クラブ・保存会などの活動を支える窓口なので個人の相談には出さない
+  MUNICIPAL_AGRICULTURE_WINDOW: {
+    person: '市区町村の役所の農業の担当課(農業委員会を含む)。続けられなくなった田畑や相続した農地の貸し借り・管理の相談',
+    community: '市区町村の役所の農業の担当課(農業委員会を含む)。田畑の担い手不足・耕作放棄地・農地の貸し借り、草刈りや水路・ため池の共同の手入れへの交付金の相談',
+    company: null,
+  },
+  MUNICIPAL_FORESTRY_WINDOW: {
+    person: '市区町村の役所の山林・林業の担当課。相続した山や手入れできない山林の管理、山林の境界や持ち主の相談',
+    community: '市区町村の役所の山林・林業の担当課。地域の山林の境界や持ち主、間伐や竹林の手入れ、手入れできない山林の管理の相談',
+    company: null,
+  },
+  MUNICIPAL_SCHOOL_CLUB_SPORTS_WINDOW: {
+    person: null,
+    community: '市区町村の部活動の地域移行・スポーツの担当課(教育委員会など)。中学校の部活動を地域のクラブで続けることや、子どもと地域のスポーツ活動の相談',
+    company: null,
+  },
+  MUNICIPAL_CULTURAL_HERITAGE_WINDOW: {
+    person: null,
+    community: '市区町村の文化財・伝統芸能の担当課(教育委員会など)。祭り・神楽・囃子などの伝統芸能や、地域の歴史・記録の保存と後継者の育成の相談',
+    company: null,
+  },
 }
 
 export const LOCAL_GOV_WINDOW_CATEGORIES = Object.keys(LOCAL_GOV_WINDOW_TYPES)
@@ -196,6 +221,7 @@ export const CITY_WIDE_WINDOW_CATEGORIES: ReadonlySet<string> = new Set([
   'CIVIC_ACTIVITY_SUPPORT_CENTER', 'CHAMBER_OF_COMMERCE', 'MUNICIPAL_POLLUTION_COMPLAINT_WINDOW',
   'MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW', 'MUNICIPAL_DISASTER_PREVENTION_WINDOW', 'MUNICIPAL_PUBLIC_TRANSIT_WINDOW',
   'MUNICIPAL_WILDLIFE_DAMAGE_WINDOW', 'MUNICIPAL_VACANT_HOUSE_WINDOW',
+  'MUNICIPAL_AGRICULTURE_WINDOW', 'MUNICIPAL_FORESTRY_WINDOW', 'MUNICIPAL_SCHOOL_CLUB_SPORTS_WINDOW', 'MUNICIPAL_CULTURAL_HERITAGE_WINDOW',
 ])
 
 // その相談で使う説明(個人の相談は person、地域の相談は community、会社の相談は company)。国の相談には出さない
