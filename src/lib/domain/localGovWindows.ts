@@ -206,6 +206,41 @@ export const LOCAL_GOV_WINDOW_TYPES: Readonly<Record<string, LocalGovWindowType>
     community: '市区町村の文化財・伝統芸能の担当課(教育委員会など)。祭り・神楽・囃子などの伝統芸能や、地域の歴史・記録の保存と後継者の育成の相談',
     company: null,
   },
+
+  // ---- 都道府県ごとの農地・山林・動物・空き家の窓口(#193、2026-12-16 岡本さん「A かな」。directory-data#6 で全国の一覧から取ったもの) ----
+  // 田んぼの担い手・山の境界・竹林・野良猫・空き家の相談では、合う窓口が市区町村に 1〜2 つしか無く、2 つ目・3 つ目が足りなかった。
+  // 説明は出典の一覧(農林水産省・林野庁・全国森林組合連合会・環境省・全国宅地建物取引業協会連合会)の表題に沿って書く
+  PREF_FARMLAND_BANK: {
+    person: '農地中間管理機構(農地バンク。都道府県に 1 つ)。相続した農地や、続けられなくなった田畑を担い手に貸す仲立ちの相談',
+    community: '農地中間管理機構(農地バンク。都道府県に 1 つ)。耕し手のいなくなる農地を貸したい・借りたいときの、貸し借りの仲立ちの相談',
+    company: null,
+  },
+  PREF_FORESTRY_WINDOW: {
+    person: '都道府県の森林整備の担当課。持っている山の間伐・植え替えなどの手入れと、その補助の相談',
+    community: '都道府県の森林整備の担当課。地域の山林の間伐・植え替えなどの手入れと、その補助の相談',
+    company: null,
+  },
+  PREF_FOREST_VOLUNTEER_WINDOW: {
+    person: null,
+    community: '都道府県の森林ボランティアの相談窓口。住民の団体で里山・竹林・森林の手入れをするときの相談',
+    company: null,
+  },
+  PREF_FOREST_OWNERS_FEDERATION: {
+    person: '森林組合の都道府県の組織。持っている山の手入れや間伐を森林組合に頼むときの相談',
+    community: '森林組合の都道府県の組織。地域の山の手入れや間伐を森林組合に頼むときの相談',
+    company: null,
+  },
+  // 指定都市・中核市には市の窓口がある。種類ごとに市区町村の窓口を先に 1 つ出すので(pickLocalGovWindows)、都道府県の窓口は重ねて出ない
+  ANIMAL_WELFARE_WINDOW: {
+    person: '動物愛護管理の担当部署(都道府県か市)。犬や猫の飼い方・飼えなくなったとき・多頭飼育・飼い主のいない猫の相談',
+    community: '動物愛護管理の担当部署(都道府県か市)。飼い主のいない猫の餌やり・ふん・繁殖や多頭飼育など、地域の犬や猫の困りごとの相談',
+    company: null,
+  },
+  VACANT_HOUSE_CONSULTATION: {
+    person: '宅建協会などの空き家相談窓口(都道府県に 1 つ)。空き家・空き地を売る・貸す・管理する相談',
+    community: '宅建協会などの空き家相談窓口(都道府県に 1 つ)。地域の空き家・空き地を売る・貸す・管理することの、不動産の面からの相談',
+    company: null,
+  },
 }
 
 export const LOCAL_GOV_WINDOW_CATEGORIES = Object.keys(LOCAL_GOV_WINDOW_TYPES)
@@ -222,6 +257,7 @@ export const CITY_WIDE_WINDOW_CATEGORIES: ReadonlySet<string> = new Set([
   'MUNICIPAL_COMMUNITY_DEVELOPMENT_WINDOW', 'MUNICIPAL_DISASTER_PREVENTION_WINDOW', 'MUNICIPAL_PUBLIC_TRANSIT_WINDOW',
   'MUNICIPAL_WILDLIFE_DAMAGE_WINDOW', 'MUNICIPAL_VACANT_HOUSE_WINDOW',
   'MUNICIPAL_AGRICULTURE_WINDOW', 'MUNICIPAL_FORESTRY_WINDOW', 'MUNICIPAL_SCHOOL_CLUB_SPORTS_WINDOW', 'MUNICIPAL_CULTURAL_HERITAGE_WINDOW',
+  'ANIMAL_WELFARE_WINDOW',
 ])
 
 // その相談で使う説明(個人の相談は person、地域の相談は community、会社の相談は company)。国の相談には出さない
