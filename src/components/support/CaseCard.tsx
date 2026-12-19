@@ -41,6 +41,13 @@ export function CaseCard({ item, face }: { item: SupportCaseItem; face: string }
           {item.regionCode && <Chip>{regionText(item, locale)}</Chip>}
           {item.language !== 'ja' && <Chip>{t('language', { lang: item.language })}</Chip>}
         </span>
+        {/* 相談をさがすの並びの理由(#211)。社会課題と地域が合う相談が上に出る */}
+        {item.match && (item.match.area || item.match.region) && (
+          <span className="inline-flex items-center gap-1.5 text-t12 font-bold text-leaf-ink">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+            {item.match.area && item.match.region ? t('matchBoth') : item.match.area ? t('matchArea') : t('matchRegion')}
+          </span>
+        )}
         <span className="flex items-center justify-between text-t12">
           <WaitingText wait={wait} />
           <span className="text-mist">{item.myOfferStatus ? t(`mine.${item.myOfferStatus}`) : t('offers', { count: item.offersCount })}</span>

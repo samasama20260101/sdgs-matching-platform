@@ -371,7 +371,13 @@
       "ctaBody": "When you write a request, support organizations that fit it send you offers (not necessarily this one). You choose who to talk to.",
       "notFoundTitle": "This support organization page was not found",
       "notFoundLead": "The support organization is no longer listed, or the URL is wrong.",
-      "ctaConsult": "Write a consultation"
+      "ctaConsult": "Write a consultation",
+      "issueAreasTitle": "Social issues we work on",
+      "issueAreasFor": {
+        "PERSON": "Requests from individuals",
+        "COMPANY": "Requests from companies",
+        "COMMUNITY": "Requests from communities"
+      }
     },
     "loadFailed": "We could not load the list of support organizations. Please try again later."
   }

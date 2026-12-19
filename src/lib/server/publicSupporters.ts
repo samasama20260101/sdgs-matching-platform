@@ -22,14 +22,16 @@ export type PublicSupporter = {
   badgeCount: number
   nationwide: boolean
   areas: PublicArea[]
+  // 取り組む社会課題("PERSON:4" の形。#211)
+  issueAreas: string[]
 }
 
-type OrgRow = { id: string; name: string; supporter_type: string | null; org_type: string | null; bio: string | null; photo_path: string | null; social_links: unknown; created_at: string; application: unknown; prefecture: string | null; region_country: string | null; vetting_status: string; status: string }
+type OrgRow = { id: string; name: string; supporter_type: string | null; org_type: string | null; bio: string | null; photo_path: string | null; social_links: unknown; created_at: string; application: unknown; prefecture: string | null; region_country: string | null; vetting_status: string; status: string; issue_areas: string[] | null }
 
 export async function listPublicSupporters(opts: { ids?: string[]; limit?: number } = {}): Promise<PublicSupporter[]> {
   let q = supabaseAdmin
     .from('organizations')
-    .select('id, name, supporter_type, org_type, bio, photo_path, social_links, created_at, application, prefecture, region_country, vetting_status, status')
+    .select('id, name, supporter_type, org_type, bio, photo_path, social_links, created_at, application, prefecture, region_country, vetting_status, status, issue_areas')
     .eq('status', 'ACTIVE')
     .eq('vetting_status', 'APPROVED')
     .order('created_at', { ascending: false })
@@ -84,6 +86,7 @@ export async function listPublicSupporters(opts: { ids?: string[]; limit?: numbe
       badgeCount: badgeCount.get(o.id) ?? 0,
       nationwide: s.nationwide,
       areas: s.regionCodes.map((c) => area(c, o.region_country)),
+      issueAreas: o.issue_areas ?? [],
     }
   })
 }

@@ -10,9 +10,11 @@ import { RequireMe } from '@/components/app/RequireMe'
 import { Button, Card, Chip, ErrorNote, Heading, Lead, SectionLabel, Spinner, TextArea, TextField, Tip } from '@/components/app/ui'
 import { ServiceAreaPicker, isAreaChoiceComplete, useRegions, type AreaChoice } from '@/components/support/ServiceAreaPicker'
 import { OrgPhotoEditor } from '@/components/support/OrgPhotoEditor'
+import { AreaPicker } from '@/components/support/AreaPicker'
+import { areaSubjectsForFace, parseAreaKey } from '@/lib/domain/supportAreas'
 
 type Payload = {
-  organization: { id: string; display_id: string; name: string; org_type: string; vetting_status: string; bio: string | null; contact_email: string | null; population: number | null; supporter: boolean; photoUrl: string | null }
+  organization: { id: string; display_id: string; name: string; org_type: string; vetting_status: string; bio: string | null; contact_email: string | null; population: number | null; supporter: boolean; photoUrl: string | null; issue_areas: string[] | null }
   areas: Areas
   myRole: 'OWNER' | 'MEMBER'
   members: { id: string; role: string; status: string; displayName: string; isMe: boolean }[]
@@ -21,7 +23,7 @@ type Payload = {
 
 type Areas = { country: string; registered: boolean; nationwide: boolean; regionCodes: string[] }
 
-// 活動地域(メンバーみんなが見られ、管理の人だけが変えられる)。「さがす」に出る相談の地域と、公開の団体ページの地域になる
+// 活動地域(メンバーみんなが見られ、管理の人だけが変えられる)。相談をさがすで上に並ぶ相談の地域と、公開の団体ページの地域になる
 function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Areas; canEdit: boolean; onSaved: () => Promise<void> }) {
   const t = useTranslations('support.org')
   const locale = useLocale()
@@ -78,6 +80,72 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
         </>
       )}
       {message && <span className="text-t12_5 font-bold text-ink-soft">{message}</span>}
+    </Card>
+  )
+}
+
+// 取り組む社会課題(#211。メンバーみんなが見られ、管理の人だけが変えられる)。相談をさがすで、合う相談を上に並べるのに使う
+function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string[]; canEdit: boolean; onSaved: () => Promise<void> }) {
+  const t = useTranslations('support.org')
+  const tJoin = useTranslations('support.join')
+  const tSdgs = useTranslations('sdgs')
+  const [editing, setEditing] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const startEdit = () => {
+    setPicked(areas)
+    setError(null)
+    setEditing(true)
+  }
+  const save = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await apiFetch(`/api/support/orgs/${id}`, { method: 'PATCH', json: { issueAreas: picked } })
+      await onSaved()
+      setEditing(false)
+    } catch {
+      setError(t('saveFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const subjects = areaSubjectsForFace('ORGANIZATION')
+  const groups = subjects
+    .map((subject) => ({ subject, goals: areas.flatMap((k) => { const a = parseAreaKey(k); return a && a.subject === subject ? [a.goal] : [] }) }))
+    .filter((g) => g.goals.length > 0)
+  return (
+    <Card tone="support" className="flex flex-col gap-3 p-4">
+      <div className="flex items-center justify-between"><SectionLabel>{t('issueAreas')}</SectionLabel><Tip label={t('issueAreasTipLabel')}>{t('issueAreasTip')}</Tip></div>
+      {!editing ? (
+        <>
+          {groups.length === 0 && <span className="text-t13 text-mist">{t('issueAreasNone')}</span>}
+          {groups.map((g) => (
+            <div key={g.subject} className="flex flex-col gap-1.5">
+              <span className="text-t12 text-ink-soft">{tJoin(`skillsFor.${g.subject}`)}</span>
+              <span className="flex flex-wrap gap-1">
+                {g.goals.map((goal) => (
+                  <span key={goal} className="inline-flex items-center gap-1 rounded-full bg-night px-2.5 py-0.5 text-t12 font-bold text-white">
+                    <span aria-hidden className="opacity-80">{goal}</span>{tSdgs(`area.${g.subject}.${goal}`)}
+                  </span>
+                ))}
+              </span>
+            </div>
+          ))}
+          {canEdit && <Button tone="support" variant="outline" onClick={startEdit}>{t('areasEdit')}</Button>}
+        </>
+      ) : (
+        <>
+          <span className="text-t12_5 text-ink-soft">{tJoin('skillsNote')}</span>
+          <AreaPicker subjects={subjects} value={picked} onChange={setPicked} />
+          <div className="grid grid-cols-2 gap-2">
+            <Button tone="support" variant="outline" disabled={busy} onClick={() => setEditing(false)}>{t('areasCancel')}</Button>
+            <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
+          </div>
+          <ErrorNote>{error}</ErrorNote>
+        </>
+      )}
     </Card>
   )
 }
@@ -165,6 +233,7 @@ function Org({ id }: { id: string }) {
       {canManage && o.supporter && <OrgPhotoEditor id={id} name={o.name} photoUrl={o.photoUrl} onSaved={reload} />}
       {canManage && <Profile id={id} o={o} onSaved={reload} />}
       <ServiceAreas id={id} areas={data.areas} canEdit={canManage} onSaved={reload} />
+      {o.supporter && <IssueAreas id={id} areas={o.issue_areas ?? []} canEdit={canManage} onSaved={reload} />}
       <Card tone="support" className="flex flex-col gap-2 p-4">
         <div className="flex items-center justify-between"><SectionLabel>{t('members')}</SectionLabel><Tip label={t('membersTipLabel')}>{t('membersTip')}</Tip></div>
         {data.members.map((m) => (

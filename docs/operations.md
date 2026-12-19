@@ -264,7 +264,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_24` を番号の順に 1 本ずつ流す。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない
+4. `migrations/v2_01`〜`v2_25` を番号の順に 1 本ずつ流す。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ

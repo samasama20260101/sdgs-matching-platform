@@ -371,7 +371,13 @@
       "ctaBody": "Cuando escribes una consulta, las organizaciones de apoyo que encajan te envían ofrecimientos (no necesariamente esta). Tú eliges con quién hablar.",
       "notFoundTitle": "No encontramos la página de esta organización de apoyo",
       "notFoundLead": "La organización de apoyo ya no aparece o la URL no es correcta.",
-      "ctaConsult": "Escribir una consulta"
+      "ctaConsult": "Escribir una consulta",
+      "issueAreasTitle": "Temas sociales en los que trabajamos",
+      "issueAreasFor": {
+        "PERSON": "Consultas de personas",
+        "COMPANY": "Consultas de empresas",
+        "COMMUNITY": "Consultas de comunidades"
+      }
     },
     "loadFailed": "No pudimos cargar la lista de organizaciones de apoyo. Inténtalo de nuevo más tarde."
   }

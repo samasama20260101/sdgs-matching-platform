@@ -22,7 +22,10 @@
       "ACCEPTED": "Chosen",
       "DECLINED": "Not chosen",
       "WITHDRAWN": "Withdrawn"
-    }
+    },
+    "matchBoth": "Matches your issues and area",
+    "matchArea": "Matches your issues",
+    "matchRegion": "In your area"
   },
   "home": {
     "noFace": "Once you become a supporter, matching requests appear here. You can register as an individual or as a support organization.",
@@ -36,7 +39,7 @@
     "involved": "Requests you're involved in",
     "forYou": "Requests for you",
     "forYouTipLabel": "Which requests appear",
-    "forYouTip": "Requests in your area appear, longest-waiting first. Individual supporters see only company and community requests that don't involve life or violence. Requests from individuals are handled by support organizations.",
+    "forYouTip": "Requests matching your social issues (your skills, for individual supporters) and your area come first, then the longest-waiting. Individual supporters see only company and community requests that don't involve life or violence. Requests from individuals are handled by support organizations.",
     "noneForYou": "No matching requests right now.",
     "noneUntilApproved": "After the interview, matching requests will appear here.",
     "findMore": "See the list of requests",
@@ -53,11 +56,9 @@
   "find": {
     "title": "Find requests",
     "tipLabel": "How to read the tags",
-    "tip": "The numbered tags are SDG goals, named for the kind of requester. Areas and indicators are chosen by AI from the request when it arrives, and the samasama team checks them later. Open a request to see it in detail. Requests written in other languages can be translated in the conversation.",
+    "tip": "Requests from across the country appear, with those matching your social issues (your skills, for individual supporters) and your area first, then the longest-waiting. The numbered tags are SDG goals, named for the kind of requester. Areas and indicators are chosen by AI from the request when it arrives, and the samasama team checks them later. Open a request to see it in detail. Requests written in other languages can be translated in the conversation.",
     "category": "Category",
     "all": "All",
-    "remote": "Include requests I can support remotely",
-    "remoteNote": "Also shows requests outside your area",
     "involvement": "Involvement",
     "notOffered": "Not offered yet",
     "mine": "Offered / supporting",
@@ -72,9 +73,12 @@
     "subjectCOMMUNITY": "From communities",
     "categoryNeedsSubject": "Area names differ by the kind of requester, so choose \"Whose request\" first",
     "filters": "Filters",
-    "remoteShort": "Including remote",
     "loadMore": "Show more",
-    "loadingMore": "Loading…"
+    "loadingMore": "Loading…",
+    "localOnly": "Only requests in my area",
+    "localOnlyNote": "When off, requests from across the country appear",
+    "localShort": "My area only",
+    "nationwide": "Nationwide"
   },
   "case": {
     "person": "Request from an individual",
@@ -189,7 +193,7 @@
     "corporateNumberInvalid": "Enter the corporate number as 13 digits (you can leave it blank if you are not sure)",
     "areas": "Areas you work in",
     "areasTipLabel": "How areas are used",
-    "areasTip": "Find shows requests from these areas. They are also shown on your public organization page. You can change them later on your organization page.",
+    "areasTip": "Requests in this area appear near the top of Find requests. It is also shown on your public organization page. You can change it later on your organization page.",
     "areasRequired": "Choose your areas (nationwide, or at least one area)",
     "claimTitle": "Is this your organization?",
     "claimTipLabel": "Organizations already listed",
@@ -222,6 +226,7 @@
     "appliedBody": "The samasama team will contact you to set up an interview. After the interview you can make offers.",
     "toSupportHome": "Go to the supporter home",
     "skillsFor": {
+      "PERSON": "For requests from individuals",
       "COMPANY": "For requests from companies",
       "COMMUNITY": "For requests from communities"
     },
@@ -272,7 +277,9 @@
     "orgChoiceTipLabel": "Companies and communities registered as requesters",
     "orgChoiceTip": "A company or community you registered to ask for help (as a requester) can also apply here as a support organization. Once approved after an interview with the samasama team, it can make offers and appears in the list of support organizations.",
     "orgChoiceExisting": "Apply as {name}",
-    "orgChoiceNew": "Register a new support organization and apply"
+    "orgChoiceNew": "Register a new support organization and apply",
+    "issueAreas": "Social issues you work on (any number)",
+    "issueAreasTip": "Requests matching the issues you choose appear near the top of Find requests. You can apply without choosing any, and change them later on your organization page. Area names differ depending on the kind of requester."
   },
   "orgType": {
     "NPO": "Nonprofit",
@@ -386,7 +393,7 @@
     "displayId": "Support organization number (for contacting the team): {id}",
     "areas": "Areas you work in",
     "areasTipLabel": "How areas are used",
-    "areasTip": "Find shows requests from these areas (turn on “Include requests I can support remotely” to also see requests from outside them). They are also shown on your public organization page. Until you choose, the area from your application is used.",
+    "areasTip": "Requests in this area appear near the top of Find requests (choose \"Only requests in my area\" to see only these). It is also shown on your public organization page. Until you set it, the area from your application is used.",
     "areasFromApplication": "Using the area from your application",
     "areasNationwide": "Nationwide",
     "areasPick": "Choose areas",
@@ -406,7 +413,11 @@
     "photoRemoved": "Photo removed",
     "photoTooSmall": "This photo is too small. Choose one that is at least 128 pixels on each side",
     "photoConflict": "This overlapped with another change. Please try again",
-    "photoFailed": "We couldn't add the photo. Please try another one"
+    "photoFailed": "We couldn't add the photo. Please try another one",
+    "issueAreas": "Social issues you work on",
+    "issueAreasTipLabel": "How social issues are used",
+    "issueAreasTip": "Requests matching the issues you choose appear near the top of Find requests. You can still see and offer help on requests in other areas. Only the organization's admins can change them.",
+    "issueAreasNone": "None chosen yet"
   },
   "world": {
     "back": "My contributions",

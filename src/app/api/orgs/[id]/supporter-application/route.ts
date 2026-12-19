@@ -19,6 +19,7 @@ import { withDirectoryEntry } from '@/lib/domain/directoryClaim'
 import { SERVICE_AREAS_MAX, type ServiceAreas } from '@/lib/domain/serviceAreas'
 import { isClaimableEntryId } from '@/lib/server/directoryClaim'
 import { checkServiceAreas, saveServiceAreas } from '@/lib/server/serviceAreas'
+import { areaSubjectsForFace, sanitizeSkillAreas } from '@/lib/domain/supportAreas'
 
 const schema = z.object({
   contactEmail: z.string().email().max(254).nullable().optional(),
@@ -26,6 +27,8 @@ const schema = z.object({
   acceptSupporterTerms: z.boolean(),
   serviceAreas: z.object({ nationwide: z.boolean(), regionCodes: z.array(z.string().max(16)).max(SERVICE_AREAS_MAX * 2) }),
   directoryEntryId: z.string().uuid().nullable().optional(),
+  // 取り組む社会課題("PERSON:4" の形。知らない組み合わせは捨てる。#211)
+  issueAreas: z.array(z.string().max(20)).max(64).optional(),
 })
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -87,6 +90,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       vetting_status: 'APPLIED',
       applied_at: new Date().toISOString(),
       reception_status: 'ACCEPTING',
+      issue_areas: sanitizeSkillAreas(input.issueAreas ?? [], areaSubjectsForFace('ORGANIZATION')),
       ...(contactEmail ? { contact_email: contactEmail } : {}),
     })
     .eq('id', id)

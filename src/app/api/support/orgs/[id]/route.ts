@@ -1,4 +1,4 @@
-// 団体のページ(メンバーが見る)。GET: 団体の中身・写真・活動地域・メンバー・招待中 / PATCH: 紹介・連絡先・人数・遠隔・言語(管理だけ)
+// 団体のページ(メンバーが見る)。GET: 団体の中身・写真・活動地域・取り組む社会課題・メンバー・招待中 / PATCH: 紹介・連絡先・人数・遠隔・言語・取り組む社会課題(管理だけ)
 // 写真を変えるのは ./photo(#178)
 // 活動地域を変えるのは ./areas(PUT)
 import { NextResponse } from 'next/server'
@@ -11,6 +11,7 @@ import { locales } from '@/i18n/routing'
 import { effectiveServiceAreas, type ServiceAreaRow } from '@/lib/domain/serviceAreas'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
+import { areaSubjectsForFace, sanitizeSkillAreas } from '@/lib/domain/supportAreas'
 
 const patchSchema = z.object({
   bio: z.string().max(1000).nullable().optional(),
@@ -18,6 +19,8 @@ const patchSchema = z.object({
   population: z.number().int().positive().max(2_000_000_000).nullable().optional(),
   remoteOk: z.boolean().optional(),
   languages: z.array(z.enum(locales)).min(1).optional(),
+  // 取り組む社会課題("PERSON:4" の形。知らない組み合わせは捨てる。#211)
+  issueAreas: z.array(z.string().max(20)).max(64).optional(),
 })
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -30,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // organization_memberships と users の間には外部キーが 2 つある(本人と、招いた人)。
   // どちらで結ぶかを名指ししないと PostgREST が断り(PGRST201)、一員の一覧が空になる
   const [orgRes, areasRes, membersRes, invitesRes] = await Promise.all([
-    supabaseAdmin.from('organizations').select('id, display_id, name, org_type, vetting_status, bio, contact_email, population, remote_ok, languages, region_country, prefecture, application, photo_path').eq('id', id).single(),
+    supabaseAdmin.from('organizations').select('id, display_id, name, org_type, vetting_status, bio, contact_email, population, remote_ok, languages, region_country, prefecture, application, photo_path, issue_areas').eq('id', id).single(),
     supabaseAdmin.from('supporter_service_areas').select('region_code, is_nationwide').eq('organization_id', id),
     supabaseAdmin.from('organization_memberships').select('id, role, status, joined_at, user_id, users!organization_memberships_user_id_fkey(display_name)').eq('organization_id', id).in('status', ['ACTIVE', 'SUSPENDED']).order('joined_at', { ascending: true }),
     role === 'MEMBER' ? Promise.resolve({ data: [], error: null }) : supabaseAdmin.from('organization_invitations').select('id, email, role, created_at, expires_at').eq('organization_id', id).eq('status', 'PENDING'),
@@ -74,6 +77,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (p.population !== undefined) update.population = p.population
   if (p.remoteOk !== undefined) update.remote_ok = p.remoteOk
   if (p.languages !== undefined) update.languages = p.languages
+  if (p.issueAreas !== undefined) update.issue_areas = sanitizeSkillAreas(p.issueAreas, areaSubjectsForFace('ORGANIZATION'))
   const { error } = await supabaseAdmin.from('organizations').update(update).eq('id', id)
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.appUser.id, organization_id: id, action: 'organization.update', target_table: 'organizations', target_id: id, metadata: { fields: Object.keys(update) } })

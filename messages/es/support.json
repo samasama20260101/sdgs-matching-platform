@@ -22,7 +22,10 @@
       "ACCEPTED": "Elegido",
       "DECLINED": "No elegido",
       "WITHDRAWN": "Retirado"
-    }
+    },
+    "matchBoth": "Coincide con tus temas y tu zona",
+    "matchArea": "Coincide con tus temas",
+    "matchRegion": "En tu zona"
   },
   "home": {
     "noFace": "Cuando empieces a apoyar, aquí aparecerán consultas para ti. Puedes registrarte como persona o como organización de apoyo.",
@@ -36,7 +39,7 @@
     "involved": "Consultas en las que participas",
     "forYou": "Consultas para ti",
     "forYouTipLabel": "Qué consultas aparecen",
-    "forYouTip": "Aparecen las consultas de tu zona, primero las que llevan más tiempo esperando. Quienes apoyan a título individual solo ven consultas de empresas y comunidades que no tratan de la vida ni la violencia. Las consultas de personas las atienden organizaciones de apoyo.",
+    "forYouTip": "Primero aparecen las consultas que coinciden con tus temas sociales (tus habilidades, si apoyas a título individual) y tu zona, y luego las que llevan más tiempo esperando. Quienes apoyan a título individual solo ven consultas de empresas y comunidades que no tratan de la vida ni la violencia. Las consultas de personas las atienden organizaciones de apoyo.",
     "noneForYou": "Ahora no hay consultas para ti.",
     "noneUntilApproved": "Después de la entrevista, aquí aparecerán las consultas para ti.",
     "findMore": "Ver la lista de consultas",
@@ -53,11 +56,9 @@
   "find": {
     "title": "Buscar consultas",
     "tipLabel": "Cómo leer las etiquetas",
-    "tip": "Las etiquetas con número son los Objetivos de los ODS, con el nombre según el tipo de quien consulta. La IA elige las áreas y los indicadores a partir de la consulta cuando llega, y el equipo de samasama los revisa después. Abre la consulta para verla en detalle. Las consultas en otros idiomas se pueden traducir en la conversación.",
+    "tip": "Aparecen consultas de todo el país: primero las que coinciden con tus temas sociales (tus habilidades, si apoyas a título individual) y tu zona, y luego las que llevan más tiempo esperando. Las etiquetas con número son los Objetivos de los ODS, con el nombre según el tipo de quien consulta. La IA elige las áreas y los indicadores a partir de la consulta cuando llega, y el equipo de samasama los revisa después. Abre la consulta para verla en detalle. Las consultas en otros idiomas se pueden traducir en la conversación.",
     "category": "Categoría",
     "all": "Todas",
-    "remote": "Incluir consultas que puedo apoyar a distancia",
-    "remoteNote": "Muestra también consultas fuera de tu zona",
     "involvement": "Participación",
     "notOffered": "Sin ofrecimiento",
     "mine": "Ofrecido / apoyando",
@@ -72,9 +73,12 @@
     "subjectCOMMUNITY": "De comunidades",
     "categoryNeedsSubject": "Los nombres de las áreas cambian según el tipo de quien consulta; elige primero \"De quién es la solicitud\"",
     "filters": "Filtros",
-    "remoteShort": "Incluye a distancia",
     "loadMore": "Ver más",
-    "loadingMore": "Cargando…"
+    "loadingMore": "Cargando…",
+    "localOnly": "Solo consultas de mi zona",
+    "localOnlyNote": "Si está desactivado, aparecen consultas de todo el país",
+    "localShort": "Solo mi zona",
+    "nationwide": "Todo el país"
   },
   "case": {
     "person": "Consulta de una persona",
@@ -189,7 +193,7 @@
     "corporateNumberInvalid": "Escriban el número corporativo con 13 dígitos (si no lo saben, pueden dejarlo en blanco)",
     "areas": "Zonas donde trabajan",
     "areasTipLabel": "Para qué sirven las zonas",
-    "areasTip": "En Buscar aparecen las consultas de estas zonas. También se muestran en la página pública de la organización. Pueden cambiarlas después en la página de la organización.",
+    "areasTip": "Las consultas de esta zona aparecen arriba en Buscar consultas. También se muestra en la página pública de tu organización. Puedes cambiarla después en la página de tu organización.",
     "areasRequired": "Elijan las zonas (todo el país, o al menos una zona)",
     "claimTitle": "¿Es esta su organización?",
     "claimTipLabel": "Organizaciones ya registradas",
@@ -222,6 +226,7 @@
     "appliedBody": "El equipo de samasama te contactará para fijar una entrevista. Después podréis ofrecer apoyo.",
     "toSupportHome": "Ir al inicio de apoyar",
     "skillsFor": {
+      "PERSON": "Para consultas de personas",
       "COMPANY": "En solicitudes de empresas",
       "COMMUNITY": "En solicitudes de comunidades"
     },
@@ -272,7 +277,9 @@
     "orgChoiceTipLabel": "Empresas y comunidades registradas para consultar",
     "orgChoiceTip": "Una empresa o comunidad que registraste para consultar también puede solicitar aquí ser organización de apoyo. Si se aprueba tras la entrevista con el equipo de samasama, podrá ofrecer apoyo y aparecerá en la lista de organizaciones de apoyo.",
     "orgChoiceExisting": "Solicitar como {name}",
-    "orgChoiceNew": "Registrar una nueva organización de apoyo y solicitar"
+    "orgChoiceNew": "Registrar una nueva organización de apoyo y solicitar",
+    "issueAreas": "Temas sociales en los que trabajan (los que quieras)",
+    "issueAreasTip": "Las consultas que coinciden con los temas que elijas aparecen arriba en Buscar consultas. Puedes solicitar sin elegir ninguno y cambiarlos después en la página de tu organización. Los nombres de las áreas cambian según el tipo de quien consulta."
   },
   "orgType": {
     "NPO": "Entidad sin ánimo de lucro",
@@ -386,7 +393,7 @@
     "displayId": "Número de la organización de apoyo (para contactar al equipo): {id}",
     "areas": "Zonas donde trabajan",
     "areasTipLabel": "Para qué sirven las zonas",
-    "areasTip": "En Buscar aparecen las consultas de estas zonas (con «Incluir consultas que puedo apoyar a distancia» también verán las de fuera). También se muestran en la página pública de la organización. Mientras no elijan, se usa la zona de la solicitud.",
+    "areasTip": "Las consultas de esta zona aparecen arriba en Buscar consultas (elige «Solo consultas de mi zona» para ver solo esas). También se muestra en la página pública de tu organización. Mientras no la definas, se usa la zona de tu solicitud.",
     "areasFromApplication": "Se usa la zona de la solicitud",
     "areasNationwide": "Todo el país",
     "areasPick": "Elegir zonas",
@@ -406,7 +413,11 @@
     "photoRemoved": "Foto quitada",
     "photoTooSmall": "La foto es demasiado pequeña. Elige una de al menos 128 píxeles por lado",
     "photoConflict": "Coincidió con otro cambio. Inténtalo de nuevo",
-    "photoFailed": "No pudimos añadir la foto. Prueba con otra"
+    "photoFailed": "No pudimos añadir la foto. Prueba con otra",
+    "issueAreas": "Temas sociales en los que trabajan",
+    "issueAreasTipLabel": "Cómo se usan los temas sociales",
+    "issueAreasTip": "Las consultas que coinciden con los temas que elijas aparecen arriba en Buscar consultas. También puedes ver y ofrecer ayuda en consultas de otros temas. Solo las personas que administran la organización pueden cambiarlos.",
+    "issueAreasNone": "Aún no has elegido ninguno"
   },
   "world": {
     "back": "Mi contribución",

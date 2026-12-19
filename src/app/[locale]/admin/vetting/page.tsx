@@ -12,6 +12,7 @@ import { Button, Card, Chip, cx, ErrorNote, Lead, TextArea, TextField } from '@/
 import { SUPPORTER_CHECKS, choiceKey, isSelfCheck, noteKey, parseCheckKey } from '@/lib/domain/supporterChecks'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { DIRECTORY_ENTRY_KEY } from '@/lib/domain/directoryClaim'
+import { parseAreaKey, type AreaSubject } from '@/lib/domain/supportAreas'
 
 const STATUSES = [['APPLIED', '申し込み'], ['INTERVIEW', '面談の調整中'], ['APPROVED', '承認済み'], ['REJECTED', '見送り'], ['SUSPENDED', '停止'], ['NOT_APPLIED', '相談者の会社・地域']] as const
 // 11/12 より前の申し込みにあった項目(今の申し込みの画面にはない)
@@ -44,6 +45,7 @@ type DirectoryEntry =
 type Org = {
   id: string; display_id: string; name: string; org_type: string; vetting_status: string; applied_at: string | null; application: Record<string, string>
   contact_email: string | null; prefecture: string | null; population: number | null; photo_url: string | null
+  issue_areas: string[] | null
   service_areas: { nationwide: boolean; regionNames: string[] } | null
   directory_entry: DirectoryEntry | null
 }
@@ -89,6 +91,12 @@ function DirectoryEntryBox({ entry, approved, onUnlink, onLink }: { entry: Direc
   )
 }
 
+// 取り組む社会課題(#211)を「個人 4 教育・地域 4 教育」の形で並べる
+const SUBJECT_JA: Record<AreaSubject, string> = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域' }
+function issueAreaText(keys: readonly string[], label: (subject: AreaSubject, goal: number) => string): string {
+  return keys.flatMap((k) => { const a = parseAreaKey(k); return a ? [`${SUBJECT_JA[a.subject]} ${a.goal} ${label(a.subject, a.goal)}`] : [] }).join('・')
+}
+
 function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: () => Promise<void>; onNotice: (message: string | null) => void; focused: boolean }) {
   const [note, setNote] = useState('')
   const [region, setRegion] = useState('')
@@ -117,6 +125,7 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
     }
   }
   const t = useTranslations('support.join')
+  const tSdgs = useTranslations('sdgs')
   const appLabel = (k: string) => LEGACY_LABELS[k] ?? (t.has(`application.${k}`) ? t(`application.${k}`) : k)
   const supporter = isSupporterPurpose(org.application)
   const purpose = supporter ? '支援団体の申し込み' : '相談者の会社・地域'
@@ -131,6 +140,7 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
           {org.contact_email && <><dt className="text-mist">連絡先</dt><dd className="m-0">{org.contact_email}</dd></>}
           {org.prefecture && <><dt className="text-mist">地域</dt><dd className="m-0">{org.prefecture}</dd></>}
           {org.service_areas && <><dt className="text-mist">活動地域</dt><dd className="m-0">{org.service_areas.nationwide ? '全国' : org.service_areas.regionNames.join('・')}</dd></>}
+          {supporter && <><dt className="text-mist">取り組む社会課題</dt><dd className="m-0">{issueAreaText(org.issue_areas ?? [], (s, g) => tSdgs(`area.${s}.${g}`)) || '(選んでいない)'}</dd></>}
           {org.population && <><dt className="text-mist">対象の人数</dt><dd className="m-0">{org.population.toLocaleString('ja')}</dd></>}
           {Object.entries(org.application ?? {}).filter(([k]) => k !== 'purpose' && k !== DIRECTORY_ENTRY_KEY && !parseCheckKey(k)).flatMap(([k, v]) => [<dt key={`${k}-t`} className="text-mist">{appLabel(k)}</dt>, <dd key={`${k}-d`} className="m-0 whitespace-pre-wrap">{v}</dd>])}
         </dl>

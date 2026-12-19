@@ -17,13 +17,14 @@ import { localeLabels, locales, type AppLocale } from '@/i18n/routing'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, Card, chipOff, chipOn, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
+import { Button, Card, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
 import type { MeOrganizationFace, MePerson, MeResponse } from '@/lib/client/meTypes'
-import { AREA_GOALS, areaKey, areaSubjectsForFace } from '@/lib/domain/supportAreas'
+import { areaSubjectsForFace } from '@/lib/domain/supportAreas'
 import { canSupportAtAge } from '@/lib/domain/age'
 import { SELF_CHECKS, SUPPORTER_CHECKS, checkAnswers, missingChecks, type SelfCheck, type SupporterCheck } from '@/lib/domain/supporterChecks'
 import { normalizeCorporateNumber } from '@/lib/domain/directoryClaim'
 import { ServiceAreaPicker, isAreaChoiceComplete, type AreaChoice } from '@/components/support/ServiceAreaPicker'
+import { AreaPicker } from '@/components/support/AreaPicker'
 import { DirectoryCandidates, useClaimCandidates } from '@/components/support/DirectoryCandidates'
 
 const SUPPORTER_POINTS = ['age', 'purpose', 'sensitive', 'realName', 'records', 'stop'] as const
@@ -121,7 +122,6 @@ function PhoneVerify() {
 
 function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => void }) {
   const t = useTranslations('support.join')
-  const tSdgs = useTranslations('sdgs')
   const locale = useLocale()
   const [realName, setRealName] = useState('')
   const [skills, setSkills] = useState<string[]>([])
@@ -157,29 +157,7 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
         {/* 得意なことは相談した人の種類ごとに選ぶ(大項目の名前が種類で違う。個人の支え手は会社と地域の相談だけ) */}
         <div className="flex flex-col gap-2">
           <span className="inline-flex items-center gap-2 text-t13 font-bold">{t('skills')} <Tip label={t('skills')}>{t('skillsNote')}</Tip></span>
-          {/* 種類ごとに折りたたむ(30 の札が縦に並ぶと長い。画面の見直し 所見 16)。選んだ数を見出しに出す */}
-          {areaSubjectsForFace('INDIVIDUAL').map((subject) => (
-            <details key={subject} className="group rounded-tool border border-line bg-paper px-3">
-              <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-2 text-t13_5 font-bold">
-                <span>{t(`skillsFor.${subject}`)}</span>
-                <span className="flex items-center gap-2 text-t12 font-normal text-mist">
-                  {t('skillsPicked', { count: skills.filter((k) => k.startsWith(`${subject}:`)).length })}
-                  <span aria-hidden className="group-open:rotate-180">⌄</span>
-                </span>
-              </summary>
-              <div className="flex flex-wrap gap-1.5 pb-3">
-                {AREA_GOALS[subject].map((g) => {
-                  const key = areaKey(subject, g)
-                  const on = skills.includes(key)
-                  return (
-                    <button key={key} type="button" aria-pressed={on} onClick={() => setSkills(on ? skills.filter((x) => x !== key) : [...skills, key])} className={cx('min-h-[36px] rounded-full px-3 text-t12_5 font-bold', on ? chipOn : chipOff)}>
-                      {tSdgs(`area.${subject}.${g}`)}
-                    </button>
-                  )
-                })}
-              </div>
-            </details>
-          ))}
+          <AreaPicker subjects={areaSubjectsForFace('INDIVIDUAL')} value={skills} onChange={setSkills} />
         </div>
         <Toggle checked={remote} onChange={setRemote} label={t('remote')} description={t('remoteNote')} />
         <div className="flex flex-col gap-2">
@@ -272,6 +250,8 @@ function OrganizationForm({ person, orgChoices }: { person: MePerson; orgChoices
   const [orgType, setOrgType] = useState<(typeof ORG_TYPES)[number]>('NPO')
   const [corporateNumber, setCorporateNumber] = useState('')
   const [areas, setAreas] = useState<AreaChoice>({ nationwide: null, regionCodes: [] })
+  // 取り組む社会課題(#211)。選ばなくても申し込める。相談をさがすの並びに使う
+  const [issueAreas, setIssueAreas] = useState<string[]>([])
   const [pickedEntry, setPickedEntry] = useState<string | null>(null)
   const [contactEmail, setContactEmail] = useState('')
   const [answers, setAnswers] = useState<Record<string, string>>({})
@@ -309,7 +289,7 @@ function OrganizationForm({ person, orgChoices }: { person: MePerson; orgChoices
         // 相談のための団体のまま、支え手の申し込みをする
         await apiFetch(`/api/orgs/${existing.organizationId}/supporter-application`, {
           method: 'POST',
-          json: { contactEmail: contactEmail.trim() || null, application, acceptSupporterTerms: true, serviceAreas, directoryEntryId },
+          json: { contactEmail: contactEmail.trim() || null, application, acceptSupporterTerms: true, serviceAreas, issueAreas, directoryEntryId },
         })
       } else {
         await apiFetch('/api/orgs', {
@@ -325,6 +305,7 @@ function OrganizationForm({ person, orgChoices }: { person: MePerson; orgChoices
             application,
             acceptSupporterTerms: true,
             serviceAreas,
+            issueAreas,
             directoryEntryId,
           },
         })
@@ -387,6 +368,10 @@ function OrganizationForm({ person, orgChoices }: { person: MePerson; orgChoices
         <div className="flex flex-col gap-2">
           <span className="inline-flex items-center gap-2 text-t13 font-bold">{t('areas')} <Tip label={t('areasTipLabel')}>{t('areasTip')}</Tip></span>
           <ServiceAreaPicker country={person.country} value={areas} onChange={setAreas} label={t('areas')} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="inline-flex items-center gap-2 text-t13 font-bold">{t('issueAreas')} <Tip label={t('issueAreas')}>{t('issueAreasTip')}</Tip></span>
+          <AreaPicker subjects={areaSubjectsForFace('ORGANIZATION')} value={issueAreas} onChange={setIssueAreas} />
         </div>
         <TextField label={<span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip')}</Tip></span>} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       </Card>
