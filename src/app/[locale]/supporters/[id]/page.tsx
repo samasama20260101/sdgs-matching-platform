@@ -3,6 +3,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
+import { AREA_SUBJECTS, parseAreaKey } from '@/lib/domain/supportAreas'
 import { Link, redirect } from '@/i18n/navigation'
 import { AppHeader } from '@/components/app/AppShell'
 import { Footer } from '@/components/app/Footer'
@@ -34,15 +35,18 @@ export default async function SupporterPage({ params }: PageProps) {
   if (!supporter) notFound()
   if (supporter.id !== id) redirect({ href: `/supporters/${supporter.id}`, locale })
 
-  const [t, tType, tBadge, words] = await Promise.all([
+  const [t, tType, tBadge, tArea, words] = await Promise.all([
     getTranslations({ locale, namespace: 'app.supporters.detail' }),
     getTranslations({ locale, namespace: 'common.supporterType' }),
     getTranslations({ locale, namespace: 'sdgs.badge' }),
+    getTranslations({ locale, namespace: 'sdgs.area' }),
     publicThanksWords(supporter.id),
   ])
   const thanks = Object.entries(words).filter(([key]) => isBadgeKey(key)).sort((a, b) => b[1] - a[1])
   const thanksTotal = thanks.reduce((n, [, c]) => n + c, 0)
   const areaNames = supporter.areas.map((a) => (locale === 'ja' ? a.name_local : a.name_en))
+  // 取り組む社会課題(#211)。相談者の種類ごとの大項目の名前で出す
+  const issueAreas = supporter.issueAreas.flatMap((k) => { const a = parseAreaKey(k); return a ? [{ key: k, goal: a.goal, label: tArea(`${a.subject}.${a.goal}`), subject: a.subject }] : [] })
   const links = publicSocialLinks(supporter.socialLinks)
   const since = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', timeZone: 'Asia/Tokyo' }).format(new Date(supporter.createdAt))
   const linkLabel = (l: (typeof links)[number]) =>
@@ -104,6 +108,20 @@ export default async function SupporterPage({ params }: PageProps) {
             <div className="flex flex-wrap gap-1.5">
               {supporter.nationwide ? <Chip color="leaf">{t('areasNationwide')}</Chip> : areaNames.map((n) => <Chip key={n} color="outline">{n}</Chip>)}
             </div>
+          </Card>
+        )}
+
+        {issueAreas.length > 0 && (
+          <Card className="flex flex-col gap-2 p-4">
+            <SectionLabel>{t('issueAreasTitle')}</SectionLabel>
+            {AREA_SUBJECTS.filter((sub) => issueAreas.some((a) => a.subject === sub)).map((sub) => (
+              <div key={sub} className="flex flex-col gap-1">
+                <span className="text-t12 text-ink-soft">{t(`issueAreasFor.${sub}`)}</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {issueAreas.filter((a) => a.subject === sub).map((a) => <Chip key={a.key} color="outline">{`${a.goal} ${a.label}`}</Chip>)}
+                </div>
+              </div>
+            ))}
           </Card>
         )}
 

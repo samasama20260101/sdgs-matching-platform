@@ -19,6 +19,7 @@ import { withDirectoryEntry } from '@/lib/domain/directoryClaim'
 import { SERVICE_AREAS_MAX, type ServiceAreas } from '@/lib/domain/serviceAreas'
 import { isClaimableEntryId } from '@/lib/server/directoryClaim'
 import { checkServiceAreas, saveServiceAreas } from '@/lib/server/serviceAreas'
+import { areaSubjectsForFace, sanitizeSkillAreas } from '@/lib/domain/supportAreas'
 
 const ORG_TYPES = ['NPO', 'NGO', 'COMPANY', 'MUNICIPALITY', 'COMMUNITY', 'SCHOOL', 'NATIONAL_AGENCY', 'OTHER_PUBLIC', 'INTERMEDIARY', 'PRO_BONO_LAWYER', 'OTHER'] as const
 
@@ -39,6 +40,8 @@ const schema = z.object({
   serviceAreas: z.object({ nationwide: z.boolean(), regionCodes: z.array(z.string().max(16)).max(SERVICE_AREAS_MAX * 2) }).optional(),
   // 掲載台帳から「この団体です」と選んだ行(支え手の団体だけ)
   directoryEntryId: z.string().uuid().nullable().optional(),
+  // 取り組む社会課題(支え手の団体だけ。"PERSON:4" の形。知らない組み合わせは捨てる。#211)
+  issueAreas: z.array(z.string().max(20)).max(64).optional(),
 })
 
 export async function POST(request: Request) {
@@ -94,6 +97,7 @@ export async function POST(request: Request) {
       corporate_number: input.corporateNumber ?? null,
       contact_email: input.contactEmail ?? null,
       application: withDirectoryEntry(newApplication(input.purpose, input.application), directoryEntryId),
+      issue_areas: input.purpose === 'SUPPORT' ? sanitizeSkillAreas(input.issueAreas ?? [], areaSubjectsForFace('ORGANIZATION')) : [],
       reception_status: input.purpose === 'SUPPORT' ? 'ACCEPTING' : 'UNAVAILABLE',
       status: 'ACTIVE',
       display_id: '',

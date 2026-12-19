@@ -9,6 +9,7 @@ import { caseAreaGoals, isAreaSubject, type AreaSubject } from '@/lib/domain/sup
 import type { LastMessage } from '@/lib/domain/talk'
 import { lastMessagesFor } from './lastMessages'
 import { CASE_COLUMNS, type CaseRow, type OfferRow } from './caseAccess'
+import { caseMatch, rankCases, type CaseMatch } from '@/lib/domain/caseRanking'
 
 export type FaceKey = { kind: 'ORGANIZATION'; organizationId: string } | { kind: 'INDIVIDUAL' }
 
@@ -24,19 +25,20 @@ import { requireMfaForSensitive } from './mfaPolicy'
 import { effectiveServiceAreas, type ServiceAreaRow } from '@/lib/domain/serviceAreas'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 
-export type ResolvedFace = { face: SupporterFace; key: FaceKey; label: string; phoneVerified: boolean; regionCodes: string[]; country: string; nationwide: boolean; coordinatorRegions: string[] }
+// areas: 団体の取り組む社会課題(organizations.issue_areas)・個人の得意なこと(supporter_profiles.skill_areas)。一覧の並びにだけ使う(#211)
+export type ResolvedFace = { face: SupporterFace; key: FaceKey; label: string; phoneVerified: boolean; regionCodes: string[]; country: string; nationwide: boolean; coordinatorRegions: string[]; areas: string[] }
 
 // 顔を確かめる(その団体に今いるか・個人の支え手として登録しているか)。活動地域も一緒に読む。
 // 支える側の API は毎回ここを通るので、その顔の分だけを 1 回の往復(並べた問い合わせ)で読む(性能のレビュー 11/5)。
 // 決まりは loadFaces と同じ: 所属は ACTIVE、団体は ARCHIVED でない、コーディネーターは承認済みの団体だけ。
 // 相談のための団体は支える側の顔にならない(#131。src/lib/domain/orgVetting.ts)
-type FaceMembershipRow = { organizations: { name: string; vetting_status: string; status: string; region_country: string | null; prefecture: string | null; application: unknown } | null }
+type FaceMembershipRow = { organizations: { name: string; vetting_status: string; status: string; region_country: string | null; prefecture: string | null; application: unknown; issue_areas: string[] | null } | null }
 
 export async function resolveFace(userId: string, key: FaceKey, aal: 'aal1' | 'aal2'): Promise<ResolvedFace | null> {
   if (key.kind === 'INDIVIDUAL') {
     const { data: p, error } = await supabaseAdmin
       .from('supporter_profiles')
-      .select('real_name, phone_verified_at, status, region_country, region_code')
+      .select('real_name, phone_verified_at, status, region_country, region_code, skill_areas')
       .eq('user_id', userId)
       .maybeSingle()
     if (error) throw error
@@ -50,12 +52,13 @@ export async function resolveFace(userId: string, key: FaceKey, aal: 'aal1' | 'a
       country: (p.region_country as string | null) ?? 'JP',
       nationwide: false,
       coordinatorRegions: [],
+      areas: (p.skill_areas as string[] | null) ?? [],
     }
   }
   const [membership, areas, scopes] = await Promise.all([
     supabaseAdmin
       .from('organization_memberships')
-      .select('organizations(name, vetting_status, status, region_country, prefecture, application)')
+      .select('organizations(name, vetting_status, status, region_country, prefecture, application, issue_areas)')
       .eq('user_id', userId)
       .eq('organization_id', key.organizationId)
       .eq('status', 'ACTIVE')
@@ -87,6 +90,7 @@ export async function resolveFace(userId: string, key: FaceKey, aal: 'aal1' | 'a
     country: org.region_country ?? 'JP',
     nationwide: served.nationwide,
     coordinatorRegions: approved ? (scopes.data ?? []).map((x) => x.region_code as string).filter(Boolean) : [],
+    areas: org.issue_areas ?? [],
   }
 }
 
@@ -126,6 +130,8 @@ export type SupportCaseItem = {
   canOffer: boolean
   // 申し出られない理由(画面の案内の出し分け)。申し出られるなら null
   offerBlock: OfferBlock | null
+  // 相談をさがす一覧でだけ入れる: この顔の社会課題・地域に合うか(並びの理由を札に出す。#211)
+  match?: CaseMatch | null
 }
 
 function indicatorText(subject: CaseRow['subject_type'], code: string): string {
@@ -188,23 +194,36 @@ async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number): Promi
   })
 }
 
-// escalated: コーディネーターの一覧(その地域で 24 時間申し出のない相談、盤 05「地域のコーディネーターの一覧に回す」)
-// offset: 何件目から(待っている時間が長い順 = 届いた順)。1 回に FIND_PAGE_SIZE 件
-export type FindFilters = { subject: AreaSubject | null; category: number | null; includeRemote: boolean; involvement: 'all' | 'notOffered' | 'mine'; escalated?: boolean; offset?: number }
+// escalated: コーディネーターの一覧(その地域で 24 時間申し出のない相談、盤 05「地域のコーディネーターの一覧に回す」)。待っている時間が長い順
+// localOnly: 活動地域の相談だけ(既定は全国。#211、2026-12-14 代表了承「見える範囲で壁を作らない」)
+// offset: 何件目から。1 回に FIND_PAGE_SIZE 件
+export type FindFilters = { subject: AreaSubject | null; category: number | null; localOnly: boolean; involvement: 'all' | 'notOffered' | 'mine'; escalated?: boolean; offset?: number }
 export const FIND_PAGE_SIZE = 50
+// 合う順に並べるために一度に読む相談の上限(軽い列だけ)。受付中の相談がこれを超えたら、古い順にここまでを並べる
+export const FIND_RANK_LIMIT = 2000
+
+type RankRow = { id: string; subject_type: string; region_code: string | null; created_at: string; indicators: unknown }
 
 // 絞り込みは DB の中で行い、件数で切る前に絞る(性能のレビュー 11/5: 古い順の 200 件で切ってから JS で絞っていたので、
-// 受付中の相談が 200 件を超えると新しい相談が出なくなり、大項目で絞ると 0 件に見えることもあった)
+// 受付中の相談が 200 件を超えると新しい相談が出なくなり、大項目で絞ると 0 件に見えることもあった)。
+// 並べ方は src/lib/domain/caseRanking.ts(社会課題と地域が合う相談を上に、同じなら待っている時間が長い順。#211)。
+// 並べるのは絞り込んだあとの全件で、軽い列だけを読んで並べ、その頁の分だけ中身を読む
 export async function findCases(rf: ResolvedFace, filters: FindFilters): Promise<{ items: SupportCaseItem[]; hasMore: boolean; nextOffset: number }> {
   const none = { items: [], hasMore: false, nextOffset: 0 }
-  let q = supabaseAdmin.from('cases').select(CASE_COLUMNS).in('status', ['OPEN', 'MATCHED']).eq('visibility', 'LISTED')
+  const offset = Math.max(0, Math.floor(filters.offset ?? 0))
   if (filters.escalated) {
     if (rf.coordinatorRegions.length === 0) return none
-    q = q.eq('status', 'OPEN').not('escalated_at', 'is', null).in('region_code', rf.coordinatorRegions)
-  } else if (!filters.includeRemote && !rf.nationwide && rf.regionCodes.length > 0) {
-    // 地域: 活動地域の相談だけ。全国対応・遠隔を含めるときは地域で絞らない
-    q = q.in('region_code', rf.regionCodes)
+    const { data, error } = await supabaseAdmin.from('cases').select(CASE_COLUMNS)
+      .eq('status', 'OPEN').eq('visibility', 'LISTED').not('escalated_at', 'is', null).in('region_code', rf.coordinatorRegions)
+      .order('created_at', { ascending: true }).order('id', { ascending: true }).range(offset, offset + FIND_PAGE_SIZE - 1)
+    if (error) throw error
+    const rows = (data ?? []) as CaseRow[]
+    // 見えない相談は decorate で落ちるので、続きの位置は DB の行の数で返す
+    return { items: await decorate(rows, rf, Date.now()), hasMore: rows.length === FIND_PAGE_SIZE, nextOffset: offset + rows.length }
   }
+  let q = supabaseAdmin.from('cases').select('id, subject_type, region_code, created_at, indicators:intake_qna->indicators').in('status', ['OPEN', 'MATCHED']).eq('visibility', 'LISTED')
+  // 地域: 選んだときだけ活動地域の相談に絞る(全国の団体・活動地域のない顔は絞らない)
+  if (filters.localOnly && !rf.nationwide && rf.regionCodes.length > 0) q = q.in('region_code', rf.regionCodes)
   if (rf.face.kind === 'INDIVIDUAL') q = q.in('subject_type', ['COMPANY', 'COMMUNITY']).eq('is_sensitive', false).eq('is_minor', false)
   if (filters.subject) {
     if (rf.face.kind === 'INDIVIDUAL' && filters.subject === 'PERSON') return none
@@ -233,14 +252,30 @@ export async function findCases(rf: ResolvedFace, filters: FindFilters): Promise
       if (ids.length > 0) q = q.not('id', 'in', `(${ids.join(',')})`)
     }
   }
-  const offset = Math.max(0, Math.floor(filters.offset ?? 0))
-  const { data, error } = await q.order('created_at', { ascending: true }).order('id', { ascending: true }).range(offset, offset + FIND_PAGE_SIZE - 1)
+  const { data: light, error } = await q.order('created_at', { ascending: true }).order('id', { ascending: true }).limit(FIND_RANK_LIMIT)
   if (error) throw error
-  const rows = (data ?? []) as CaseRow[]
-  const items = await decorate(rows, rf, Date.now())
-  // 待っている時間が長い順(盤 22)。DB の並び(届いた順)と同じ
-  // 見えない相談は decorate で落ちるので、続きの位置は DB の行の数で返す
-  return { items: items.sort((a, b) => b.waitingHours - a.waitingHours), hasMore: rows.length === FIND_PAGE_SIZE, nextOffset: offset + rows.length }
+  const face = { areas: rf.areas, regionCodes: rf.regionCodes, nationwide: rf.nationwide }
+  const ranked = rankCases(((light ?? []) as RankRow[]).map((r) => ({
+    id: r.id,
+    subjectType: r.subject_type,
+    indicatorCodes: Array.isArray(r.indicators) ? r.indicators.filter((x): x is string => typeof x === 'string') : [],
+    regionCode: r.region_code,
+    createdAt: r.created_at,
+  })), face)
+  const page = ranked.slice(offset, offset + FIND_PAGE_SIZE)
+  if (page.length === 0) return { items: [], hasMore: false, nextOffset: offset }
+  const { data, error: fErr } = await supabaseAdmin.from('cases').select(CASE_COLUMNS).in('id', page.map((c) => c.id))
+  if (fErr) throw fErr
+  const byId = new Map(((data ?? []) as CaseRow[]).map((r) => [r.id, r]))
+  const rows = page.flatMap((c) => byId.get(c.id) ?? [])
+  // 札に出す理由。全国の団体はどの相談も地域が合うので、地域の理由は出さない
+  const matchById = new Map(page.map((c) => {
+    const m = caseMatch(c, face)
+    return [c.id, { area: m.area, region: m.region && !rf.nationwide }]
+  }))
+  const items = (await decorate(rows, rf, Date.now())).map((i) => ({ ...i, match: i.locked ? null : matchById.get(i.id) ?? null }))
+  // 見えない相談は decorate で落ちるので、続きの位置は並べた相談の数で返す
+  return { items, hasMore: offset + page.length < ranked.length, nextOffset: offset + page.length }
 }
 
 // 自分の顔で関わっている相談(申し出中・選ばれた・招かれた)。受付が終わったものも含む

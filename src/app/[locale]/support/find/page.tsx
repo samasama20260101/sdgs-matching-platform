@@ -1,6 +1,7 @@
 'use client'
 
-// 支える｜相談をさがす(盤 22)。だれの相談か・大項目・遠隔を含める・関わり方で絞る。待っている時間が長い順。
+// 支える｜相談をさがす(盤 22)。最初から全国の相談を出し、だれの相談か・大項目・活動地域だけ・関わり方で絞る。
+// 並びは社会課題と地域が合う順、同じなら待っている時間が長い順(#211。src/lib/domain/caseRanking.ts)。
 // 大項目の名前は相談した人の種類で変わる(src/lib/domain/supportAreas.ts)ので、大項目は種類を選んでから選ぶ
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
@@ -21,7 +22,7 @@ function Find() {
   const { options, current, choose } = useFace()
   const [subject, setSubject] = useState<AreaSubject | null>(null)
   const [category, setCategory] = useState<number | null>(null)
-  const [remote, setRemote] = useState(false)
+  const [localOnly, setLocalOnly] = useState(false)
   const [involvement, setInvolvement] = useState<'all' | 'notOffered' | 'mine'>('notOffered')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [items, setItems] = useState<SupportCaseItem[] | null>(null)
@@ -35,7 +36,7 @@ function Find() {
     const q = new URLSearchParams({ face: current?.key ?? '', involvement })
     if (subject) q.set('subject', subject)
     if (subject && category) q.set('category', String(category))
-    if (remote) q.set('remote', '1')
+    if (localOnly) q.set('local', '1')
     if (offset > 0) q.set('offset', String(offset))
     return `/api/support/cases?${q}`
   }
@@ -49,7 +50,7 @@ function Find() {
       .catch(() => { if (!alive) return; setItems([]); setHasMore(false); setError(t('loadFailed')) })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.key, subject, category, remote, involvement, t])
+  }, [current?.key, subject, category, localOnly, involvement, t])
   const more = async () => {
     setLoadingMore(true)
     try {
@@ -67,9 +68,9 @@ function Find() {
 
   const subjects = current ? areaSubjectsForFace(current.kind) : []
   const filterSummary = [
+    localOnly ? t('localShort') : t('nationwide'),
     subject ? t(`subject${subject}`) : t('subjectAll'),
     subject && category ? tSdgs(`area.${subject}.${category}`) : null,
-    remote ? t('remoteShort') : null,
     involvement === 'notOffered' ? t('notOffered') : involvement === 'mine' ? t('mine') : t('everything'),
   ].filter(Boolean).join(' ・ ')
   // 顔を替えて、選んでいた種類がその顔で選べなくなったら外す
@@ -137,7 +138,7 @@ function Find() {
         {!subject && <span className="text-t12 text-mist">{t('categoryNeedsSubject')}</span>}
       </label>
             <div className="flex flex-col">
-        <Toggle checked={remote} onChange={setRemote} label={t('remote')} description={t('remoteNote')} />
+        <Toggle checked={localOnly} onChange={setLocalOnly} label={t('localOnly')} description={t('localOnlyNote')} />
         <label className="flex min-h-[48px] items-center justify-between gap-3 text-t14 font-bold">
           {t('involvement')}
           <select value={involvement} onChange={(e) => setInvolvement(e.target.value === 'mine' ? 'mine' : e.target.value === 'all' ? 'all' : 'notOffered')} className="min-h-[40px] rounded-tool border border-line-strong bg-paper px-2 text-t14 font-normal">

@@ -371,7 +371,13 @@
       "ctaBody": "相談を書くと、内容に合う支援団体から申し出が届きます(この支援団体からとは限りません)。話す相手はあなたが選べます。",
       "notFoundTitle": "この支援団体のページは見つかりません",
       "notFoundLead": "載せるのをやめた支援団体か、URL が違っています。",
-      "ctaConsult": "相談を書く"
+      "ctaConsult": "相談を書く",
+      "issueAreasTitle": "取り組む社会課題",
+      "issueAreasFor": {
+        "PERSON": "個人の相談",
+        "COMPANY": "会社の相談",
+        "COMMUNITY": "地域の相談"
+      }
     },
     "loadFailed": "支援団体の一覧を読み込めませんでした。時間をおいて開き直してください。"
   }

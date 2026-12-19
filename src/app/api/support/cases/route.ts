@@ -1,4 +1,4 @@
-// 支える｜相談をさがす(盤 22)。?face=org:<id>|individual&subject=PERSON|COMPANY|COMMUNITY&category=1..17&remote=1&involvement=all|notOffered|mine&offset=<件数>
+// 支える｜相談をさがす(盤 22)。?face=org:<id>|individual&subject=PERSON|COMPANY|COMMUNITY&category=1..17&local=1&involvement=all|notOffered|mine&offset=<件数>
 import { NextResponse } from 'next/server'
 import { requireFace } from '@/lib/server/supportAuth'
 import { findCases } from '@/lib/server/supportCases'
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
       offset: Number.isInteger(offset) && offset > 0 ? offset : 0,
       subject: isAreaSubject(subject) ? subject : null,
       category: Number.isInteger(cat) && cat >= 1 && cat <= 17 ? cat : null,
-      includeRemote: url.searchParams.get('remote') === '1',
+      localOnly: url.searchParams.get('local') === '1',
       involvement: involvement === 'notOffered' || involvement === 'mine' ? involvement : 'all',
       escalated: url.searchParams.get('escalated') === '1',
     })
