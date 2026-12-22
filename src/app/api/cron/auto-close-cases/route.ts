@@ -2,6 +2,7 @@
 // 1. 支え手の解決の報告から 14 日たった支援中の相談 → 解決。社会貢献の記録は手で確定したときと同じ関数で付ける
 //    (v1 の「自動で解決になった相談にはバッジが付かない」課題の手当て)
 // 2. 解決の報告がなく、最後の動きから 30 日たった支援中の相談 → 終了
+// 2.5. 契約が終わった団体の、まだ選ばれていない申し出を取り下げる(#212)。相談を「申し出待ち」に戻すので、3 より先に行う
 // 3. 24 時間申し出のない受付中の相談 → コーディネーターの一覧に回す印(escalated_at)を付け、運営に件数と番号を知らせる
 // 4. 届けたときに AI で分類できなかった相談を分類し直す(緊急・機微は上げる方向だけ。機微を外すのは運営)。
 //    AI に断られた相談は断りの記録(ai_sdg_suggestion の kind REFUSED、#198)があるので拾わない(毎日呼んでも断られやすい)
@@ -17,6 +18,7 @@ import { generateSuggestions } from '@/lib/server/suggestions'
 import { autoCloseCutoffs } from '@/lib/domain/schedule'
 import { mapInBatches } from '@/lib/concurrency'
 import { pruneRateLimitHits } from '@/lib/server/rateLimit'
+import { withdrawOffersOfEndedContracts } from '@/lib/server/offerStanding'
 
 // 1 回の実行で扱う件数の上限と、同時に進める件数。残りは次の日に回る(相談が積もっても 1 回が長くなりすぎない)
 const CRON_BATCH_MAX = 200
@@ -85,6 +87,9 @@ export async function GET(request: Request) {
     return true
   })
   const closed = closedFlags.filter(Boolean).length
+
+  // 2.5. 契約が終わった団体の申し出を取り下げる
+  const withdrawn = await withdrawOffersOfEndedContracts().catch((e: unknown) => { console.error('[cron] ended contracts:', e); return 0 })
 
   // 3. 申し出のない相談をコーディネーターの一覧に回す
   const { data: waiting, error: waitingError } = await supabaseAdmin
@@ -160,6 +165,6 @@ export async function GET(request: Request) {
 
   await pruneRateLimitHits()
 
-  console.log(`[cron] resolved=${resolved} closed=${closed} escalated=${escalated.length} classified=${classified} suggested=${suggested}`)
-  return NextResponse.json({ resolved, closed, escalated: escalated.length, classified, suggested })
+  console.log(`[cron] resolved=${resolved} closed=${closed} withdrawn=${withdrawn} escalated=${escalated.length} classified=${classified} suggested=${suggested}`)
+  return NextResponse.json({ resolved, closed, withdrawn, escalated: escalated.length, classified, suggested })
 }

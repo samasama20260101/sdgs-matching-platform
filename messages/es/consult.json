@@ -139,7 +139,8 @@
     "chosenLead": "Elegido. Dirigirá el apoyo",
     "chosenTogether": "Elegido. Apoyará también",
     "full": "Puedes elegir hasta 3",
-    "failed": "Algo salió mal. Inténtalo de nuevo."
+    "failed": "Algo salió mal. Inténtalo de nuevo.",
+    "unavailable": "Esta organización no puede empezar un nuevo apoyo en este momento. Elige otro ofrecimiento o espera al siguiente."
   },
   "resolve": {
     "title": "Quien te apoya dice que está resuelto",

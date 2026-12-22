@@ -139,7 +139,8 @@
     "chosenLead": "Chosen. They will lead the support",
     "chosenTogether": "Chosen. They will support together",
     "full": "You can choose up to 3",
-    "failed": "Something went wrong. Please try again."
+    "failed": "Something went wrong. Please try again.",
+    "unavailable": "This organization cannot start new support at the moment. Please choose another offer or wait for the next one."
   },
   "resolve": {
     "title": "A supporter says it is solved",
