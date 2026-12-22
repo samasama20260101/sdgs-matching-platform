@@ -9,9 +9,7 @@ import { useLoad } from '@/lib/client/useLoad'
 import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { useSession } from '@/components/app/SessionProvider'
-import { Card, ErrorNote, Heading, Lead, Spinner } from '@/components/app/ui'
-
-const applyLink = 'flex min-h-[52px] items-center justify-center rounded-tool bg-night px-4 text-t16 font-bold text-white no-underline'
+import { buttonClass, ErrorNote, Heading, Lead, NightBand, Spinner } from '@/components/app/ui'
 
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params)
@@ -22,18 +20,20 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   return (
     <AppFrame tone="support" tabs={state.status === 'ready'}>
       {data ? (
-        <Card tone="support" className="flex flex-col gap-4 p-6">
-          <Heading level={2}>{t('landing.title', { org: data.organizationName })}</Heading>
-          <Lead>{t('landing.body')}</Lead>
-          <Link href={`/support/join?invite=${encodeURIComponent(token)}`} className={applyLink}>{t('landing.apply')}</Link>
+        <>
+          <NightBand>
+            <Heading size={2} className="text-balance [word-break:auto-phrase]">{t('landing.title', { org: data.organizationName })}</Heading>
+            <p className="m-0 text-t14 leading-[1.8] text-on-night">{t('landing.body')}</p>
+            <Link href={`/support/join?invite=${encodeURIComponent(token)}`} className={buttonClass('light')}>{t('landing.apply')}</Link>
+          </NightBand>
           <Lead>{t('landing.next')}</Lead>
-        </Card>
+        </>
       ) : missing ? (
-        <Card tone="support" className="flex flex-col gap-4 p-6">
+        <div className="flex flex-col gap-4">
           <Lead>{t('landing.expired')}</Lead>
           <Lead>{t('landing.applyAnyway')}</Lead>
-          <Link href="/support/join" className={applyLink}>{t('landing.apply')}</Link>
-        </Card>
+          <Link href="/support/join" className={buttonClass('night')}>{t('landing.apply')}</Link>
+        </div>
       ) : error ? <ErrorNote>{t('loadFailed')}</ErrorNote> : <Spinner />}
     </AppFrame>
   )

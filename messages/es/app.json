@@ -164,7 +164,6 @@
     "write": "Pedir ayuda",
     "asCompany": "Consultar como empresa",
     "asCommunity": "Consultar como comunidad",
-    "noCases": "Todavía no tienes consultas.",
     "myCases": "Tus consultas",
     "status": {
       "OPEN": "Esperando ofrecimientos",
@@ -176,7 +175,6 @@
     "newOffers": "{count} ofrecimientos",
     "proxy": "Registrada en nombre de otra persona",
     "yourTurn": "Tu turno: {count}",
-    "replyArrived": "Nueva respuesta",
     "flow": {
       "title": "Cómo funciona",
       "step1": "Escribe y envía",

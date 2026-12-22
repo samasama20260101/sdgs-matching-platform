@@ -6,8 +6,9 @@
 import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
-import { Button, Card, SectionLabel, Tip } from '@/components/app/ui'
+import { Button } from '@/components/app/ui'
 import { SupporterAvatar } from '@/components/supporters/SupporterAvatar'
+import { FormSection } from './formParts'
 import { SUPPORTER_PHOTO_MIN_SOURCE, SUPPORTER_PHOTO_SIZE, centerSquareCrop } from '@/lib/domain/supporterPhoto'
 
 class TooSmall extends Error {}
@@ -72,8 +73,7 @@ export function OrgPhotoEditor({ id, name, photoUrl, onSaved }: { id: string; na
   }
 
   return (
-    <Card tone="support" className="flex flex-col gap-4 p-4">
-      <div className="flex items-center justify-between"><SectionLabel>{t('photo')}</SectionLabel><Tip label={t('photoTipLabel')}>{t('photoTip')}</Tip></div>
+    <FormSection label={t('photo')} tip={{ label: t('photoTipLabel'), text: t('photoTip') }}>
       <div className="flex items-center gap-4">
         <SupporterAvatar name={name} photoUrl={photoUrl} size="lg" />
         <span className="text-t12 leading-[1.7] text-mist">{t('photoNote')}</span>
@@ -86,11 +86,11 @@ export function OrgPhotoEditor({ id, name, photoUrl, onSaved }: { id: string; na
         aria-label={photoUrl ? t('photoChange') : t('photoChoose')}
         onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f) }}
       />
-      <div className="flex flex-wrap gap-2">
-        <Button tone="support" variant="night" disabled={busy} onClick={() => input.current?.click()}>{photoUrl ? t('photoChange') : t('photoChoose')}</Button>
-        {photoUrl && <Button tone="support" variant="outline" disabled={busy} onClick={() => void remove()}>{t('photoRemove')}</Button>}
+      <div className="flex flex-wrap items-center gap-4">
+        <Button tone="support" variant="outline" disabled={busy} onClick={() => input.current?.click()}>{photoUrl ? t('photoChange') : t('photoChoose')}</Button>
+        {photoUrl && <Button tone="support" variant="quiet" disabled={busy} onClick={() => void remove()}>{t('photoRemove')}</Button>}
       </div>
-      {message && <span role="status" className="text-t12 font-bold text-ink-soft">{message}</span>}
-    </Card>
+      {message && <span role="status" className="text-t14 text-ink-soft">{message}</span>}
+    </FormSection>
   )
 }

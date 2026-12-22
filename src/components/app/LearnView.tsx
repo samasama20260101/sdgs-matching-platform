@@ -4,23 +4,31 @@
 import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { AppFrame } from './AppShell'
-import { Card, Heading } from './ui'
+import { Heading, RowArrow, Rows, SectionLabel } from './ui'
 
 export function LearnView({ title, news }: { title: string; news: { id: string; title: string; publishedAt: string | null }[] }) {
   const t = useTranslations('app.learn')
   return (
     <AppFrame>
-      <Heading level={2}>{title}</Heading>
-      <span className="px-1 text-t12 font-bold text-mist">{t('news')}</span>
-      {news.length === 0 && <p className="m-0 px-1 text-t14 text-mist">{t('noNews')}</p>}
-      {news.map((n) => (
-        <Link key={n.id} href={`/news/${n.id}`} className="no-underline">
-          <Card className="flex flex-col gap-1 p-4 text-ink">
-            <span className="text-t12 text-mist">{n.publishedAt?.slice(0, 10)}</span>
-            <span className="text-t14 font-bold">{n.title}</span>
-          </Card>
-        </Link>
-      ))}
+      <Heading>{title}</Heading>
+      <section className="flex flex-col gap-4">
+        <SectionLabel>{t('news')}</SectionLabel>
+        {news.length === 0 ? <p className="m-0 text-t14 text-mist">{t('noNews')}</p> : (
+          <Rows>
+            {news.map((n) => (
+              <li key={n.id}>
+                <Link href={`/news/${n.id}`} className="flex items-center gap-4 py-4 text-ink no-underline hover:bg-kinari">
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="text-t14 font-bold leading-[1.6]">{n.title}</span>
+                    <span className="text-t12 text-mist">{n.publishedAt?.slice(0, 10)}</span>
+                  </span>
+                  <RowArrow />
+                </Link>
+              </li>
+            ))}
+          </Rows>
+        )}
+      </section>
     </AppFrame>
   )
 }

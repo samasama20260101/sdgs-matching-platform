@@ -39,7 +39,7 @@ export function WaitingNumber({ wait, className }: { wait: WaitingLabel; classNa
   return (
     <span className={cx('shrink-0 whitespace-nowrap', className)}>
       <span className="sr-only">{text(wait)}</span>
-      <span aria-hidden className="text-t28 font-light leading-none tabular-nums">{wait.value}<span className="text-t12 font-normal text-mist">{t(wait.unit === 'hours' ? 'unitHours' : 'unitDays', { value: wait.value })}</span></span>
+      <span aria-hidden className="text-t28 font-light leading-none tabular-nums">{wait.value}<span className="ml-0.5 text-t12 font-normal text-mist">{t(wait.unit === 'hours' ? 'unitHours' : 'unitDays', { value: wait.value })}</span></span>
     </span>
   )
 }

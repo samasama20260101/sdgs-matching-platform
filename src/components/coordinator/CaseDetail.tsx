@@ -183,7 +183,7 @@ export function CaseDetail({ id, face, onAsked }: { id: string; face: FaceOption
     const at = nudgedAt.get(organizationId)
     if (at) return <Done>{t('case.nudgedAt', { date: dayText(at, locale) })}</Done>
     if (!canAsk) return null
-    return <Button variant={main ? 'night' : 'outline'} className="min-h-[44px] shrink-0 px-4" aria-label={t('case.nudgeTitle', { name })} onClick={() => setTarget({ id: organizationId, name })}>{t('case.nudge')}</Button>
+    return <Button variant={main ? 'night' : 'outline'} className="shrink-0 px-4" aria-label={t('case.nudgeTitle', { name })} onClick={() => setTarget({ id: organizationId, name })}>{t('case.nudge')}</Button>
   }
   const asked = async () => { await Promise.all([reload(), onAsked?.()]) }
   // パソコンでは、左に相談の中身と自分たちの申し出、右につなぎ先。スマホでは縦 1 列
@@ -213,7 +213,7 @@ export function CaseDetail({ id, face, onAsked }: { id: string; face: FaceOption
                       </span>
                       {o.kind === 'registered' && o.organizationId ? nudgeButton(o.organizationId, o.name) : o.kind === 'window' ? <ContactLinks org={o} />
                         : o.recruitedAt ? <Done>{t('case.recruitedAt', { date: dayText(o.recruitedAt, locale) })}</Done> : null}
-                      {o.kind === 'unregistered' && canAsk && <Button variant={o.recruitedAt ? 'quiet' : 'outline'} className={o.recruitedAt ? undefined : 'min-h-[44px] shrink-0 px-4'} onClick={() => setRecruit(o)}>{t('case.recruit')}</Button>}
+                      {o.kind === 'unregistered' && canAsk && <Button variant={o.recruitedAt ? 'quiet' : 'outline'} className={o.recruitedAt ? undefined : 'shrink-0 px-4'} onClick={() => setRecruit(o)}>{t('case.recruit')}</Button>}
                     </div>
                   ))}
                 </section>

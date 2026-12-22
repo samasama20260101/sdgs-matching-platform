@@ -9,7 +9,7 @@ export default function TermsPage() {
   return (
     <DocShell jaOnly>
       <DocTitle title="利用規約" note={`最終更新日：${UPDATED}`} />
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-8">
 
           <DocProse>
             <p>本利用規約（以下「本規約」）は、合同会社ｓａｍａｓａｍａ（以下「当社」）が提供するプラットフォームサービス「明日もsamasama」（以下「本サービス」）の利用条件を定めるものです。本サービスを利用するすべての利用者（以下「利用者」）は、本規約に同意のうえ本サービスを利用するものとしますので、本サービスをご利用になる前に、必ずお読みください。登録または利用をもって、本規約に同意したものとみなします。</p>

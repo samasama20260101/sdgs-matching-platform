@@ -12,7 +12,7 @@ import { useRouter } from '@/i18n/navigation'
 import { isAppLocale, withLocalePath } from '@/i18n/routing'
 import { useSession } from '@/components/app/SessionProvider'
 import { AppHeader } from '@/components/app/AppShell'
-import { Button, Card, ErrorNote, Heading, Screen, Spinner, StepBar, TextField, Tip } from '@/components/app/ui'
+import { Button, ErrorNote, Heading, Lead, Screen, SectionLabel, Spinner, StepBar, TextField, Tip } from '@/components/app/ui'
 import { ConsentCheckbox, ConsentSummary } from '@/components/app/ConsentPanel'
 import { draftToPayload, emptyProfileDraft, profileDraftErrors, ProfileFields, type ProfileDraft } from '@/components/app/ProfileFields'
 
@@ -111,20 +111,17 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-center gap-2">
         {/* コードを送ったあとは Google の入口を隠すので、「どちらで続けますか」でなくコードを入れる段の見出しにする */}
-        <Heading>{t(sentTo ? 'codeTitle' : social ? 'loginTitle' : 'loginTitleEmailOnly')}</Heading>
+        <Heading className="text-balance [word-break:auto-phrase]">{t(sentTo ? 'codeTitle' : social ? 'loginTitle' : 'loginTitleEmailOnly')}</Heading>
         <Tip label={t('loginTipLabel')}>{t('loginTip')}</Tip>
       </div>
-      {linkLineAfter && !sentTo && <p className="m-0 rounded-tool bg-lamp-faint p-4 text-t14 leading-[1.7] text-ink">{t('linkLineAfterNote')}</p>}
+      {linkLineAfter && !sentTo && <p className="m-0 rounded-tool bg-kinari p-4 text-t14 leading-[1.7] text-ink">{t('linkLineAfterNote')}</p>}
       {social && (
         <>
           {offerLine && <LineLoginButton onClick={() => void line()}>{t('line')}</LineLoginButton>}
           {GOOGLE_ENABLED && (
-            <Button variant="outline" onClick={() => void google()}>
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-steel text-t12 font-bold" aria-hidden>G</span>
-              {t('google')}
-            </Button>
+            <Button variant="outline" onClick={() => void google()}>{t('google')}</Button>
           )}
           <div className="flex items-center gap-4 text-t12 text-mist" aria-hidden>
             <span className="h-px flex-1 bg-line" />{t('or')}<span className="h-px flex-1 bg-line" />
@@ -152,7 +149,7 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
           />
           <Button type="submit" variant="night" disabled={busy}>{t('verify')}</Button>
           {/* ログインのメールはコードだけでリンクを載せない(ops/supabase-auth の login-code.html)ので、リンクの案内は出さない */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-x-6">
             <Button variant="quiet" disabled={cooldown > 0 || busy} onClick={() => void sendCode()}>
               {cooldown > 0 ? t('resendIn', { seconds: cooldown }) : t('resend')}
             </Button>
@@ -217,8 +214,10 @@ function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVe
 
   return (
     <div className="flex flex-col gap-4">
-      <Heading>{t('phoneTitle')}</Heading>
-      <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('phoneLead')}</p>
+      <div className="flex flex-col gap-2">
+        <Heading>{t('phoneTitle')}</Heading>
+        <Lead>{t('phoneLead')}</Lead>
+      </div>
       {!sentTo ? (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void send(normalizePhone(phone)) }}>
           <TextField label={t('phone')} hint={t('phoneHint')} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
@@ -238,13 +237,13 @@ function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVe
             className="max-w-[220px]"
           />
           <Button type="submit" variant="night" disabled={busy}>{t('verify')}</Button>
-          <Button variant="quiet" disabled={cooldown > 0 || busy} onClick={() => void send(sentTo)}>
+          <Button variant="quiet" className="self-start" disabled={cooldown > 0 || busy} onClick={() => void send(sentTo)}>
             {cooldown > 0 ? t('resendIn', { seconds: cooldown }) : t('resend')}
           </Button>
         </form>
       )}
       <ErrorNote>{error}</ErrorNote>
-      <Button variant="quiet" onClick={onBack}>{t('backToEmail')}</Button>
+      <Button variant="quiet" className="self-start" onClick={onBack}>{t('backToEmail')}</Button>
     </div>
   )
 }
@@ -276,15 +275,16 @@ function ReturningEmailUser({ onRestart }: { onRestart: () => void }) {
 
   if (!open) return <Button variant="quiet" className="self-start" onClick={() => setOpen(true)}>{t('returningEmailUser')}</Button>
   return (
-    <Card className="flex flex-col gap-4 p-4">
-      <span className="text-t16 font-bold">{t('returningEmailUser')}</span>
+    <div className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
+      <SectionLabel>{t('returningEmailUser')}</SectionLabel>
       <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('returningEmailUserBody')}</p>
       <ErrorNote>{error}</ErrorNote>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="night" disabled={busy} onClick={() => void restart()}>{t('returningEmailUserRestart')}</Button>
-        <Button variant="outline" onClick={() => setOpen(false)}>{t('returningEmailUserCancel')}</Button>
+      {/* この画面の主ボタンは「はじめる」なので、ここは枠のボタンにする */}
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <Button variant="outline" disabled={busy} onClick={() => void restart()}>{t('returningEmailUserRestart')}</Button>
+        <Button variant="quiet" onClick={() => setOpen(false)}>{t('returningEmailUserCancel')}</Button>
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -320,20 +320,18 @@ function ProfileStep({ onDone, onRestartWithEmail }: { onDone: () => void; onRes
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-4">
-        <Heading>{t('profileTitle')}</Heading>
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center gap-2">
+        <Heading size={2} className="text-balance [word-break:auto-phrase]">{t('profileTitle')}</Heading>
         <Tip label={t('profileTipLabel')}>{t('profileTip')}</Tip>
       </div>
       {lineOnly && <ReturningEmailUser onRestart={onRestartWithEmail} />}
-      <Card className="p-4">
-        <ProfileFields draft={draft} onChange={setDraft} showErrors={showErrors} />
-      </Card>
+      <ProfileFields draft={draft} onChange={setDraft} showErrors={showErrors} />
       <ConsentSummary />
       <ConsentCheckbox checked={agreed} onChange={setAgreed} />
       <ErrorNote>{error}</ErrorNote>
       <Button variant="night" disabled={busy} onClick={() => void submit()}>{t('finish')}</Button>
-      <Button variant="quiet" onClick={() => void signOut()}>{t('useAnotherAccount')}</Button>
+      <Button variant="quiet" className="self-start" onClick={() => void signOut()}>{t('useAnotherAccount')}</Button>
     </div>
   )
 }
@@ -357,7 +355,7 @@ function StartInner() {
   return (
     <Screen>
       <AppHeader />
-      <div className="flex flex-col gap-4 pb-8">
+      <div className="flex flex-col gap-6 py-6">
         <StepBar label={state.status === 'needsOnboarding' ? t('step2') : t('step1')} step={state.status === 'needsOnboarding' ? 2 : 1} total={2} />
         {state.status === 'loading' || state.status === 'ready' ? (
           <Spinner />

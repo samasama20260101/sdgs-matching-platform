@@ -8,40 +8,39 @@ import { apiFetch } from '@/lib/client/api'
 import { needsGuardianConsent } from '@/lib/domain/age'
 import { GuardianConsentNote } from './GuardianConsentNote'
 import { useReadyMe, useSession } from './SessionProvider'
-import { Button, Card, ErrorNote, Heading, Lead, Screen } from './ui'
+import { Button, buttonClass, ErrorNote, Heading, Lead, Screen } from './ui'
 
 export const CONSENT_POINTS = ['noPersonalInfo', 'whoSees', 'onlyChosen', 'records', 'roles', 'providers'] as const
 
 export function ConsentSummary() {
   const t = useTranslations('app.consent')
   return (
-    <Card className="p-4">
-      <ol className="m-0 flex list-none flex-col gap-4 p-0">
+    <div className="flex flex-col gap-2">
+      <ol className="m-0 flex list-none flex-col divide-y divide-line border-y border-line p-0">
         {CONSENT_POINTS.map((key, i) => (
-          <li key={key} className="flex gap-4">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-night text-t12 font-bold text-lamp">{i + 1}</span>
-            <span className="flex flex-col gap-1">
+          <li key={key} className="flex items-baseline gap-4 py-4">
+            <span className="w-6 shrink-0 text-t28 font-light leading-none tabular-nums text-night">{i + 1}</span>
+            <span className="flex min-w-0 flex-col gap-1">
               <span className="text-t14 font-bold">{t(`points.${key}.title`)}</span>
               <span className="text-t12 leading-[1.7] text-ink-soft">{t(`points.${key}.body`)}</span>
             </span>
           </li>
         ))}
       </ol>
-      <p className="m-0 mt-3 text-t12 text-mist">
-        <Link href="/terms" className="text-night">{t('terms')}</Link>
-        {' ・ '}
-        <Link href="/privacy" className="text-night">{t('privacy')}</Link>
-      </p>
-    </Card>
+      <div className="flex flex-wrap gap-x-6">
+        <Link href="/terms" className={buttonClass('quiet')}>{t('terms')}</Link>
+        <Link href="/privacy" className={buttonClass('quiet')}>{t('privacy')}</Link>
+      </div>
+    </div>
   )
 }
 
 export function ConsentCheckbox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   const t = useTranslations('app.consent')
   return (
-    <label className="flex min-h-[48px] items-center gap-4 rounded-tool border border-line-strong bg-paper px-4">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-night" />
-      <span className="text-t14 font-bold">{t('agree')}</span>
+    <label className="flex min-h-[48px] items-center gap-4 rounded-tool border border-line-strong bg-paper px-4 py-2">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 shrink-0 accent-night" />
+      <span className="text-t14">{t('agree')}</span>
     </label>
   )
 }
@@ -67,9 +66,11 @@ export function ConsentPanel() {
   }
   return (
     <Screen>
-      <div className="flex flex-col gap-4 pt-8">
-        <Heading>{t('updatedTitle')}</Heading>
-        <Lead>{t('updatedLead')}</Lead>
+      <div className="flex flex-col gap-6 pt-8">
+        <div className="flex flex-col gap-2">
+          <Heading className="text-balance [word-break:auto-phrase]">{t('updatedTitle')}</Heading>
+          <Lead>{t('updatedLead')}</Lead>
+        </div>
         <ConsentSummary />
         {me && needsGuardianConsent(me.person.age) && <GuardianConsentNote />}
         <ConsentCheckbox checked={agreed} onChange={setAgreed} />

@@ -193,7 +193,7 @@ function Stats({ face }: { face: FaceOption }) {
   const rows = showFew ? data.rows : data.rows.filter((r) => !allFew(r))
   return (
     <>
-      <CoordinatorBar tab="data" face={face} tools={<Button variant="outline" disabled={downloading} onClick={() => void download()} className="min-h-[44px]">{t(`data.csv.${period}`)}</Button>} />
+      <CoordinatorBar tab="data" face={face} tools={<Button variant="outline" disabled={downloading} onClick={() => void download()}>{t(`data.csv.${period}`)}</Button>} />
       <Summary
         summary={data.summary}
         place={data.block && blockName(data.block)}

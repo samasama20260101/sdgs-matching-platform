@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl'
 export function GuardianConsentNote() {
   const t = useTranslations('app.guardian')
   return (
-    <div role="note" className="flex flex-col gap-1 rounded-tool bg-lamp-faint p-4">
+    <div role="note" className="flex flex-col gap-1 rounded-tool bg-kinari p-4">
       <span className="text-t14 font-bold">{t('title')}</span>
       <span className="text-t12 leading-[1.7] text-ink-soft">{t('body')}</span>
     </div>

@@ -164,7 +164,6 @@
     "write": "相談を書く",
     "asCompany": "会社として相談する",
     "asCommunity": "地域として相談する",
-    "noCases": "まだ相談はありません。",
     "myCases": "あなたの相談",
     "status": {
       "OPEN": "申し出を待っています",
@@ -176,7 +175,6 @@
     "newOffers": "申し出 {count}件",
     "proxy": "代理の相談",
     "yourTurn": "あなたの番 {count}件",
-    "replyArrived": "返事が来ています",
     "flow": {
       "title": "相談すると、こう進みます",
       "step1": "書いて届ける",

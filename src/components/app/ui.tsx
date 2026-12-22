@@ -51,7 +51,8 @@ export function Lamps({ count, lit, labels, current, label, onNight = false }: {
   return (
     <ol className="m-0 flex list-none gap-1 p-0" aria-label={label} aria-hidden={labels ? undefined : true}>
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} className="flex min-w-0 flex-1 flex-col gap-2" aria-current={current === i ? 'step' : undefined}>
+        // 名前を出すときは、名前の長さに合わせて幅を分ける(等分だと、スペイン語の長い名前が隣に重なる)
+        <li key={i} className={cx('flex min-w-0 flex-col gap-2', labels ? 'flex-auto hyphens-auto' : 'flex-1')} aria-current={current === i ? 'step' : undefined}>
           <span aria-hidden className={cx('h-1', i < lit ? (onNight ? 'bg-tomoshibi' : 'bg-night') : onNight ? 'bg-night-line' : 'bg-line')} />
           {labels && <span className={cx('text-t12', current === i ? 'font-bold' : onNight ? 'text-on-night' : 'text-mist')}>{labels[i]}</span>}
         </li>
@@ -78,14 +79,14 @@ export function SectionLabel({ children }: { children: ReactNode }) {
 
 // light・lightOutline は紺の面の上だけで使う。quiet は 2 番目の操作(文字だけのリンク)
 type ButtonVariant = 'night' | 'outline' | 'quiet' | 'danger' | 'light' | 'lightOutline'
-const BUTTON_BASE = 'inline-flex items-center justify-center gap-2 text-t14 transition-colors disabled:cursor-not-allowed'
+const BUTTON_BASE = 'inline-flex items-center justify-center gap-2 text-center text-t14 transition-colors disabled:cursor-not-allowed'
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
-  night: 'min-h-[48px] rounded-tool bg-night px-6 font-bold text-white hover:bg-night-soft disabled:bg-line disabled:text-mist',
-  outline: 'min-h-[48px] rounded-tool border border-line-strong bg-paper px-6 font-bold text-ink hover:bg-kinari disabled:text-mist',
+  night: 'min-h-[48px] rounded-tool py-2 bg-night px-6 font-bold text-white hover:bg-night-soft disabled:bg-line disabled:text-mist',
+  outline: 'min-h-[48px] rounded-tool py-2 border border-line-strong bg-paper px-6 font-bold text-ink hover:bg-kinari disabled:text-mist',
   quiet: 'min-h-[44px] text-night underline underline-offset-4 hover:text-night-soft disabled:text-mist',
-  danger: 'min-h-[48px] rounded-tool border border-coral bg-paper px-6 font-bold text-coral hover:bg-coral-soft disabled:opacity-60',
-  light: 'min-h-[48px] rounded-tool bg-white px-6 font-bold text-night hover:bg-kinari disabled:opacity-60',
-  lightOutline: 'min-h-[48px] rounded-tool border border-heat-3 px-6 font-bold text-white hover:bg-night-soft disabled:opacity-60',
+  danger: 'min-h-[48px] rounded-tool py-2 border border-coral bg-paper px-6 font-bold text-coral hover:bg-coral-soft disabled:opacity-60',
+  light: 'min-h-[48px] rounded-tool py-2 bg-white px-6 font-bold text-night hover:bg-kinari disabled:opacity-60',
+  lightOutline: 'min-h-[48px] rounded-tool py-2 border border-heat-3 px-6 font-bold text-white hover:bg-night-soft disabled:opacity-60',
 }
 
 // リンク(<Link>・<a>)をボタンの見た目にするときの class
@@ -340,10 +341,10 @@ export function Spinner() {
 }
 
 // 選ぶ欄(<select>)。ラベルを上に出す。hideLabel は、欄の中身だけで意味が分かる絞り込みに使う(読み上げには残す)
-export function SelectField({ label, hideLabel = false, onNight = false, className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; hideLabel?: boolean; onNight?: boolean }) {
+export function SelectField({ label, hint, hideLabel = false, onNight = false, className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; hint?: ReactNode; hideLabel?: boolean; onNight?: boolean }) {
   return (
     <label className={cx('flex min-w-0 flex-col gap-2', className)}>
-      <span className={hideLabel ? 'sr-only' : 'text-t14 font-bold'}>{label}</span>
+      <span className={hideLabel ? 'sr-only' : 'text-t14 font-bold'}>{label}{hint && <span className="ml-2 text-t12 font-normal text-mist">{hint}</span>}</span>
       <span className="relative flex">
         <select {...rest} className={cx('min-h-[48px] w-full appearance-none rounded-tool border pl-4 pr-10 text-t16 disabled:text-mist', onNight ? 'border-night-line bg-night text-white' : 'border-line-strong bg-paper text-ink')}>{children}</select>
         <LineIcon name="down" size={20} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />

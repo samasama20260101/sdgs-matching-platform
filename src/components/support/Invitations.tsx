@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useReadyMe, useSession } from '@/components/app/SessionProvider'
-import { Button, Card, Lead } from '@/components/app/ui'
+import { Button, Heading, Lead } from '@/components/app/ui'
 import { canSupportAtAge } from '@/lib/domain/age'
 
 type Invitation = { id: string; role: string; organizationName: string; expiresAt: string }
@@ -25,16 +25,18 @@ export function Invitations() {
   }
   if (items.length === 0) return null
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-4">
       {items.map((i) => (
-        <Card key={i.id} tone="support" className="flex flex-col gap-2 border-2 border-dawn p-4">
-          <span className="text-t14 font-bold">{t('title', { name: i.organizationName })}</span>
-          <Lead>{allowed ? t('lead') : t('underAge')}</Lead>
-          <div className="flex gap-2">
+        <div key={i.id} className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
+          <div className="flex flex-col gap-1">
+            <Heading level={2} size={3}>{t('title', { name: i.organizationName })}</Heading>
+            <Lead>{allowed ? t('lead') : t('underAge')}</Lead>
+          </div>
+          <div className="flex gap-4">
             {allowed && <Button tone="support" variant="night" className="flex-1" onClick={() => void act(i.id, 'accept')}>{t('accept')}</Button>}
             <Button tone="support" variant="outline" onClick={() => void act(i.id, 'decline')}>{t('decline')}</Button>
           </div>
-        </Card>
+        </div>
       ))}
     </section>
   )

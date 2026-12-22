@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { useReadyMe } from '@/components/app/SessionProvider'
-import { Chip, chipOff, chipOn, cx } from '@/components/app/ui'
+import { Button, Chip, Facts, RowArrow, Rows, SelectField } from '@/components/app/ui'
 import { SupporterAvatar } from './SupporterAvatar'
 import { regionFirst, type PublicSupporterType } from '@/lib/domain/publicSupporter'
 
@@ -35,62 +35,48 @@ export function SupporterList({ supporters }: { supporters: SupporterCardData[] 
   const filtered = type ? items.filter((s) => s.type === type) : items
   const areaName = (a: SupporterCardData['areas'][number]) => (locale === 'ja' ? a.name_local : a.name_en)
 
-  if (supporters.length === 0) return <p className="m-0 px-1 text-t14 text-mist">{t('emptyAll')}</p>
+  if (supporters.length === 0) return <p className="m-0 text-t14 text-mist">{t('emptyAll')}</p>
 
   return (
     <div className="flex flex-col gap-4">
-      {matched.size > 0 && (
-        <p className="m-0 rounded-tool bg-lamp-faint px-4 py-2 text-t12 font-bold text-ink-soft">{t('regionFirst', { count: matched.size })}</p>
-      )}
-      <div role="group" aria-label={t('filterLabel')} className="flex flex-wrap gap-2">
-        {[null, ...TYPES].map((key) => (
-          <button
-            key={key ?? 'all'}
-            type="button"
-            aria-pressed={type === key}
-            onClick={() => { setType(key); setShown(PAGE) }}
-            className={cx('min-h-[40px] whitespace-nowrap rounded-full px-4 text-t14 font-bold', type === key ? chipOn : chipOff)}
-          >
-            {key ? tType(key) : t('filterAll')}
-          </button>
-        ))}
-      </div>
+      <SelectField label={t('filterLabel')} value={type ?? ''} onChange={(e) => { setType(TYPES.find((key) => key === e.target.value) ?? null); setShown(PAGE) }}>
+        <option value="">{t('filterAll')}</option>
+        {TYPES.map((key) => <option key={key} value={key}>{tType(key)}</option>)}
+      </SelectField>
+      {matched.size > 0 && <p className="m-0 text-t12 text-mist">{t('regionFirst', { count: matched.size })}</p>}
 
       {filtered.length === 0 ? (
-        <p className="m-0 px-1 text-t14 text-mist">{t('empty')}</p>
+        <p className="m-0 text-t14 text-mist">{t('empty')}</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        <Rows>
           {filtered.slice(0, shown).map((s) => {
             const areas = s.nationwide ? [t('nationwide')] : s.areas.slice(0, 3).map(areaName)
             const more = s.nationwide ? 0 : Math.max(0, s.areas.length - 3)
             return (
               <li key={s.id}>
-                <Link href={`/supporters/${s.id}`} className={cx('flex flex-col gap-2 rounded-tool border bg-paper p-4 text-ink no-underline', matched.has(s) ? 'border-night' : 'border-line')}>
-                  <span className="flex items-center gap-4">
-                    <SupporterAvatar name={s.name} photoUrl={s.photoUrl} />
-                    <span className="line-clamp-2 min-w-0 wrap-anywhere text-t16 font-bold leading-[1.5]" title={s.name}>{s.name}</span>
+                <Link href={`/supporters/${s.id}`} className="flex items-center gap-4 py-4 text-ink no-underline hover:bg-kinari">
+                  <SupporterAvatar name={s.name} photoUrl={s.photoUrl} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="line-clamp-2 wrap-anywhere text-t14 font-bold leading-[1.6]" title={s.name}>{s.name}</span>
+                    <Facts>
+                      <span>{tType(s.type)}</span>
+                      {areas.length > 0 && <span>{areas.join(' · ')}{more > 0 && ` ${t('othersSuffix', { count: more })}`}</span>}
+                      {matched.has(s) && <Chip color="lamp">{t('regionChip')}</Chip>}
+                    </Facts>
+                    <Facts>
+                      <span>{t('resolved', { count: s.resolvedCount })}</span>
+                      <span>{t('thanks', { count: s.thanksCount })}</span>
+                    </Facts>
                   </span>
-                  <span className="flex flex-wrap items-center gap-2">
-                    <Chip>{tType(s.type)}</Chip>
-                    {matched.has(s) && <Chip color="lamp">{t('regionChip')}</Chip>}
-                  </span>
-                  {areas.length > 0 && (
-                    <span className="text-t12 text-ink-soft">{areas.join(' · ')}{more > 0 && ` ${t('othersSuffix', { count: more })}`}</span>
-                  )}
-                  <span className="flex gap-4 border-t border-line pt-2 text-t12 text-mist">
-                    <span>{t('resolved', { count: s.resolvedCount })}</span>
-                    <span>{t('thanks', { count: s.thanksCount })}</span>
-                  </span>
+                  <RowArrow />
                 </Link>
               </li>
             )
           })}
-        </ul>
+        </Rows>
       )}
       {filtered.length > shown && (
-        <button type="button" onClick={() => setShown((n) => n + PAGE)} className="min-h-[44px] self-center text-t14 font-bold text-night underline">
-          {t('showMore', { count: filtered.length - shown })}
-        </button>
+        <Button variant="quiet" onClick={() => setShown((n) => n + PAGE)} className="self-center">{t('showMore', { count: filtered.length - shown })}</Button>
       )}
     </div>
   )

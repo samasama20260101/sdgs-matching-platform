@@ -96,7 +96,6 @@
       "together": "Together",
       "resolved": "Solved"
     },
-    "subjectMine": "My request",
     "subjectOrg": "Request from {name}",
     "delivered": "Your request has been delivered",
     "deliveredLead": "It has reached supporters who fit. Offers will appear here.",
@@ -137,8 +136,6 @@
     "choose": "Talk with {name}",
     "agreeInvite": "Let {name} join",
     "pass": "Not this time",
-    "chosenLead": "Chosen. They will lead the support",
-    "chosenTogether": "Chosen. They will support together",
     "full": "You can choose up to 3",
     "failed": "Could not send your reply. Please try again.",
     "unavailable": "This organization cannot start new support at the moment. Please choose another offer or wait for a new one.",

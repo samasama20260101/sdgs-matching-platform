@@ -1,4 +1,5 @@
 // リンク先のカードの見た目(公開ページと管理画面のプレビューで共用。データ取得はしない)
+import { LineIcon } from '@/components/app/LineIcon'
 import type { LinkPreview } from '@/lib/news/linkPreview'
 
 export function LinkCardView({ preview }: { preview: LinkPreview }) {
@@ -9,7 +10,7 @@ export function LinkCardView({ preview }: { preview: LinkPreview }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex flex-col overflow-hidden rounded-tool border border-line bg-paper no-underline transition-colors hover:bg-kinari-deep sm:flex-row"
+      className="flex flex-col overflow-hidden rounded-tool border border-line bg-paper no-underline transition-colors hover:bg-kinari sm:flex-row"
     >
       {preview.image && (
         <div className="aspect-[1.91/1] w-full shrink-0 bg-kinari-deep sm:aspect-auto sm:w-44">
@@ -17,12 +18,12 @@ export function LinkCardView({ preview }: { preview: LinkPreview }) {
           <img src={preview.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-4">
-        <span className="line-clamp-2 break-all text-t14 font-bold leading-[1.5] text-ink">{title}</span>
-        {preview.description && <span className="line-clamp-2 text-t12 leading-[1.6] text-ink-soft">{preview.description}</span>}
-        <span className="mt-1 flex items-center gap-1 text-t12 text-mist">
-          <span>{preview.siteName ? `${preview.siteName} · ${preview.hostname}` : preview.hostname}</span>
-          <span aria-hidden="true">↗</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 p-4">
+        <span className="line-clamp-2 break-all text-t14 font-bold leading-[1.6] text-ink">{title}</span>
+        {preview.description && <span className="line-clamp-2 text-t12 leading-[1.7] text-ink-soft">{preview.description}</span>}
+        <span className="flex items-center gap-1 text-t12 text-mist">
+          <span className="min-w-0 truncate">{preview.siteName ? `${preview.siteName} · ${preview.hostname}` : preview.hostname}</span>
+          <LineIcon name="external" size={16} className="shrink-0" />
         </span>
       </div>
     </a>

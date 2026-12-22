@@ -15,7 +15,6 @@
     "language": "Original: {lang}",
     "waitingHours": "Llegó hace {value} h",
     "waitingDays": "{value, plural, one {Llegó hace # día} other {Llegó hace # días}}",
-    "offers": "Ofrecimientos de apoyo: {count}",
     "mine": {
       "PENDING": "Ofrecido",
       "INVITED": "Te han invitado",
@@ -74,12 +73,10 @@
     "subjectPERSON": "De personas",
     "subjectCOMPANY": "De empresas",
     "subjectCOMMUNITY": "De comunidades",
-    "categoryNeedsSubject": "Los nombres de las áreas cambian según el tipo de quien consulta; elige primero \"De quién es la solicitud\"",
     "filters": "Filtros",
     "loadMore": "Ver más",
     "loadingMore": "Cargando…",
     "localOnly": "Solo consultas de mi zona",
-    "localOnlyNote": "Si está desactivado, aparecen consultas de todo el país",
     "localShort": "Solo mi zona",
     "nationwide": "Todo el país",
     "columnRegion": "Zona",
@@ -520,7 +517,6 @@
       "none": "Ahora no hay consultas aquí.",
       "more": "Ver más",
       "nudged": "Consultas que compartiste: {count}",
-      "locked": "Consulta visible tras la verificación",
       "state": {
         "waiting": "Esperando ofrecimiento",
         "offered": "Con ofrecimiento",
@@ -538,7 +534,6 @@
     },
     "case": {
       "back": "Coordinación",
-      "offers": "Ofrecimientos de apoyo: {count}",
       "suggested": "Organizaciones sugeridas a la persona",
       "suggestedNote": "La IA las eligió cuando llegó la consulta. La persona también las ve.",
       "kind": {
@@ -554,7 +549,7 @@
       "nudge": "Avisar a esta organización",
       "nudgedAt": "Avisada {date}",
       "recruit": "Invitar a registrarse",
-      "recruitedAt": "Pedido al equipo {date}",
+      "recruitedAt": "Contacto pedido al equipo {date}",
       "call": "Llamar",
       "site": "Ver el sitio",
       "more": "Ver más",

@@ -97,14 +97,14 @@ export function EmailChange({ current, open, onOpenChange, onChanged }: {
   if (!open) {
     return (
       <>
-        {done && <p className="m-0 text-t12 font-bold text-leaf" role="status">{t('emailChanged')}</p>}
-        <Button variant="outline" onClick={() => { setDone(false); reset(); onOpenChange(true) }} className="min-h-[40px] self-start px-4 text-t14">{current ? t('changeEmail') : t('addEmail')}</Button>
+        {done && <p className="m-0 text-t12 text-leaf-ink" role="status">{t('emailChanged')}</p>}
+        <Button variant="quiet" onClick={() => { setDone(false); reset(); onOpenChange(true) }} className="self-start">{current ? t('changeEmail') : t('addEmail')}</Button>
       </>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-tool bg-steel-faint p-4">
+    <div className="my-2 flex flex-col gap-4 rounded-tool bg-kinari p-4">
       {!sentTo ? (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void send(normalizeEmail(email)) }}>
           <TextField label={t('newEmail')} type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -128,7 +128,7 @@ export function EmailChange({ current, open, onOpenChange, onChanged }: {
             className="max-w-[220px]"
           />
           <Button type="submit" variant="night" disabled={busy}>{t('confirmEmailChange')}</Button>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-x-6">
             <Button variant="quiet" disabled={cooldown > 0 || busy} onClick={() => void send(sentTo)}>
               {cooldown > 0 ? ts('resendIn', { seconds: cooldown }) : ts('resend')}
             </Button>

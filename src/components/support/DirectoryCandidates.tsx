@@ -7,7 +7,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
-import { Card, choiceOff, choiceOn, cx, Tip } from '@/components/app/ui'
+import { buttonClass, choiceOff, choiceOn, cx } from '@/components/app/ui'
+import { FormSection } from './formParts'
 
 export type ClaimCandidate = {
   id: string
@@ -58,16 +59,12 @@ export function DirectoryCandidates({ candidates, selected, onSelect }: { candid
   // 出典は一覧の下に 1 回だけ(PDL1.0・CC BY の表記の義務。相談の画面の提案と同じ)
   const sources = [...new Map(candidates.map((c) => [c.attribution ?? c.sourceUrl, c])).values()]
   return (
-    <Card tone="support" className="flex flex-col gap-4 p-4">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-t14 font-bold">{t('claimTitle')}</span>
-        <Tip label={t('claimTipLabel')}>{t('claimTip')}</Tip>
-      </div>
+    <FormSection label={t('claimTitle')} tip={{ label: t('claimTipLabel'), text: t('claimTip') }}>
       <div role="radiogroup" aria-label={t('claimTitle')} className="flex flex-col gap-2">
         {candidates.map((c) => {
           const prefecture = locale === 'ja' ? c.prefectureNameLocal : c.prefectureNameEn
           return (
-            <div key={c.id} className="flex items-stretch gap-2">
+            <div key={c.id} className="flex items-stretch gap-4">
               {option(selected === c.id, () => onSelect(c.id), (
                 <>
                   <span className="text-t14 font-bold">{c.name}</span>
@@ -76,7 +73,7 @@ export function DirectoryCandidates({ candidates, selected, onSelect }: { candid
               ))}
               {/* サイトは選ぶボタンの外に置く(リンクを押して、選んだことにならないように) */}
               {c.website && (
-                <a href={c.website} target="_blank" rel="noopener noreferrer" aria-label={t('claimSiteLabel', { name: c.name })} className="inline-flex min-h-[48px] min-w-[56px] items-center justify-center text-t12 font-bold text-night">
+                <a href={c.website} target="_blank" rel="noopener noreferrer" aria-label={t('claimSiteLabel', { name: c.name })} className={buttonClass('quiet', 'shrink-0')}>
                   {t('claimSite')}
                 </a>
               )}
@@ -94,6 +91,6 @@ export function DirectoryCandidates({ candidates, selected, onSelect }: { candid
           </span>
         ))}
       </p>
-    </Card>
+    </FormSection>
   )
 }

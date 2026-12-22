@@ -7,7 +7,9 @@ import { AREA_SUBJECTS, parseAreaKey } from '@/lib/domain/supportAreas'
 import { Link, redirect } from '@/i18n/navigation'
 import { AppHeader } from '@/components/app/AppShell'
 import { Footer } from '@/components/app/Footer'
-import { Card, Chip, Heading, Lead, Screen, SectionLabel } from '@/components/app/ui'
+import { LineIcon } from '@/components/app/LineIcon'
+import { ButtonLink, ButtonAnchor } from '@/components/app/ButtonLink'
+import { Facts, Heading, Lead, Rows, Screen, SectionLabel } from '@/components/app/ui'
 import { SupporterAvatar } from '@/components/supporters/SupporterAvatar'
 import { isUuid } from '@/lib/api/validation'
 import { SUPPORTER_BADGES, type BadgeKey } from '@/lib/constants/sdgs'
@@ -19,6 +21,11 @@ export const dynamic = 'force-dynamic'
 type PageProps = { params: Promise<{ locale: string; id: string }> }
 
 const isBadgeKey = (key: string): key is BadgeKey => Object.hasOwn(SUPPORTER_BADGES, key)
+
+// 地域や社会課題の名前を、面で塗らずに間隔だけで並べる
+function Words({ items }: { items: string[] }) {
+  return <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-t14 leading-[1.7]">{items.map((text) => <li key={text}>{text}</li>)}</ul>
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params
@@ -55,103 +62,97 @@ export default async function SupporterPage({ params }: PageProps) {
   return (
     <Screen>
       <AppHeader />
-      <main className="flex flex-col gap-4 pb-6">
-        <Link href="/supporters" className="flex min-h-[40px] items-center self-start text-t14 text-night">← {t('backToList')}</Link>
-
-        <Card className="flex flex-col gap-2 p-4">
-          <span className="flex flex-wrap items-center gap-2">
-            <Chip>{tType(supporter.supporterType)}</Chip>
-            <span className="text-t12 text-mist">{t('since', { date: since })}</span>
-          </span>
+      <main className="app-page">
+        <div className="flex flex-col gap-2">
+          <Link href="/supporters" className="-ml-1 inline-flex min-h-[44px] items-center gap-1 self-start text-t14 text-night no-underline"><LineIcon name="back" size={20} />{t('backToList')}</Link>
           <div className="flex items-center gap-4">
             <SupporterAvatar name={supporter.name} photoUrl={supporter.photoUrl} size="lg" />
-            <Heading className="min-w-0 wrap-anywhere">{supporter.name}</Heading>
+            <div className="flex min-w-0 flex-col gap-1">
+              <Heading size={2} className="wrap-anywhere">{supporter.name}</Heading>
+              <Facts>
+                <span>{tType(supporter.supporterType)}</span>
+                <span>{t('since', { date: since })}</span>
+              </Facts>
+            </div>
           </div>
           {links.length > 0 && (
-            <div className="flex flex-wrap gap-2 border-t border-line pt-2">
+            <div className="flex flex-wrap items-center gap-x-6">
               {links.map((l) =>
                 l.href ? (
-                  <a key={l.kind} href={l.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[36px] max-w-full items-center truncate rounded-full border border-line-strong px-4 text-t12 font-bold text-night no-underline">
-                    {linkLabel(l)}
-                  </a>
+                  <ButtonAnchor key={l.kind} href={l.href} target="_blank" rel="noopener noreferrer" variant="quiet" className="min-w-0 wrap-anywhere">{linkLabel(l)}</ButtonAnchor>
                 ) : (
-                  <span key={l.kind} className="inline-flex min-h-[36px] max-w-full items-center truncate rounded-full bg-kinari-deep px-4 text-t12 text-ink-soft">{linkLabel(l)}</span>
+                  <span key={l.kind} className="min-w-0 wrap-anywhere text-t14 text-ink-soft">{linkLabel(l)}</span>
                 ),
               )}
             </div>
           )}
-        </Card>
+        </div>
 
-        <dl className="m-0 grid grid-cols-3 gap-2">
+        <dl className="m-0 grid grid-cols-3 gap-4 border-y border-line py-4">
           {[
             { label: t('statResolved'), value: String(supporter.resolvedCount) },
             { label: t('statThanks'), value: String(thanksTotal) },
             { label: t('statAreas'), value: supporter.nationwide ? t('areasNationwide') : String(areaNames.length) },
           ].map((s) => (
-            <div key={s.label} className="flex flex-col items-center gap-1 rounded-tool border border-line bg-paper px-2 py-4">
-              <dd className="m-0 text-t20 font-bold text-night">{s.value}</dd>
+            <div key={s.label} className="flex flex-col gap-1">
+              <dd className="m-0 text-t28 font-light leading-[1.4] tabular-nums">{s.value}</dd>
               <dt className="text-t12 text-mist">{s.label}</dt>
             </div>
           ))}
         </dl>
 
         {supporter.bio && (
-          <Card className="flex flex-col gap-2 p-4">
+          <section className="flex flex-col gap-2">
             <SectionLabel>{t('bioTitle')}</SectionLabel>
-            <p className="m-0 whitespace-pre-wrap wrap-anywhere text-t14 leading-[1.8]">{supporter.bio}</p>
-          </Card>
+            <p className="m-0 whitespace-pre-wrap wrap-anywhere text-t16 leading-[1.8]">{supporter.bio}</p>
+          </section>
         )}
 
         {(supporter.nationwide || areaNames.length > 0) && (
-          <Card className="flex flex-col gap-2 p-4">
+          <section className="flex flex-col gap-2">
             <SectionLabel>{t('areasTitle')}</SectionLabel>
-            <div className="flex flex-wrap gap-2">
-              {supporter.nationwide ? <Chip color="leaf">{t('areasNationwide')}</Chip> : areaNames.map((n) => <Chip key={n} color="outline">{n}</Chip>)}
-            </div>
-          </Card>
+            <Words items={supporter.nationwide ? [t('areasNationwide')] : areaNames} />
+          </section>
         )}
 
         {issueAreas.length > 0 && (
-          <Card className="flex flex-col gap-2 p-4">
+          <section className="flex flex-col gap-4">
             <SectionLabel>{t('issueAreasTitle')}</SectionLabel>
             {AREA_SUBJECTS.filter((sub) => issueAreas.some((a) => a.subject === sub)).map((sub) => (
               <div key={sub} className="flex flex-col gap-1">
-                <span className="text-t12 text-ink-soft">{t(`issueAreasFor.${sub}`)}</span>
-                <div className="flex flex-wrap gap-2">
-                  {issueAreas.filter((a) => a.subject === sub).map((a) => <Chip key={a.key} color="outline">{`${a.goal} ${a.label}`}</Chip>)}
-                </div>
+                <span className="text-t12 text-mist">{t(`issueAreasFor.${sub}`)}</span>
+                <Words items={issueAreas.filter((a) => a.subject === sub).map((a) => `${a.goal} ${a.label}`)} />
               </div>
             ))}
-          </Card>
+          </section>
         )}
 
         {thanks.length > 0 && (
-          <Card className="flex flex-col gap-2 p-4">
-            <SectionLabel>{t('thanksTitle')}</SectionLabel>
-            <span className="px-1 text-t12 text-mist">{t('thanksLead')}</span>
-            <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
+          <section className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <SectionLabel>{t('thanksTitle')}</SectionLabel>
+              <span className="text-t12 text-mist">{t('thanksLead')}</span>
+            </div>
+            <Rows className="border-b-0">
               {thanks.map(([key, count]) => (
-                <li key={key} className="flex items-center gap-2 rounded-tool bg-lamp-faint px-4 py-2">
-                  <span aria-hidden className="text-t20">{SUPPORTER_BADGES[key as BadgeKey].emoji}</span>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-t12 font-bold">{tBadge(key)}</span>
-                    <span className="text-t12 text-mist">{t('thanksCount', { count })}</span>
-                  </span>
+                <li key={key} className="flex items-center justify-between gap-4 py-4 text-t14">
+                  <span>{tBadge(key)}</span>
+                  <span className="shrink-0 text-t12 text-mist">{t('thanksCount', { count })}</span>
                 </li>
               ))}
-            </ul>
-          </Card>
+            </Rows>
+          </section>
         )}
 
-        <div className="flex flex-col gap-2 rounded-tool bg-kinari-deep p-4">
-          <span className="text-t14 font-bold">{t('ctaTitle')}</span>
-          <Lead>{t('ctaBody')}</Lead>
-          <Link href="/consult/new" className="flex min-h-[52px] items-center justify-center rounded-tool bg-night px-4 text-t16 font-bold text-white no-underline">
-            {t('ctaConsult')}
-          </Link>
-        </div>
-        <Footer />
+        <section className="flex flex-col gap-4 border-t border-line pt-8">
+          <div className="flex flex-col gap-1">
+            <SectionLabel>{t('ctaTitle')}</SectionLabel>
+            <Lead>{t('ctaBody')}</Lead>
+          </div>
+          <ButtonLink href="/consult/new">{t('ctaConsult')}</ButtonLink>
+        </section>
       </main>
+      <Footer />
     </Screen>
   )
 }

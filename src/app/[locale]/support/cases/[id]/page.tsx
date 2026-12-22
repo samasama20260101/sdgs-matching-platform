@@ -53,7 +53,7 @@ function OfferForm({ caseId, face, onDone }: { caseId: string; face: string; onD
     }
   }
   return (
-    <section className="flex flex-col gap-4 border-t border-line pt-6">
+    <section className="flex flex-col gap-4">
       <TextArea label={t('offerMessage')} value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} />
       <ErrorNote>{error}</ErrorNote>
       <Button disabled={busy || !message.trim()} onClick={() => void send()}>{t('offer')}</Button>
@@ -111,14 +111,14 @@ function CannotOffer({ block }: { block: SupportCaseItem['offerBlock'] }) {
   const t = useTranslations('support.case')
   if (block === 'PHONE_REQUIRED') {
     return (
-      <section className="flex flex-col items-start gap-4 border-t border-line pt-6">
+      <section className="flex flex-col items-start gap-4">
         <Lead>{t('cannotOfferPhone')}</Lead>
         <Link href="/support/join" className={buttonClass('night')}>{t('verifyPhoneLink')}</Link>
       </section>
     )
   }
   const message = block === 'CLOSED' ? t('cannotOfferClosed') : block === 'MFA_REQUIRED' ? t('cannotOfferMfa') : t('cannotOffer')
-  return <div className="border-t border-line pt-6"><Lead>{message}</Lead></div>
+  return <Lead>{message}</Lead>
 }
 
 function InviteForm({ caseId, face }: { caseId: string; face: string }) {
@@ -246,7 +246,7 @@ function Inner({ id }: { id: string }) {
       {!mine || ['WITHDRAWN', 'DECLINED'].includes(mine.status) ? (
         c.canOffer ? <OfferForm caseId={c.id} face={face} onDone={reload} /> : <CannotOffer block={c.offerBlock} />
       ) : mine.status === 'PENDING' ? (
-        <section className="flex flex-col items-start gap-2 border-t border-line pt-6">
+        <section className="flex flex-col items-start gap-2">
           <SectionLabel>{mine.invited ? t('waitingConsentInvite') : t('pending')}</SectionLabel>
           <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.8] text-ink-soft">{mine.message}</p>
           <Button variant="quiet" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face } }), 'failed')}>{t('withdraw')}</Button>

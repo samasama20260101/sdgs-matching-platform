@@ -96,7 +96,6 @@
       "together": "一緒に",
       "resolved": "解決"
     },
-    "subjectMine": "わたしの相談",
     "subjectOrg": "{name} の相談",
     "delivered": "相談は届いています",
     "deliveredLead": "合う支え手に届いています。申し出が届いたら、ここに出ます。",
@@ -137,8 +136,6 @@
     "choose": "{name}と話してみる",
     "agreeInvite": "{name}に加わってもらう",
     "pass": "今回は見送る",
-    "chosenLead": "選びました。中心になって進めます",
-    "chosenTogether": "選びました。一緒に支えます",
     "full": "選べるのは3つまでです",
     "failed": "返事を送れませんでした。もう一度お試しください。",
     "unavailable": "この支援団体は、いま新しい支援を始められません。ほかの申し出を選ぶか、新しい申し出が届くのをお待ちください。",

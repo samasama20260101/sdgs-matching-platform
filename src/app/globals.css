@@ -8,12 +8,10 @@
   --color-night-soft: #14497F;
   --breakpoint-desk: 67.5rem;   /* 1080px。コーディネーターの画面を、パソコン向けの横並びにする幅(src/lib/client/useDesk.ts と同じ) */
   --color-lamp: #30CCE4;        /* 水色: 紺の面の上の短い文字(6.9:1)と、件数の帯。ボタンには使わない(#219)。名前は 11 月までの「灯」のまま */
-  --color-lamp-soft: #C8F1F7;
   --color-lamp-faint: #E6F8FB;
   /* 灯(ロゴの灯の黄色、#171・2026-11-27 岡本さん): 紺の面の上の「あなたの番」の点と、進み具合の帯だけに使う(#219)。
      白の上では見えにくい(1.4:1)ので、文字と、白い面の上の印には使わない */
   --color-tomoshibi: #FFD21F;
-  --color-tomoshibi-soft: #FFF3C2;
   --color-kinari: #F2F7FA;      /* 地: 白い画面の中で一段下げる面(絞り込み・一覧の段・伝言)。名前は 10 月案の「生成り」のまま */
   --color-kinari-deep: #E4EDF3;
   --color-paper: #FFFFFF;
@@ -42,7 +40,6 @@
   --color-heat-4: #14497F;
   --color-line-green: #06C755;  /* LINE の緑: 「LINEでログイン」のボタンだけに使う(LINE のボタンのガイドラインの色。白文字) */
 
-  --radius-soft: 8px;           /* 角は 8px の 1 種類(#219)。小さい部品だけ 2px と 6px。名前は前の「丸い角」「小さめの角」のまま残し、値をそろえる */
   --radius-tool: 8px;
 
   /* 太字は 600 の 1 種類。題と、押す所だけに使う(#219) */
@@ -59,9 +56,6 @@
    inline にして、倍率は使う要素の側で読む(<html> に置いた --text-scale が下の要素に受け継がれる)。
    相談する側と支える側の画面が使うのは t12・t14・t16・t20・t28・t40 の 6 種類だけ(#219。単体テストが見る)。ほかの名前は運営の画面だけに残す */
 @theme inline {
-  --text-t10_5: calc(10.5px * var(--text-scale, 1));
-  --text-t11: calc(11px * var(--text-scale, 1));
-  --text-t11_5: calc(11.5px * var(--text-scale, 1));
   --text-t12: calc(12px * var(--text-scale, 1));
   --text-t12_5: calc(12.5px * var(--text-scale, 1));
   --text-t13: calc(13px * var(--text-scale, 1));
@@ -70,12 +64,9 @@
   --text-t14_5: calc(14.5px * var(--text-scale, 1));
   --text-t15: calc(15px * var(--text-scale, 1));
   --text-t16: calc(16px * var(--text-scale, 1));
-  --text-t17: calc(17px * var(--text-scale, 1));
-  --text-t18: calc(18px * var(--text-scale, 1));
   --text-t20: calc(20px * var(--text-scale, 1));
   --text-t24: calc(24px * var(--text-scale, 1));
   --text-t28: calc(28px * var(--text-scale, 1));
-  --text-t32: calc(32px * var(--text-scale, 1));
   --text-t40: calc(40px * var(--text-scale, 1));
 }
 

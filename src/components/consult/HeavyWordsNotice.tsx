@@ -8,8 +8,8 @@ import { useTranslations } from 'next-intl'
 export function HeavyWordsNotice() {
   const t = useTranslations('consult.write')
   return (
-    <div role="status" className="flex flex-col gap-2 rounded-tool bg-coral-soft p-4">
-      <span className="text-t16 font-bold text-coral-ink">{t('crisisTitle')}</span>
+    <div role="status" className="flex flex-col gap-2 rounded-tool bg-kinari p-4">
+      <span className="text-t16 font-bold">{t('crisisTitle')}</span>
       <span className="text-t14 leading-[1.7] text-ink-soft">{t('crisisBody')}</span>
     </div>
   )

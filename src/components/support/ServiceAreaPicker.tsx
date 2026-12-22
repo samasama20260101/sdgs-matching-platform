@@ -39,7 +39,7 @@ export function ServiceAreaPicker({ country, value, onChange, label }: { country
   )
   const needOne = value.nationwide === false && value.regionCodes.length === 0
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4">
       <div role="radiogroup" aria-label={label} className="flex gap-2">
         {choice(value.nationwide === true, t('areasNationwide'), () => onChange({ ...value, nationwide: true }))}
         {choice(value.nationwide === false, t('areasPick'), () => onChange({ ...value, nationwide: false }))}
@@ -49,7 +49,7 @@ export function ServiceAreaPicker({ country, value, onChange, label }: { country
           <div className="flex flex-wrap gap-2">
             {(regions ?? []).map((r) => (
               <button key={r.code} type="button" aria-pressed={value.regionCodes.includes(r.code)} onClick={() => toggle(r.code)}
-                className={cx('min-h-[36px] rounded-full px-4 text-t12 font-bold', value.regionCodes.includes(r.code) ? chipOn : chipOff)}>
+                className={cx('min-h-[40px] rounded-tool px-4 text-t14', value.regionCodes.includes(r.code) ? chipOn : chipOff)}>
                 {locale === 'ja' ? r.name_local : r.name_en}
               </button>
             ))}

@@ -67,9 +67,9 @@ function EntryInner() {
 
   // 言語の切り替えとログイン。スマホでは紺の面の上、パソコンでは右の面の上に置く
   const tools = (onNight: boolean) => (
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center desk:gap-2">
       <LanguageSwitcher onNight={onNight} />
-      {state.status === 'anonymous' && <Link href="/start" className={cx('inline-flex min-h-[44px] items-center text-t14 font-bold no-underline', onNight ? 'text-white' : 'text-night')}>{tShell('login')}</Link>}
+      {state.status === 'anonymous' && <Link href="/start" className={cx('inline-flex min-h-[44px] items-center whitespace-nowrap text-t14 font-bold no-underline', onNight ? 'text-white' : 'text-night')}>{tShell('login')}</Link>}
     </div>
   )
   return (
@@ -77,7 +77,7 @@ function EntryInner() {
       <header className="relative flex flex-col overflow-hidden bg-night px-6 pb-36 text-white max-[22.5rem]:px-4 desk:px-16 desk:pb-16 desk:pt-8">
         <Light />
         <div className="relative flex h-14 items-center justify-between">
-          <span className="flex items-center gap-2"><Mark onNight /><span className="font-logo text-t16 font-[700] desk:text-t20">{tShell('brand')}</span></span>
+          <span className="flex items-center gap-2"><Mark onNight /><span className="whitespace-nowrap font-logo text-t16 font-[700] desk:text-t20">{tShell('brand')}</span></span>
           <div className="desk:hidden">{tools(true)}</div>
         </div>
         <div className="relative flex flex-col gap-4 pt-12 desk:gap-6 desk:pt-32">

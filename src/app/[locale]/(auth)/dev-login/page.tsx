@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Mark } from '@/components/app/Mark';
-import { Button, Card, ErrorNote, Heading, Lead, TextField } from '@/components/app/ui';
+import { Button, ErrorNote, Heading, Lead, TextField } from '@/components/app/ui';
 
 export default function DevLoginPage() {
   const router = useRouter();
@@ -32,25 +32,23 @@ export default function DevLoginPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-steel-faint text-ink">
-      <main className="mx-auto flex min-h-dvh w-full max-w-[400px] flex-col justify-center gap-4 px-4 py-10">
+    <div className="min-h-dvh bg-paper text-t14 text-ink">
+      <main className="mx-auto flex min-h-dvh w-full max-w-[400px] flex-col justify-center gap-8 px-6 py-8">
         <span className="flex items-center gap-2">
           <Mark />
           <span className="font-logo text-t16 font-bold">明日もsamasama</span>
         </span>
-        <Card tone="support" className="p-6">
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <Heading level={2}>開発環境</Heading>
-              <Lead>入るにはパスワードが要ります。</Lead>
-            </div>
-            <TextField label="パスワード" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
-            <ErrorNote>{error ? 'パスワードが違います' : null}</ErrorNote>
-            <Button type="submit" tone="support" disabled={isLoading || !password}>
-              {isLoading ? '確かめています…' : '入る'}
-            </Button>
-          </form>
-        </Card>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+          <div className="flex flex-col gap-2">
+            <Heading>開発環境</Heading>
+            <Lead>入るにはパスワードが要ります。</Lead>
+          </div>
+          <TextField label="パスワード" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+          <ErrorNote>{error ? 'パスワードが違います' : null}</ErrorNote>
+          <Button type="submit" tone="support" disabled={isLoading || !password}>
+            {isLoading ? '確かめています…' : '入る'}
+          </Button>
+        </form>
       </main>
     </div>
   );

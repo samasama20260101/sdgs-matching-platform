@@ -44,7 +44,7 @@ export function FacePicker({ options, current, onChoose }: { options: FaceOption
           role="radio"
           aria-checked={current?.key === o.key}
           onClick={() => onChoose(o.key)}
-          className={cx('min-h-[40px] rounded-tool px-4 text-t14 font-bold', current?.key === o.key ? chipOn : chipOff)}
+          className={cx('min-h-[40px] rounded-tool px-4 py-2 text-left text-t14 font-bold leading-[1.5]', current?.key === o.key ? chipOn : chipOff)}
         >
           {o.kind === 'INDIVIDUAL' ? t('asIndividual', { name: o.label }) : o.label}
           {!o.approved && o.kind === 'ORGANIZATION' && !o.contractOnly && <span className="ml-1 text-t12 opacity-80">{t('pending')}</span>}

@@ -1,7 +1,7 @@
 'use client'
 
 // わたしの社会貢献(盤 30)。11/12 の定例で、関わった解決した相談の数(m)をいちばん大きく出し、
-// 指標ごとの数から「世界の中で見る」へつなぐ形にした。人口を掛けるスコアは出さない。ありがとうは別に数える
+// 指標ごとの数から「世界の中で見る」へつなぐ形にした。その数だけを紺の面に置く(#219)。人口を掛けるスコアは出さない。ありがとうは別に数える
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
@@ -9,7 +9,7 @@ import { findIndicator, indicatorMessageKey } from '@/lib/constants/intakeIndica
 import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Card, Chip, ErrorNote, Heading, Lead, SectionLabel, Tip } from '@/components/app/ui'
+import { ErrorNote, Facts, Lead, NightBand, RowArrow, Rows, SectionLabel, Tip } from '@/components/app/ui'
 import type { RecordSummary } from '@/lib/domain/score'
 
 type Payload = { summary: RecordSummary; records: { kind: 'RESOLVED' | 'THANKS'; at: string; organization: string | null; indicators: string[] }[] }
@@ -26,45 +26,56 @@ function Contributions() {
   const s = data.summary
   return (
     <>
-      <Heading level={2}>{t('title')}</Heading>
-      <Card tone="support" className="flex flex-col gap-4 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-t14 font-bold text-mist">{t('mLabel')}</span>
-          <Tip label={t('howCountedLabel')}>{t('howCounted')}</Tip>
+      <NightBand>
+        <h1 className="m-0 text-t16 font-bold leading-[1.6]">{t('title')}</h1>
+        <div className="flex flex-col gap-2">
+          {/* i の色は白い面の上のものなので、紺の面の上で読める色に替える */}
+          <span className="flex items-center gap-2 text-t14 text-on-night [&>button]:text-on-night">{t('mLabel')}<Tip label={t('howCountedLabel')}>{t('howCounted')}</Tip></span>
+          <span className="text-t40 font-light leading-none tabular-nums">{s.resolvedCases.toLocaleString(locale)}<span className="ml-1 text-t14 font-normal">{t('unit')}</span></span>
         </div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-t28 font-bold leading-none">{s.resolvedCases.toLocaleString(locale)}</span>
-          <span className="text-t16 font-bold">{t('unit')}</span>
-        </div>
-        <span className="text-t12 text-ink-soft">{t('growth', { month: s.growth.month, year: s.growth.year })}</span>
-        <div className="flex items-baseline gap-2 border-t border-line pt-4">
-          <span className="text-t12 text-mist">{t('thanks')}</span>
-          <span className="text-t28 font-bold leading-none">{s.thanks.toLocaleString(locale)}</span>
-        </div>
-      </Card>
+        <span className="text-t14 text-on-night">{t('growth', { month: s.growth.month, year: s.growth.year })}</span>
+      </NightBand>
+      <Rows>
+        <li className="flex min-h-[56px] items-center justify-between gap-4 py-2">
+          <span>{t('thanks')}</span>
+          <span className="text-t28 font-light leading-none tabular-nums">{s.thanks.toLocaleString(locale)}</span>
+        </li>
+      </Rows>
       {Object.keys(s.byIndicator).length > 0 && (
-        <Card tone="support" className="flex flex-col gap-1 p-4">
-          <SectionLabel>{t('byIndicator')}</SectionLabel>
-          <span className="px-1 text-t12 text-mist">{t('worldHint')}</span>
-          {Object.entries(s.byIndicator).map(([code, n]) => (
-            <Link key={code} href={`/support/contributions/${code}`} className="flex min-h-[48px] items-center justify-between gap-2 border-t border-line text-t14 text-ink no-underline first-of-type:border-t-0">
-              <span className="min-w-0"><Chip color="night">{code}</Chip> {label(code)}</span>
-              <span className="flex shrink-0 items-center gap-2 font-bold">{t('perIndicator', { count: n })}<span aria-hidden className="text-night">›</span></span>
-            </Link>
-          ))}
-        </Card>
-      )}
-      <Card tone="support" className="flex flex-col gap-2 p-4">
-        <div className="flex items-center justify-between"><SectionLabel>{t('records')}</SectionLabel><Tip label={t('keepLabel')}>{t('keep')}</Tip></div>
-        {data.records.length === 0 && <Lead>{t('noRecords')}</Lead>}
-        {data.records.map((r, i) => (
-          <div key={i} className="flex flex-col gap-1 border-t border-line pt-2 first:border-t-0 first:pt-0">
-            <span className="text-t12 text-mist">{r.at.slice(0, 10)}</span>
-            <span className="text-t14 font-bold">{r.kind === 'THANKS' ? t('thanksArrived') : t('resolvedRecord', { count: r.indicators.length })}</span>
-            <span className="text-t12 text-ink-soft">{r.organization ? t('asMemberOf', { name: r.organization }) : t('asIndividual')}</span>
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <SectionLabel>{t('byIndicator')}</SectionLabel>
+            <span className="text-t12 text-mist">{t('worldHint')}</span>
           </div>
-        ))}
-      </Card>
+          <Rows>
+            {Object.entries(s.byIndicator).map(([code, n]) => (
+              <li key={code}>
+                <Link href={`/support/contributions/${code}`} className="flex items-center gap-4 py-4 text-ink no-underline hover:bg-kinari">
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="text-t12 tabular-nums text-mist">{code}</span>
+                    <span className="text-t14 leading-[1.6]">{label(code)}</span>
+                  </span>
+                  <span className="shrink-0 text-t20 font-light tabular-nums">{t('perIndicator', { count: n })}</span>
+                  <RowArrow />
+                </Link>
+              </li>
+            ))}
+          </Rows>
+        </section>
+      )}
+      <section className="flex flex-col gap-4">
+        <div className="flex items-center gap-2"><SectionLabel>{t('records')}</SectionLabel><Tip label={t('keepLabel')}>{t('keep')}</Tip></div>
+        {data.records.length === 0 ? <Lead>{t('noRecords')}</Lead> : (
+          <Rows>
+            {data.records.map((r, i) => (
+              <li key={i} className="flex flex-col gap-1 py-4">
+                <span className="text-t14">{r.kind === 'THANKS' ? t('thanksArrived') : t('resolvedRecord', { count: r.indicators.length })}</span>
+                <Facts><span>{r.at.slice(0, 10)}</span><span>{r.organization ? t('asMemberOf', { name: r.organization }) : t('asIndividual')}</span></Facts>
+              </li>
+            ))}
+          </Rows>
+        )}
+      </section>
     </>
   )
 }

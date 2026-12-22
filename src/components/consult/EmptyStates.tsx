@@ -99,7 +99,7 @@ function SectionHead({ id, title, children }: { id: string; title: string; child
 
 function MoreNewsLink() {
   const t = useTranslations('app.home.empty')
-  return <Link href="/news" className={buttonClass('quiet', 'self-start')}>{t('moreNews')}</Link>
+  return <Link href="/news" className={buttonClass('quiet', 'justify-self-start')}>{t('moreNews')}</Link>
 }
 
 // お知らせの 1 行

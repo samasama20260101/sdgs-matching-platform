@@ -7,7 +7,7 @@ import { apiFetch, ApiError } from '@/lib/client/api'
 import { useRouter } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, Card, ErrorNote, Heading, Lead, TextField } from '@/components/app/ui'
+import { Button, ErrorNote, Heading, Lead, TextField } from '@/components/app/ui'
 
 export default function HandoverPage() {
   const t = useTranslations('consult.handover')
@@ -30,13 +30,15 @@ export default function HandoverPage() {
     <RequireMe>
       {() => (
         <AppFrame>
-          <Heading level={2}>{t('title')}</Heading>
-          <Lead>{t('lead')}</Lead>
-          <Card className="flex flex-col gap-4 p-4">
+          <div className="flex flex-col gap-2">
+            <Heading>{t('title')}</Heading>
+            <Lead>{t('lead')}</Lead>
+          </div>
+          <div className="flex flex-col gap-4">
             <TextField label={t('code')} value={code} maxLength={14} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value.toUpperCase())} className="max-w-[260px] tracking-[0.08em]" />
             <ErrorNote>{error}</ErrorNote>
             <Button variant="night" disabled={busy || code.replace(/[^0-9A-Z]/g, '').length < 6} onClick={() => void submit()}>{t('submit')}</Button>
-          </Card>
+          </div>
         </AppFrame>
       )}
     </RequireMe>

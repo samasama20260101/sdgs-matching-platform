@@ -96,7 +96,6 @@
       "together": "Juntos",
       "resolved": "Resuelta"
     },
-    "subjectMine": "Mi consulta",
     "subjectOrg": "Consulta de {name}",
     "delivered": "Tu consulta se entregó",
     "deliveredLead": "Llegó a quienes pueden apoyarte. Los ofrecimientos aparecerán aquí.",
@@ -137,8 +136,6 @@
     "choose": "Hablar con {name}",
     "agreeInvite": "Que {name} se una",
     "pass": "Esta vez no",
-    "chosenLead": "Elegido. Dirigirá el apoyo",
-    "chosenTogether": "Elegido. Apoyará también",
     "full": "Puedes elegir hasta 3",
     "failed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
     "unavailable": "Esta organización no puede empezar un nuevo apoyo en este momento. Elige otro ofrecimiento o espera a que llegue uno nuevo.",

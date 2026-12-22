@@ -15,7 +15,6 @@
     "language": "原文: {lang}",
     "waitingHours": "届いてから {value}時間",
     "waitingDays": "届いてから {value}日",
-    "offers": "支え手からの申し出 {count}件",
     "mine": {
       "PENDING": "申し出中",
       "INVITED": "招待が届いています",
@@ -74,21 +73,19 @@
     "subjectPERSON": "個人の相談",
     "subjectCOMPANY": "会社の相談",
     "subjectCOMMUNITY": "地域の相談",
-    "categoryNeedsSubject": "大項目の名前は相談者の種類で変わるので、先に「だれの相談か」を選んでください",
     "filters": "絞り込み",
     "loadMore": "もっと見る",
     "loadingMore": "読み込んでいます…",
     "localOnly": "活動地域の相談だけ",
-    "localOnlyNote": "オフのときは全国の相談が出ます",
     "localShort": "活動地域だけ",
     "nationwide": "全国",
     "columnRegion": "地域",
     "columnWaiting": "届いてから",
     "columnOffers": "申し出",
     "offersCount": "{count}件",
-    "lockedShort": "認証アプリでの確認がすむと見られる相談が、ほかに {count}件あります",
-    "lockedLink": "認証アプリで確認する",
-    "lockedTipLabel": "認証アプリでの確認について"
+    "lockedShort": "2つ目の確認(認証アプリ)をすると見られる相談が、ほかに {count}件あります",
+    "lockedLink": "「わたし」で2つ目の確認をする",
+    "lockedTipLabel": "2つ目の確認について"
   },
   "case": {
     "person": "個人の相談",
@@ -520,7 +517,6 @@
       "none": "いま、ここに出る相談はありません。",
       "more": "もっと見る",
       "nudged": "声をかけた相談のその後 {count}件",
-      "locked": "確認がすむと見られる相談",
       "state": {
         "waiting": "申し出待ち",
         "offered": "申し出あり",
@@ -534,11 +530,10 @@
       "invitedPending": "運営との面談待ち",
       "selected": "選んだ相談",
       "cases": "相談の一覧",
-      "lockedCount": "確認がすむと見られる相談 {count}件"
+      "lockedCount": "2つ目の確認をすると見られる相談 {count}件"
     },
     "case": {
       "back": "コーディネーター",
-      "offers": "支え手からの申し出 {count}件",
       "suggested": "相談者に提案した支援団体",
       "suggestedNote": "相談が届いたときに AI が選んだ団体です。相談者にも見えています。",
       "kind": {
@@ -549,12 +544,12 @@
       "noneTitle": "ここはコーディネーターの腕の見せ所です",
       "noneBody": "AI では、この相談に合う支援団体が見つかりませんでした。下の一覧やご存じの団体の中に、合いそうな支援団体があれば、声をかけてください。",
       "registered": "登録している支援団体",
-      "registeredNote": "社会課題と地域が合う順",
+      "registeredNote": "相談の社会課題と地域に合う順",
       "registeredNone": "登録している支援団体がまだありません。",
       "nudge": "声をかける",
       "nudgedAt": "声かけ済み {date}",
       "recruit": "登録をすすめる",
-      "recruitedAt": "運営に依頼済み {date}",
+      "recruitedAt": "運営に連絡を依頼済み {date}",
       "call": "電話する",
       "site": "サイトを見る",
       "more": "もっと見る",
@@ -677,7 +672,7 @@
       },
       "allFew": "ほかの {count} の社会課題は、どの地域も 5 件未満です",
       "showAll": "すべて表示する",
-      "showLess": "5 件未満だけの社会課題を隠す"
+      "showLess": "どの地域も 5 件未満の社会課題を隠す"
     },
     "settings": {
       "teams": "チームと担当",

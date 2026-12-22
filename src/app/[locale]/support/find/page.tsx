@@ -133,7 +133,7 @@ function Find() {
           aria-expanded={filtersOpen}
           aria-controls="find-filters"
           onClick={() => setFiltersOpen((v) => !v)}
-          className="flex min-h-[48px] items-center justify-between gap-4 rounded-tool border border-line-strong bg-paper px-4 text-left desk:hidden"
+          className="flex min-h-[48px] items-center justify-between gap-4 rounded-tool border border-line-strong bg-paper px-4 py-1 text-left desk:hidden"
         >
           <span className="flex min-w-0 flex-col">
             <span className="text-t14">{t('filters')}</span>

@@ -15,7 +15,6 @@
     "language": "Original: {lang}",
     "waitingHours": "Arrived {value} h ago",
     "waitingDays": "{value, plural, one {Arrived # day ago} other {Arrived # days ago}}",
-    "offers": "Offers from supporters: {count}",
     "mine": {
       "PENDING": "Offered",
       "INVITED": "You've been invited",
@@ -74,12 +73,10 @@
     "subjectPERSON": "From individuals",
     "subjectCOMPANY": "From companies",
     "subjectCOMMUNITY": "From communities",
-    "categoryNeedsSubject": "Area names differ by the kind of requester, so choose \"Whose request\" first",
     "filters": "Filters",
     "loadMore": "Show more",
     "loadingMore": "Loading…",
     "localOnly": "Only requests in my area",
-    "localOnlyNote": "When off, requests from across the country appear",
     "localShort": "My area only",
     "nationwide": "Nationwide",
     "columnRegion": "Area",
@@ -520,7 +517,6 @@
       "none": "There are no requests here now.",
       "more": "Show more",
       "nudged": "Requests you asked about: {count}",
-      "locked": "Request visible after verification",
       "state": {
         "waiting": "Waiting for an offer",
         "offered": "Has an offer",
@@ -538,7 +534,6 @@
     },
     "case": {
       "back": "Coordinator",
-      "offers": "Offers from supporters: {count}",
       "suggested": "Organizations suggested to the person",
       "suggestedNote": "AI chose these when the request arrived. The person can see them too.",
       "kind": {
@@ -554,7 +549,7 @@
       "nudge": "Ask this organization",
       "nudgedAt": "Asked {date}",
       "recruit": "Encourage to register",
-      "recruitedAt": "Team asked {date}",
+      "recruitedAt": "Asked the team to contact them {date}",
       "call": "Call",
       "site": "Open website",
       "more": "Show more",

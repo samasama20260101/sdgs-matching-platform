@@ -3,8 +3,8 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { Link } from '@/i18n/navigation'
 import { DocShell, DocTitle } from '@/components/app/DocShell'
-import { Card, SectionLabel } from '@/components/app/ui'
-import { NewsCategoryChip } from '@/components/news/NewsCategoryChip'
+import { ButtonLink } from '@/components/app/ButtonLink'
+import { Facts, RowArrow, Rows, SectionLabel } from '@/components/app/ui'
 import { NEWS_LIST_MAX, NEWS_LIST_PAGE_CAP, type NewsPostPublic } from '@/lib/constants/news'
 import { formatNewsDate, formatNewsYear } from '@/lib/news/format'
 import { getPublishedNews } from '@/lib/news/queries'
@@ -48,34 +48,32 @@ export default async function NewsListPage({ params, searchParams }: PageProps) 
       <DocTitle title={t('listTitle')} note={t('listLead')} />
 
       {posts.length === 0 ? (
-        <Card className="px-4 py-8 text-center text-t14 text-mist">{t('empty')}</Card>
+        <p className="m-0 text-t14 text-mist">{t('empty')}</p>
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-8">
           {groupByYear(posts, locale).map((group) => (
-            <section key={group.year} className="flex flex-col gap-2">
+            <section key={group.year} className="flex flex-col gap-4">
               <SectionLabel>{group.year}</SectionLabel>
-              <Card>
-                <ul className="m-0 list-none p-0">
-                  {group.posts.map((post) => (
-                    <li key={post.id} className="border-t border-line first:border-t-0">
-                      <Link href={`/news/${post.id}`} className="flex flex-col gap-2 px-4 py-4 text-ink no-underline hover:bg-kinari-deep">
-                        <span className="flex flex-wrap items-center gap-2 text-t12 text-mist">
+              <Rows>
+                {group.posts.map((post) => (
+                  <li key={post.id}>
+                    <Link href={`/news/${post.id}`} className="flex items-center gap-4 py-4 text-ink no-underline hover:bg-kinari">
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="wrap-anywhere text-t14 font-bold leading-[1.6]">{post.title}</span>
+                        <Facts>
                           <time dateTime={post.published_at}>{formatNewsDate(post.published_at, locale)}</time>
-                          <NewsCategoryChip category={post.category} label={t(`category.${post.category}`)} />
-                        </span>
-                        <span className="text-t16 font-bold leading-[1.6]">{post.title}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
+                          <span>{t(`category.${post.category}`)}</span>
+                        </Facts>
+                      </span>
+                      <RowArrow />
+                    </Link>
+                  </li>
+                ))}
+              </Rows>
             </section>
           ))}
           {hasMore && (
-            <Link href={`/news?show=${show + NEWS_LIST_MAX}`} scroll={false}
-              className="flex min-h-[48px] items-center justify-center rounded-tool border border-line-strong bg-paper px-4 text-t14 font-bold text-ink no-underline">
-              {t('more', { count: NEWS_LIST_MAX })}
-            </Link>
+            <ButtonLink href={`/news?show=${show + NEWS_LIST_MAX}`} scroll={false} variant="outline">{t('more', { count: NEWS_LIST_MAX })}</ButtonLink>
           )}
         </div>
       )}
