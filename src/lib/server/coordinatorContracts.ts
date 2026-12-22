@@ -11,7 +11,7 @@ export async function loadContractPeriods(organizationIds: readonly string[]): P
     .from('coordinator_contracts')
     .select('organization_id, status, starts_on, ends_on')
     .in('organization_id', [...organizationIds])
-    .in('status', ['ACTIVE', 'ENDED'])
+    .in('status', ['REQUESTED', 'ACTIVE', 'ENDED'])
   if (error) throw error
   for (const r of data ?? []) {
     const id = r.organization_id as string

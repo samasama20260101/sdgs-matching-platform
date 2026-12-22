@@ -14,7 +14,7 @@ const BLOCK_JA: Record<string, string> = { hokkaido: '北海道', tohoku: '東�
 const SUBJECT_JA = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域' } as const
 
 const columnJa = (l: StatsColumnLabel) => (l.kind === 'nation' ? '全国' : l.kind === 'block' ? BLOCK_JA[l.key] ?? l.key : l.name?.local ?? l.key)
-const safe = (n: SafeCount) => (n === null ? '5件未満' : n)
+const safe = (n: SafeCount) => (n === null ? '非表示' : n)
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams

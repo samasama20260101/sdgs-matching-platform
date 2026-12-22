@@ -60,6 +60,7 @@
 | `v2_17_directory_claim_search.sql` | 掲載台帳に名前の鍵 `name_key`(名前から DB が作る列。`nameKey` と同じ作り)を足し、支援団体の登録で名前の近い団体を探す関数 `search_directory_organizations` を置く。service_role だけが呼べる(2026-11-19、#140) |
 | `v2_21_organization_photos.sql` | 支援団体の写真の置き場所の列 `organizations.photo_path` と、Storage の公開バケット `supporter-photos`(JPEG・1MB まで。書き込みは service_role だけ)(2026-11-28、#178) |
 | `v2_22_case_addenda.sql` | 届けた相談への書き足し `case_addenda`(追記だけ。1 回 500 字・相談ごとに 3 回まで。RLS を有効にして規則を置かず、読み書きは service_role だけ)(2026-12-09、#193) |
+| `v2_26_coordinator.sql` | コーディネーターの契約・請求の記録・担当とチーム・声かけ・未登録の団体への連絡・招待リンク、朝のメールの受け取り(`organization_memberships.coordinator_mail_enabled`)、契約だけの団体の用途(COORDINATOR)。`coordinator_scopes` の行は担当に写し、表は残す(2026-12-22、#212) |
 | `v2_90_drop_pii.sql`(未作成) | 規約とポリシーの施行のあとで、相談者の氏名・電話・住所・性別・生年月日の列を消す |
 
 Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を取り込んだ(`scripts/import-directory-entries.mts`、データは directory-data の出力)。

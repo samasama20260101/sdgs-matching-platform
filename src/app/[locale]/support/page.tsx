@@ -14,15 +14,19 @@ import { useSupportCaseTitle } from '@/components/support/caseText'
 import { Invitations } from '@/components/support/Invitations'
 import { TalkRow } from '@/components/thread/TalkRow'
 import { sortTalks, talkTurn } from '@/lib/domain/talk'
+import { coordinatorHref } from '@/components/coordinator/CoordinatorPage'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
+import type { ReceivedNudge } from '@/lib/server/coordinator'
 
 function Home() {
   const t = useTranslations('support.home')
+  const tCoordinator = useTranslations('support.coordinator')
   const titleOf = useSupportCaseTitle()
   const { options, current, choose } = useFace()
   const [involved, setInvolved] = useState<SupportCaseItem[] | null>(null)
   const [fresh, setFresh] = useState<SupportCaseItem[] | null>(null)
-  const [unmatched, setUnmatched] = useState<SupportCaseItem[] | null>(null)
+  const [nudges, setNudges] = useState<ReceivedNudge[]>([])
+  const [waiting, setWaiting] = useState<{ face: string; count: number } | null>(null)
   // 顔の key(文字列)で読み直す。/api/me を読み直すたびに顔の中身が作り直されても、同じ顔なら読み直さない
   const faceKey = current?.key ?? null
   const coordinator = current?.coordinator === true
@@ -32,12 +36,16 @@ function Home() {
     if (!faceKey) return
     const face = encodeURIComponent(faceKey)
     apiFetch<{ cases: SupportCaseItem[] }>(`/api/support/involved?face=${face}`).then((d) => setInvolved(d.cases)).catch(() => setInvolved([]))
-    apiFetch<{ cases: SupportCaseItem[] }>(`/api/support/cases?face=${face}&involvement=notOffered`).then((d) => setFresh(d.cases.slice(0, 3))).catch(() => setFresh([]))
-    // コーディネーターの団体だけ、その地域で 24 時間申し出のない相談を読む(ほかの顔では読まない)
-    if (!coordinator) return
-    apiFetch<{ cases: SupportCaseItem[]; face: { coordinator?: boolean } }>(`/api/support/cases?face=${face}&escalated=1&involvement=all`).then((d) => setUnmatched(d.face.coordinator ? d.cases : null)).catch(() => setUnmatched(null))
+    apiFetch<{ cases: SupportCaseItem[] }>(`/api/support/cases?face=${face}&involvement=notOffered`).then((d) => setFresh(d.cases)).catch(() => setFresh([]))
+    // コーディネーターから声がかかった相談(#212)。個人の支え手には空で返る
+    apiFetch<{ nudges: ReceivedNudge[] }>(`/api/support/nudges?face=${face}`).then((d) => setNudges(d.nudges)).catch(() => setNudges([]))
+    // コーディネーターの札に出す、担当の申し出のない相談の件数。読めなくても札は出す
+    if (coordinator) apiFetch<{ counts: { mine: number } }>(`/api/support/coordinator?face=${face}`).then((d) => setWaiting({ face: faceKey, count: d.counts.mine })).catch(() => setWaiting(null))
   }, [faceKey, coordinator])
 
+  // 声がかかった相談は上の欄に出すので、下の「あなたに合う相談」には重ねて出さない
+  const nudgedIds = new Set(nudges.map((n) => n.item.id))
+  const forYou = (fresh ?? []).filter((c) => !nudgedIds.has(c.id)).slice(0, 3)
   const visible = sortTalks((involved ?? []).filter((c) => !c.locked), 'SUPPORTER')
   const isTurn = (c: SupportCaseItem) => c.myOfferStatus === 'INVITED' || (c.status === 'MATCHED' && talkTurn(c.lastMessage, 'SUPPORTER') === 'mine')
   const turn = visible.filter(isTurn)
@@ -62,16 +70,49 @@ function Home() {
           <Heading level={2}>{current.kind === 'INDIVIDUAL' ? t('helloIndividual', { name: current.label }) : current.label}</Heading>
           <span className="flex flex-wrap gap-1">
             <Chip color={current.kind === 'INDIVIDUAL' ? 'dawn' : 'steel'}>{current.kind === 'INDIVIDUAL' ? t('individual') : t('organization')}</Chip>
-            {current.kind === 'ORGANIZATION' && (current.approved ? <Chip color="leaf">{t('approved')}</Chip> : <Chip color="outline">{t('applied')}</Chip>)}
+            {current.kind === 'ORGANIZATION' && !current.contractOnly && (current.vetted ? <Chip color="leaf">{t('approved')}</Chip> : <Chip color="outline">{t('applied')}</Chip>)}
+            {current.coordinator ? <Chip color="leaf">{tCoordinator('home.underContract')}</Chip> : current.contractEnded && <Chip color="outline">{tCoordinator('home.endedChip')}</Chip>}
           </span>
         </div>
       )}
-      {pendingOrg && <Card tone="support" className="p-4"><Lead>{t('appliedNote')}</Lead></Card>}
+      {current && pendingOrg && (
+        <Card tone="support" className="flex flex-col gap-2 p-4">
+          {/* 審査中の団体と、コーディネーターの契約だけの団体(確認待ち・終わった・申し込んでいない)で、次に起きることが違う */}
+          {!current.contractOnly ? <Lead>{t('appliedNote')}</Lead>
+            : current.contractRequested ? <Lead>{tCoordinator('home.requested')}</Lead>
+              : current.contractEnded ? <Lead>{tCoordinator('home.ended')}</Lead> : null}
+          {current.contractOnly && !current.contractRequested && <Link href="/support/join/coordinator" className="text-t14 font-bold text-night">{tCoordinator('toApply')}</Link>}
+        </Card>
+      )}
+      {coordinator && (
+        <Link href={coordinatorHref('', faceKey ?? '')} className="flex min-h-[56px] items-center justify-between gap-3 rounded-tool bg-night px-4 py-2 text-t15 font-bold text-white no-underline">
+          <span className="flex flex-wrap items-baseline gap-x-3">
+            {tCoordinator('home.card')}
+            {waiting?.face === faceKey && <span className="text-t13_5">{tCoordinator('home.waiting', { count: waiting.count })}</span>}
+          </span>
+          <span aria-hidden>›</span>
+        </Link>
+      )}
       {turn.length > 0 && (
         <section className="flex flex-col gap-2">
           <SectionLabel>{t('yourTurn', { count: turn.length })}</SectionLabel>
           {turn.map((c) => (
             <TalkRow key={c.id} href={`/support/cases/${c.id}?face=${encodeURIComponent(current?.key ?? '')}`} title={titleOf(c)} sub={c.myOfferStatus === 'INVITED' ? t('invitedToCase') : c.subjectName} last={c.lastMessage} viewer="SUPPORTER" />
+          ))}
+        </section>
+      )}
+      {nudges.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <SectionLabel>{tCoordinator('home.nudged', { count: nudges.length })}</SectionLabel>
+          <span className="px-1 text-t12_5 text-ink-soft">{tCoordinator('home.nudgedNote')}</span>
+          {nudges.map((n) => (
+            <div key={`${n.item.id}${n.at}`} className="flex flex-col gap-1.5">
+              <CaseCard item={n.item} face={current?.key ?? ''} />
+              <div className="flex flex-col gap-0.5 rounded-tool bg-tomoshibi-soft px-3.5 py-2.5">
+                <span className="text-t12_5 font-bold">{tCoordinator('home.nudgedFrom', { name: n.from })}</span>
+                {n.message && <span className="whitespace-pre-wrap text-t13 leading-[1.7]">{n.message}</span>}
+              </div>
+            </div>
           ))}
         </section>
       )}
@@ -83,27 +124,21 @@ function Home() {
           ))}
         </section>
       )}
-      {coordinator && unmatched && (
+      {/* 契約のない団体(コーディネーターの契約だけの団体の、確認待ち・終わったあと)には、新しい相談が見えないので出さない */}
+      {!(pendingOrg && current?.contractOnly) && (
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <SectionLabel>{t('unmatched', { count: unmatched.length })}</SectionLabel>
-            <Tip label={t('unmatchedTipLabel')}>{t('unmatchedTip')}</Tip>
+            <SectionLabel>{t('forYou')}</SectionLabel>
+            <Tip label={t('forYouTipLabel')}>{t('forYouTip')}</Tip>
           </div>
-          {unmatched.map((c) => <CaseCard key={c.id} item={c} face={current?.key ?? ''} />)}
+          {fresh && forYou.length === 0 && <p className="m-0 px-1 text-t13 text-mist">{pendingOrg ? t('noneUntilApproved') : t('noneForYou')}</p>}
+          {forYou.map((c) => <CaseCard key={c.id} item={c} face={current?.key ?? ""} />)}
+          {/* 一覧への入口は、文字だけのリンクでなくボタンで出す(11/13 代表の Staging メモ 9) */}
+          <Link href="/support/find" className="flex min-h-[52px] items-center justify-center gap-2 rounded-tool bg-night px-4 text-t15 font-bold btn-track text-white no-underline">
+            {t('findMore')}<span aria-hidden>›</span>
+          </Link>
         </section>
       )}
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <SectionLabel>{t('forYou')}</SectionLabel>
-          <Tip label={t('forYouTipLabel')}>{t('forYouTip')}</Tip>
-        </div>
-        {fresh && fresh.length === 0 && <p className="m-0 px-1 text-t13 text-mist">{pendingOrg ? t('noneUntilApproved') : t('noneForYou')}</p>}
-        {(fresh ?? []).map((c) => <CaseCard key={c.id} item={c} face={current?.key ?? ""} />)}
-        {/* 一覧への入口は、文字だけのリンクでなくボタンで出す(11/13 代表の Staging メモ 9) */}
-        <Link href="/support/find" className="flex min-h-[52px] items-center justify-center gap-2 rounded-tool bg-night px-4 text-t15 font-bold btn-track text-white no-underline">
-          {t('findMore')}<span aria-hidden>›</span>
-        </Link>
-      </section>
       <Link href="/support/contributions" className="no-underline">
         <Card tone="support" className="flex items-center justify-between p-4 text-ink">
           <span className="text-t14_5 font-bold">{t('contributions')}</span><span aria-hidden>›</span>
@@ -115,7 +150,7 @@ function Home() {
           {pendingOrg ? (
             <Card tone="support" aria-disabled className="flex flex-col gap-0.5 p-3 text-center opacity-60">
               <span className="text-t13_5 font-bold btn-track text-ink">{t('proxy')}</span>
-              <span className="text-t11_5 text-ink-soft">{t('proxyAfterInterview')}</span>
+              <span className="text-t11_5 text-ink-soft">{current.contractOnly ? tCoordinator('home.proxyUnderContract') : t('proxyAfterInterview')}</span>
             </Card>
           ) : (
             <Link href={`/support/proxy?face=${encodeURIComponent(current.key)}`} className="no-underline"><Card tone="support" className="p-3 text-center text-t13_5 font-bold btn-track text-ink">{t('proxy')}</Card></Link>

@@ -224,11 +224,13 @@ function Org({ id }: { id: string }) {
   if (!data) return <Spinner />
   const o = data.organization
   const canManage = data.myRole === 'OWNER'
+  // コーディネーターの契約だけの団体(#212)には、支援団体の審査の状態を出さない
+  const contractOnly = o.supporter && o.vetting_status === 'NOT_APPLIED'
   return (
     <>
       <div className="flex flex-col gap-1">
         <Heading level={2}>{o.name}</Heading>
-        <span className="flex gap-1"><Chip color={o.vetting_status === 'APPROVED' ? 'leaf' : 'outline'}>{tStatus(o.vetting_status)}</Chip></span>
+        <span className="flex gap-1">{!contractOnly && <Chip color={o.vetting_status === 'APPROVED' ? 'leaf' : 'outline'}>{tStatus(o.vetting_status)}</Chip>}</span>
       </div>
       {canManage && o.supporter && <OrgPhotoEditor id={id} name={o.name} photoUrl={o.photoUrl} onSaved={reload} />}
       {canManage && <Profile id={id} o={o} onSaved={reload} />}

@@ -1,27 +1,27 @@
 // コーディネーターの集計(純粋関数、#212)。困りごとのヒートマップ・件数・CSV は、すべてここを通した数だけを出す。
 // 個人が特定されないように 5 件に満たない数は伏せる(プライバシーポリシーの改定案)。画面で隠すのでなく、API から出す前に伏せる。
-//   - 伏せた数が 1 つだけだと、合計から引き算で分かる。そのときは、残りのうち最も小さい数も伏せる
-//   - 0 件も「5 件未満」にする(0 と 1〜4 を分けると、増えたときに 1 件目だと分かる)
+//   - 合計から引き算をすると、伏せた数の合計が分かる。それが 5 件に満たないときは、残りのうち最も小さい数も伏せる
+//   - 0 件も伏せる(0 と 1〜4 を分けると、増えたときに 1 件目だと分かる)
 import { AREA_GOALS, caseAreaGoals, type AreaSubject } from './supportAreas'
 
 export const MIN_COUNT = 5
-// null = 5 件未満(伏せた数)
+// null = 伏せた数。5 件に満たない数と、引き算で分かるのを防ぐために伏せた数の両方。画面と CSV では「非表示」と出す
 export type SafeCount = number | null
 
 export function safeCount(n: number): SafeCount {
   return n < MIN_COUNT ? null : n
 }
 
-// 足すと合計になる数の並びを伏せる。合計もいっしょに出すときに使う
+// 足すと合計になる数の並びを伏せる。合計もいっしょに出すときに使う。
+// 合計から見えている数を引くと、伏せた数の合計が分かる。それが 5 件に満たないあいだは、残りのうち最も小さい数も伏せる
 export function safeParts(parts: readonly number[]): SafeCount[] {
   const safe = parts.map(safeCount)
-  const hidden = safe.filter((v) => v === null).length
-  if (hidden !== 1) return safe
-  let smallest = -1
-  safe.forEach((v, i) => {
-    if (v !== null && (smallest < 0 || v < (safe[smallest] as number))) smallest = i
-  })
-  if (smallest >= 0) safe[smallest] = null
+  if (!safe.includes(null)) return safe
+  const hiddenSum = () => parts.reduce((sum, n, i) => (safe[i] === null ? sum + n : sum), 0)
+  while (hiddenSum() < MIN_COUNT && safe.some((v) => v !== null)) {
+    const smallest = Math.min(...safe.filter((v): v is number => v !== null))
+    safe[safe.indexOf(smallest)] = null
+  }
   return safe
 }
 
@@ -155,6 +155,17 @@ export function heatmap(cases: readonly StatsCase[], subject: AreaSubject, layou
       nation: { count: row.nation, percent: percentOf(row.nation, own.length) },
     }
   })
+}
+
+// ヒートマップの濃さ(1〜4、0 = 伏せた数・割合なし)。件数と割合で区切りを変える
+export const HEAT_STEPS = { count: [10, 20, 30], ratio: [10, 18, 25] } as const
+export type HeatMode = keyof typeof HEAT_STEPS
+
+export function heatLevel(cell: HeatCell, mode: HeatMode): 0 | 1 | 2 | 3 | 4 {
+  const value = mode === 'count' ? cell.count : cell.percent
+  if (value === null) return 0
+  const over = HEAT_STEPS[mode].filter((s) => value >= s).length
+  return (over + 1) as 1 | 2 | 3 | 4
 }
 
 // ---------------------------------------------------------------------------

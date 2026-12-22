@@ -8,6 +8,9 @@ export type MeOrganizationFace = {
   // 相談を見て申し出られるか(承認済み、または有効なコーディネーターの契約がある)
   canSupport: boolean
   isCoordinator: boolean
+  // コーディネーターの契約が終わった団体(支援中の相談だけ最後まで開ける、#212)
+  contractEnded: boolean
+  contractRequested: boolean
   // 支え手の団体か(#131)。相談のための団体は支える側の顔にしない
   supporter: boolean
   // この団体で支え手の申し込みができるか(相談のための団体の管理の人)

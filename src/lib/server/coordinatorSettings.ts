@@ -126,3 +126,5 @@ export async function saveTeam(organizationId: string, teamId: string | null, in
   await replaceMembers(id, organizationId, input.membershipIds)
   return 'OK'
 }
+
+export type CoordinatorSettings = Awaited<ReturnType<typeof loadSettings>>

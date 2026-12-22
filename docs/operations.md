@@ -199,12 +199,21 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 | `news_posts` | お知らせ |
 | `regions` | 地域の一覧 |
 | `audit_logs` | 監査ログ |
+| `coordinator_plans`・`coordinator_contracts`・`coordinator_invoices` | コーディネーターの契約の種類(料金・月数)・契約・請求と入金の記録(#212) |
+| `coordinator_teams`・`coordinator_team_members` | 担当(名前のない行が団体全体)とチームのメンバー |
+| `coordinator_nudges`・`coordinator_recruits`・`coordinator_invites`・`coordinator_invite_uses` | 声かけ・未登録の団体への連絡の頼まれごと・招待リンクと、そこから申し込んだ団体 |
 | `organization_invitations` | 団体への招待(テーブルだけあり、コードは使っていない) |
 
 - 保存場所: 非公開の `case-photos`(相談の写真)。
 - RLS は有効。アプリはサーバーから `service_role` で読み書きするので、**認可は API のコードで行う**(§7)。
 - テスト用ユーザーは SQL で直接入れず、`supabaseAdmin.auth.admin.createUser()` で作る(Auth の identities ができないとログインできない)。
 - 地域(`regions`)は外部キーの JOIN を使わず、2 回に分けて取る。
+
+### 5.3.1 コーディネーターの契約(#212)
+- `migrations/v2_26_coordinator.sql` を流してから、このコードを出す(団体に入っている人の `/api/me` が契約の表を読むので、先にコードを出すと、その人たちの画面が開かなくなる)
+- 本契約の年額(税別)は、公開のリポジトリに書かずに DB へ直接入れる: `update coordinator_plans set fee_yen = <年額>, updated_at = now() where plan = 'ANNUAL';`。空のあいだは、申し込みの画面に「金額は運営からご案内します」と出る
+- お試し契約の月数は `coordinator_plans.months`(TRIAL)。運営が契約を確認するときの終了日の初期値になり、日付は 1 件ずつ変えられる
+- 申し込みと更新の知らせは「サポーター申請」、未登録の団体への連絡の頼まれごとは「新着sos」に出る。契約の確認・請求と入金の記録・更新・終了は `/admin/coordinators` で行い、`audit_logs` に残る。請求書そのものは会計のソフトで出す
 
 ### 5.4 掲載台帳の埋め込み(#148・#198 の 5)
 支援団体の提案の候補は、指標の重なりと、相談文と団体の要約の意味の近さ(埋め込み)で引く。団体の側の埋め込みは `scripts/embed-directory-entries.mts` で作り、`directory_entries.consult_embedding`(`vector(1024)`)・`consult_embedding_model`・`consult_embedding_hash` に持つ。
@@ -264,7 +273,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_25` を番号の順に 1 本ずつ流す。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない
+4. `migrations/v2_01`〜`v2_26` を番号の順に 1 本ずつ流す。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
@@ -334,7 +343,7 @@ Supabase Realtime の直接購読は使わない(機微な情報が多く、設�
 
 ## 9. 定期処理と監視
 
-- cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`(`vercel.json`)。cron は本番デプロイでしか動かない。結果は Vercel のログで見る。
+- cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`、毎日 JST 8:00 に `/api/cron/coordinator-mail`(コーディネーターの朝のメール、#212)。Vercel は `vercel.json`、Workers は `wrangler.jsonc` と `worker/index.ts` の `CRON_ROUTES` の両方に書く。cron は本番デプロイでしか動かない。結果は Vercel のログで見る。
 - `CRON_SECRET` を変えるときは、Vercel で値を **Edit で上書き**(削除して追加はしない)→ 本番を再デプロイ → Settings → Cron Jobs の Run で 200 を確かめる。
 - `/api/health` は `{ ok, maintenance, timestamp }` を返す(メンテナンス中も動く)。
 

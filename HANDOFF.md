@@ -16,6 +16,7 @@ v2.0(#72)を Staging で代表に使ってもらい、やりたいことが反�
 - 2026-12-09: 支援団体の提案が 0 件のときの表示・書き足し・分野を問わない窓口を入れた(#193 のやること 3)。書き足しの表 `case_addenda` は `migrations/v2_22_case_addenda.sql`(表を足すだけ)で、Staging に流すまで書き足しと相談の画面は動かない。毎日の処理で 0 件の相談を作り直すこと(#143)はやめた
 - 2026-12-10: 埋め込みを OpenAI から Cloudflare Workers AI(`@cf/baai/bge-m3`、1024 次元。Worker の AI binding)に移した(#198 の 5)。`migrations/v2_23_consult_embedding_bge_m3.sql` で列を `vector(1024)` に作り直し(今の埋め込みは消える)、`scripts/embed-directory-entries.mts --env staging --apply` で台帳を作り直すまで、提案の候補は指標の重なりだけで引く(手順と要るトークンは `docs/operations.md` §5.4)
 - 2026-12-11: 提案で、AI に選び終えたあと理由を読み返させ、合わなかった候補を `drop` に挙げさせて除き、候補にない id を返した崩れた答えは 1 回だけ聞き直すようにした(#193)。掲載台帳の取り込みで公開できなくなった行を取り下げ(`visibility = WITHDRAWN`)にする。`migrations/v2_24_directory_withdrawn.sql`(CHECK の値を足すだけ)を流すまで、取り込みの `--apply` は取り下げで失敗する
+- 2026-12-22: コーディネーター専用の画面(相談・集計・設定、契約と申し込み、招待リンク、運営の契約の画面)を入れた(#212)。`migrations/v2_26_coordinator.sql` は Staging に流した。**本番はコードより先に流す**(`docs/operations.md` §5.3.1)。使い方の動画と Discord の案内は、素材ができたら足す(`src/app/[locale]/support/coordinator/guide/page.tsx`)
 ### main(本番)
 - v1 のまま。本番の DB には何も流していない
 

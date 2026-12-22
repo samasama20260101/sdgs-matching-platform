@@ -23,6 +23,8 @@ export type OrganizationFace = {
   isCoordinator: boolean
   // 契約が終わった団体(支援中の相談だけは最後まで開ける)
   keepsOngoing: boolean
+  // コーディネーターの契約の確認を待っている(#212)
+  contractRequested: boolean
   // 支え手の団体か(#131)。相談のための団体(false)は、会社・地域として相談するときだけ使い、支える側の顔にしない
   supporter: boolean
   // この団体で支え手の申し込みができるか(相談のための団体の管理の人)
@@ -93,6 +95,7 @@ export async function loadFaces(userId: string): Promise<Faces> {
       role,
       membershipId: m.id,
       ...supportStanding(org.vetting_status, contracts.get(m.organization_id) ?? [], today),
+      contractRequested: (contracts.get(m.organization_id) ?? []).some((c) => c.status === 'REQUESTED'),
       supporter: isSupporterPurpose(org.application),
       canApplySupporter: canApplyAsSupporter({ application: org.application, vettingStatus: org.vetting_status, status: org.status, role }),
     }]

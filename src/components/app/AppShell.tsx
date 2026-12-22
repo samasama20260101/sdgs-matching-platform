@@ -114,10 +114,11 @@ export function BottomTabs() {
   )
 }
 
-export function AppFrame({ tone, children, tabs = true }: { tone?: Tone; children: ReactNode; tabs?: boolean }) {
+// wide: コーディネーターの集計(表の列が多い)だけ
+export function AppFrame({ tone, children, tabs = true, wide = false }: { tone?: Tone; children: ReactNode; tabs?: boolean; wide?: boolean }) {
   const { mode } = useSession()
   return (
-    <Screen tone={tone ?? (mode === 'support' ? 'support' : 'consult')}>
+    <Screen tone={tone ?? (mode === 'support' ? 'support' : 'consult')} wide={wide}>
       <AppHeader />
       <main className="flex flex-col gap-3">{children}</main>
       {tabs && <BottomTabs />}

@@ -2,7 +2,7 @@ import 'server-only'
 
 // コーディネーターの集計の読み込み(#212)。相談の本文・題は読まない。伏せ方は src/lib/domain/coordinatorStats.ts
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { blockColumns, municipalityColumns, prefectureColumns, type StatsCase, type StatsLayout } from '@/lib/domain/coordinatorStats'
+import { blockColumns, JP_BLOCKS, municipalityColumns, prefectureColumns, type StatsCase, type StatsLayout } from '@/lib/domain/coordinatorStats'
 import type { Assignment } from '@/lib/domain/coordinator'
 import { caseIdsWithOffers, indicatorCodesOf, municipalityParents } from './coordinator'
 
@@ -33,7 +33,8 @@ export async function loadStatsCases(sinceIso: string): Promise<StatsCase[]> {
 }
 
 export type StatsRange = 'all' | 'mine'
-export type StatsColumnLabel = { key: string; kind: 'block' | 'prefecture' | 'municipality' | 'nation'; name: { local: string; en: string | null } | null }
+// own = 担当の都道府県が入る地方(スマホで全国と比べる地域の初期値)
+export type StatsColumnLabel = { key: string; kind: 'block' | 'prefecture' | 'municipality' | 'nation'; name: { local: string; en: string | null } | null; own?: boolean }
 
 // 列の決め方: 市区町村は 自分の市区町村・同じ都道府県・全国 の 3 列。
 // 中間支援団体は、全国なら 8 つの地方、担当の地域なら担当の都道府県(担当が全国なら地方のまま)
@@ -60,7 +61,7 @@ export async function statsLayout(a: Assignment, range: StatsRange): Promise<{ l
     }
   }
   const layout = blockColumns()
-  return { layout, labels: layout.columns.map((c) => ({ key: c.key, kind: 'block' as const, name: null })), within: () => true }
+  return { layout, labels: JP_BLOCKS.map((b) => ({ key: b.key, kind: 'block' as const, name: null, own: b.prefectures.some((n) => a.regionCodes.includes(`JP-${String(n).padStart(2, '0')}`)) })), within: () => true }
 }
 
 async function regionNames(codes: readonly string[]): Promise<Map<string, { local: string; en: string | null }>> {

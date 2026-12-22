@@ -26,7 +26,7 @@ function Inner() {
     <RequireMe>
       {(me) => {
         const myOrg = me.faces.organizations.find((o) => `org:${o.organizationId}` === face)
-        const pendingOrg = Boolean(myOrg && myOrg.vettingStatus !== 'APPROVED')
+        const pendingOrg = Boolean(myOrg && !myOrg.canSupport)
         const submit = async () => {
           if (!name.trim() || minor === null || !words.trim() || !consent) {
             setError(t('required'))

@@ -9,7 +9,8 @@ import { useStoredValue } from '@/lib/client/storedValue'
 import { canSupportAtAge } from '@/lib/domain/age'
 import { isSupporterFace } from '@/lib/domain/orgVetting'
 
-export type FaceOption = { key: string; label: string; kind: 'ORGANIZATION' | 'INDIVIDUAL'; approved: boolean; role?: 'OWNER' | 'MEMBER'; organizationId?: string; coordinator?: boolean }
+// vetted = 運営と面談して承認済み / contractOnly = 面談を受けていない、コーディネーターの契約だけの団体 / contractEnded = 契約が終わった団体(#212)
+export type FaceOption = { key: string; label: string; kind: 'ORGANIZATION' | 'INDIVIDUAL'; approved: boolean; role?: 'OWNER' | 'MEMBER'; organizationId?: string; orgType?: string; coordinator?: boolean; vetted?: boolean; contractOnly?: boolean; contractEnded?: boolean; contractRequested?: boolean }
 
 const STORAGE_KEY = 'samasama.face'
 
@@ -21,7 +22,7 @@ export function useFace() {
     // 相談のための団体は支える側の顔にしない(#131)
     const orgs = me.faces.organizations
       .filter(isSupporterFace)
-      .map((o) => ({ key: `org:${o.organizationId}`, label: o.organizationName, kind: 'ORGANIZATION' as const, approved: o.canSupport, role: o.role, organizationId: o.organizationId, coordinator: o.isCoordinator }))
+      .map((o) => ({ key: `org:${o.organizationId}`, label: o.organizationName, kind: 'ORGANIZATION' as const, approved: o.canSupport, role: o.role, organizationId: o.organizationId, orgType: o.orgType, coordinator: o.isCoordinator, vetted: o.vettingStatus === 'APPROVED', contractOnly: o.vettingStatus === 'NOT_APPLIED', contractEnded: o.contractEnded, contractRequested: o.contractRequested }))
     const ind = me.faces.individual ? [{ key: 'individual', label: me.faces.individual.realName, kind: 'INDIVIDUAL' as const, approved: me.faces.individual.status === 'ACTIVE' }] : []
     return [...orgs, ...ind]
   }, [me])
@@ -46,7 +47,7 @@ export function FacePicker({ options, current, onChoose }: { options: FaceOption
           className={cx('min-h-[40px] rounded-tool px-3 text-t13 font-bold', current?.key === o.key ? chipOn : chipOff)}
         >
           {o.kind === 'INDIVIDUAL' ? t('asIndividual', { name: o.label }) : o.label}
-          {!o.approved && o.kind === 'ORGANIZATION' && <span className="ml-1 text-t11 opacity-80">{t('pending')}</span>}
+          {!o.approved && o.kind === 'ORGANIZATION' && !o.contractOnly && <span className="ml-1 text-t11 opacity-80">{t('pending')}</span>}
         </button>
       ))}
     </div>
