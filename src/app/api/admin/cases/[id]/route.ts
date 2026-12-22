@@ -1,5 +1,5 @@
 // 運営｜相談の中身(運営への知らせのリンクの行き先)。2つ目の確認まで済んだ運営だけが読める。
-// GET: 番号・状態・主体・印・分野と指標・AI の分類・本文・入口・言語と地域・申し出・つなぎ先の同意
+// GET: 番号・状態・主体・印・分野と指標・AI の分類・本文・入口・言語と地域・申し出・つなぎ先の同意。開いたことを audit_logs に残す
 // PATCH { sensitive }: 機微の扱いを運営が直す(AI で分類できず機微にした相談など。#133)。理由の付け方は src/lib/domain/sensitivity.ts
 // 相談の時点の AI の要約は作らなくなった(#134)。前に作った要約も出さない(本文をそのまま読む)
 import { NextResponse } from 'next/server'
@@ -11,6 +11,7 @@ import { optionsFor, type SubjectType } from '@/lib/domain/intake'
 import { normalizeReasons, setSensitivityByAdmin } from '@/lib/domain/sensitivity'
 import { areaLabels } from '@/lib/server/opsNotifyFormat'
 import { loadAddenda } from '@/lib/server/caseAddenda'
+import { logAdminCaseView } from '@/lib/server/caseViewLog'
 
 const patchSchema = z.object({ sensitive: z.boolean() })
 
@@ -61,6 +62,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const ai = c.ai_sdg_suggestion as { version?: number; kind?: string; urgent?: boolean; sensitive?: boolean; model?: string; generated_at?: string; addenda?: number } | null
   const classification = ai?.kind === 'CLASSIFICATION' ? { urgent: ai.urgent === true, sensitive: ai.sensitive === true, model: ai.model ?? null, generatedAt: ai.generated_at ?? null, addenda: typeof ai.addenda === 'number' ? ai.addenda : 0 } : null
 
+  if (!(await logAdminCaseView(auth.appUser.id, { id: c.id as string, displayId: c.display_id as string }))) {
+    return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  }
   return NextResponse.json({
     case: {
       id: c.id,

@@ -48,7 +48,7 @@
 | ホスティング | Vercel Pro |
 | AI | `src/lib/ai/client.ts` が唯一の入口。提供元は Anthropic(Claude Haiku の系統の最新。#198)だけ。埋め込みは Cloudflare Workers AI(`@cf/baai/bge-m3`、Worker の AI binding。#198 の 5)。本番(main、Vercel)は v1 のまま Gemini `gemini-2.5-flash` |
 | 見た目 | Tailwind CSS 4、Radix UI |
-| アクセス解析 | Google Analytics(`G-8S5GP8P7EZ`、`src/app/[locale]/layout.tsx`) |
+| アクセス解析 | Google Analytics(`G-8S5GP8P7EZ`)。入口と紹介の画面だけで動く(#187。送る画面の一覧は `src/lib/domain/analytics.ts`、読み込みと停止は `src/lib/client/analytics.ts`) |
 | 郵便番号 | zipcloud → 見つからなければ HeartRails Geo API(`/api/zipcode`) |
 
 ### 2.1.1 Cloudflare Workers(v2.0 で載せ替え中、#72)
@@ -198,7 +198,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 | `inquiries` | お問い合わせ |
 | `news_posts` | お知らせ |
 | `regions` | 地域の一覧 |
-| `audit_logs` | 監査ログ |
+| `audit_logs` | 監査ログ。運営が相談の本文を開いた記録(`admin.case_view`・`admin.case_excerpts_view`)もここに残る |
 | `coordinator_plans`・`coordinator_contracts`・`coordinator_invoices` | コーディネーターの契約の種類(料金・月数)・契約・請求と入金の記録(#212) |
 | `coordinator_teams`・`coordinator_team_members` | 担当(名前のない行が団体全体)とチームのメンバー |
 | `coordinator_nudges`・`coordinator_recruits`・`coordinator_invites`・`coordinator_invite_uses` | 声かけ・未登録の団体への連絡の頼まれごと・招待リンクと、そこから申し込んだ団体 |

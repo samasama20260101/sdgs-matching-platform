@@ -70,6 +70,8 @@ Codex / ClaudeCode がこのプロジェクトで作業するときに必ず読�
 - **コーディネーターの集計は `src/lib/domain/coordinatorStats.ts` を通した数だけを API から出す**(#212)。5 件に満たない数は、0 件のときも「5 件未満」と出し、5 件以上の数はそのまま出す(5 件ごとの切り捨ては、増減が見えず報告に使えないのでやめた。2026-12-22)。伏せた数からは割合も出さない。列は `statsLayout` が決め、地方の名前から都道府県ごとの表に切り替わる(`block`)。どの列も同じ伏せ方を通す。相談ごとの行・題・本文は出さない。
 - **コーディネーターが団体に伝えてよいのは、相談の社会課題と都道府県だけ。** 声かけと朝のメールには番号と件数だけを書く。契約の金額・団体名・自治体名はこのリポジトリに書かない(公開のため。料金は DB の `coordinator_plans.fee_yen`)。
 - **支える側として活動できるのは18歳以上**(2026-11-06 代表。どの国でも同じ)。判定は `src/lib/domain/age.ts` の `canSupportAtAge` だけ。支える側の API は `requireFace` を通し、相談にかかわる API は `caseAccess` を通す(どちらも年齢を見る)。`loadFaces` は会社・地域として相談するときにも使うので、年齢で絞らない。
+- **Google アナリティクスに送ってよい画面は `src/lib/domain/analytics.ts` の一覧だけ**(#187。入口と紹介の画面)。プライバシーポリシーの外部送信の表に書いてあるので、一覧を変えるときはポリシーも直す。画面を足しても、一覧に書かないかぎり送らない。gtag は一度読み込むと画面を移っても残り、送らない画面のアドレスを「前に見ていたページ」として送るので、送らない画面を開いたら読み込み直すまで止める(`src/lib/client/analytics.ts`)。GA を別の部品やタグで足さない。
+- **運営の API で相談の本文(`cases.description_free`・`case_addenda`)を返すときは、`src/lib/server/caseViewLog.ts` で開いたことを `audit_logs` に残す**(規約で「確認の履歴を記録する」と約束している)。残せなかったら本文を返さない。題と本文は記録に入れない。
 - **`contributions` は追記だけ。** UPDATE は DB が断る。直すときは CORRECTION の行を足す。消すのは退会のときだけ。
 - Cloudflare Workers への載せ替え中(v2.0、#72)。Vercel と Workers の両方で動く書き方にする: 環境の判定は `src/lib/deployEnv.ts`(`VERCEL_ENV` を直接見ない)、Workers で読めない Node のネイティブ部品(sharp など)を静的に import しない。**手元でビルドした Workers の成果物をデプロイしない**(OpenNext が `.env.local` の秘密キーを Worker のコードに焼き込む。`docs/operations.md` §2.1.1)。Next.js を上げたら Workers の Staging で画面が開くのを確かめる(OpenNext では 16.4.0 で全ページが 500 になった)。Workers の時計は計算中に進まないので、コードで測った時間に CPU は入らない(重さは Workers Logs の `cpuTimeMs` で見る)。
 
