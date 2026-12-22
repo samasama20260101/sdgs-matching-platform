@@ -139,21 +139,27 @@ export function heatLevel(cell: HeatCell, mode: HeatMode): 0 | 1 | 2 | 3 | 4 {
 // ---------------------------------------------------------------------------
 // CSV
 // ---------------------------------------------------------------------------
-export type CsvRow = { column: string; subject: AreaSubject; goal: number; cases: SafeCount; offered: SafeCount; resolved: SafeCount }
+// percent は画面の「割合」と同じ数(件数と割合のどちらを見ていても、同じ CSV で両方使える)
+export type CsvRow = { column: string; subject: AreaSubject; goal: number; cases: SafeCount; percent: number | null; offered: SafeCount; resolved: SafeCount }
 
 export function csvRows(cases: readonly StatsCase[], subjects: readonly AreaSubject[], columns: readonly StatsColumn[]): CsvRow[] {
   return subjects.flatMap((subject) => {
-    const { hits } = bySubject(cases, subject)
+    const { own, hits } = bySubject(cases, subject)
     const rows = AREA_GOALS[subject].map((goal) => ({ goal, hit: hits(goal) }))
-    return columns.flatMap((col) => rows.map(({ goal, hit }) => {
-      const inside = hit.filter(col.includes)
-      return {
-        column: col.key, subject, goal,
-        cases: safeCount(inside.length),
-        offered: safeCount(inside.filter((c) => c.hasOffer || c.status === 'MATCHED' || c.status === 'RESOLVED').length),
-        resolved: safeCount(inside.filter((c) => c.status === 'RESOLVED').length),
-      }
-    }))
+    return columns.flatMap((col) => {
+      const total = own.filter(col.includes).length
+      return rows.map(({ goal, hit }) => {
+        const inside = hit.filter(col.includes)
+        const { count, percent } = heatCell(inside.length, total)
+        return {
+          column: col.key, subject, goal,
+          cases: count,
+          percent,
+          offered: safeCount(inside.filter((c) => c.hasOffer || c.status === 'MATCHED' || c.status === 'RESOLVED').length),
+          resolved: safeCount(inside.filter((c) => c.status === 'RESOLVED').length),
+        }
+      })
+    })
   })
 }
 

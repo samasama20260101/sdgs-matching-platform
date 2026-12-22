@@ -128,7 +128,7 @@
     "returningEmailUserCancel": "Cerrar"
   },
   "entry": {
-    "fromShop": "Vienes del código QR de un punto de ayuda",
+    "fromShop": "Has abierto esta página con el código QR de un punto de ayuda",
     "title": "Deja aquí<br></br>lo que te preocupa",
     "lead": "No te pediremos tu nombre ni tu teléfono. Te pondremos en contacto con personas que apoyan y con organizaciones de apoyo.",
     "whose": "¿De quién es el problema?",
@@ -311,11 +311,11 @@
   },
   "mfa": {
     "title": "Segunda verificación",
-    "enrollLeadAdmin": "Las páginas del equipo necesitan un código de una app de autenticación (como Google Authenticator). Escanea este código QR con la app.",
-    "enrollLeadMember": "Para leer consultas sobre la vida o la violencia y de menores de 18 años, necesitas un código de una app de autenticación (como Google Authenticator). Escanea este código QR con la app.",
+    "enrollLeadAdmin": "Para entrar en las páginas de administración, necesitas un código de una app de autenticación (como Google Authenticator). Escanea este código QR con la app e introduce el código de 6 dígitos que muestra. Solo se escanea una vez, pero el código se pide cada vez que inicias sesión.",
+    "enrollLeadMember": "Para leer consultas sobre situaciones de peligro para la vida o de violencia, o consultas de menores de 18 años, necesitas un código de una app de autenticación (como Google Authenticator). Escanea este código QR con la app e introduce el código de 6 dígitos que muestra. Solo se escanea una vez, pero el código se pide cada vez que inicias sesión.",
     "qrAlt": "Código QR para registrar en tu app de autenticación",
     "secret": "Si no puedes escanearlo, introduce esto",
-    "verifyLead": "Introduce el código de 6 dígitos que muestra tu app de autenticación.",
+    "verifyLead": "Introduce el código de 6 dígitos que muestra tu app de autenticación. Se pide cada vez que inicias sesión.",
     "code": "Código de la app",
     "verify": "Verificar",
     "loadFailed": "No se pudo leer el estado de la autenticación",
@@ -324,7 +324,7 @@
     "codeWrong": "Código incorrecto. Introduce el código actual de tu app",
     "done": "Segunda verificación completada",
     "card": "Segunda verificación (miembros de organizaciones de apoyo)",
-    "cardNote": "Necesaria para leer consultas delicadas"
+    "cardNote": "Esta verificación es necesaria para leer consultas sobre situaciones de peligro para la vida o de violencia, o consultas de menores de 18 años. Se pide un código de la app de autenticación cada vez que inicias sesión."
   },
   "talkRow": {
     "you": "Tú",

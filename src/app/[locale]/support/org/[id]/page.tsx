@@ -133,7 +133,7 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
               </span>
             </div>
           ))}
-          {canEdit && <Button tone="support" variant="outline" onClick={startEdit}>{t('areasEdit')}</Button>}
+          {canEdit && <Button tone="support" variant="outline" onClick={startEdit}>{t('issueAreasEdit')}</Button>}
         </>
       ) : (
         <>

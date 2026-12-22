@@ -128,7 +128,7 @@
     "returningEmailUserCancel": "Close"
   },
   "entry": {
-    "fromShop": "You came from a help point QR code",
+    "fromShop": "You opened this page from a help point QR code",
     "title": "Leave what's troubling you<br></br>here with us",
     "lead": "We won't ask for your name or phone number. We'll connect you with supporters and support organizations you can talk to.",
     "whose": "Whose problem is it?",
@@ -311,11 +311,11 @@
   },
   "mfa": {
     "title": "Second check",
-    "enrollLeadAdmin": "The admin pages need a code from an authenticator app (such as Google Authenticator). Scan this QR code with the app.",
-    "enrollLeadMember": "To read requests about life or violence and from people under 18, you need a code from an authenticator app (such as Google Authenticator). Scan this QR code with the app.",
+    "enrollLeadAdmin": "The admin pages need a code from an authenticator app (such as Google Authenticator). Scan this QR code with the app, then enter the 6-digit code it shows. You scan only once, but you need a code each time you log in.",
+    "enrollLeadMember": "To read requests that involve danger to life or violence, or that come from people under 18, you need a code from an authenticator app (such as Google Authenticator). Scan this QR code with the app, then enter the 6-digit code it shows. You scan only once, but you need a code each time you log in.",
     "qrAlt": "QR code to register in your authenticator app",
     "secret": "If you can't scan, enter this",
-    "verifyLead": "Enter the 6-digit code shown in your authenticator app.",
+    "verifyLead": "Enter the 6-digit code shown in your authenticator app. You need to do this each time you log in.",
     "code": "Authenticator code",
     "verify": "Verify",
     "loadFailed": "Couldn't read the authenticator status",
@@ -324,7 +324,7 @@
     "codeWrong": "Wrong code. Enter the current code from your app",
     "done": "Second check completed",
     "card": "Second check (support organization members)",
-    "cardNote": "Needed to read sensitive requests"
+    "cardNote": "You need this check to read requests that involve danger to life or violence, or that come from people under 18. You need an authenticator app code each time you log in."
   },
   "talkRow": {
     "you": "You",

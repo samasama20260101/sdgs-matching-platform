@@ -38,7 +38,7 @@ export function AdminShell({ title, wide = false, canLeave, children }: { title:
             </nav>
             <Heading level={2}>{title}</Heading>
             {me.mfa.verified ? children : (
-              <Card tone="support" className="p-4"><Lead>2つ目の確認がまだです。<Link href="/admin" className="text-night">運営の入口</Link>で認証アプリのコードを入れてください。</Lead></Card>
+              <Card tone="support" className="p-4"><Lead>2つ目の確認がまだです(ログインするたびに要ります)。<Link href="/admin" className="text-night">運営の入口</Link>で認証アプリのコードを入れてください。</Lead></Card>
             )}
           </div>
         </Screen>
