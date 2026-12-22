@@ -86,17 +86,17 @@ function ProfileCard({ person, onSaved }: { person: MePerson; onSaved: () => Pro
 
   const place = [countryName(person.country, person.locale), person.municipalityName].filter(Boolean).join(' ')
   return (
-    <Card className="flex items-center gap-3 p-4">
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-lamp-soft text-t18 font-bold" aria-hidden>
+    <Card className="flex items-center gap-4 p-4">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-lamp-soft text-t20 font-bold" aria-hidden>
         {person.displayName.slice(0, 1)}
       </span>
-      <span className="flex flex-1 flex-col gap-0.5">
+      <span className="flex flex-1 flex-col gap-1">
         <span className="text-t16 font-bold">{person.displayName}</span>
-        <span className="text-t12_5 text-mist">
+        <span className="text-t12 text-mist">
           {place} ・ {isAppLocale(person.locale) ? localeLabels[person.locale] : person.locale} ・ {person.age === null ? t('ageUnknown') : t('ageYears', { age: person.age })}
         </span>
       </span>
-      <Button variant="outline" onClick={start} className="min-h-[40px] px-3 text-t13">{t('edit')}</Button>
+      <Button variant="outline" onClick={start} className="min-h-[40px] px-4 text-t14">{t('edit')}</Button>
     </Card>
   )
 }
@@ -122,7 +122,7 @@ function NotificationsCard({ hasEmail }: { hasEmail: boolean }) {
   return (
     <Card className="flex flex-col gap-1 p-4">
       <div className="flex items-center justify-between">
-        <span className="text-t15 font-bold">{t('notifications')}</span>
+        <span className="text-t16 font-bold">{t('notifications')}</span>
         <Tip kind="warn" label={t('notificationsTipLabel')}>{t('notificationsTip')}</Tip>
       </div>
       <div className="flex min-h-[48px] items-center justify-between">
@@ -141,16 +141,16 @@ function TextSizeCard() {
   const t = useTranslations('app.me')
   const [size, choose] = useTextSize()
   return (
-    <Card className="flex flex-col gap-3 p-4">
+    <Card className="flex flex-col gap-4 p-4">
       <div className="flex items-center justify-between">
-        <span className="text-t15 font-bold">{t('textSize')}</span>
+        <span className="text-t16 font-bold">{t('textSize')}</span>
         <Tip label={t('textSizeTipLabel')}>{t('textSizeTip')}</Tip>
       </div>
       <div role="radiogroup" aria-label={t('textSize')} className="grid grid-cols-2 gap-2">
         {TEXT_SIZES.map((k) => (
-          <button key={k} type="button" role="radio" aria-checked={size === k} onClick={() => choose(k)} className={cx('flex min-h-[56px] flex-col items-center justify-center rounded-[14px] px-2 font-bold', size === k ? choiceOn : choiceOff)}>
-            <span className={k === 'large' ? 'text-t18' : 'text-t15'} aria-hidden>あ</span>
-            <span className="text-t13">{t(`textSizes.${k}`)}</span>
+          <button key={k} type="button" role="radio" aria-checked={size === k} onClick={() => choose(k)} className={cx('flex min-h-[56px] flex-col items-center justify-center rounded-tool px-2 font-bold', size === k ? choiceOn : choiceOff)}>
+            <span className={k === 'large' ? 'text-t20' : 'text-t16'} aria-hidden>あ</span>
+            <span className="text-t14">{t(`textSizes.${k}`)}</span>
           </button>
         ))}
       </div>
@@ -221,21 +221,21 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex min-h-[44px] items-center justify-between gap-3 text-t14">
+      <div className="flex min-h-[44px] items-center justify-between gap-4 text-t14">
         <span>LINE</span>
         {linked ? (
-          <span className="text-t12_5 text-mist">{t('linked')}</span>
+          <span className="text-t12 text-mist">{t('linked')}</span>
         ) : (
           <LineLoginButton size="sm" busy={busy} onClick={() => void link()}>{t('linkLine')}</LineLoginButton>
         )}
       </div>
-      {!linked && notice === 'suggest' && <p className="m-0 rounded-tool bg-lamp-faint p-3 text-t13 leading-[1.7] text-ink">{t('linkLineSuggest')}</p>}
-      {!linked && <p className="m-0 text-t12_5 leading-[1.7] text-mist">{t('linkLineNote')}</p>}
-      {noticeText && <p className={cx('m-0 text-t12_5 font-bold', notice === 'inUse' || notice === 'failed' ? 'text-coral-ink' : 'text-leaf')} role="status">{noticeText}</p>}
+      {!linked && notice === 'suggest' && <p className="m-0 rounded-tool bg-lamp-faint p-4 text-t14 leading-[1.7] text-ink">{t('linkLineSuggest')}</p>}
+      {!linked && <p className="m-0 text-t12 leading-[1.7] text-mist">{t('linkLineNote')}</p>}
+      {noticeText && <p className={cx('m-0 text-t12 font-bold', notice === 'inUse' || notice === 'failed' ? 'text-coral-ink' : 'text-leaf')} role="status">{noticeText}</p>}
       {linked && (canUnlinkLine(loginMethods) ? (
         confirming ? (
-          <div className="flex flex-col gap-3 rounded-tool bg-steel-faint p-3">
-            <p className="m-0 text-t13 leading-[1.7] text-ink-soft">{t('unlinkLineConfirm')}</p>
+          <div className="flex flex-col gap-4 rounded-tool bg-steel-faint p-4">
+            <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('unlinkLineConfirm')}</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="night" disabled={busy} onClick={() => void unlink()} className="flex-1">{t('unlinkLineYes')}</Button>
               <Button variant="outline" onClick={() => setConfirming(false)}>{t('cancel')}</Button>
@@ -245,7 +245,7 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
           <Button variant="quiet" className="self-start" onClick={() => setConfirming(true)}>{t('unlinkLine')}</Button>
         )
       ) : (
-        <p className="m-0 text-t12_5 leading-[1.7] text-mist">{t('unlinkLineNeedsOther')}</p>
+        <p className="m-0 text-t12 leading-[1.7] text-mist">{t('unlinkLineNeedsOther')}</p>
       ))}
       <ErrorNote>{error}</ErrorNote>
     </div>
@@ -259,15 +259,15 @@ function LoginMethodsCard({ email, loginMethods, residenceCountry, onChanged }: 
   return (
     <Card className="flex flex-col gap-2 p-4">
       <div className="flex items-center justify-between">
-        <span className="text-t15 font-bold">{t('loginMethods')}</span>
+        <span className="text-t16 font-bold">{t('loginMethods')}</span>
         <Tip label={t('loginMethodsTipLabel')}>{t('loginMethodsTip')}</Tip>
       </div>
-      <div className="flex min-h-[44px] items-center justify-between gap-3 text-t14">
+      <div className="flex min-h-[44px] items-center justify-between gap-4 text-t14">
         <span className="shrink-0">{t('emailCode')}</span>
-        <span className="min-w-0 break-all text-right text-t12_5 text-mist">{email ?? '—'}</span>
+        <span className="min-w-0 break-all text-right text-t12 text-mist">{email ?? '—'}</span>
       </div>
       {/* LINE だけで入っている人はメールアドレスがない。招待と知らせのメールのために登録を勧める(#181) */}
-      {!email && <p className="m-0 text-t12_5 leading-[1.7] text-mist">{t('noEmailNote')}</p>}
+      {!email && <p className="m-0 text-t12 leading-[1.7] text-mist">{t('noEmailNote')}</p>}
       <EmailChange current={email} open={open} onOpenChange={setOpen} onChanged={onChanged} />
       <Suspense fallback={null}>
         <LineRow loginMethods={loginMethods} residenceCountry={residenceCountry} />
@@ -275,7 +275,7 @@ function LoginMethodsCard({ email, loginMethods, residenceCountry, onChanged }: 
       {(GOOGLE_ENABLED || loginMethods.includes('google')) && (
         <div className="flex min-h-[44px] items-center justify-between text-t14">
           <span>Google</span>
-          <span className="text-t12_5 text-mist">{loginMethods.includes('google') ? t('linked') : t('notLinked')}</span>
+          <span className="text-t12 text-mist">{loginMethods.includes('google') ? t('linked') : t('notLinked')}</span>
         </div>
       )}
     </Card>
@@ -317,22 +317,22 @@ function WithdrawCard({ lineLinked }: { lineLinked: boolean }) {
     }
   }
   return (
-    <Card className="flex flex-col gap-3 p-4">
+    <Card className="flex flex-col gap-4 p-4">
       <div className="flex items-center justify-between">
-        <span className="text-t15 font-bold">{t('withdraw')}</span>
+        <span className="text-t16 font-bold">{t('withdraw')}</span>
         <Tip kind="warn" label={t('withdrawTipLabel')}>{t('withdrawTip')}</Tip>
       </div>
       {confirming && lineLinked ? (
         <>
-          <p className="m-0 text-t13 leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
-          <p className="m-0 text-t13 leading-[1.7] text-ink-soft">{t('withdrawLineNote')}</p>
+          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
+          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('withdrawLineNote')}</p>
           <div className="flex gap-2">
             <Button variant="danger" disabled={busy} onClick={() => void withdrawWithLine()} className="flex-1">{t('withdrawWithLine')}</Button>
             <Button variant="outline" onClick={() => { setConfirming(false); setNoLine(false) }}>{t('cancel')}</Button>
           </div>
           {noLine ? (
-            <div className="flex flex-col gap-2 rounded-tool bg-steel-faint p-3">
-              <p className="m-0 text-t12_5 leading-[1.7] text-ink-soft">{t('withdrawNoLineBody')}</p>
+            <div className="flex flex-col gap-2 rounded-tool bg-steel-faint p-4">
+              <p className="m-0 text-t12 leading-[1.7] text-ink-soft">{t('withdrawNoLineBody')}</p>
               <Button variant="danger" disabled={busy} onClick={() => void withdraw(true)}>{t('withdrawNoLineYes')}</Button>
             </div>
           ) : (
@@ -341,14 +341,14 @@ function WithdrawCard({ lineLinked }: { lineLinked: boolean }) {
         </>
       ) : confirming ? (
         <>
-          <p className="m-0 text-t13 leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
+          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
           <div className="flex gap-2">
             <Button variant="danger" disabled={busy} onClick={() => void withdraw()} className="flex-1">{t('withdrawYes')}</Button>
             <Button variant="outline" onClick={() => setConfirming(false)}>{t('cancel')}</Button>
           </div>
         </>
       ) : (
-        <button type="button" onClick={() => setConfirming(true)} className="self-start min-h-[44px] text-t13 font-bold text-coral-ink underline">{t('withdraw')}</button>
+        <button type="button" onClick={() => setConfirming(true)} className="self-start min-h-[44px] text-t14 font-bold text-coral-ink underline">{t('withdraw')}</button>
       )}
       <ErrorNote>{error}</ErrorNote>
     </Card>
@@ -381,8 +381,8 @@ export default function MePage() {
                 ? <MfaGate purpose="member" onVerified={refresh} />
                 : (
                   <Card className="flex flex-col gap-2 p-4">
-                    <span className="text-t15 font-bold">{tMfa('card')}</span>
-                    <span className="text-t12_5 text-mist">{tMfa('cardNote')}</span>
+                    <span className="text-t16 font-bold">{tMfa('card')}</span>
+                    <span className="text-t12 text-mist">{tMfa('cardNote')}</span>
                     {/* 押したときだけ登録を始める(開いただけで因子を作らない) */}
                     <Button variant="outline" onClick={() => setMfaOpen(true)}>{tMfa('title')}</Button>
                   </Card>
@@ -391,12 +391,12 @@ export default function MePage() {
 
           <Card className="p-4">
             {canSupport ? (
-              <Link href="/support" className="flex min-h-[48px] items-center justify-between text-t15 font-bold text-night no-underline">
+              <Link href="/support" className="flex min-h-[48px] items-center justify-between text-t16 font-bold text-night no-underline">
                 {t('toSupport')}<span aria-hidden>›</span>
               </Link>
             ) : (
               <Link href="/support/join" className="flex min-h-[48px] flex-col justify-center text-night no-underline">
-                <span className="text-t15 font-bold">{t('becomeSupporter')}</span>
+                <span className="text-t16 font-bold">{t('becomeSupporter')}</span>
                 <span className="text-t12 text-mist">{t('becomeSupporterNote')}</span>
               </Link>
             )}
@@ -404,7 +404,7 @@ export default function MePage() {
 
           {/* ログインしたあとの画面から運営に届く道(最後のセーフティネット)。使ってみての意見もここから(#175) */}
           <Card className="p-4">
-            <Link href="/contact" className="flex min-h-[48px] items-center justify-between text-t15 font-bold text-night no-underline">
+            <Link href="/contact" className="flex min-h-[48px] items-center justify-between text-t16 font-bold text-night no-underline">
               {t('toContact')}<span aria-hidden>›</span>
             </Link>
           </Card>

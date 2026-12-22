@@ -39,7 +39,7 @@ function ContactCard({ face, contact, canEdit, onSaved }: { face: string; contac
   return (
     <section className="flex flex-col gap-2">
       <SectionLabel>{t('contract.contact')}</SectionLabel>
-      <Card tone="support" className="flex flex-col gap-3 p-4">
+      <Card tone="support" className="flex flex-col gap-4 p-4">
         {draft ? (
           <>
             <TextField label={t('contract.department')} value={draft.department} maxLength={100} onChange={(e) => setDraft({ ...draft, department: e.target.value })} />
@@ -65,7 +65,7 @@ function ContactCard({ face, contact, canEdit, onSaved }: { face: string; contac
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return <span className="flex flex-col gap-0.5"><span className="text-t12_5 text-mist">{label}</span><span className="text-t14_5 font-bold">{children}</span></span>
+  return <span className="flex flex-col gap-1"><span className="text-t12 text-mist">{label}</span><span className="text-t14 font-bold">{children}</span></span>
 }
 
 function Contract({ face }: { face: FaceOption }) {
@@ -96,7 +96,7 @@ function Contract({ face }: { face: FaceOption }) {
   }
   return (
     <>
-      <Card tone="support" className="flex flex-col gap-3 p-4">
+      <Card tone="support" className="flex flex-col gap-4 p-4">
         <span className="text-t16 font-bold">{t(`plan.${c.plan}`)}</span>
         <Row label={t('contract.period')}>{day(c.startsOn)} 〜 {day(c.endsOn)}</Row>
         {trial ? <Row label={t('contract.feeTrial')}>{t('contract.free')}</Row> : (
@@ -105,10 +105,10 @@ function Contract({ face }: { face: FaceOption }) {
             <Row label={t('contract.method')}>{t('contract.methodInvoice')}</Row>
           </>
         )}
-        {data.upcoming.map((u) => <span key={u.id} className="text-t13_5 font-bold text-leaf-ink">{t('contract.upcoming', { plan: t(`plan.${u.plan}`), from: day(u.startsOn), to: day(u.endsOn) })}</span>)}
+        {data.upcoming.map((u) => <span key={u.id} className="text-t14 font-bold text-leaf-ink">{t('contract.upcoming', { plan: t(`plan.${u.plan}`), from: day(u.startsOn), to: day(u.endsOn) })}</span>)}
         <Lead>{t('contract.endNote')}</Lead>
         {data.upcoming.length === 0 && !data.requested && <Lead>{trial ? t('contract.trialNext') : t('contract.annualNext')}</Lead>}
-        {data.requested ? <span className="rounded-tool bg-leaf-soft px-3 py-2 text-t13 font-bold leading-[1.7] text-leaf-ink">{t('contract.requested')}</span>
+        {data.requested ? <span className="rounded-tool bg-leaf-soft px-4 py-2 text-t14 font-bold leading-[1.7] text-leaf-ink">{t('contract.requested')}</span>
           : trial && owner && data.upcoming.length === 0 && <Button tone="support" variant="night" disabled={busy} onClick={() => void apply()}>{t('contract.applyAnnual')}</Button>}
         {applyError && <ErrorNote>{t('apply.failed')}</ErrorNote>}
       </Card>
@@ -116,14 +116,14 @@ function Contract({ face }: { face: FaceOption }) {
         <section className="flex flex-col gap-2">
           <SectionLabel>{t('contract.invoices')}</SectionLabel>
           <Card tone="support" className="flex flex-col px-4 py-1">
-            {data.invoices.length === 0 && <span className="py-3 text-t13 text-mist">{t('contract.invoicesNone')}</span>}
+            {data.invoices.length === 0 && <span className="py-4 text-t14 text-mist">{t('contract.invoicesNone')}</span>}
             {data.invoices.map((i) => (
-              <span key={i.id} className="flex flex-col gap-1 border-t border-line py-3 first:border-t-0">
+              <span key={i.id} className="flex flex-col gap-1 border-t border-line py-4 first:border-t-0">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="text-t15 font-bold">{yen(i.amountYen)}</span>
+                  <span className="text-t16 font-bold">{yen(i.amountYen)}</span>
                   <Chip color={i.paidOn ? 'leaf' : 'outline'}>{i.paidOn ? t('contract.paid', { date: day(i.paidOn) }) : t('contract.unpaid')}</Chip>
                 </span>
-                <span className="text-t12_5 text-ink-soft">{t('contract.invoiceDates', { billed: day(i.billedOn), due: day(i.dueOn) })}</span>
+                <span className="text-t12 text-ink-soft">{t('contract.invoiceDates', { billed: day(i.billedOn), due: day(i.dueOn) })}</span>
               </span>
             ))}
           </Card>

@@ -105,7 +105,7 @@
     "deliveredTipMinor": "Solo pueden leer tu consulta las organizaciones que hemos verificado con una entrevista o un contrato. Solo ven tu apodo, tu zona y lo que escribiste.",
     "resolved": "Esta consulta está resuelta",
     "together": "Quienes te apoyan",
-    "whatYouWrote": "Lo que escribiste",
+    "whatYouWrote": "Releer lo que escribiste",
     "notifyMe": "Avisarme cuando llegue un ofrecimiento",
     "cancel": "Cancelar esta consulta",
     "cancelConfirm": "Si la cancelas, ya no recibirás ofrecimientos. ¿Cancelarla?",
@@ -118,7 +118,8 @@
     "togetherDone": "Apoyos que trabajaron contigo",
     "cancelMatched": "Terminar esta consulta",
     "thanksSent": "Has dado las gracias.",
-    "addedOn": "Añadido el {date}"
+    "addedOn": "Añadido el {date}",
+    "home": "Inicio"
   },
   "offers": {
     "arrived": "Llegaron {count} ofrecimientos",
@@ -130,17 +131,18 @@
     "individualName": "{name} (apoyo individual)",
     "interviewed": "Entrevistada por samasama",
     "phoneVerified": "Teléfono verificado",
-    "remote": "A distancia",
+    "remote": "Puedes hablar a distancia",
     "lead": "Principal",
     "invitedBy": "Propuesto por {name}. Se une si estás de acuerdo",
-    "choose": "Hablar",
-    "agreeInvite": "Que se una",
+    "choose": "Hablar con {name}",
+    "agreeInvite": "Que {name} se una",
     "pass": "Esta vez no",
     "chosenLead": "Elegido. Dirigirá el apoyo",
     "chosenTogether": "Elegido. Apoyará también",
     "full": "Puedes elegir hasta 3",
     "failed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
-    "unavailable": "Esta organización no puede empezar un nuevo apoyo en este momento. Elige otro ofrecimiento o espera a que llegue uno nuevo."
+    "unavailable": "Esta organización no puede empezar un nuevo apoyo en este momento. Elige otro ofrecimiento o espera a que llegue uno nuevo.",
+    "individualShort": "{name}"
   },
   "resolve": {
     "title": "Quien te apoya dice que está resuelto",

@@ -25,7 +25,11 @@
     },
     "matchBoth": "社会課題と地域が合う",
     "matchArea": "社会課題が合う",
-    "matchRegion": "地域が合う"
+    "matchRegion": "地域が合う",
+    "read": "この相談を読む",
+    "offersShort": "申し出 {count}件",
+    "unitDays": "日",
+    "unitHours": "時間"
   },
   "home": {
     "noFace": "支える側になると、ここに合う相談が出ます。個人でも、支援団体としても登録できます。",
@@ -42,13 +46,15 @@
     "forYouTip": "取り組む社会課題(個人の支え手は得意なこと)と活動地域に合う相談が上に出ます。同じなら待っている時間が長い順です。個人の支え手には、会社と地域の相談のうち、命や暴力にかかわらないものだけが出ます。個人の相談は支援団体が受けます。",
     "noneForYou": "いま合う相談はありません。",
     "noneUntilApproved": "面談が済むと、ここに合う相談が出ます。",
-    "findMore": "相談の一覧を見る",
+    "findMore": "一覧を見る",
     "contributions": "わたしの社会貢献",
     "proxy": "代理で相談を登録",
     "proxyAfterInterview": "代理の登録は、面談が済むと使えます",
     "orgPage": "支援団体のページ",
-    "yourTurn": "あなたの番({count}件)",
-    "invitedToCase": "中心の支え手から招かれています"
+    "yourTurn": "あなたの番 {count}件",
+    "invitedToCase": "中心の支え手から招かれています",
+    "replyTo": "{name}さんに返事を書く",
+    "reply": "返事を書く"
   },
   "find": {
     "title": "相談をさがす",
@@ -62,7 +68,7 @@
     "everything": "すべて",
     "locked": "中身を見るのに2つ目の確認が必要な相談が {count} 件あります。「わたし」の画面の「2つ目の確認」で、認証アプリのコードを入れてください。はじめての人は、先に認証アプリを登録します。コードは、ログインするたびに必要です。",
     "loadFailed": "読み込めませんでした",
-    "count": "条件に合う相談 {count}件 ・ 待っている時間が長い順",
+    "count": "条件に合う相談 {count}件",
     "subject": "だれの相談か",
     "subjectAll": "すべて",
     "subjectPERSON": "個人の相談",
@@ -75,7 +81,14 @@
     "localOnly": "活動地域の相談だけ",
     "localOnlyNote": "オフのときは全国の相談が出ます",
     "localShort": "活動地域だけ",
-    "nationwide": "全国"
+    "nationwide": "全国",
+    "columnRegion": "地域",
+    "columnWaiting": "届いてから",
+    "columnOffers": "申し出",
+    "offersCount": "{count}件",
+    "lockedShort": "認証アプリでの確認がすむと見られる相談が、ほかに {count}件あります",
+    "lockedLink": "認証アプリで確認する",
+    "lockedTipLabel": "認証アプリでの確認について"
   },
   "case": {
     "person": "個人の相談",
@@ -473,9 +486,9 @@
     "wholeOrg": "団体全体",
     "nationwide": "全国",
     "home": {
-      "card": "コーディネーター",
-      "waiting": "申し出のない相談 {count}件",
-      "nudged": "コーディネーターから声がかかった相談 {count}件",
+      "card": "コーディネーターの画面を開く",
+      "waiting": "コーディネーターの画面で、申し出のない相談 {count}件を見る",
+      "nudged": "コーディネーターから声がかかった相談",
       "nudgedNote": "コーディネーターは、支え手からの申し出がない相談を、支援団体につなぐ役割です。",
       "nudgedFrom": "{name}から",
       "underContract": "コーディネーターの契約中",
@@ -507,7 +520,7 @@
       "none": "いま、ここに出る相談はありません。",
       "more": "もっと見る",
       "nudged": "声をかけた相談のその後 {count}件",
-      "locked": "認証アプリで確認すると見られる相談",
+      "locked": "確認がすむと見られる相談",
       "state": {
         "waiting": "申し出待ち",
         "offered": "申し出あり",
@@ -518,7 +531,10 @@
       "byNudged": "声をかけた団体から",
       "invited": "招待から申し込んだ団体 {count}件",
       "invitedApproved": "登録済み",
-      "invitedPending": "運営との面談待ち"
+      "invitedPending": "運営との面談待ち",
+      "selected": "選んだ相談",
+      "cases": "相談の一覧",
+      "lockedCount": "確認がすむと見られる相談 {count}件"
     },
     "case": {
       "back": "コーディネーター",
@@ -533,20 +549,18 @@
       "noneTitle": "ここはコーディネーターの腕の見せ所です",
       "noneBody": "AI では、この相談に合う支援団体が見つかりませんでした。下の一覧やご存じの団体の中に、合いそうな支援団体があれば、声をかけてください。",
       "registered": "登録している支援団体",
-      "registeredNote": "この相談の社会課題と地域に合う順",
+      "registeredNote": "社会課題と地域が合う順",
       "registeredNone": "登録している支援団体がまだありません。",
       "nudge": "声をかける",
-      "nudgedAt": "声をかけました({date})",
+      "nudgedAt": "声かけ済み {date}",
       "recruit": "登録をすすめる",
-      "recruitedAt": "運営に連絡を頼みました({date})",
+      "recruitedAt": "運営に依頼済み {date}",
       "call": "電話する",
       "site": "サイトを見る",
       "more": "もっと見る",
       "inviteTitle": "登録していない支援団体を招待する",
-      "inviteBody": "ご存じの団体に、登録用のリンクを送れます。支援団体は無料で使えます。",
       "inviteMake": "招待リンクを作る",
-      "ownTitle": "自分たちの団体で支援する",
-      "ownOffer": "この相談に申し出る",
+      "ownOffer": "自分たちの団体で、この相談に申し出る",
       "notOpen": "この相談は、支援の申し出の受け付けを終えています。",
       "nudgeTitle": "{name} に声をかける",
       "nudgeBody": "声をかけたことが、相手の団体の画面に表示されます。メール通知を受け取る設定のメンバーには、相談の番号だけをメールでお知らせします。",
@@ -562,7 +576,13 @@
       "recruitOps": "運営に頼む",
       "recruitOpsNote": "運営がこの団体に連絡し、登録をすすめます。団体に伝えるのは、相談の社会課題と都道府県だけです。",
       "recruitOpsDo": "運営に頼む",
-      "hasOffer": "この相談には支援の申し出が届いているため、ほかの団体に声をかけることはできません。"
+      "hasOffer": "この相談には支援の申し出が届いているため、ほかの団体に声をかけることはできません。",
+      "at": "届いた日時",
+      "offersLabel": "申し出",
+      "nudgesLabel": "声かけ",
+      "unitOffers": "件",
+      "unitNudges": "団体",
+      "suggestedTip": "提案した支援団体について"
     },
     "invite": {
       "title": "招待リンク",
@@ -594,7 +614,11 @@
         "mine": "担当の地域"
       },
       "fromTo": "{from} 〜 {to} に届いた相談",
-      "csv": "CSV をダウンロード(件数と割合)",
+      "csv": {
+        "month": "今月の CSV をダウンロード",
+        "quarter": "3 か月分の CSV をダウンロード",
+        "year": "1 年分の CSV をダウンロード"
+      },
       "csvFailed": "ダウンロードできませんでした。もう一度お試しください。",
       "summary": {
         "total": "届いた相談",
@@ -650,7 +674,10 @@
         "chugoku": "中国",
         "shikoku": "四国",
         "kyushu": "九州・沖縄"
-      }
+      },
+      "allFew": "ほかの {count} の社会課題は、どの地域も 5 件未満です",
+      "showAll": "すべて表示する",
+      "showLess": "5 件未満だけの社会課題を隠す"
     },
     "settings": {
       "teams": "チームと担当",

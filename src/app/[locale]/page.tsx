@@ -1,24 +1,56 @@
 'use client'
 
-// 入口(盤 10)。だれの困りごとかを選んでもらう。ログインしていれば、その人のホームへ
-import { Suspense, useEffect } from 'react'
+// 入口(盤 10、#219)。だれの困りごとかを選んでもらう。ログインしていれば、その人のホームへ。
+// パソコンの幅では、左の紺の面に題、右に選ぶ所を置く。スマホでは縦に並べる
+import { Suspense, useEffect, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { Link, useRouter } from '@/i18n/navigation'
+import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
 import { useSession } from '@/components/app/SessionProvider'
-import { AppHeader } from '@/components/app/AppShell'
 import { Footer } from '@/components/app/Footer'
-import { Heading, Lead, Screen, SectionLabel } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
+import { Mark } from '@/components/app/Mark'
+import { cx, SectionLabel } from '@/components/app/ui'
 
-function Chevron() {
+// 夜の海に灯がひとつともり、輪が広がる。題の面の飾り
+function Light() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-lamp)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m9 18 6-6-6-6" /></svg>
+    <>
+      {/* スマホ: 文の下の右寄り */}
+      <svg viewBox="0 0 160 160" aria-hidden className="pointer-events-none absolute -bottom-6 right-4 h-40 w-40 desk:hidden">
+        {[20, 44, 72].map((r) => <circle key={r} cx="80" cy="80" r={r} fill="none" stroke="var(--color-night-soft)" />)}
+        <circle cx="80" cy="80" r="4" fill="var(--color-tomoshibi)" />
+      </svg>
+      <svg viewBox="0 0 720 900" preserveAspectRatio="xMidYMax slice" aria-hidden className="pointer-events-none absolute inset-0 hidden h-full w-full desk:block">
+        {[40, 88, 152, 232].map((r) => <circle key={r} cx="480" cy="700" r={r} fill="none" stroke="var(--color-night-soft)" vectorEffect="non-scaling-stroke" />)}
+        <circle cx="480" cy="700" r="8" fill="var(--color-tomoshibi)" />
+      </svg>
+    </>
   )
+}
+
+function Way({ href, title, note, main = false }: { href: string; title: string; note: string; main?: boolean }) {
+  return (
+    <li>
+      <Link href={href} className="flex items-center justify-between gap-4 py-4 text-ink no-underline hover:bg-kinari desk:py-6">
+        <span className="flex flex-col gap-1">
+          <span className={cx('font-bold leading-[1.4]', main ? 'text-t20 desk:text-t28' : 'text-t16 desk:text-t20')}>{title}</span>
+          <span className="text-t12 text-mist desk:text-t14">{note}</span>
+        </span>
+        <LineIcon name="right" size={24} className="shrink-0" />
+      </Link>
+    </li>
+  )
+}
+
+function TextLink({ href, children }: { href: string; children: ReactNode }) {
+  return <Link href={href} className="inline-flex min-h-[44px] items-center text-t14 text-night underline underline-offset-4">{children}</Link>
 }
 
 function EntryInner() {
   const t = useTranslations('app.entry')
+  const tShell = useTranslations('app.shell')
   const { state, mode } = useSession()
   const router = useRouter()
   const params = useSearchParams()
@@ -33,62 +65,46 @@ function EntryInner() {
 
   const withShop = (path: string) => (shop ? `${path}${path.includes('?') ? '&' : '?'}shop=${encodeURIComponent(shop)}` : path)
 
+  // 言語の切り替えとログイン。スマホでは紺の面の上、パソコンでは右の面の上に置く
+  const tools = (onNight: boolean) => (
+    <div className="flex items-center gap-2">
+      <LanguageSwitcher onNight={onNight} />
+      {state.status === 'anonymous' && <Link href="/start" className={cx('inline-flex min-h-[44px] items-center text-t14 font-bold no-underline', onNight ? 'text-white' : 'text-night')}>{tShell('login')}</Link>}
+    </div>
+  )
   return (
-    <Screen>
-      <AppHeader />
-      <main className="flex flex-col gap-3 pb-6">
-        {shop && (
-          <span className="self-start rounded-full border border-line bg-paper px-3 py-1 text-t12 text-ink-soft">{t('fromShop')}</span>
-        )}
-        <div className="flex flex-col gap-2 px-1 pt-1">
-          <Heading>{t.rich('title', { br: () => <br /> })}</Heading>
-          <Lead>{t('lead')}</Lead>
+    <div className="grid min-h-dvh grid-cols-1 bg-paper text-t14 text-ink desk:grid-cols-[minmax(0,7fr)_minmax(0,6fr)]">
+      <header className="relative flex flex-col overflow-hidden bg-night px-6 pb-36 text-white max-[22.5rem]:px-4 desk:px-16 desk:pb-16 desk:pt-8">
+        <Light />
+        <div className="relative flex h-14 items-center justify-between">
+          <span className="flex items-center gap-2"><Mark onNight /><span className="font-logo text-t16 font-[700] desk:text-t20">{tShell('brand')}</span></span>
+          <div className="desk:hidden">{tools(true)}</div>
         </div>
-
-        <SectionLabel>{t('whose')}</SectionLabel>
-        <nav aria-label={t('entriesLabel')} className="flex flex-col gap-2">
-          <Link href={withShop('/consult/new')} className="flex min-h-[64px] items-center gap-3.5 rounded-[18px] bg-night px-4 py-2.5 text-white no-underline">
-            {/* 夜の面に灯がともる(#171) */}
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tomoshibi text-ink" aria-hidden>
-              <LineIcon name="me" size={20} />
-            </span>
-            <span className="flex flex-1 flex-col gap-0.5">
-              <span className="text-t16 font-bold">{t('mine')}</span>
-              <span className="text-t12 text-[#C9D6E6]">{t('mineNote')}</span>
-            </span>
-            <Chevron />
-          </Link>
-          <div className="grid grid-cols-2 gap-2">
-            <Link href={withShop('/consult/org?subject=COMPANY')} className="flex min-h-[60px] flex-col justify-center gap-0.5 rounded-[16px] border border-line bg-paper px-3.5 py-2.5 text-ink no-underline">
-              <LineIcon name="company" size={22} className="mb-1 text-night" />
-              <span className="text-t14_5 font-bold">{t('company')}</span>
-              <span className="text-t11_5 text-mist">{t('companyNote')}</span>
-            </Link>
-            <Link href={withShop('/consult/org?subject=COMMUNITY')} className="flex min-h-[60px] flex-col justify-center gap-0.5 rounded-[16px] border border-line bg-paper px-3.5 py-2.5 text-ink no-underline">
-              <LineIcon name="community" size={22} className="mb-1 text-night" />
-              <span className="text-t14_5 font-bold">{t('community')}</span>
-              <span className="text-t11_5 text-mist">{t('communityNote')}</span>
-            </Link>
-          </div>
+        <div className="relative flex flex-col gap-4 pt-12 desk:gap-6 desk:pt-32">
+          {/* 日本語は語の途中で折り返さず、文言に入れた切れ目(<wbr>)だけで折り返す */}
+          <h1 className="m-0 text-t28 font-bold leading-[1.5] text-balance lang-ja:break-keep desk:text-t40">{t.rich('title', { br: () => <br />, wbr: () => <wbr /> })}</h1>
+          <p className="m-0 max-w-[32em] text-t14 leading-[1.9] text-on-night desk:text-t16">{t('lead')}</p>
+        </div>
+      </header>
+      <main className="flex min-w-0 flex-col px-6 py-6 max-[22.5rem]:px-4 desk:px-16 desk:py-4">
+        <div className="hidden justify-end desk:flex">{tools(false)}</div>
+        <nav aria-label={t('entriesLabel')} className="flex flex-col gap-4 desk:my-auto desk:py-8">
+          {shop && <span className="text-t14 text-leaf-ink">{t('fromShop')}</span>}
+          <SectionLabel>{t('whose')}</SectionLabel>
+          <ul className="m-0 flex list-none flex-col divide-y divide-line border-y border-line p-0">
+            <Way main href={withShop('/consult/new')} title={t('mine')} note={t('mineNote')} />
+            <Way href={withShop('/consult/org?subject=COMPANY')} title={t('company')} note={t('companyNote')} />
+            <Way href={withShop('/consult/org?subject=COMMUNITY')} title={t('community')} note={t('communityNote')} />
+          </ul>
+          <TextLink href="/trial">{t('trial')}</TextLink>
         </nav>
-
-        <SectionLabel>{t('besides')}</SectionLabel>
-        <div className="grid grid-cols-2 gap-2">
-          <Link href="/support/join" className="flex min-h-[72px] flex-col justify-center gap-1 rounded-[16px] bg-dawn-soft px-3.5 py-3 text-dawn-ink no-underline">
-            <span className="text-t14_5 font-bold">{t('becomeSupporter')}</span>
-            <span className="text-t11_5 leading-[1.5]">{t('becomeSupporterNote')}</span>
-          </Link>
-          <Link href="/learn" className="flex min-h-[72px] flex-col justify-center gap-1 rounded-[16px] bg-leaf-soft px-3.5 py-3 text-leaf-ink no-underline">
-            <span className="text-t14_5 font-bold">{t('learn')}</span>
-            <span className="text-t11_5 leading-[1.5]">{t('learnNote')}</span>
-          </Link>
+        <div className="flex flex-wrap gap-x-6">
+          <TextLink href="/support/join">{t('becomeSupporter')}</TextLink>
+          <TextLink href="/learn">{t('learn')}</TextLink>
         </div>
-
-        <Link href="/trial" className="flex min-h-[40px] items-center self-center text-t13 text-night">{t('trial')}</Link>
-
         <Footer />
       </main>
-    </Screen>
+    </div>
   )
 }
 

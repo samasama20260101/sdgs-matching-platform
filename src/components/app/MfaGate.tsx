@@ -74,7 +74,7 @@ export function MfaGate({ onVerified, purpose }: { onVerified: () => Promise<voi
 
   if (loading) return <Spinner />
   return (
-    <Card tone="support" className="flex flex-col gap-4 p-5">
+    <Card tone="support" className="flex flex-col gap-4 p-6">
       <Heading level={2}>{t('title')}</Heading>
       {enrollment ? (
         <>

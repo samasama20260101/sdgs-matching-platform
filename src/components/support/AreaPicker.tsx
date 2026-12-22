@@ -13,20 +13,20 @@ export function AreaPicker({ subjects, value, onChange }: { subjects: readonly A
   return (
     <>
       {subjects.map((subject) => (
-        <details key={subject} className="group rounded-tool border border-line bg-paper px-3">
-          <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-2 text-t13_5 font-bold">
+        <details key={subject} className="group rounded-tool border border-line bg-paper px-4">
+          <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-2 text-t14 font-bold">
             <span>{t(`skillsFor.${subject}`)}</span>
             <span className="flex items-center gap-2 text-t12 font-normal text-mist">
               {t('skillsPicked', { count: value.filter((k) => k.startsWith(`${subject}:`)).length })}
               <span aria-hidden className="group-open:rotate-180">⌄</span>
             </span>
           </summary>
-          <div className="flex flex-wrap gap-1.5 pb-3">
+          <div className="flex flex-wrap gap-2 pb-4">
             {AREA_GOALS[subject].map((g) => {
               const key = areaKey(subject, g)
               const on = value.includes(key)
               return (
-                <button key={key} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== key) : [...value, key])} className={cx('min-h-[36px] rounded-full px-3 text-t12_5 font-bold', on ? chipOn : chipOff)}>
+                <button key={key} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== key) : [...value, key])} className={cx('min-h-[36px] rounded-full px-4 text-t12 font-bold', on ? chipOn : chipOff)}>
                   {tSdgs(`area.${subject}.${g}`)}
                 </button>
               )

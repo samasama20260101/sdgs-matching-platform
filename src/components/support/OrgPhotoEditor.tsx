@@ -72,11 +72,11 @@ export function OrgPhotoEditor({ id, name, photoUrl, onSaved }: { id: string; na
   }
 
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
+    <Card tone="support" className="flex flex-col gap-4 p-4">
       <div className="flex items-center justify-between"><SectionLabel>{t('photo')}</SectionLabel><Tip label={t('photoTipLabel')}>{t('photoTip')}</Tip></div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-4">
         <SupporterAvatar name={name} photoUrl={photoUrl} size="lg" />
-        <span className="text-t12_5 leading-[1.7] text-mist">{t('photoNote')}</span>
+        <span className="text-t12 leading-[1.7] text-mist">{t('photoNote')}</span>
       </div>
       <input
         ref={input}
@@ -90,7 +90,7 @@ export function OrgPhotoEditor({ id, name, photoUrl, onSaved }: { id: string; na
         <Button tone="support" variant="night" disabled={busy} onClick={() => input.current?.click()}>{photoUrl ? t('photoChange') : t('photoChoose')}</Button>
         {photoUrl && <Button tone="support" variant="outline" disabled={busy} onClick={() => void remove()}>{t('photoRemove')}</Button>}
       </div>
-      {message && <span role="status" className="text-t12_5 font-bold text-ink-soft">{message}</span>}
+      {message && <span role="status" className="text-t12 font-bold text-ink-soft">{message}</span>}
     </Card>
   )
 }

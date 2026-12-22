@@ -68,8 +68,8 @@ export default async function NewsArticlePage({ params }: PageProps) {
 
   return (
     <DocShell jaOnly>
-      <Link href="/news" className="flex min-h-[40px] items-center self-start text-t13 text-night">{t('backToList')}</Link>
-      <article className="flex flex-col gap-5">
+      <Link href="/news" className="flex min-h-[40px] items-center self-start text-t14 text-night">{t('backToList')}</Link>
+      <article className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 px-1">
           <span className="flex flex-wrap items-center gap-2 text-t12 text-mist">
             <time dateTime={post.published_at}>{formatNewsDate(post.published_at, locale)}</time>
@@ -81,14 +81,14 @@ export default async function NewsArticlePage({ params }: PageProps) {
         {post.body && <NewsBody body={post.body} />}
 
         {post.external_url && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             {/* 飛び先の OGP カード(画像・タイトル)を先に見せて、ボタンで外へ出る */}
             <LinkPreviewCard url={post.external_url} />
             <a
               href={post.external_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex min-h-[52px] items-center justify-center gap-2 rounded-[16px] bg-night px-4 text-t15 font-bold btn-track text-white no-underline"
+              className="flex min-h-[52px] items-center justify-center gap-2 rounded-tool bg-night px-4 text-t16 font-bold text-white no-underline"
             >
               {t('external')} <span aria-hidden="true">↗</span>
             </a>

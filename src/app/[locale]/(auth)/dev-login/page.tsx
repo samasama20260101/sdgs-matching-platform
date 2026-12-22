@@ -34,13 +34,13 @@ export default function DevLoginPage() {
   return (
     <div className="min-h-dvh bg-steel-faint text-ink">
       <main className="mx-auto flex min-h-dvh w-full max-w-[400px] flex-col justify-center gap-4 px-4 py-10">
-        <span className="flex items-center gap-2.5">
+        <span className="flex items-center gap-2">
           <Mark />
           <span className="font-logo text-t16 font-bold">明日もsamasama</span>
         </span>
-        <Card tone="support" className="p-5">
+        <Card tone="support" className="p-6">
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Heading level={2}>開発環境</Heading>
               <Lead>入るにはパスワードが要ります。</Lead>
             </div>

@@ -105,7 +105,7 @@
     "deliveredTipMinor": "Only organizations we have checked through an interview or a contract can read your request. They see only your nickname, your area and what you wrote.",
     "resolved": "This request is solved",
     "together": "Supporters working with you",
-    "whatYouWrote": "What you wrote",
+    "whatYouWrote": "Reread what you wrote",
     "notifyMe": "Let me know when an offer arrives",
     "cancel": "Cancel this request",
     "cancelConfirm": "If you cancel, you won't receive offers anymore. Cancel it?",
@@ -118,7 +118,8 @@
     "togetherDone": "Supporters who worked with you",
     "cancelMatched": "End this request",
     "thanksSent": "You sent your thanks.",
-    "addedOn": "Added on {date}"
+    "addedOn": "Added on {date}",
+    "home": "Home"
   },
   "offers": {
     "arrived": "{count} offers have arrived",
@@ -130,17 +131,18 @@
     "individualName": "{name} (individual supporter)",
     "interviewed": "Interviewed by samasama",
     "phoneVerified": "Phone verified",
-    "remote": "Remote",
+    "remote": "You can talk remotely",
     "lead": "Lead",
     "invitedBy": "Suggested by {name}. They join if you agree",
-    "choose": "Talk with them",
-    "agreeInvite": "Let them join",
+    "choose": "Talk with {name}",
+    "agreeInvite": "Let {name} join",
     "pass": "Not this time",
     "chosenLead": "Chosen. They will lead the support",
     "chosenTogether": "Chosen. They will support together",
     "full": "You can choose up to 3",
     "failed": "Could not send your reply. Please try again.",
-    "unavailable": "This organization cannot start new support at the moment. Please choose another offer or wait for a new one."
+    "unavailable": "This organization cannot start new support at the moment. Please choose another offer or wait for a new one.",
+    "individualShort": "{name}"
   },
   "resolve": {
     "title": "A supporter says it is solved",

@@ -129,7 +129,7 @@
   },
   "entry": {
     "fromShop": "相談所の二次元コードから開いた画面です",
-    "title": "困っていることを、<br></br>ここに置いていってください",
+    "title": "困っていることを、<br></br>ここに置いて<wbr></wbr>いってください",
     "lead": "名前や電話番号は聞きません。あなたに合う支え手と、相談できる支援団体におつなぎします。",
     "whose": "だれの困りごとですか",
     "entriesLabel": "相談の入口",
@@ -139,11 +139,8 @@
     "companyNote": "会社の一員として",
     "community": "地域の困りごと",
     "communityNote": "自治体・町内会として",
-    "besides": "相談のほかに",
     "becomeSupporter": "支える側になる",
-    "becomeSupporterNote": "個人でも、支援団体としても",
     "learn": "社会の困りごとを知る",
-    "learnNote": "お知らせと、課題の話題",
     "trial": "ログインせずに相談フォームを試す"
   },
   "footer": {
@@ -178,9 +175,7 @@
     },
     "newOffers": "申し出 {count}件",
     "proxy": "代理の相談",
-    "yourTurn": "あなたの番({count}件)",
-    "turnOffers": "申し出が {count}件 届いています",
-    "turnReply": "返事が来ています",
+    "yourTurn": "あなたの番 {count}件",
     "replyArrived": "返事が来ています",
     "flow": {
       "title": "相談すると、こう進みます",
@@ -196,7 +191,10 @@
       "seeAll": "すべて見る",
       "news": "お知らせ",
       "moreNews": "お知らせをもっと見る"
-    }
+    },
+    "seeOffers": "届いた申し出 {count}件を見る",
+    "replyTo": "{name}に返事を書く",
+    "reply": "返事を書く"
   },
   "learn": {
     "title": "知る",

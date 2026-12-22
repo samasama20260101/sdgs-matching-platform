@@ -21,17 +21,17 @@ export default async function MaintenancePage({ params }: { params: Promise<{ lo
     return (
         <div className="min-h-dvh bg-kinari text-ink">
             <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center gap-4 px-4 py-10">
-                <span className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2">
                     <Mark />
                     <span className="font-logo text-t16 font-bold">{t('brand')}</span>
                 </span>
-                <Card className="flex flex-col gap-3 p-5">
+                <Card className="flex flex-col gap-4 p-6">
                     <Chip color="lamp" className="self-start">{t('badge')}</Chip>
                     <Heading>{t('title')}</Heading>
                     <Lead>{t('body')}</Lead>
-                    <div className="flex flex-col gap-1 rounded-tool bg-kinari-deep p-3">
-                        <span className="text-t13 font-bold">{t('noteTitle')}</span>
-                        <span className="text-t13 leading-[1.75] text-ink-soft">{t('noteBody')}</span>
+                    <div className="flex flex-col gap-1 rounded-tool bg-kinari-deep p-4">
+                        <span className="text-t14 font-bold">{t('noteTitle')}</span>
+                        <span className="text-t14 leading-[1.75] text-ink-soft">{t('noteBody')}</span>
                     </div>
                 </Card>
             </main>

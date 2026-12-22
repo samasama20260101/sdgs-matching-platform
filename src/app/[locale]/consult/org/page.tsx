@@ -57,14 +57,14 @@ function RegisterOrg({ subject, country, regionCode, sending, onDone }: { subjec
   return (
     <Card className="flex flex-col gap-4 p-4">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-t15 font-bold">{subject === 'COMPANY' ? t('registerTitleCompany') : t('registerTitleCommunity')}</span>
+        <span className="text-t16 font-bold">{subject === 'COMPANY' ? t('registerTitleCompany') : t('registerTitleCommunity')}</span>
         <Tip label={t('registerTipLabel')}>{t('registerTip')}</Tip>
       </div>
       <TextField label={subject === 'COMPANY' ? t('companyName') : t('communityName')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
       {subject === 'COMMUNITY' && (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-t13 font-bold">{t('communityType')}</span>
-          <select value={orgType} onChange={(e) => setOrgType(e.target.value)} className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16">
+        <label className="flex flex-col gap-2">
+          <span className="text-t14 font-bold">{t('communityType')}</span>
+          <select value={orgType} onChange={(e) => setOrgType(e.target.value)} className="min-h-[48px] rounded-tool border border-line-strong bg-paper px-4 text-t16">
             <option value="MUNICIPALITY">{t('municipality')}</option>
             <option value="COMMUNITY">{t('communityGroup')}</option>
           </select>
@@ -159,9 +159,9 @@ function OrgStep({ subject, candidates, send, busy, renderRegister, refresh }: {
                 role="radio"
                 aria-checked={on}
                 onClick={() => { setPicked(o.organizationId); setRegistering(false) }}
-                className={cx('flex min-h-[56px] items-center justify-between rounded-[16px] px-4 text-left', on ? choiceOn : choiceOff)}
+                className={cx('flex min-h-[56px] items-center justify-between rounded-tool px-4 text-left', on ? choiceOn : choiceOff)}
               >
-                <span className="text-t15 font-bold">{o.organizationName}</span>
+                <span className="text-t16 font-bold">{o.organizationName}</span>
                 <span aria-hidden className={cx('h-5 w-5 rounded-full border-2', on ? 'border-night bg-tomoshibi' : 'border-line-strong')} />
               </button>
             )

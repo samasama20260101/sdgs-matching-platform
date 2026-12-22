@@ -139,11 +139,8 @@
     "companyNote": "As a member of a company",
     "community": "A community's problem",
     "communityNote": "As a local government or neighborhood group",
-    "besides": "Other things you can do",
     "becomeSupporter": "Become a supporter",
-    "becomeSupporterNote": "As an individual or a support organization",
     "learn": "Learn about social problems",
-    "learnNote": "News and topics",
     "trial": "Try the form without signing in"
   },
   "footer": {
@@ -178,9 +175,7 @@
     },
     "newOffers": "{count} offers",
     "proxy": "Registered on behalf",
-    "yourTurn": "Your turn ({count})",
-    "turnOffers": "{count, plural, one {# offer has arrived} other {# offers have arrived}}",
-    "turnReply": "You have a new reply",
+    "yourTurn": "Your turn: {count}",
     "replyArrived": "New reply",
     "flow": {
       "title": "How it works",
@@ -196,7 +191,10 @@
       "seeAll": "See all",
       "news": "News",
       "moreNews": "More news"
-    }
+    },
+    "seeOffers": "{count, plural, one {See the offer} other {See the # offers}}",
+    "replyTo": "Reply to {name}",
+    "reply": "Write a reply"
   },
   "learn": {
     "title": "Learn",

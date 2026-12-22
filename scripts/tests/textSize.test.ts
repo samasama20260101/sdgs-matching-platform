@@ -40,3 +40,11 @@ function walk(dir: string): string[] {
 const offenders = walk(join(process.cwd(), 'src')).filter((f) => /text-\[\d+(\.\d+)?px\]/.test(readFileSync(f, 'utf8')))
 assert.deepEqual(offenders, [], `text-[Npx] を使っている: ${offenders.join(', ')}`)
 console.log('textSize (px の文字の大きさなし): ok')
+
+// 相談する側と支える側の画面は、文字の大きさを 6 種類に絞る(docs/ui_rules.md、#219)。運営の画面と OGP の画像は対象外
+const SIZES = new Set(['t12', 't14', 't16', 't20', 't28', 't40'])
+const extra = walk(join(process.cwd(), 'src'))
+  .filter((f) => !/[\\/](admin|api)[\\/]/.test(f))
+  .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\btext-(t\d+(?:_\d+)?)\b/g)].filter((m) => !SIZES.has(m[1])).map((m) => `${f}: text-${m[1]}`))
+assert.deepEqual(extra, [], `決めた 6 種類にない文字の大きさ: ${extra.join(', ')}`)
+console.log('textSize (6 種類だけ): ok')

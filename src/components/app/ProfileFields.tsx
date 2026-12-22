@@ -102,26 +102,26 @@ export function ProfileFields({ draft, onChange, showErrors }: { draft: ProfileD
         onBlur={() => setAgeFocused(false)}
       />
       {!ageFocused && needsGuardianConsent(parseAgeInput(draft.age)) && <GuardianConsentNote />}
-      <label className="flex flex-col gap-1.5">
-        <span className="text-t13 font-bold">{t('country')}</span>
+      <label className="flex flex-col gap-2">
+        <span className="text-t14 font-bold">{t('country')}</span>
         <select
           value={draft.country}
           onChange={(e) => set({ country: e.target.value, regionCode: '', municipalityCode: '' })}
-          className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16"
+          className="min-h-[48px] rounded-tool border border-line-strong bg-paper px-4 text-t16"
           aria-invalid={showErrors && errors.country ? true : undefined}
         >
           <option value="">{t('choose')}</option>
           {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
         </select>
-        {showErrors && errors.country && <span className="text-t12_5 text-coral">{t('countryError')}</span>}
+        {showErrors && errors.country && <span className="text-t12 text-coral">{t('countryError')}</span>}
       </label>
       {regions.length > 0 && (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-t13 font-bold">{t('region')}<span className="ml-1 text-t11_5 font-normal text-mist">{t('optional')}</span></span>
+        <label className="flex flex-col gap-2">
+          <span className="text-t14 font-bold">{t('region')}<span className="ml-1 text-t12 font-normal text-mist">{t('optional')}</span></span>
           <select
             value={draft.regionCode}
             onChange={(e) => set({ regionCode: e.target.value, municipalityCode: '' })}
-            className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16"
+            className="min-h-[48px] rounded-tool border border-line-strong bg-paper px-4 text-t16"
           >
             <option value="">{t('choose')}</option>
             {regions.map((r) => <option key={r.code} value={r.code}>{uiLocale === 'ja' ? r.name_local : r.name_en}</option>)}
@@ -129,24 +129,24 @@ export function ProfileFields({ draft, onChange, showErrors }: { draft: ProfileD
         </label>
       )}
       {municipalities.length > 0 && (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-t13 font-bold">{t('city')}<span className="ml-1 text-t11_5 font-normal text-mist">{t('optional')}</span></span>
+        <label className="flex flex-col gap-2">
+          <span className="text-t14 font-bold">{t('city')}<span className="ml-1 text-t12 font-normal text-mist">{t('optional')}</span></span>
           <select
             value={draft.municipalityCode}
             onChange={(e) => set({ municipalityCode: e.target.value })}
-            className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16"
+            className="min-h-[48px] rounded-tool border border-line-strong bg-paper px-4 text-t16"
           >
             <option value="">{t('choose')}</option>
             {municipalities.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
           </select>
         </label>
       )}
-      <label className="flex flex-col gap-1.5">
-        <span className="text-t13 font-bold">{t('language')}</span>
+      <label className="flex flex-col gap-2">
+        <span className="text-t14 font-bold">{t('language')}</span>
         <select
           value={draft.locale}
           onChange={(e) => set({ locale: e.target.value as AppLocale })}
-          className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16"
+          className="min-h-[48px] rounded-tool border border-line-strong bg-paper px-4 text-t16"
         >
           {locales.map((l) => <option key={l} value={l}>{localeLabels[l]}</option>)}
         </select>

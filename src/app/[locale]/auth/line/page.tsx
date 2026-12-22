@@ -53,7 +53,7 @@ export default function LineReauthPage() {
 
   return (
     <Screen>
-      <div className="flex flex-col gap-3 pt-20">
+      <div className="flex flex-col gap-4 pt-20">
         {failure ? (
           <>
             <Lead>{failure}</Lead>

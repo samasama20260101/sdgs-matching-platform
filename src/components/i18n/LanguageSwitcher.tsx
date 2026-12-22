@@ -10,7 +10,8 @@ import { localeLabels, locales, type AppLocale } from '@/i18n/routing';
 import { rememberChosenLocale } from '@/lib/client/locale';
 import { supabase } from '@/lib/supabase/client';
 
-export function LanguageSwitcher() {
+// onNight: 紺の面の上に置くとき
+export function LanguageSwitcher({ onNight = false }: { onNight?: boolean } = {}) {
   const locale = useLocale() as AppLocale;
   const pathname = usePathname();
   const router = useRouter();
@@ -72,7 +73,7 @@ export function LanguageSwitcher() {
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-steel focus-visible:outline-2 focus-visible:outline-night"
+        className={`flex h-11 w-11 items-center justify-center rounded-tool focus-visible:outline-2 ${onNight ? 'text-white hover:bg-night-soft focus-visible:outline-white' : 'text-ink hover:bg-kinari focus-visible:outline-night'}`}
       >
         <LineIcon name="language" size={22} />
       </button>
@@ -89,7 +90,7 @@ export function LanguageSwitcher() {
                 lang={option}
                 aria-current={option === locale ? 'true' : undefined}
                 onClick={() => handleChange(option)}
-                className="flex min-h-[44px] w-full items-center justify-between gap-3 px-4 text-left text-t14 text-ink hover:bg-steel focus-visible:bg-steel focus-visible:outline-none"
+                className="flex min-h-[44px] w-full items-center justify-between gap-4 px-4 text-left text-t14 text-ink hover:bg-kinari focus-visible:bg-kinari focus-visible:outline-none"
               >
                 <span className={option === locale ? 'font-bold' : undefined}>{localeLabels[option]}</span>
                 {option === locale && <LineIcon name="check" size={16} className="text-night" />}

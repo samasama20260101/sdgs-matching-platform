@@ -97,26 +97,26 @@ export function EmailChange({ current, open, onOpenChange, onChanged }: {
   if (!open) {
     return (
       <>
-        {done && <p className="m-0 text-t12_5 font-bold text-leaf" role="status">{t('emailChanged')}</p>}
-        <Button variant="outline" onClick={() => { setDone(false); reset(); onOpenChange(true) }} className="min-h-[40px] self-start px-3 text-t13">{current ? t('changeEmail') : t('addEmail')}</Button>
+        {done && <p className="m-0 text-t12 font-bold text-leaf" role="status">{t('emailChanged')}</p>}
+        <Button variant="outline" onClick={() => { setDone(false); reset(); onOpenChange(true) }} className="min-h-[40px] self-start px-4 text-t14">{current ? t('changeEmail') : t('addEmail')}</Button>
       </>
     )
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-tool bg-steel-faint p-3">
+    <div className="flex flex-col gap-4 rounded-tool bg-steel-faint p-4">
       {!sentTo ? (
-        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void send(normalizeEmail(email)) }}>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void send(normalizeEmail(email)) }}>
           <TextField label={t('newEmail')} type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <p className="m-0 text-t12_5 leading-[1.7] text-mist">{t('changeEmailNote')}</p>
+          <p className="m-0 text-t12 leading-[1.7] text-mist">{t('changeEmailNote')}</p>
           <div className="flex gap-2">
             <Button type="submit" variant="night" disabled={busy} className="flex-1">{ts('sendCode')}</Button>
             <Button variant="outline" onClick={() => { reset(); onOpenChange(false) }}>{t('cancel')}</Button>
           </div>
         </form>
       ) : (
-        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void verify() }}>
-          <p className="m-0 text-t13_5 leading-[1.7] text-ink-soft">{ts('sentTo', { email: sentTo })}</p>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void verify() }}>
+          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{ts('sentTo', { email: sentTo })}</p>
           <TextField
             label={ts('code')}
             inputMode="numeric"

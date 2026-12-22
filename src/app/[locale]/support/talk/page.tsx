@@ -6,10 +6,11 @@ import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Heading } from '@/components/app/ui'
+import { Heading, Rows, Spinner } from '@/components/app/ui'
 import { TalkRow } from '@/components/thread/TalkRow'
 import { sortTalks } from '@/lib/domain/talk'
 import { FacePicker, useFace } from '@/components/support/useFace'
+import { supportCaseHref } from '@/components/support/CaseRow'
 import { useSupportCaseTitle } from '@/components/support/caseText'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 
@@ -26,11 +27,12 @@ function Talk() {
   return (
     <>
       <FacePicker options={options} current={current} onChoose={choose} />
-      <Heading level={2}>{t('title')}</Heading>
-      {items && items.length === 0 && <p className="m-0 px-1 text-t13 text-mist">{t('empty')}</p>}
-      {(items ?? []).map((c) => (
-        <TalkRow key={c.id} href={`/support/cases/${c.id}?face=${encodeURIComponent(current?.key ?? '')}`} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="SUPPORTER" resolved={c.status === 'RESOLVED'} />
-      ))}
+      <Heading>{t('title')}</Heading>
+      {current && !items && <Spinner />}
+      {items && items.length === 0 && <p className="m-0 text-t14 text-mist">{t('empty')}</p>}
+      {items && items.length > 0 && <Rows>{items.map((c) => (
+        <TalkRow key={c.id} href={supportCaseHref(c, current?.key ?? '')} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="SUPPORTER" resolved={c.status === 'RESOLVED'} />
+      ))}</Rows>}
     </>
   )
 }

@@ -27,19 +27,19 @@ function Contributions() {
   return (
     <>
       <Heading level={2}>{t('title')}</Heading>
-      <Card tone="support" className="flex flex-col gap-3 p-4">
+      <Card tone="support" className="flex flex-col gap-4 p-4">
         <div className="flex items-start justify-between gap-2">
-          <span className="text-t13 font-bold text-mist">{t('mLabel')}</span>
+          <span className="text-t14 font-bold text-mist">{t('mLabel')}</span>
           <Tip label={t('howCountedLabel')}>{t('howCounted')}</Tip>
         </div>
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-t32 font-bold leading-none">{s.resolvedCases.toLocaleString(locale)}</span>
-          <span className="text-t15 font-bold">{t('unit')}</span>
+        <div className="flex items-baseline gap-2">
+          <span className="text-t28 font-bold leading-none">{s.resolvedCases.toLocaleString(locale)}</span>
+          <span className="text-t16 font-bold">{t('unit')}</span>
         </div>
-        <span className="text-t12_5 text-ink-soft">{t('growth', { month: s.growth.month, year: s.growth.year })}</span>
-        <div className="flex items-baseline gap-2 border-t border-line pt-3">
-          <span className="text-t12_5 text-mist">{t('thanks')}</span>
-          <span className="text-t24 font-bold leading-none">{s.thanks.toLocaleString(locale)}</span>
+        <span className="text-t12 text-ink-soft">{t('growth', { month: s.growth.month, year: s.growth.year })}</span>
+        <div className="flex items-baseline gap-2 border-t border-line pt-4">
+          <span className="text-t12 text-mist">{t('thanks')}</span>
+          <span className="text-t28 font-bold leading-none">{s.thanks.toLocaleString(locale)}</span>
         </div>
       </Card>
       {Object.keys(s.byIndicator).length > 0 && (
@@ -47,7 +47,7 @@ function Contributions() {
           <SectionLabel>{t('byIndicator')}</SectionLabel>
           <span className="px-1 text-t12 text-mist">{t('worldHint')}</span>
           {Object.entries(s.byIndicator).map(([code, n]) => (
-            <Link key={code} href={`/support/contributions/${code}`} className="flex min-h-[48px] items-center justify-between gap-2 border-t border-line text-t13_5 text-ink no-underline first-of-type:border-t-0">
+            <Link key={code} href={`/support/contributions/${code}`} className="flex min-h-[48px] items-center justify-between gap-2 border-t border-line text-t14 text-ink no-underline first-of-type:border-t-0">
               <span className="min-w-0"><Chip color="night">{code}</Chip> {label(code)}</span>
               <span className="flex shrink-0 items-center gap-2 font-bold">{t('perIndicator', { count: n })}<span aria-hidden className="text-night">›</span></span>
             </Link>
@@ -58,9 +58,9 @@ function Contributions() {
         <div className="flex items-center justify-between"><SectionLabel>{t('records')}</SectionLabel><Tip label={t('keepLabel')}>{t('keep')}</Tip></div>
         {data.records.length === 0 && <Lead>{t('noRecords')}</Lead>}
         {data.records.map((r, i) => (
-          <div key={i} className="flex flex-col gap-0.5 border-t border-line pt-2 first:border-t-0 first:pt-0">
+          <div key={i} className="flex flex-col gap-1 border-t border-line pt-2 first:border-t-0 first:pt-0">
             <span className="text-t12 text-mist">{r.at.slice(0, 10)}</span>
-            <span className="text-t13_5 font-bold">{r.kind === 'THANKS' ? t('thanksArrived') : t('resolvedRecord', { count: r.indicators.length })}</span>
+            <span className="text-t14 font-bold">{r.kind === 'THANKS' ? t('thanksArrived') : t('resolvedRecord', { count: r.indicators.length })}</span>
             <span className="text-t12 text-ink-soft">{r.organization ? t('asMemberOf', { name: r.organization }) : t('asIndividual')}</span>
           </div>
         ))}

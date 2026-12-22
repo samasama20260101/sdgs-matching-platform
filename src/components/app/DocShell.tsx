@@ -11,7 +11,7 @@ export function DocShell({ children, jaOnly = false }: { children: ReactNode; ja
   return (
     <Screen>
       <AppHeader />
-      <main className="flex flex-col gap-5 pb-6 pt-2">
+      <main className="flex flex-col gap-6 pb-6 pt-2">
         {jaOnly && <JaOnlyNotice />}
         {children}
       </main>
@@ -23,25 +23,25 @@ export function DocShell({ children, jaOnly = false }: { children: ReactNode; ja
 // ページの題と、その下の小さな添え書き(更新日・説明)
 export function DocTitle({ title, note }: { title: ReactNode; note?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 px-1 pt-1">
+    <div className="flex flex-col gap-2 px-1 pt-1">
       <Heading>{title}</Heading>
-      {note && <span className="text-t12_5 text-mist">{note}</span>}
+      {note && <span className="text-t12 text-mist">{note}</span>}
     </div>
   )
 }
 
 // 規約などの本文。箇条書きには点を付け、入れ子の箇条書きは少し下げる
 const PROSE = [
-  'flex flex-col gap-3 text-t14 leading-[1.9] text-ink-soft',
-  '[&_ul]:m-0 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-1.5 [&_ul]:pl-5 [&_ul]:marker:text-mist-light',
-  '[&_ol]:m-0 [&_ol]:flex [&_ol]:list-decimal [&_ol]:flex-col [&_ol]:gap-1.5 [&_ol]:pl-5',
+  'flex flex-col gap-4 text-t14 leading-[1.9] text-ink-soft',
+  '[&_ul]:m-0 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5 [&_ul]:marker:text-mist-light',
+  '[&_ol]:m-0 [&_ol]:flex [&_ol]:list-decimal [&_ol]:flex-col [&_ol]:gap-2 [&_ol]:pl-5',
   '[&_li_ul]:mt-1.5 [&_p]:m-0 [&_strong]:font-bold [&_strong]:text-ink',
   '[&_a]:text-night [&_a]:underline [&_a]:underline-offset-2',
 ].join(' ')
 
 export function DocSection({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 border-t border-line pt-4">
+    <section className="flex flex-col gap-4 border-t border-line pt-4">
       <Heading level={2} className="text-t16">{title}</Heading>
       <div className={PROSE}>{children}</div>
     </section>
@@ -50,7 +50,7 @@ export function DocSection({ title, children }: { title: ReactNode; children: Re
 
 export function DocSubSection({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <span className="text-t14 font-bold text-ink">{label}</span>
       <div className="pl-3">{children}</div>
     </div>

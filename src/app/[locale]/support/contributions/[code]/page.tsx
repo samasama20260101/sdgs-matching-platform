@@ -42,21 +42,21 @@ function Diagram({ hasFacing }: { hasFacing: boolean }) {
       <circle cx="160" cy="184" r="42" fill="var(--color-night)" />
       <text x="160" y="42" textAnchor="middle" className="fill-ink-soft text-t12 font-bold">{t('possibleRing')}</text>
       <text x="160" y="100" textAnchor="middle" className="fill-dawn-ink text-t12 font-bold">{t('facingRing')}</text>
-      {!hasFacing && <text x="160" y="116" textAnchor="middle" className="fill-dawn-ink text-t11">{t('facingUnknownRing')}</text>}
-      <text x="160" y="174" textAnchor="middle" className="fill-white text-t11 font-bold">{t('resolvedRing1')}</text>
-      <text x="160" y="189" textAnchor="middle" className="fill-white text-t11 font-bold">{t('resolvedRing2')}</text>
-      <text x="160" y="204" textAnchor="middle" className="fill-lamp text-t11 font-bold">{t('resolvedRing3')}</text>
+      {!hasFacing && <text x="160" y="116" textAnchor="middle" className="fill-dawn-ink text-t12">{t('facingUnknownRing')}</text>}
+      <text x="160" y="174" textAnchor="middle" className="fill-white text-t12 font-bold">{t('resolvedRing1')}</text>
+      <text x="160" y="189" textAnchor="middle" className="fill-white text-t12 font-bold">{t('resolvedRing2')}</text>
+      <text x="160" y="204" textAnchor="middle" className="fill-lamp text-t12 font-bold">{t('resolvedRing3')}</text>
     </svg>
   )
 }
 
 function Row({ swatch, title, value, note }: { swatch: string; title: string; value: string; note?: string }) {
   return (
-    <div className="flex items-start gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
+    <div className="flex items-start gap-4 border-t border-line py-4 first:border-t-0 first:pt-0">
       <span className={cx('mt-1 h-4 w-4 shrink-0 rounded-full', swatch)} aria-hidden />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-t12_5 text-mist">{title}</span>
-        <span className="text-t18 font-bold leading-tight">{value}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-t12 text-mist">{title}</span>
+        <span className="text-t20 font-bold leading-tight">{value}</span>
         {note && <span className="text-t12 leading-[1.6] text-ink-soft">{note}</span>}
       </div>
     </div>
@@ -74,20 +74,20 @@ function World() {
   const label = findIndicator(code) ? tSdgs(`indicator.${indicatorMessageKey(code)}`) : null
   return (
     <>
-      <Link href="/support/contributions" className="text-t13 font-bold text-night no-underline">‹ {t('back')}</Link>
+      <Link href="/support/contributions" className="text-t14 font-bold text-night no-underline">‹ {t('back')}</Link>
       <div className="flex flex-col gap-1">
         <span><Chip color="night">{code}</Chip></span>
         <Heading level={2}>{label ?? code}</Heading>
       </div>
       {!data ? (error ? <ErrorNote>{t('loadFailed')}</ErrorNote> : null) : (
         <>
-          <Card tone="support" className="flex flex-col gap-3 p-4">
+          <Card tone="support" className="flex flex-col gap-4 p-4">
             <div className="flex items-start justify-between gap-2">
-              <span className="text-t15 font-bold">{t('title')}</span>
+              <span className="text-t16 font-bold">{t('title')}</span>
               <Tip label={t('aboutLabel')}>{t('about')}</Tip>
             </div>
             <Diagram hasFacing={data.facing !== null} />
-            <div className="flex flex-col gap-2 rounded-tool bg-steel-faint p-3 text-t12_5 leading-[1.7]">
+            <div className="flex flex-col gap-2 rounded-tool bg-steel-faint p-4 text-t12 leading-[1.7]">
               <span><strong>{t('insideOutTitle')}</strong><br />{t('insideOut')}</span>
               <span><strong>{t('outsideInTitle')}</strong><br />{t('outsideIn')}</span>
             </div>

@@ -1,29 +1,45 @@
 'use client'
 
-// 支える｜ホーム(盤 20): 一番上に「あなたの番」(返す番のやりとり・招かれた相談)、あなたに合う新しい相談(画面の見直し 所見 7)
-import { useEffect, useState } from 'react'
+// 支える｜ホーム(盤 20、#219): 一番上の紺の面に「あなたの番」(返す番のやりとり・招かれた相談)、あなたに合う新しい相談(画面の見直し 所見 7)。
+// 返す番も声かけもないときは、いちばん合う相談を紺の面に出す
+import { useEffect, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { apiFetch } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Card, Chip, Heading, Lead, SectionLabel, Tip } from '@/components/app/ui'
-import { CaseCard } from '@/components/support/CaseCard'
+import { buttonClass, Card, Chip, Facts, Heading, Lead, RowArrow, Rows, SectionLabel, Spinner, Tip } from '@/components/app/ui'
+import { TurnBand, type TurnItem } from '@/components/app/TurnBand'
+import { CaseFacts, CaseHero, CaseRow, supportCaseHref } from '@/components/support/CaseRow'
 import { FacePicker, useFace } from '@/components/support/useFace'
-import { useSupportCaseTitle } from '@/components/support/caseText'
+import { regionText, useSupportCaseTitle, useWaitingText } from '@/components/support/caseText'
 import { Invitations } from '@/components/support/Invitations'
-import { TalkRow } from '@/components/thread/TalkRow'
+import { shortTime, TalkRow } from '@/components/thread/TalkRow'
+import { waitingLabel } from '@/lib/domain/schedule'
 import { sortTalks, talkTurn } from '@/lib/domain/talk'
 import { coordinatorHref } from '@/components/coordinator/CoordinatorPage'
 import { dayText } from '@/components/coordinator/parts'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import type { ReceivedNudge } from '@/lib/server/coordinator'
 
+// 行の全体が押せる、ほかの画面への入口
+function EntryRow({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <li>
+      <Link href={href} className="flex min-h-[56px] items-center justify-between gap-4 py-2 text-t14 text-ink no-underline hover:bg-kinari">
+        <span>{children}</span><RowArrow />
+      </Link>
+    </li>
+  )
+}
+
 function Home() {
   const t = useTranslations('support.home')
   const locale = useLocale()
+  const tCard = useTranslations('support.card')
   const tCoordinator = useTranslations('support.coordinator')
   const titleOf = useSupportCaseTitle()
+  const waitingText = useWaitingText()
   const { options, current, choose } = useFace()
   const [involved, setInvolved] = useState<SupportCaseItem[] | null>(null)
   const [fresh, setFresh] = useState<SupportCaseItem[] | null>(null)
@@ -49,7 +65,6 @@ function Home() {
   // 声がかかった相談は上の欄に出すので、下の「あなたに合う相談」には重ねて出さない
   const nudges = received?.face === faceKey ? received.nudges : []
   const nudgedIds = new Set(nudges.map((n) => n.item.id))
-  const forYou = (fresh ?? []).filter((c) => !nudgedIds.has(c.id)).slice(0, 3)
   const visible = sortTalks((involved ?? []).filter((c) => !c.locked), 'SUPPORTER')
   const isTurn = (c: SupportCaseItem) => c.myOfferStatus === 'INVITED' || (c.status === 'MATCHED' && talkTurn(c.lastMessage, 'SUPPORTER') === 'mine')
   const turn = visible.filter(isTurn)
@@ -57,113 +72,119 @@ function Home() {
   if (options.length === 0) {
     return (
       <>
-      <Invitations />
-      <Card tone="support" className="flex flex-col gap-3 p-4">
+        <Invitations />
         <Lead>{t('noFace')}</Lead>
-        <Link href="/support/join" className="text-t15 font-bold text-night">{t('join')}</Link>
-      </Card>
+        <Link href="/support/join" className={buttonClass('night')}>{t('join')}</Link>
       </>
     )
   }
+  if (!current || !involved || !fresh) return <Spinner />
+  const face = current.key
+  const name = current.kind === 'INDIVIDUAL' ? t('helloIndividual', { name: current.label }) : current.label
+  const turnItems: TurnItem[] = turn.map((c) => {
+    const href = supportCaseHref(c, face)
+    if (c.myOfferStatus === 'INVITED' || !c.lastMessage) return { key: c.id, href, headline: titleOf(c), details: t('invitedToCase'), action: tCard('read') }
+    const who = c.lastMessage.senderName
+    return {
+      key: c.id, href, headline: c.lastMessage.preview,
+      details: <><span>{[who, shortTime(c.lastMessage.at, locale)].filter(Boolean).join(' ・ ')}</span><span>{titleOf(c)}</span></>,
+      action: who ? t('replyTo', { name: who }) : t('reply'),
+    }
+  })
+  const candidates = fresh.filter((c) => !nudgedIds.has(c.id) && !c.locked)
+  const hero = turnItems.length === 0 && nudges.length === 0 ? candidates[0] ?? null : null
+  const forYou = candidates.filter((c) => c !== hero).slice(0, 3)
+  // 契約のない団体(コーディネーターの契約だけの団体の、確認待ち・終わったあと)には、新しい相談が見えないので出さない
+  const seesNew = !(pendingOrg && current.contractOnly)
   return (
     <>
+      {turnItems.length > 0 && <TurnBand label={t('yourTurn', { count: turnItems.length })} who={name} items={turnItems} />}
+      {hero && <CaseHero item={hero} face={face} />}
       <Invitations />
       <FacePicker options={options} current={current} onChoose={choose} />
-      {current && (
+      {turnItems.length === 0 && (
         <div className="flex flex-col gap-1">
-          <Heading level={2}>{current.kind === 'INDIVIDUAL' ? t('helloIndividual', { name: current.label }) : current.label}</Heading>
-          <span className="flex flex-wrap gap-1">
-            <Chip color={current.kind === 'INDIVIDUAL' ? 'dawn' : 'steel'}>{current.kind === 'INDIVIDUAL' ? t('individual') : t('organization')}</Chip>
-            {current.kind === 'ORGANIZATION' && !current.contractOnly && (current.vetted ? <Chip color="leaf">{t('approved')}</Chip> : <Chip color="outline">{t('applied')}</Chip>)}
-            {current.coordinator ? <Chip color="leaf">{tCoordinator('home.underContract')}</Chip> : current.contractEnded && !current.contractStartsOn && <Chip color="outline">{tCoordinator('home.endedChip')}</Chip>}
-          </span>
+          <Heading level={2}>{name}</Heading>
+          <Facts>
+            <span>{current.kind === 'INDIVIDUAL' ? t('individual') : t('organization')}</span>
+            {current.kind === 'ORGANIZATION' && !current.contractOnly && (current.vetted ? <Chip color="leaf">{t('approved')}</Chip> : <Chip>{t('applied')}</Chip>)}
+            {current.coordinator ? <Chip color="leaf">{tCoordinator('home.underContract')}</Chip> : current.contractEnded && !current.contractStartsOn && <Chip>{tCoordinator('home.endedChip')}</Chip>}
+          </Facts>
         </div>
       )}
-      {current && pendingOrg && (
-        <Card tone="support" className="flex flex-col gap-2 p-4">
+      {pendingOrg && (
+        <Card className="flex flex-col gap-2 p-4">
           {/* 審査中の団体と、コーディネーターの契約だけの団体(確認待ち・終わった・申し込んでいない)で、次に起きることが違う */}
           {!current.contractOnly ? <Lead>{t('appliedNote')}</Lead>
             : current.contractRequested ? <Lead>{tCoordinator('home.requested')}</Lead>
               : current.contractStartsOn ? <Lead>{tCoordinator('home.upcoming', { date: dayText(current.contractStartsOn, locale) })}</Lead>
               : current.contractEnded ? <Lead>{tCoordinator('home.ended')}</Lead> : null}
-          {current.contractOnly && !current.contractRequested && !current.contractStartsOn && <Link href="/support/join/coordinator" className="text-t14 font-bold text-night">{tCoordinator('toApply')}</Link>}
+          {current.contractOnly && !current.contractRequested && !current.contractStartsOn && <Link href="/support/join/coordinator" className={buttonClass('quiet', 'self-start')}>{tCoordinator('toApply')}</Link>}
         </Card>
       )}
-      {coordinator && (
-        <Link href={coordinatorHref('', faceKey ?? '')} className="flex min-h-[56px] items-center justify-between gap-3 rounded-tool bg-night px-4 py-2 text-t15 font-bold text-white no-underline">
-          <span className="flex flex-wrap items-baseline gap-x-3">
-            {tCoordinator('home.card')}
-            {waiting?.face === faceKey && <span className="text-t13_5">{tCoordinator('home.waiting', { count: waiting.count })}</span>}
-          </span>
-          <span aria-hidden>›</span>
-        </Link>
-      )}
-      {turn.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <SectionLabel>{t('yourTurn', { count: turn.length })}</SectionLabel>
-          {turn.map((c) => (
-            <TalkRow key={c.id} href={`/support/cases/${c.id}?face=${encodeURIComponent(current?.key ?? '')}`} title={titleOf(c)} sub={c.myOfferStatus === 'INVITED' ? t('invitedToCase') : c.subjectName} last={c.lastMessage} viewer="SUPPORTER" />
-          ))}
-        </section>
-      )}
       {nudges.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <SectionLabel>{tCoordinator('home.nudged', { count: nudges.length })}</SectionLabel>
-          <span className="px-1 text-t12_5 text-ink-soft">{tCoordinator('home.nudgedNote')}</span>
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center gap-2">
+            <SectionLabel>{tCoordinator('home.nudged')}</SectionLabel>
+            <Tip label={tCoordinator('list.tipLabel')}>{tCoordinator('home.nudgedNote')}</Tip>
+          </div>
           {nudges.map((n) => (
-            // 相談と伝言を 1 つの枠に入れ、どの相談への伝言かを見せる(12/22 代表の Staging の意見 ①)
-            <div key={`${n.item.id}${n.at}`} className="flex flex-col gap-2 rounded-soft bg-tomoshibi-soft p-2">
-              <CaseCard item={n.item} face={current?.key ?? ''} />
-              <div className="flex flex-col gap-0.5 px-1.5 pb-1">
-                <span className="text-t12_5 font-bold">{tCoordinator('home.nudgedFrom', { name: n.from })}</span>
-                {n.message && <span className="whitespace-pre-wrap text-t13 leading-[1.7]">{n.message}</span>}
+            // 相談と伝言を 1 つの面に入れ、どの相談への伝言かを見せる(12/22 代表の Staging の意見 ①)
+            <div key={`${n.item.id}${n.at}`} className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
+              <p className="m-0 flex flex-col text-t14 leading-[1.7]">
+                <span className="text-t12 text-mist">{tCoordinator('home.nudgedFrom', { name: n.from })}</span>
+                {n.message && <span className="whitespace-pre-wrap">{n.message}</span>}
+              </p>
+              <div className="flex flex-col gap-1 border-t border-line pt-4">
+                <Heading level={3} className="text-balance">{n.item.locked ? tCard('locked') : titleOf(n.item)}</Heading>
+                {n.item.locked ? <span className="text-t12 text-mist">{tCard('lockedNote')}</span> : (
+                  <Facts>
+                    <CaseFacts item={n.item} />
+                    {n.item.regionCode && <span>{regionText(n.item, locale)}</span>}
+                    <span>{waitingText(waitingLabel(n.item.waitingHours))}</span>
+                  </Facts>
+                )}
               </div>
+              {!n.item.locked && <Link href={supportCaseHref(n.item, face)} className={buttonClass('night')}>{tCard('read')}</Link>}
             </div>
           ))}
         </section>
       )}
       {others.length > 0 && (
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-4">
           <SectionLabel>{t('involved')}</SectionLabel>
-          {others.map((c) => (
-            <TalkRow key={c.id} href={`/support/cases/${c.id}?face=${encodeURIComponent(current?.key ?? '')}`} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="SUPPORTER" resolved={c.status === 'RESOLVED'} />
-          ))}
+          <Rows>
+            {others.map((c) => (
+              <TalkRow key={c.id} href={supportCaseHref(c, face)} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="SUPPORTER" resolved={c.status === 'RESOLVED'} />
+            ))}
+          </Rows>
         </section>
       )}
-      {/* 契約のない団体(コーディネーターの契約だけの団体の、確認待ち・終わったあと)には、新しい相談が見えないので出さない */}
-      {!(pendingOrg && current?.contractOnly) && (
+      {seesNew && (
         <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
             <SectionLabel>{t('forYou')}</SectionLabel>
             <Tip label={t('forYouTipLabel')}>{t('forYouTip')}</Tip>
+            <Link href="/support/find" className="ml-auto inline-flex min-h-[44px] items-center text-t14 text-night underline underline-offset-4">{t('findMore')}</Link>
           </div>
-          {fresh && forYou.length === 0 && <p className="m-0 px-1 text-t13 text-mist">{pendingOrg ? t('noneUntilApproved') : t('noneForYou')}</p>}
-          {forYou.map((c) => <CaseCard key={c.id} item={c} face={current?.key ?? ""} />)}
-          {/* 一覧への入口は、文字だけのリンクでなくボタンで出す(11/13 代表の Staging メモ 9) */}
-          <Link href="/support/find" className="flex min-h-[52px] items-center justify-center gap-2 rounded-tool bg-night px-4 text-t15 font-bold btn-track text-white no-underline">
-            {t('findMore')}<span aria-hidden>›</span>
-          </Link>
+          {forYou.length > 0 ? <Rows>{forYou.map((c) => <CaseRow key={c.id} item={c} face={face} />)}</Rows>
+            : !hero && <p className="m-0 text-t14 text-mist">{pendingOrg ? t('noneUntilApproved') : t('noneForYou')}</p>}
         </section>
       )}
-      <Link href="/support/contributions" className="no-underline">
-        <Card tone="support" className="flex items-center justify-between p-4 text-ink">
-          <span className="text-t14_5 font-bold">{t('contributions')}</span><span aria-hidden>›</span>
-        </Card>
-      </Link>
-      {current?.kind === 'ORGANIZATION' && (
-        <div className="grid grid-cols-2 gap-2">
-          {/* 代理の登録は承認された団体だけ(API も断る)。審査中は押せない形で出し、いつ使えるかを書く(11/11 代表の Staging メモ 3) */}
-          {pendingOrg ? (
-            <Card tone="support" aria-disabled className="flex flex-col gap-0.5 p-3 text-center opacity-60">
-              <span className="text-t13_5 font-bold btn-track text-ink">{t('proxy')}</span>
-              <span className="text-t11_5 text-ink-soft">{current.contractOnly ? tCoordinator('home.proxyUnderContract') : t('proxyAfterInterview')}</span>
-            </Card>
-          ) : (
-            <Link href={`/support/proxy?face=${encodeURIComponent(current.key)}`} className="no-underline"><Card tone="support" className="p-3 text-center text-t13_5 font-bold btn-track text-ink">{t('proxy')}</Card></Link>
-          )}
-          <Link href={`/support/org/${current.organizationId}`} className="no-underline"><Card tone="support" className="p-3 text-center text-t13_5 font-bold btn-track text-ink">{t('orgPage')}</Card></Link>
-        </div>
-      )}
+      <Rows>
+        {coordinator && (
+          <EntryRow href={coordinatorHref('', face)}>{waiting?.face === faceKey ? tCoordinator('home.waiting', { count: waiting.count }) : tCoordinator('home.card')}</EntryRow>
+        )}
+        <EntryRow href="/support/contributions">{t('contributions')}</EntryRow>
+        {current.kind === 'ORGANIZATION' && <EntryRow href={`/support/org/${current.organizationId}`}>{t('orgPage')}</EntryRow>}
+        {/* 代理の登録は承認された団体だけ(API も断る)。審査中は押せない形で出し、いつ使えるかを書く(11/11 代表の Staging メモ 3) */}
+        {current.kind === 'ORGANIZATION' && (pendingOrg ? (
+          <li className="flex min-h-[56px] flex-col justify-center py-2 text-mist">
+            <span className="text-t14">{t('proxy')}</span>
+            <span className="text-t12">{current.contractOnly ? tCoordinator('home.proxyUnderContract') : t('proxyAfterInterview')}</span>
+          </li>
+        ) : <EntryRow href={`/support/proxy?face=${encodeURIComponent(face)}`}>{t('proxy')}</EntryRow>)}
+      </Rows>
     </>
   )
 }

@@ -110,28 +110,28 @@ export function WriteFlow({
   return (
     <div className="flex flex-col gap-4">
       {organizationStep && <StepBar label={step === 1 ? t('step1Org') : orgStepLabel} step={step} total={2} />}
-      {resumed && <p role="status" className="m-0 rounded-tool bg-lamp-faint px-3 py-2 text-t13 font-bold text-ink-soft">{t('resumedNote')}</p>}
+      {resumed && <p role="status" className="m-0 rounded-tool bg-lamp-faint px-4 py-2 text-t14 font-bold text-ink-soft">{t('resumedNote')}</p>}
 
       {step === 2 && organizationStep ? (
         <>
           {organizationStep({ send: submit, busy })}
-          {busy && <p role="status" className="m-0 text-t12_5 text-mist">{t('sendingNote')}</p>}
+          {busy && <p role="status" className="m-0 text-t12 text-mist">{t('sendingNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
-          <button type="button" onClick={() => setStep(1)} className="self-start min-h-[44px] text-t13 text-night underline">{t('backToWords')}</button>
+          <button type="button" onClick={() => setStep(1)} className="self-start min-h-[44px] text-t14 text-night underline">{t('backToWords')}</button>
         </>
       ) : (
         <>
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-4">
             <Heading level={2}>{wordsTitle}</Heading>
             <Tip label={t('wordsTipLabel')}>{t('wordsTip')}</Tip>
           </div>
-          <p className="m-0 rounded-tool bg-lamp-faint px-3 py-2 text-t12_5 font-bold text-ink-soft">{t('noPersonalInfo')}</p>
+          <p className="m-0 rounded-tool bg-lamp-faint px-4 py-2 text-t12 font-bold text-ink-soft">{t('noPersonalInfo')}</p>
           <TextArea label={t('words')} value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => setWords(e.target.value)} />
           <span className="-mt-3 self-end text-t12 text-mist">{t('charCount', { count: words.length })}</span>
           {urgentWords && <HeavyWordsNotice />}
           <TextField label={t('since')} hint={t('optional')} value={since} maxLength={EXTRA_MAX} onChange={(e) => setSince(e.target.value)} />
           <TextField label={t('wish')} hint={t('optional')} value={wish} maxLength={EXTRA_MAX} onChange={(e) => setWish(e.target.value)} />
-          {!signedIn && <p className="m-0 text-t12_5 leading-[1.7] text-mist">{t('loginToSendNote')}</p>}
+          {!signedIn && <p className="m-0 text-t12 leading-[1.7] text-mist">{t('loginToSendNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
           {organizationStep ? (
             <Button variant="night" disabled={!ready} onClick={() => { setError(null); if (signedIn) setStep(2); else goLogin() }}>
@@ -142,7 +142,7 @@ export function WriteFlow({
               {!ready ? t('sendNeedsWords') : busy ? t('sending') : signedIn ? t('send') : t('loginToSend')}
             </Button>
           )}
-          {busy && <p role="status" className="m-0 text-t12_5 text-mist">{t('sendingNote')}</p>}
+          {busy && <p role="status" className="m-0 text-t12 text-mist">{t('sendingNote')}</p>}
         </>
       )}
     </div>

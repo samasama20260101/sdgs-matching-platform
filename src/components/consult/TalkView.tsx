@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Heading } from '@/components/app/ui'
+import { Heading, Rows, Spinner } from '@/components/app/ui'
 import { useMyCaseTitle, type MyCaseItem } from '@/components/consult/MyCases'
 import { TalkRow } from '@/components/thread/TalkRow'
 import { sortTalks } from '@/lib/domain/talk'
@@ -26,11 +26,12 @@ export function TalkView({ interview }: { interview: EmptyStateNews | null }) {
     <RequireMe>
       {() => (
         <AppFrame>
-          <Heading level={2}>{t('title')}</Heading>
+          <Heading>{t('title')}</Heading>
+          {items === null && <Spinner />}
           {items !== null && items.length === 0 && <EmptyTalk interview={interview} />}
-          {(items ?? []).map((c) => (
+          {items !== null && items.length > 0 && <Rows>{items.map((c) => (
             <TalkRow key={c.id} href={`/cases/${c.id}`} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="CONSULTEE" resolved={c.status === 'RESOLVED'} />
-          ))}
+          ))}</Rows>}
         </AppFrame>
       )}
     </RequireMe>

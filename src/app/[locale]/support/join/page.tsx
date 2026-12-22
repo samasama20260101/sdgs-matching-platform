@@ -36,15 +36,15 @@ const APPLICATION_ITEMS = ['staff', 'safeguarding', 'website', 'howFound'] as co
 function SupporterTerms({ agreed, onChange }: { agreed: boolean; onChange: (v: boolean) => void }) {
   const t = useTranslations('support.join')
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
-      <span className="text-t14_5 font-bold">{t('termsTitle')}</span>
-      <ol className="m-0 flex list-decimal flex-col gap-1.5 pl-5 text-t13 leading-[1.7] text-ink-soft">
+    <Card tone="support" className="flex flex-col gap-4 p-4">
+      <span className="text-t14 font-bold">{t('termsTitle')}</span>
+      <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-t14 leading-[1.7] text-ink-soft">
         {SUPPORTER_POINTS.map((k) => <li key={k}>{t(`terms.${k}`)}</li>)}
       </ol>
-      <Link href="/terms" className="text-t12_5 text-night">{t('termsLink')}</Link>
-      <label className="flex min-h-[48px] items-center gap-3">
+      <Link href="/terms" className="text-t12 text-night">{t('termsLink')}</Link>
+      <label className="flex min-h-[48px] items-center gap-4">
         <input type="checkbox" checked={agreed} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-night" />
-        <span className="text-t13_5 font-bold">{t('agree')}</span>
+        <span className="text-t14 font-bold">{t('agree')}</span>
       </label>
     </Card>
   )
@@ -100,9 +100,9 @@ function PhoneVerify() {
   }
   if (state === 'done') return <Card tone="support" className="bg-leaf-soft p-4"><span className="font-bold text-leaf-ink">{t('phoneDone')}</span></Card>
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
+    <Card tone="support" className="flex flex-col gap-4 p-4">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-t14_5 font-bold">{t('phoneTitle')}</span>
+        <span className="text-t14 font-bold">{t('phoneTitle')}</span>
         <Tip kind="warn" label={t('phoneTipLabel')}>{t('phoneTip')}</Tip>
       </div>
       {!sent ? (
@@ -157,13 +157,13 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
         <TextField label={<span className="inline-flex items-center gap-2">{t('realName')} <Tip label={t('realNameTipLabel')}>{t('realNameTip')}</Tip></span>} value={realName} maxLength={100} autoComplete="name" onChange={(e) => setRealName(e.target.value)} />
         {/* 得意なことは相談した人の種類ごとに選ぶ(大項目の名前が種類で違う。個人の支え手は会社と地域の相談だけ) */}
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-2 text-t13 font-bold">{t('skills')} <Tip label={t('skills')}>{t('skillsNote')}</Tip></span>
+          <span className="inline-flex items-center gap-2 text-t14 font-bold">{t('skills')} <Tip label={t('skills')}>{t('skillsNote')}</Tip></span>
           <AreaPicker subjects={areaSubjectsForFace('INDIVIDUAL')} value={skills} onChange={setSkills} />
         </div>
         <Toggle checked={remote} onChange={setRemote} label={t('remote')} description={t('remoteNote')} />
         <div className="flex flex-col gap-2">
-          <span className="text-t13 font-bold">{t('languages')}</span>
-          <div className="flex flex-wrap gap-3">
+          <span className="text-t14 font-bold">{t('languages')}</span>
+          <div className="flex flex-wrap gap-4">
             {locales.map((l) => (
               <label key={l} className="flex min-h-[40px] items-center gap-2 text-t14">
                 <input type="checkbox" checked={languages.includes(l)} onChange={(e) => setLanguages(e.target.checked ? [...languages, l] : languages.filter((x) => x !== l))} className="h-5 w-5 accent-night" />
@@ -192,10 +192,10 @@ function SelfChecks({ choices, notes, onChoice, onNote }: {
   return (
     <Card tone="support" className="flex flex-col gap-4 p-4">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-t14_5 font-bold">{t('checksTitle')}</span>
+        <span className="text-t14 font-bold">{t('checksTitle')}</span>
         <Tip label={t('checksTipLabel')}>{t('checksTip')}</Tip>
       </div>
-      <ol className="m-0 flex list-none flex-col gap-5 p-0">
+      <ol className="m-0 flex list-none flex-col gap-6 p-0">
         {SUPPORTER_CHECKS.map((check, i) => (
           <li key={check} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
             <div className="flex items-start gap-2">
@@ -205,7 +205,7 @@ function SelfChecks({ choices, notes, onChoice, onNote }: {
             </div>
             <div role="radiogroup" aria-label={t(`checks.${check}.statement`)} className="grid grid-cols-2 gap-2">
               {SELF_CHECKS.map((v) => (
-                <button key={v} type="button" role="radio" aria-checked={choices[check] === v} onClick={() => onChoice(check, v)} className={cx('min-h-[44px] rounded-tool px-2 text-t13_5 font-bold', choices[check] === v ? choiceOn : choiceOff)}>
+                <button key={v} type="button" role="radio" aria-checked={choices[check] === v} onClick={() => onChoice(check, v)} className={cx('min-h-[44px] rounded-tool px-2 text-t14 font-bold', choices[check] === v ? choiceOn : choiceOff)}>
                   {t(`selfCheck.${v}`)}
                 </button>
               ))}
@@ -223,14 +223,14 @@ function OrgChoice({ candidates, target, onChange }: { candidates: MeOrganizatio
   const t = useTranslations('support.join')
   const options = [...candidates.map((o) => ({ key: o.organizationId, label: t('orgChoiceExisting', { name: o.organizationName }) })), { key: NEW_ORG, label: t('orgChoiceNew') }]
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
+    <Card tone="support" className="flex flex-col gap-4 p-4">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-t14_5 font-bold">{t('orgChoiceTitle')}</span>
+        <span className="text-t14 font-bold">{t('orgChoiceTitle')}</span>
         <Tip label={t('orgChoiceTipLabel')}>{t('orgChoiceTip')}</Tip>
       </div>
       <div role="radiogroup" aria-label={t('orgChoiceTitle')} className="flex flex-col gap-2">
         {options.map((o) => (
-          <button key={o.key} type="button" role="radio" aria-checked={target === o.key} onClick={() => onChange(o.key)} className={cx('min-h-[48px] rounded-tool px-3 text-left text-t14 font-bold', target === o.key ? choiceOn : choiceOff)}>
+          <button key={o.key} type="button" role="radio" aria-checked={target === o.key} onClick={() => onChange(o.key)} className={cx('min-h-[48px] rounded-tool px-4 text-left text-t14 font-bold', target === o.key ? choiceOn : choiceOff)}>
             {o.label}
           </button>
         ))}
@@ -329,7 +329,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
   }
   if (done) {
     return (
-      <Card tone="support" className="flex flex-col gap-2 p-5">
+      <Card tone="support" className="flex flex-col gap-2 p-6">
         <span className="text-t16 font-bold">{t('appliedTitle')}</span>
         <Lead>{t('appliedBody')}</Lead>
         <Link href="/support" className="text-t14 font-bold text-night">{t('toSupportHome')}</Link>
@@ -339,8 +339,8 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
   return (
     <div className="flex flex-col gap-4">
       <Card tone="support" className="flex flex-col gap-2 p-4">
-        <span className="text-t14_5 font-bold">{t('flowTitle')}</span>
-        <ol className="m-0 flex list-decimal flex-col gap-1 pl-5 text-t13 leading-[1.7] text-ink-soft">
+        <span className="text-t14 font-bold">{t('flowTitle')}</span>
+        <ol className="m-0 flex list-decimal flex-col gap-1 pl-5 text-t14 leading-[1.7] text-ink-soft">
           <li>{t('flow.apply')}</li>
           {/* 面談する理由は i の裏に(11/27 の登録面談で代表が「説明が分かりにくい」。#175) */}
           <li><span className="inline-flex items-center gap-2">{t('flow.interview')} <Tip label={t('flow.interviewWhyLabel')}>{t('flow.interviewWhy')}</Tip></span></li>
@@ -360,19 +360,19 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
       <DirectoryCandidates candidates={candidates} selected={directoryEntryId} onSelect={setPickedEntry} />
       <Card tone="support" className="flex flex-col gap-4 p-4">
         {!existing && (
-          <label className="flex flex-col gap-1.5">
-            <span className="text-t13 font-bold">{t('orgType')}</span>
-            <select value={orgType} onChange={(e) => setOrgType(ORG_TYPES.find((x) => x === e.target.value) ?? 'OTHER')} className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16">
+          <label className="flex flex-col gap-2">
+            <span className="text-t14 font-bold">{t('orgType')}</span>
+            <select value={orgType} onChange={(e) => setOrgType(ORG_TYPES.find((x) => x === e.target.value) ?? 'OTHER')} className="min-h-[48px] rounded-tool border border-line-strong bg-paper px-4 text-t16">
               {ORG_TYPES.map((o) => <option key={o} value={o}>{tType(o)}</option>)}
             </select>
           </label>
         )}
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-2 text-t13 font-bold">{t('areas')} <Tip label={t('areasTipLabel')}>{t('areasTip')}</Tip></span>
+          <span className="inline-flex items-center gap-2 text-t14 font-bold">{t('areas')} <Tip label={t('areasTipLabel')}>{t('areasTip')}</Tip></span>
           <ServiceAreaPicker country={person.country} value={areas} onChange={setAreas} label={t('areas')} />
         </div>
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-2 text-t13 font-bold">{t('issueAreas')} <Tip label={t('issueAreas')}>{t('issueAreasTip')}</Tip></span>
+          <span className="inline-flex items-center gap-2 text-t14 font-bold">{t('issueAreas')} <Tip label={t('issueAreas')}>{t('issueAreasTip')}</Tip></span>
           <AreaPicker subjects={areaSubjectsForFace('ORGANIZATION')} value={issueAreas} onChange={setIssueAreas} />
         </div>
         <TextField label={<span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip')}</Tip></span>} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
@@ -404,15 +404,15 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
   const { refresh } = useSession()
   return (
     <AppFrame tone="support">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         <Heading level={2}>{t('title')}</Heading>
         <Tip label={t('tipLabel')}>{t('tip')}</Tip>
       </div>
       {!canSupportAtAge(me.person.age) ? (
         <Card tone="support" className="flex flex-col gap-2 p-4">
-          <span className="text-t15 font-bold">{t('underAgeTitle')}</span>
+          <span className="text-t16 font-bold">{t('underAgeTitle')}</span>
           <Lead>{t('underAgeBody')}</Lead>
-          <Link href="/me" className="text-t13_5 font-bold text-night">{t('underAgeFix')}</Link>
+          <Link href="/me" className="text-t14 font-bold text-night">{t('underAgeFix')}</Link>
         </Card>
       ) : (
         <>
@@ -425,7 +425,7 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
         </div>
         {tab === 'individual' ? (
           me.faces.individual || registered ? (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-4">
               <Card tone="support" className="p-4"><Lead>{t('individualRegistered')}</Lead></Card>
               {!me.faces.individual?.phoneVerified && <PhoneVerify />}
               <Button tone="support" variant="night" onClick={() => router.push('/support')}>{t('toSupportHome')}</Button>
@@ -438,8 +438,8 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
         )}
         {/* 市区町村と中間支援団体は、面談の審査なしの契約で使う(#212) */}
         <Link href="/support/join/coordinator" className="no-underline">
-          <Card tone="support" className="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3 text-ink">
-            <span className="text-t13_5 font-bold leading-[1.6]">{tCoordinator('apply.entry')}</span><span aria-hidden>›</span>
+          <Card tone="support" className="flex min-h-[56px] items-center justify-between gap-4 px-4 py-4 text-ink">
+            <span className="text-t14 font-bold leading-[1.6]">{tCoordinator('apply.entry')}</span><span aria-hidden>›</span>
           </Card>
         </Link>
         </>

@@ -111,12 +111,12 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         {/* コードを送ったあとは Google の入口を隠すので、「どちらで続けますか」でなくコードを入れる段の見出しにする */}
         <Heading>{t(sentTo ? 'codeTitle' : social ? 'loginTitle' : 'loginTitleEmailOnly')}</Heading>
         <Tip label={t('loginTipLabel')}>{t('loginTip')}</Tip>
       </div>
-      {linkLineAfter && !sentTo && <p className="m-0 rounded-tool bg-lamp-faint p-3 text-t13_5 leading-[1.7] text-ink">{t('linkLineAfterNote')}</p>}
+      {linkLineAfter && !sentTo && <p className="m-0 rounded-tool bg-lamp-faint p-4 text-t14 leading-[1.7] text-ink">{t('linkLineAfterNote')}</p>}
       {social && (
         <>
           {offerLine && <LineLoginButton onClick={() => void line()}>{t('line')}</LineLoginButton>}
@@ -126,20 +126,20 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
               {t('google')}
             </Button>
           )}
-          <div className="flex items-center gap-3 text-t12 text-mist" aria-hidden>
+          <div className="flex items-center gap-4 text-t12 text-mist" aria-hidden>
             <span className="h-px flex-1 bg-line" />{t('or')}<span className="h-px flex-1 bg-line" />
           </div>
         </>
       )}
       {!sentTo ? (
-        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void sendCode() }}>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void sendCode() }}>
           <TextField label={t('email')} type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <Button type="submit" variant="night" disabled={busy}>{t('sendCode')}</Button>
           {onLostEmail && <Button variant="quiet" className="self-start" onClick={onLostEmail}>{t('lostEmail')}</Button>}
         </form>
       ) : (
-        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void verify() }}>
-          <p className="m-0 text-t13_5 leading-[1.7] text-ink-soft">{t('sentTo', { email: sentTo })}</p>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void verify() }}>
+          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('sentTo', { email: sentTo })}</p>
           <TextField
             label={t('code')}
             inputMode="numeric"
@@ -218,15 +218,15 @@ function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVe
   return (
     <div className="flex flex-col gap-4">
       <Heading>{t('phoneTitle')}</Heading>
-      <p className="m-0 text-t13_5 leading-[1.7] text-ink-soft">{t('phoneLead')}</p>
+      <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('phoneLead')}</p>
       {!sentTo ? (
-        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void send(normalizePhone(phone)) }}>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void send(normalizePhone(phone)) }}>
           <TextField label={t('phone')} hint={t('phoneHint')} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
           <Button type="submit" variant="night" disabled={busy}>{t('sendSms')}</Button>
         </form>
       ) : (
-        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void verify() }}>
-          <p className="m-0 text-t13_5 leading-[1.7] text-ink-soft">{t('smsSentTo', { phone: sentTo })}</p>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void verify() }}>
+          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('smsSentTo', { phone: sentTo })}</p>
           <TextField
             label={t('code')}
             inputMode="numeric"
@@ -276,9 +276,9 @@ function ReturningEmailUser({ onRestart }: { onRestart: () => void }) {
 
   if (!open) return <Button variant="quiet" className="self-start" onClick={() => setOpen(true)}>{t('returningEmailUser')}</Button>
   return (
-    <Card className="flex flex-col gap-3 p-4">
-      <span className="text-t15 font-bold">{t('returningEmailUser')}</span>
-      <p className="m-0 text-t13_5 leading-[1.7] text-ink-soft">{t('returningEmailUserBody')}</p>
+    <Card className="flex flex-col gap-4 p-4">
+      <span className="text-t16 font-bold">{t('returningEmailUser')}</span>
+      <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('returningEmailUserBody')}</p>
       <ErrorNote>{error}</ErrorNote>
       <div className="flex flex-wrap gap-2">
         <Button variant="night" disabled={busy} onClick={() => void restart()}>{t('returningEmailUserRestart')}</Button>
@@ -321,7 +321,7 @@ function ProfileStep({ onDone, onRestartWithEmail }: { onDone: () => void; onRes
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         <Heading>{t('profileTitle')}</Heading>
         <Tip label={t('profileTipLabel')}>{t('profileTip')}</Tip>
       </div>

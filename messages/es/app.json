@@ -139,11 +139,8 @@
     "companyNote": "Como miembro de una empresa",
     "community": "Un problema de la comunidad",
     "communityNote": "Como gobierno local o asociación de vecinos",
-    "besides": "Además de consultar",
     "becomeSupporter": "Apoyar",
-    "becomeSupporterNote": "Como persona o como organización de apoyo",
     "learn": "Conocer los problemas sociales",
-    "learnNote": "Noticias y temas",
     "trial": "Probar el formulario sin entrar"
   },
   "footer": {
@@ -178,9 +175,7 @@
     },
     "newOffers": "{count} ofrecimientos",
     "proxy": "Registrada en nombre de otra persona",
-    "yourTurn": "Tu turno ({count})",
-    "turnOffers": "{count, plural, one {Llegó # oferta} other {Llegaron # ofertas}}",
-    "turnReply": "Tienes una nueva respuesta",
+    "yourTurn": "Tu turno: {count}",
     "replyArrived": "Nueva respuesta",
     "flow": {
       "title": "Cómo funciona",
@@ -196,7 +191,10 @@
       "seeAll": "Ver todas",
       "news": "Noticias",
       "moreNews": "Más noticias"
-    }
+    },
+    "seeOffers": "{count, plural, one {Ver el ofrecimiento} other {Ver los # ofrecimientos}}",
+    "replyTo": "Responder a {name}",
+    "reply": "Escribir una respuesta"
   },
   "learn": {
     "title": "Conocer",

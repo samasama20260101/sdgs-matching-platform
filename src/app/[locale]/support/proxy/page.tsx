@@ -47,33 +47,33 @@ function Inner() {
           <AppFrame tone="support">
             {pendingOrg ? (
               // 審査中の団体の顔で直接開いたときも、入力する前に使えないことを伝える
-              <Card tone="support" className="flex flex-col gap-3 p-5">
+              <Card tone="support" className="flex flex-col gap-4 p-6">
                 <Heading level={2}>{t('title')}</Heading>
                 <Lead>{t('notApproved')}</Lead>
                 <Link href="/support" className="text-t14 font-bold text-night">{t('backHome')}</Link>
               </Card>
             ) : done ? (
-              <Card tone="support" className="flex flex-col gap-3 p-5">
+              <Card tone="support" className="flex flex-col gap-4 p-6">
                 <span className="text-t16 font-bold">{t('doneTitle', { name })}</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-t13 font-bold">{t('code')}</span>
+                  <span className="text-t14 font-bold">{t('code')}</span>
                   <Tip label={t('codeTipLabel')}>{t('codeTip')}</Tip>
                 </div>
-                <span className="font-mono text-t32 font-bold tracking-[0.2em]">{done.code}</span>
+                <span className="font-mono text-t28 font-bold tracking-[0.2em]">{done.code}</span>
                 <Lead>{t('handOnPaper', { date: done.expiresAt.slice(0, 10) })}</Lead>
                 <Button tone="support" variant="outline" onClick={() => window.print()}>{t('print')}</Button>
                 <Link href={`/cases/${done.id}`} className="text-t14 font-bold text-night">{t('openCase')}</Link>
               </Card>
             ) : (
               <>
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-4">
                   <Heading level={2}>{t('title')}</Heading>
                   <Tip kind="warn" label={t('tipLabel')}>{t('tip')}</Tip>
                 </div>
                 <Card tone="support" className="flex flex-col gap-4 p-4">
                   <TextField label={t('name')} hint={t('nameHint')} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-t13 font-bold">{t('minor')}</span>
+                  <div className="flex flex-col gap-2">
+                    <span className="text-t14 font-bold">{t('minor')}</span>
                     <div className="flex gap-2">
                       {[true, false].map((v) => (
                         <button key={String(v)} type="button" aria-pressed={minor === v} onClick={() => setMinor(v)} className={cx('min-h-[44px] flex-1 rounded-tool text-t14 font-bold', minor === v ? choiceOn : choiceOff)}>
@@ -84,9 +84,9 @@ function Inner() {
                   </div>
                 </Card>
                 <TextArea label={t('words')} value={words} maxLength={2000} onChange={(e) => setWords(e.target.value)} />
-                <label className="flex min-h-[52px] items-center gap-3 rounded-tool border-[1.5px] border-line-strong bg-paper px-3">
+                <label className="flex min-h-[52px] items-center gap-4 rounded-tool border border-line-strong bg-paper px-4">
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="h-5 w-5 accent-night" />
-                  <span className="text-t13_5 font-bold">{t('consent')}</span>
+                  <span className="text-t14 font-bold">{t('consent')}</span>
                 </label>
                 <ErrorNote>{error}</ErrorNote>
                 <Button tone="support" variant="night" disabled={busy || !consent} onClick={() => void submit()}>{busy ? t('submitting') : t('submit')}</Button>

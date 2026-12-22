@@ -58,14 +58,14 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
     }
   }
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
+    <Card tone="support" className="flex flex-col gap-4 p-4">
       <div className="flex items-center justify-between"><SectionLabel>{t('areas')}</SectionLabel><Tip label={t('areasTipLabel')}>{t('areasTip')}</Tip></div>
       {!editing ? (
         <>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {areas.nationwide ? <Chip color="leaf">{t('areasNationwide')}</Chip>
               : areas.regionCodes.length > 0 ? areas.regionCodes.map((c) => <Chip key={c} color="outline">{nameOf(c)}</Chip>)
-                : <span className="text-t13 text-mist">{t('areasNone')}</span>}
+                : <span className="text-t14 text-mist">{t('areasNone')}</span>}
           </div>
           {!areas.registered && areas.regionCodes.length > 0 && <span className="text-t12 text-mist">{t('areasFromApplication')}</span>}
           {canEdit && <Button tone="support" variant="outline" onClick={startEdit}>{t('areasEdit')}</Button>}
@@ -79,7 +79,7 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
           </div>
         </>
       )}
-      {message && <span className="text-t12_5 font-bold text-ink-soft">{message}</span>}
+      {message && <span className="text-t12 font-bold text-ink-soft">{message}</span>}
     </Card>
   )
 }
@@ -116,17 +116,17 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
     .map((subject) => ({ subject, goals: areas.flatMap((k) => { const a = parseAreaKey(k); return a && a.subject === subject ? [a.goal] : [] }) }))
     .filter((g) => g.goals.length > 0)
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
+    <Card tone="support" className="flex flex-col gap-4 p-4">
       <div className="flex items-center justify-between"><SectionLabel>{t('issueAreas')}</SectionLabel><Tip label={t('issueAreasTipLabel')}>{t('issueAreasTip')}</Tip></div>
       {!editing ? (
         <>
-          {groups.length === 0 && <span className="text-t13 text-mist">{t('issueAreasNone')}</span>}
+          {groups.length === 0 && <span className="text-t14 text-mist">{t('issueAreasNone')}</span>}
           {groups.map((g) => (
-            <div key={g.subject} className="flex flex-col gap-1.5">
+            <div key={g.subject} className="flex flex-col gap-2">
               <span className="text-t12 text-ink-soft">{tJoin(`skillsFor.${g.subject}`)}</span>
               <span className="flex flex-wrap gap-1">
                 {g.goals.map((goal) => (
-                  <span key={goal} className="inline-flex items-center gap-1 rounded-full bg-night px-2.5 py-0.5 text-t12 font-bold text-white">
+                  <span key={goal} className="inline-flex items-center gap-1 rounded-full bg-night px-2 py-1 text-t12 font-bold text-white">
                     <span aria-hidden className="opacity-80">{goal}</span>{tSdgs(`area.${g.subject}.${goal}`)}
                   </span>
                 ))}
@@ -137,7 +137,7 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
         </>
       ) : (
         <>
-          <span className="text-t12_5 text-ink-soft">{tJoin('skillsNote')}</span>
+          <span className="text-t12 text-ink-soft">{tJoin('skillsNote')}</span>
           <AreaPicker subjects={subjects} value={picked} onChange={setPicked} />
           <div className="grid grid-cols-2 gap-2">
             <Button tone="support" variant="outline" disabled={busy} onClick={() => setEditing(false)}>{t('areasCancel')}</Button>
@@ -176,13 +176,13 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
     }
   }
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
+    <Card tone="support" className="flex flex-col gap-4 p-4">
       <SectionLabel>{t('profile')}</SectionLabel>
       <TextArea label={t('bio')} value={bio} maxLength={1000} rows={3} onChange={(e) => setBio(e.target.value)} />
       <TextField label={t('contactEmail')} hint={t('contactEmailHint')} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       <TextField label={t('population')} hint={t('populationHint')} inputMode="numeric" value={population} onChange={(e) => setPopulation(e.target.value.replace(/[^0-9]/g, ''))} />
       <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
-      {message && <span className="text-t12_5 font-bold text-ink-soft">{message}</span>}
+      {message && <span className="text-t12 font-bold text-ink-soft">{message}</span>}
     </Card>
   )
 }
@@ -244,10 +244,10 @@ function Org({ id }: { id: string }) {
             <span className="flex items-center gap-2">
               {canManage && !m.isMe ? (
                 <>
-                  <select value={m.role} onChange={(e) => void change(m.id, { role: e.target.value })} className="min-h-[44px] rounded-tool border border-line-strong bg-paper px-2 text-t13">
+                  <select value={m.role} onChange={(e) => void change(m.id, { role: e.target.value })} className="min-h-[44px] rounded-tool border border-line-strong bg-paper px-2 text-t14">
                     {(['OWNER', 'MEMBER'] as const).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
                   </select>
-                  <Button tone="support" variant="quiet" className="min-h-[44px] text-t12_5" onClick={() => void change(m.id, { remove: true })}>{t('remove')}</Button>
+                  <Button tone="support" variant="quiet" className="min-h-[44px] text-t12" onClick={() => void change(m.id, { remove: true })}>{t('remove')}</Button>
                 </>
               ) : <Chip>{t(`role.${m.role}`)}</Chip>}
             </span>
@@ -255,13 +255,13 @@ function Org({ id }: { id: string }) {
         ))}
       </Card>
       {canManage && (
-        <Card tone="support" className="flex flex-col gap-3 p-4">
+        <Card tone="support" className="flex flex-col gap-4 p-4">
           <div className="flex items-center justify-between"><SectionLabel>{t('invite')}</SectionLabel><Tip label={t('inviteTipLabel')}>{t('inviteTip')}</Tip></div>
           <TextField label={t('email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           {/* 管理とメンバーの違いは、選ぶところの i で出す(11/11 代表の Staging メモ 4) */}
-          <label className="flex flex-col gap-1.5">
+          <label className="flex flex-col gap-2">
             <span className="flex items-center justify-between">
-              <span className="text-t13 font-bold">{t('inviteRole')}</span>
+              <span className="text-t14 font-bold">{t('inviteRole')}</span>
               <Tip label={t('rolesTipLabel')}>{t('rolesTip')}</Tip>
             </span>
             <select value={role} onChange={(e) => setRole(e.target.value === 'OWNER' ? 'OWNER' : 'MEMBER')} className="min-h-[44px] rounded-tool border border-line-strong bg-paper px-2 text-t14">
@@ -270,12 +270,12 @@ function Org({ id }: { id: string }) {
             </select>
           </label>
           <Button tone="support" variant="night" disabled={!email.trim()} onClick={() => void invite()}>{t('sendInvite')}</Button>
-          {data.invitations.length > 0 && <span className="text-t12_5 text-mist">{t('pendingInvites', { count: data.invitations.length })}</span>}
+          {data.invitations.length > 0 && <span className="text-t12 text-mist">{t('pendingInvites', { count: data.invitations.length })}</span>}
         </Card>
       )}
-      {notice && <Card tone="support" className="bg-leaf-soft p-3"><span className="text-t13 font-bold text-leaf-ink">{notice}</span></Card>}
+      {notice && <Card tone="support" className="bg-leaf-soft p-4"><span className="text-t14 font-bold text-leaf-ink">{notice}</span></Card>}
       <ErrorNote>{error ?? loadMessage}</ErrorNote>
-      <span className="px-1 text-t11_5 text-mist">{t('displayId', { id: o.display_id })}</span>
+      <span className="px-1 text-t12 text-mist">{t('displayId', { id: o.display_id })}</span>
     </>
   )
 }

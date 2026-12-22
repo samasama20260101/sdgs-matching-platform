@@ -11,7 +11,7 @@ import { AppFrame } from '@/components/app/AppShell'
 import { useSession } from '@/components/app/SessionProvider'
 import { Card, ErrorNote, Heading, Lead, Spinner } from '@/components/app/ui'
 
-const applyLink = 'flex min-h-[52px] items-center justify-center rounded-tool bg-night px-4 text-t15 font-bold btn-track text-white no-underline'
+const applyLink = 'flex min-h-[52px] items-center justify-center rounded-tool bg-night px-4 text-t16 font-bold text-white no-underline'
 
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params)
@@ -22,14 +22,14 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   return (
     <AppFrame tone="support" tabs={state.status === 'ready'}>
       {data ? (
-        <Card tone="support" className="flex flex-col gap-4 p-5">
+        <Card tone="support" className="flex flex-col gap-4 p-6">
           <Heading level={2}>{t('landing.title', { org: data.organizationName })}</Heading>
           <Lead>{t('landing.body')}</Lead>
           <Link href={`/support/join?invite=${encodeURIComponent(token)}`} className={applyLink}>{t('landing.apply')}</Link>
           <Lead>{t('landing.next')}</Lead>
         </Card>
       ) : missing ? (
-        <Card tone="support" className="flex flex-col gap-4 p-5">
+        <Card tone="support" className="flex flex-col gap-4 p-6">
           <Lead>{t('landing.expired')}</Lead>
           <Lead>{t('landing.applyAnyway')}</Lead>
           <Link href="/support/join" className={applyLink}>{t('landing.apply')}</Link>

@@ -40,7 +40,7 @@ function SpanText({ text, spans, masked }: { text: string; spans: PiiSpan[]; mas
   spans.forEach((s, i) => {
     if (s.start > cursor) parts.push(<span key={`t${i}`}>{text.slice(cursor, s.start)}</span>)
     parts.push(
-      <mark key={`m${i}`} className={`rounded border px-0.5 ${CATEGORY_CLASSES[s.cat]}`}>
+      <mark key={`m${i}`} className={`rounded border px-1 ${CATEGORY_CLASSES[s.cat]}`}>
         {masked ? PII_PLACEHOLDERS[s.cat] : text.slice(s.start, s.end)}
       </mark>,
     )
@@ -54,15 +54,15 @@ function SpanText({ text, spans, masked }: { text: string; spans: PiiSpan[]; mas
 function NextStep({ number, title, description, exampleTag, children }: { number: number; title: string; description: string; exampleTag: string; children: ReactNode }) {
   return (
     <li className="flex flex-col gap-2">
-      <div className="flex items-start gap-2.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-night text-t13 font-bold text-white" aria-hidden>{number}</span>
-        <div className="flex flex-col gap-0.5 pt-0.5">
-          <span className="text-t14_5 font-bold">{title}</span>
-          <span className="text-t12_5 leading-[1.7] text-ink-soft">{description}</span>
+      <div className="flex items-start gap-2">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-night text-t14 font-bold text-white" aria-hidden>{number}</span>
+        <div className="flex flex-col gap-1 pt-1">
+          <span className="text-t14 font-bold">{title}</span>
+          <span className="text-t12 leading-[1.7] text-ink-soft">{description}</span>
         </div>
       </div>
-      <Card className="relative p-3.5">
-        <span className="absolute -top-2 right-3 rounded-full border border-line bg-kinari px-2 py-px text-t10_5 text-mist">{exampleTag}</span>
+      <Card className="relative p-4">
+        <span className="absolute -top-2 right-3 rounded-full border border-line bg-kinari px-2 py-px text-t12 text-mist">{exampleTag}</span>
         {children}
       </Card>
     </li>
@@ -70,7 +70,7 @@ function NextStep({ number, title, description, exampleTag, children }: { number
 }
 
 function GuardTerm({ children }: { children: ReactNode }) {
-  return <span className="ml-1.5 inline-block whitespace-nowrap rounded border border-line-strong bg-paper px-1.5 py-px align-middle text-t10_5 font-bold text-night">{children}</span>
+  return <span className="ml-1.5 inline-block whitespace-nowrap rounded border border-line-strong bg-paper px-2 py-px align-middle text-t12 font-bold text-night">{children}</span>
 }
 
 // 分類の API の返事。source が none なら AI を使えなかった(回数の上限・失敗)ので、表示例を出す
@@ -134,14 +134,14 @@ export default function TrialPage() {
           <Heading>{result ? t('resultTitle') : t('title')}</Heading>
           {!result && <Lead>{t('subtitle')}</Lead>}
         </div>
-        <p className="m-0 rounded-tool bg-leaf-soft px-3 py-2 text-t12_5 font-bold leading-[1.7] text-leaf-ink">{t('safe')}</p>
+        <p className="m-0 rounded-tool bg-leaf-soft px-4 py-2 text-t12 font-bold leading-[1.7] text-leaf-ink">{t('safe')}</p>
 
         {result ? (
           <ResultView result={result} onRetry={retry} />
         ) : (
           <>
             <Heading level={2}>{tWrite('wordsTitle')}</Heading>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Button variant="outline" className="self-start" onClick={fillSample}>{t('fillSample')}</Button>
               <span className="px-1 text-t12 leading-[1.6] text-mist">{t('sampleNote')}</span>
             </div>
@@ -151,7 +151,7 @@ export default function TrialPage() {
             <TextField label={tWrite('since')} hint={tWrite('optional')} value={since} maxLength={EXTRA_MAX} onChange={(e) => setSince(e.target.value)} />
             <TextField label={tWrite('wish')} hint={tWrite('optional')} value={wish} maxLength={EXTRA_MAX} onChange={(e) => setWish(e.target.value)} />
             <Button variant="night" disabled={!ready || busy} onClick={() => void send()}>{!ready ? t('needsWords') : busy ? t('submitting') : t('submit')}</Button>
-            {busy && <p role="status" className="m-0 text-t12_5 text-mist">{t('submittingNote')}</p>}
+            {busy && <p role="status" className="m-0 text-t12 text-mist">{t('submittingNote')}</p>}
           </>
         )}
 
@@ -190,9 +190,9 @@ function ResultView({ result, onRetry }: { result: Result; onRetry: () => void }
         <Heading level={3}>{t('beforeTitle')}</Heading>
         <span className="text-t12 text-mist">{t('beforeNote')}</span>
         <SpanText text={result.body} spans={spans} masked={false} />
-        <div className="mt-1 flex flex-col gap-0.5 rounded-tool bg-steel-faint p-3">
-          <span className="text-t13 font-bold">{t('readerTitle')}</span>
-          <span className="text-t12_5 leading-[1.7] text-ink-soft">{t('readerBody')}</span>
+        <div className="mt-1 flex flex-col gap-1 rounded-tool bg-steel-faint p-4">
+          <span className="text-t14 font-bold">{t('readerTitle')}</span>
+          <span className="text-t12 leading-[1.7] text-ink-soft">{t('readerBody')}</span>
         </div>
       </Card>
 
@@ -200,26 +200,26 @@ function ResultView({ result, onRetry }: { result: Result; onRetry: () => void }
         <Heading level={3}>{t('afterTitle')}</Heading>
         <span className="text-t12 text-mist">{t('afterNote')}</span>
         <SpanText text={result.body} spans={spans} masked />
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
-          <span className="text-t12_5 font-bold text-ink-soft">{spans.length > 0 ? t('foundCount', { count: spans.length }) : t('foundNone')}</span>
+        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+          <span className="text-t12 font-bold text-ink-soft">{spans.length > 0 ? t('foundCount', { count: spans.length }) : t('foundNone')}</span>
           {[...counts.entries()].map(([cat, n]) => (
-            <span key={cat} className={`rounded-full border px-2 py-0.5 text-t11_5 ${CATEGORY_CLASSES[cat]}`}>{t(`categories.${cat}`)} × {n}</span>
+            <span key={cat} className={`rounded-full border px-2 py-1 text-t12 ${CATEGORY_CLASSES[cat]}`}>{t(`categories.${cat}`)} × {n}</span>
           ))}
         </div>
         <span className="text-t12 leading-[1.7] text-mist">{t('aiNote')}</span>
       </Card>
 
-      <div role="note" className="flex flex-col gap-1 rounded-[16px] bg-coral-soft p-4">
+      <div role="note" className="flex flex-col gap-1 rounded-tool bg-coral-soft p-4">
         <span className="text-t14 font-bold text-coral-ink">{t('limitTitle')}</span>
-        <span className="text-t12_5 leading-[1.75] text-ink-soft">{t('limitBody')}</span>
+        <span className="text-t12 leading-[1.75] text-ink-soft">{t('limitBody')}</span>
       </div>
 
       <Card className="flex flex-col gap-2 p-4">
         <Heading level={3}>{t('guardTitle')}</Heading>
-        <p className="m-0 text-t12_5 leading-[1.75] text-ink-soft">{t('guardLead')}<GuardTerm>{t('guardLeadTerm')}</GuardTerm></p>
+        <p className="m-0 text-t12 leading-[1.75] text-ink-soft">{t('guardLead')}<GuardTerm>{t('guardLeadTerm')}</GuardTerm></p>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {(['guard1', 'guard2', 'guard3', 'guard4'] as const).map((key) => (
-            <li key={key} className="flex gap-2 text-t12_5 leading-[1.75] text-ink-soft">
+            <li key={key} className="flex gap-2 text-t12 leading-[1.75] text-ink-soft">
               <span aria-hidden className="text-night">✓</span>
               <span>{t(key)}<GuardTerm>{t(`${key}Term`)}</GuardTerm></span>
             </li>
@@ -231,9 +231,9 @@ function ResultView({ result, onRetry }: { result: Result; onRetry: () => void }
         <Heading level={2}>{t('nextTitle')}</Heading>
         <span className="text-t12 text-mist">{fromAi ? t('nextLeadAi') : t('nextLead')}</span>
       </div>
-      <ol className="m-0 flex list-none flex-col gap-5 p-0">
+      <ol className="m-0 flex list-none flex-col gap-6 p-0">
         <NextStep number={1} title={t('next1Title')} description={t('next1')} exampleTag={fromAi ? t('fromYourWordsTag') : t('exampleTag')}>
-          <span className="block text-t14_5 font-bold">{shownTitle}</span>
+          <span className="block text-t14 font-bold">{shownTitle}</span>
           <div className="mt-2 flex flex-wrap gap-1">
             {shownGoals.map((goal) => <Chip key={goal}>{goal} {tSdgs(`category.${goal}`)}</Chip>)}
           </div>
@@ -242,32 +242,32 @@ function ResultView({ result, onRetry }: { result: Result; onRetry: () => void }
 
         <NextStep number={2} title={t('next2Title')} description={t('next2')} exampleTag={t('exampleTag')}>
           <div className="flex flex-col gap-1">
-            <span className="text-t14_5 font-bold">{t('mockOrgName')}</span>
+            <span className="text-t14 font-bold">{t('mockOrgName')}</span>
             <Chip color="leaf" className="self-start">{tOffers('interviewed')}</Chip>
-            <span className="mt-1 text-t12_5 leading-[1.75] text-ink-soft">{t('mockOfferMessage')}</span>
+            <span className="mt-1 text-t12 leading-[1.75] text-ink-soft">{t('mockOfferMessage')}</span>
           </div>
           <div className="mt-3 flex gap-2" aria-hidden>
-            <span className="flex min-h-[40px] flex-1 items-center justify-center rounded-[14px] bg-night px-3 text-t13 font-bold text-white">{tOffers('choose')}</span>
-            <span className="flex min-h-[40px] flex-1 items-center justify-center rounded-[14px] border-[1.5px] border-line-strong px-3 text-t13 font-bold text-ink-soft">{tOffers('pass')}</span>
+            <span className="flex min-h-[40px] flex-1 items-center justify-center rounded-tool bg-night px-4 text-t14 font-bold text-white">{tOffers('choose')}</span>
+            <span className="flex min-h-[40px] flex-1 items-center justify-center rounded-tool border border-line-strong px-4 text-t14 font-bold text-ink-soft">{tOffers('pass')}</span>
           </div>
         </NextStep>
 
         <NextStep number={3} title={t('next3Title')} description={t('next3')} exampleTag={t('exampleTag')}>
           <div className="flex flex-col gap-2">
-            <p className="m-0 mr-8 rounded-[16px] rounded-tl-[4px] bg-steel-faint px-3 py-2 text-t12_5 leading-[1.7]">{t('mockChatSupporter')}</p>
-            <p className="m-0 ml-8 rounded-[16px] rounded-tr-[4px] bg-night px-3 py-2 text-t12_5 leading-[1.7] text-white">{t('mockChatUser')}</p>
+            <p className="m-0 mr-8 rounded-tool rounded-tl-[4px] bg-steel-faint px-4 py-2 text-t12 leading-[1.7]">{t('mockChatSupporter')}</p>
+            <p className="m-0 ml-8 rounded-tool rounded-tr-[4px] bg-night px-4 py-2 text-t12 leading-[1.7] text-white">{t('mockChatUser')}</p>
           </div>
         </NextStep>
       </ol>
 
       <div className="grid gap-2 pt-2 sm:grid-cols-2">
-        <Link href="/consult/new" className="flex min-h-[64px] flex-col justify-center gap-0.5 rounded-[16px] bg-night px-4 py-2.5 text-white no-underline">
+        <Link href="/consult/new" className="flex min-h-[64px] flex-col justify-center gap-1 rounded-tool bg-night px-4 py-2 text-white no-underline">
           <span className="text-t12 text-[#C9D6E6]">{t('ctaConsultTitle')}</span>
-          <span className="text-t15 font-bold">{t('ctaConsult')}</span>
+          <span className="text-t16 font-bold">{t('ctaConsult')}</span>
         </Link>
-        <Link href="/support/join" className="flex min-h-[64px] flex-col justify-center gap-0.5 rounded-[16px] bg-dawn-soft px-4 py-2.5 text-dawn-ink no-underline">
+        <Link href="/support/join" className="flex min-h-[64px] flex-col justify-center gap-1 rounded-tool bg-dawn-soft px-4 py-2 text-dawn-ink no-underline">
           <span className="text-t12">{t('ctaSupportTitle')}</span>
-          <span className="text-t15 font-bold">{t('ctaSupport')}</span>
+          <span className="text-t16 font-bold">{t('ctaSupport')}</span>
         </Link>
       </div>
       <Button variant="outline" onClick={onRetry}>{t('retry')}</Button>

@@ -51,16 +51,16 @@ export function DirectoryCandidates({ candidates, selected, onSelect }: { candid
   if (candidates.length === 0) return null
   const option = (on: boolean, onClick: () => void, body: ReactNode) => (
     <button type="button" role="radio" aria-checked={on} onClick={onClick}
-      className={cx('flex min-h-[48px] flex-1 flex-col items-start justify-center gap-0.5 rounded-tool px-3 py-2 text-left', on ? choiceOn : choiceOff)}>
+      className={cx('flex min-h-[48px] flex-1 flex-col items-start justify-center gap-1 rounded-tool px-4 py-2 text-left', on ? choiceOn : choiceOff)}>
       {body}
     </button>
   )
   // 出典は一覧の下に 1 回だけ(PDL1.0・CC BY の表記の義務。相談の画面の提案と同じ)
   const sources = [...new Map(candidates.map((c) => [c.attribution ?? c.sourceUrl, c])).values()]
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
+    <Card tone="support" className="flex flex-col gap-4 p-4">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-t14_5 font-bold">{t('claimTitle')}</span>
+        <span className="text-t14 font-bold">{t('claimTitle')}</span>
         <Tip label={t('claimTipLabel')}>{t('claimTip')}</Tip>
       </div>
       <div role="radiogroup" aria-label={t('claimTitle')} className="flex flex-col gap-2">
@@ -71,12 +71,12 @@ export function DirectoryCandidates({ candidates, selected, onSelect }: { candid
               {option(selected === c.id, () => onSelect(c.id), (
                 <>
                   <span className="text-t14 font-bold">{c.name}</span>
-                  {prefecture && <span className="text-t12_5 text-mist">{prefecture}</span>}
+                  {prefecture && <span className="text-t12 text-mist">{prefecture}</span>}
                 </>
               ))}
               {/* サイトは選ぶボタンの外に置く(リンクを押して、選んだことにならないように) */}
               {c.website && (
-                <a href={c.website} target="_blank" rel="noopener noreferrer" aria-label={t('claimSiteLabel', { name: c.name })} className="inline-flex min-h-[48px] min-w-[56px] items-center justify-center text-t12_5 font-bold text-night">
+                <a href={c.website} target="_blank" rel="noopener noreferrer" aria-label={t('claimSiteLabel', { name: c.name })} className="inline-flex min-h-[48px] min-w-[56px] items-center justify-center text-t12 font-bold text-night">
                   {t('claimSite')}
                 </a>
               )}
@@ -85,7 +85,7 @@ export function DirectoryCandidates({ candidates, selected, onSelect }: { candid
         })}
         <div className="flex">{option(selected === null, () => onSelect(null), <span className="text-t14 font-bold">{t('claimNone')}</span>)}</div>
       </div>
-      <p className="m-0 text-t11 leading-[1.6] text-mist">
+      <p className="m-0 text-t12 leading-[1.6] text-mist">
         {sources.map((s, i) => (
           <span key={s.id}>
             {i > 0 && ' ／ '}

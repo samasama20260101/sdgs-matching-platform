@@ -1,75 +1,19 @@
 'use client'
 
-// 画面の枠(盤 04): 上のヘッダー(相談する / 支える の切り替え)と下のタブ。
+// 画面の枠(盤 04、#219): 上のヘッダー(相談する / 支える の切り替え)と、画面の切り替え。
+// 画面の切り替えは、スマホでは下のタブ、パソコンの幅ではヘッダーの中に出す。
 // よりそいホットライン・119・110 の「いますぐ話したい」は置かない(2026-11-23 代表の要望で外した。#160)
-// 相談する: ホーム・やりとり・知る・わたし / 支える: ホーム・さがす・やりとり・わたし
+// 相談する: ホーム・やりとり・知る・わたし / 支える: ホーム・さがす・やりとり・わたし(コーディネーターの契約があれば、パソコンのヘッダーにコーディネーターも)
 import type { ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Link, usePathname, useRouter } from '@/i18n/navigation'
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
+import { useFace } from '@/components/support/useFace'
 import { LineIcon } from './LineIcon'
 import { Mark } from './Mark'
 import { useSession, type Mode } from './SessionProvider'
-import { cx, Screen, type Tone } from './ui'
+import { cx, Segmented, type Tone } from './ui'
 
-function ModeSwitch() {
-  const t = useTranslations('app.shell')
-  const { mode, setMode } = useSession()
-  const router = useRouter()
-  const pick = (next: Mode) => {
-    setMode(next)
-    router.push(next === 'support' ? '/support' : '/home')
-  }
-  return (
-    <div role="tablist" aria-label={t('modeLabel')} className="flex rounded-full bg-steel p-0.5 text-t12_5 font-bold">
-      {(['consult', 'support'] as const).map((m) => (
-        <button
-          key={m}
-          type="button"
-          role="tab"
-          aria-selected={mode === m}
-          onClick={() => pick(m)}
-          className={cx('min-h-[36px] whitespace-nowrap rounded-full px-2.5', mode === m ? 'bg-night text-white' : 'text-ink-soft')}
-        >
-          {t(`mode.${m}`)}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-export function AppHeader() {
-  const t = useTranslations('app.shell')
-  const { state, canSupport } = useSession()
-  const pathname = usePathname()
-  // ログインする前に相談を書いている(相談は先に書き、届けるときにログインする。2026-11-17)
-  const writingBeforeLogin = (state.status === 'anonymous' || state.status === 'needsOnboarding') && pathname.startsWith('/consult')
-  return (
-    <header className="flex h-14 items-center justify-between gap-2">
-      <Link href={state.status === 'ready' ? '/home' : '/'} className="flex shrink-0 items-center gap-2.5 text-ink no-underline">
-        <Mark />
-        {/* 切り替えが出る人は、スマホの幅では名前を印だけにする(390px で名前と切り替えが折り返す) */}
-        <span className={cx('whitespace-nowrap font-logo text-t16 font-bold', canSupport && 'max-sm:sr-only')}>{t('brand')}</span>
-      </Link>
-      <div className="flex min-w-0 items-center gap-1">
-        {canSupport && <ModeSwitch />}
-        {state.status === 'anonymous' && (
-          <>
-            <LanguageSwitcher />
-            {/* 相談を書いている途中は出さない(ここから入ると書いた内容を預けずにホームへ進む。ログインは届けるボタンから) */}
-            {pathname !== '/start' && !writingBeforeLogin && (
-              <Link href="/start" className="flex min-h-[44px] items-center px-2.5 text-t13 font-bold text-night no-underline">
-                {t('login')}
-              </Link>
-            )}
-          </>
-        )}
-      </div>
-    </header>
-  )
-}
-
-// アイコンはまるい線で、選んでいるタブだけ黄色の灯がともる(#171、2026-11-27 岡本さんが案C の黄色に決定)
 const CONSULT_TABS = [
   { key: 'home', href: '/home', icon: 'home' },
   { key: 'talk', href: '/talk', icon: 'talk' },
@@ -84,26 +28,112 @@ const SUPPORT_TABS = [
   { key: 'me', href: '/me', icon: 'me' },
 ] as const
 
+// ホームは同じ URL のときだけ、ほかは下の階層を開いているときも「いる場所」にする
+function isHere(pathname: string, href: string): boolean {
+  return href === '/support' || href === '/home' ? pathname === href : pathname.startsWith(href)
+}
+
+function useTabs() {
+  const { mode, state } = useSession()
+  // 運営は相談する顔と支える顔を持たない
+  if (state.status !== 'ready' || state.me.person.role === 'ADMIN') return null
+  return mode === 'support' ? SUPPORT_TABS : CONSULT_TABS
+}
+
+function ModeSwitch() {
+  const t = useTranslations('app.shell')
+  const { mode, setMode } = useSession()
+  const router = useRouter()
+  const pick = (next: Mode) => {
+    setMode(next)
+    router.push(next === 'support' ? '/support' : '/home')
+  }
+  return (
+    <Segmented role="tablist" label={t('modeLabel')} value={mode} onChange={pick} options={(['consult', 'support'] as const).map((key) => ({ key, text: t(`mode.${key}`) }))} />
+  )
+}
+
+function HeaderNav() {
+  const t = useTranslations('app.tabs')
+  const tCoordinator = useTranslations('support.coordinator')
+  const tabs = useTabs()
+  const { mode } = useSession()
+  const { current } = useFace()
+  const pathname = usePathname()
+  if (!tabs) return null
+  const items: { key: string; href: string; text: string }[] = tabs.map((tab) => ({ key: tab.key, href: tab.href, text: t(tab.key) }))
+  if (mode === 'support' && current?.coordinator) items.splice(items.length - 1, 0, { key: 'coordinator', href: '/support/coordinator', text: tCoordinator('title') })
+  return (
+    <nav aria-label={t('label')} className="hidden self-stretch desk:flex">
+      <ul className="m-0 flex list-none gap-6 p-0">
+        {items.map((item) => {
+          const on = isHere(pathname, item.href)
+          return (
+            <li key={item.key} className="flex">
+              <Link href={item.href} aria-current={on ? 'page' : undefined} className={cx('flex items-center whitespace-nowrap text-t14 no-underline', on ? 'font-bold text-ink shadow-[inset_0_-2px_0_var(--color-night)]' : 'text-mist hover:text-ink')}>
+                {item.text}
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
+// nav: 相談を書いている途中など、ほかの画面へ移る入口を出さないときは false
+export function AppHeader({ nav = true }: { nav?: boolean }) {
+  const t = useTranslations('app.shell')
+  const { state, mode, canSupport } = useSession()
+  const { current } = useFace()
+  const pathname = usePathname()
+  // ログインする前に相談を書いている(相談は先に書き、届けるときにログインする。2026-11-17)
+  const writingBeforeLogin = (state.status === 'anonymous' || state.status === 'needsOnboarding') && pathname.startsWith('/consult')
+  return (
+    <header className="app-full flex h-14 items-center gap-2 border-b border-line bg-paper px-6 max-[22.5rem]:px-4 desk:h-16 desk:gap-8 desk:px-8">
+      <Link href={state.status === 'ready' ? '/home' : '/'} className="flex min-h-[44px] shrink-0 items-center gap-2 text-ink no-underline">
+        <Mark />
+        {/* 切り替えが出る人は、スマホの幅では名前を印だけにする(390px で名前と切り替えが折り返す) */}
+        <span className={cx('whitespace-nowrap font-logo text-t16 font-[700]', canSupport && 'max-sm:sr-only')}>{t('brand')}</span>
+      </Link>
+      {nav && <HeaderNav />}
+      <div className="ml-auto flex min-w-0 items-center gap-1 desk:gap-4">
+        {canSupport && mode === 'support' && current?.kind === 'ORGANIZATION' && <span className="hidden max-w-[240px] truncate text-t14 text-mist desk:block">{current.label}</span>}
+        {canSupport && <ModeSwitch />}
+        {state.status === 'anonymous' && (
+          <>
+            <LanguageSwitcher />
+            {/* 相談を書いている途中は出さない(ここから入ると書いた内容を預けずにホームへ進む。ログインは届けるボタンから) */}
+            {pathname !== '/start' && !writingBeforeLogin && (
+              <Link href="/start" className="flex min-h-[44px] items-center px-2 text-t14 font-bold text-night no-underline">
+                {t('login')}
+              </Link>
+            )}
+          </>
+        )}
+      </div>
+    </header>
+  )
+}
+
 export function BottomTabs() {
   const t = useTranslations('app.tabs')
-  const { mode, state } = useSession()
+  const tabs = useTabs()
   const pathname = usePathname()
-  if (state.status !== 'ready' || state.me.person.role === 'ADMIN') return null
-  const tabs = mode === 'support' ? SUPPORT_TABS : CONSULT_TABS
-  const active = (href: string) => (href === '/support' || href === '/home' ? pathname === href : pathname.startsWith(href))
+  if (!tabs) return null
   return (
-    <nav aria-label={t('label')} className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 backdrop-blur">
-      <ul className="mx-auto flex max-w-[560px] justify-around px-2 pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label={t('label')} className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper desk:hidden">
+      <ul className="m-0 mx-auto flex max-w-[640px] list-none p-0 pb-[env(safe-area-inset-bottom)]">
         {tabs.map((tab) => {
-          const on = active(tab.href)
+          const on = isHere(pathname, tab.href)
           return (
             <li key={tab.key} className="flex-1">
               <Link
                 href={tab.href}
                 aria-current={on ? 'page' : undefined}
-                className={cx('flex min-h-[60px] flex-col items-center justify-center gap-[3px] text-t12 font-bold no-underline', on ? 'text-night' : 'text-mist')}
+                className={cx('flex min-h-[56px] flex-col items-center justify-center gap-1 text-t12 no-underline', on ? 'font-bold text-night shadow-[inset_0_2px_0_var(--color-night)]' : 'text-mist')}
               >
-                <LineIcon name={tab.icon} lit={on} />
+                <LineIcon name={tab.icon} size={22} />
                 {t(tab.key)}
               </Link>
             </li>
@@ -114,14 +144,13 @@ export function BottomTabs() {
   )
 }
 
-// wide: コーディネーターの集計(表の列が多い)だけ / desk: コーディネーターの画面。パソコンの幅のときだけ横に広げる
-export function AppFrame({ tone, children, tabs = true, wide = false, desk = false }: { tone?: Tone; children: ReactNode; tabs?: boolean; wide?: boolean; desk?: boolean }) {
-  const { mode } = useSession()
+// desk: パソコンの幅で、画面の端まで使う(コーディネーター・相談をさがす)。左右の段は画面が自分で組む
+export function AppFrame({ children, tabs = true, desk = false }: { tone?: Tone; children: ReactNode; tabs?: boolean; desk?: boolean }) {
   return (
-    <Screen tone={tone ?? (mode === 'support' ? 'support' : 'consult')} wide={wide} className={desk ? 'desk:max-w-[1280px]' : undefined}>
-      <AppHeader />
-      <main className="flex flex-col gap-3">{children}</main>
+    <div className={cx('app-frame min-h-dvh bg-paper pb-28 text-t14 text-ink', desk ? 'desk:pb-0' : 'desk:pb-16')}>
+      <AppHeader nav={tabs} />
+      <main className="app-page">{children}</main>
       {tabs && <BottomTabs />}
-    </Screen>
+    </div>
   )
 }

@@ -7,5 +7,5 @@ import { CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
 
 export default function CoordinatorCasePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
-  return <CoordinatorPage back="cases">{(face) => <CaseDetail id={id} face={face} />}</CoordinatorPage>
+  return <CoordinatorPage back="cases" full>{(face) => <CaseDetail id={id} face={face} />}</CoordinatorPage>
 }

@@ -10,12 +10,13 @@ import { useLoad } from '@/lib/client/useLoad'
 import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, Card, Chip, ErrorNote, Heading, Lead, SectionLabel, Spinner, TextArea, Tip } from '@/components/app/ui'
+import { LineIcon } from '@/components/app/LineIcon'
+import { Button, buttonClass, Card, ErrorNote, Facts, Heading, Lead, NightBand, SectionLabel, SelectField, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { Thread } from '@/components/thread/Thread'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { waitingLabel } from '@/lib/domain/schedule'
-import { addendumDate } from '@/lib/domain/caseAddenda'
-import { regionText, useSupportCaseTitle, WaitingText } from '@/components/support/caseText'
+import { Goal, regionText, useSupportCaseTitle, useWaitingText } from '@/components/support/caseText'
+import { CaseWords } from '@/components/support/CaseWords'
 
 type Detail = {
   case: SupportCaseItem & { description: string; addenda: { id: string; body: string; createdAt: string }[]; since: string | null; wish: string | null; supporterResolvedAt: string | null; createdAt: string }
@@ -52,16 +53,16 @@ function OfferForm({ caseId, face, onDone }: { caseId: string; face: string; onD
     }
   }
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
+    <section className="flex flex-col gap-4 border-t border-line pt-6">
       <TextArea label={t('offerMessage')} value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} />
       <ErrorNote>{error}</ErrorNote>
-      <Button tone="support" variant="night" disabled={busy || !message.trim()} onClick={() => void send()}>{t('offer')}</Button>
-    </Card>
+      <Button disabled={busy || !message.trim()} onClick={() => void send()}>{t('offer')}</Button>
+    </section>
   )
 }
 
 // 団体の中で、この相談を受け持つメンバー(#118、11/11 代表の検討キャンバス 5)。管理の人と受け持つ本人が替えられる
-function MemberCard({ caseId, face, member, onDone }: { caseId: string; face: string; member: CaseMember; onDone: () => Promise<void> }) {
+function MemberSection({ caseId, face, member, onDone }: { caseId: string; face: string; member: CaseMember; onDone: () => Promise<void> }) {
   const t = useTranslations('support.case')
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false)
@@ -83,28 +84,25 @@ function MemberCard({ caseId, face, member, onDone }: { caseId: string; face: st
     }
   }
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between">
+    <section className="flex flex-col gap-4 border-t border-line pt-6">
+      <div className="flex items-center gap-2">
         <SectionLabel>{t('member')}</SectionLabel>
         <Tip label={t('memberTipLabel')}>{t('memberTip')}</Tip>
       </div>
-      <span className="text-t14_5 font-bold">{member.displayName}{member.isMe ? ` ${t('memberMe')}` : ''}</span>
+      <span className="text-t14">{member.displayName}{member.isMe ? ` ${t('memberMe')}` : ''}</span>
       {!member.active && <Lead>{t('memberLeft')}</Lead>}
       {member.canChange && member.candidates.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-t13 font-bold">{t('memberChange')}</span>
-            <select value={next} onChange={(e) => setNext(e.target.value)} className="min-h-[44px] rounded-tool border border-line-strong bg-paper px-2 text-t14">
-              <option value="">{t('memberChoose')}</option>
-              {member.candidates.map((c) => <option key={c.userId} value={c.userId}>{c.displayName}{c.isMe ? ` ${t('memberMe')}` : ''}</option>)}
-            </select>
-          </label>
-          <Button tone="support" variant="outline" disabled={busy || !next} onClick={() => void change()}>{t('memberChangeButton')}</Button>
+        <div className="flex items-end gap-4">
+          <SelectField label={t('memberChange')} value={next} onChange={(e) => setNext(e.target.value)} className="min-w-0 flex-1">
+            <option value="">{t('memberChoose')}</option>
+            {member.candidates.map((c) => <option key={c.userId} value={c.userId}>{c.displayName}{c.isMe ? ` ${t('memberMe')}` : ''}</option>)}
+          </SelectField>
+          <Button variant="outline" disabled={busy || !next} onClick={() => void change()}>{t('memberChangeButton')}</Button>
         </div>
       )}
-      {notice && <span className="text-t13 font-bold text-leaf-ink">{notice}</span>}
+      {notice && <span className="text-t14 text-leaf-ink">{notice}</span>}
       <ErrorNote>{error}</ErrorNote>
-    </Card>
+    </section>
   )
 }
 
@@ -113,14 +111,14 @@ function CannotOffer({ block }: { block: SupportCaseItem['offerBlock'] }) {
   const t = useTranslations('support.case')
   if (block === 'PHONE_REQUIRED') {
     return (
-      <Card tone="support" className="flex flex-col gap-2 p-4">
+      <section className="flex flex-col items-start gap-4 border-t border-line pt-6">
         <Lead>{t('cannotOfferPhone')}</Lead>
-        <Link href="/support/join" className="text-t14 font-bold text-night">{t('verifyPhoneLink')}</Link>
-      </Card>
+        <Link href="/support/join" className={buttonClass('night')}>{t('verifyPhoneLink')}</Link>
+      </section>
     )
   }
   const message = block === 'CLOSED' ? t('cannotOfferClosed') : block === 'MFA_REQUIRED' ? t('cannotOfferMfa') : t('cannotOffer')
-  return <Card tone="support" className="p-4"><Lead>{message}</Lead></Card>
+  return <div className="border-t border-line pt-6"><Lead>{message}</Lead></div>
 }
 
 function InviteForm({ caseId, face }: { caseId: string; face: string }) {
@@ -135,7 +133,7 @@ function InviteForm({ caseId, face }: { caseId: string; face: string }) {
     // 招けるのは運営が承認した団体(公開の一覧と同じ)
     fetch('/api/public/supporters').then((r) => r.json()).then((d: { supporters?: { id: string; organization_name: string }[] }) => setOrgs(d.supporters ?? [])).catch(() => setOrgs([]))
   }, [open])
-  if (!open) return <Button tone="support" variant="outline" onClick={() => setOpen(true)}>{t('invite')}</Button>
+  if (!open) return <Button variant="quiet" className="text-left" onClick={() => setOpen(true)}>{t('invite')}</Button>
   const send = async () => {
     setState('busy')
     try {
@@ -146,18 +144,15 @@ function InviteForm({ caseId, face }: { caseId: string; face: string }) {
     }
   }
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
+    <Card className="flex w-full flex-col gap-4 p-4">
       <Lead>{t('inviteLead')}</Lead>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-t13 font-bold">{t('inviteOrg')}</span>
-        <select value={orgId} onChange={(e) => setOrgId(e.target.value)} className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16">
-          <option value="">{t('inviteOrgHint')}</option>
-          {orgs.map((o) => <option key={o.id} value={o.id}>{o.organization_name}</option>)}
-        </select>
-      </label>
+      <SelectField label={t('inviteOrg')} value={orgId} onChange={(e) => setOrgId(e.target.value)}>
+        <option value="">{t('inviteOrgHint')}</option>
+        {orgs.map((o) => <option key={o.id} value={o.id}>{o.organization_name}</option>)}
+      </SelectField>
       <TextArea label={t('inviteMessage')} value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} />
-      {state === 'done' ? <span className="text-t13 font-bold text-leaf">{t('invited')}</span> : (
-        <Button tone="support" variant="night" disabled={state === 'busy' || !orgId.trim() || !message.trim()} onClick={() => void send()}>{t('sendInvite')}</Button>
+      {state === 'done' ? <span className="text-t14 text-leaf-ink">{t('invited')}</span> : (
+        <Button disabled={state === 'busy' || !orgId.trim() || !message.trim()} onClick={() => void send()}>{t('sendInvite')}</Button>
       )}
       {state === 'error' && <ErrorNote>{t('inviteFailed')}</ErrorNote>}
     </Card>
@@ -167,7 +162,8 @@ function InviteForm({ caseId, face }: { caseId: string; face: string }) {
 function Inner({ id }: { id: string }) {
   const t = useTranslations('support.case')
   const tCard = useTranslations('support.card')
-  const tSdgs = useTranslations('sdgs')
+  const tConsult = useTranslations('consult.case')
+  const waiting = useWaitingText()
   const locale = useLocale()
   const label = useIndicatorLabel()
   const titleOf = useSupportCaseTitle()
@@ -190,88 +186,100 @@ function Inner({ id }: { id: string }) {
     }
   }
 
-  if (!data && loadMessage) return <Card tone="support" className="p-4"><Lead>{loadMessage}</Lead></Card>
+  if (!data && loadMessage) return <Lead>{loadMessage}</Lead>
   if (!data) return <Spinner />
-  if (data.locked) return <Card tone="support" className="p-4"><Lead>{t('lockedBody')}</Lead></Card>
+  if (data.locked) return <Lead>{t('lockedBody')}</Lead>
   const c = data.case
   const mine = data.myOffer
   const accepted = mine?.status === 'ACCEPTED'
 
+  const words = (
+    <>
+      <CaseWords c={c} />
+      {/* 分類した指標(届けるときに AI が選んだもの。v2 の初めの相談は本人が選んだもの)。運営が確かめる前の候補を含む(#133) */}
+      {c.indicators.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-t12 text-mist">
+          {c.indicators.map((i) => <li key={`${i.source}${i.code}`}>{`${i.code} ${label(c.subjectType, i.code) ?? i.text}`}</li>)}
+        </ul>
+      )}
+    </>
+  )
+
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <span className="text-t12 text-mist">{c.subjectName ?? (c.subjectType === 'PERSON' ? t('person') : '')}</span>
-        <Heading level={2}>{titleOf(c)}</Heading>
-        {c.areaGoals.length > 0 && <span className="text-t13 font-bold text-ink-soft">{c.areaGoals.map((g) => tSdgs(`area.${c.subjectType}.${g}`)).join(' / ')}</span>}
-        <span className="flex flex-wrap gap-1">
-          {/* 分類した指標(届けるときに AI が選んだもの。v2 の初めの相談は本人が選んだもの)。運営が確かめる前の候補を含む(#133) */}
-          {c.indicators.map((i) => <Chip key={`${i.source}${i.code}`} color="outline">{`${i.code} ${label(c.subjectType, i.code) ?? i.text}`}</Chip>)}
-          {c.urgent && <Chip color="coral">{tCard('urgent')}</Chip>}
-          {c.isMinor && <Chip color="lamp">{tCard('minor')}</Chip>}
-          {c.regionCode && <Chip>{regionText(c, locale)}</Chip>}
-        </span>
-      </div>
-      <Card tone="support" className="flex flex-col gap-2 p-4">
-        <SectionLabel>{t('words')}</SectionLabel>
-        <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.75]">{c.description}</p>
-        {c.since && <p className="m-0 text-t13 text-ink-soft">{t('since')}: {c.since}</p>}
-        {c.wish && <p className="m-0 text-t13 text-ink-soft">{t('wish')}: {c.wish}</p>}
-        {/* 届けたあとに相談者が書き足したもの(#193)。古い順 */}
-        {c.addenda.map((a) => (
-          <div key={a.id} className="flex flex-col gap-1 border-t border-line pt-2">
-            <span className="text-t12 font-bold text-mist">{t('addedOn', { date: addendumDate(a.createdAt, locale) })}</span>
-            <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.75]">{a.body}</p>
-          </div>
-        ))}
-        <span className="text-t12"><WaitingText wait={waitingLabel(c.waitingHours)} /></span>
-      </Card>
+      <NightBand className="pt-2 desk:pt-4">
+        <Link href="/support" className="-ml-1 inline-flex min-h-[44px] items-center gap-1 self-start text-t14 text-on-night no-underline"><LineIcon name="back" size={20} />{tConsult('home')}</Link>
+        <div className="flex flex-col gap-2">
+          <span className="text-t14 text-on-night">{c.subjectName ?? (c.subjectType === 'PERSON' ? t('person') : '')}</span>
+          <Heading className="text-balance">{titleOf(c)}</Heading>
+        </div>
+        <Facts onNight>
+          {c.urgent && <span className="font-bold text-white">{tCard('urgent')}</span>}
+          {c.isMinor && <span className="text-white">{tCard('minor')}</span>}
+          {c.areaGoals.map((g) => <Goal key={g} subject={c.subjectType} goal={g} onNight />)}
+          {c.regionCode && <span>{regionText(c, locale)}</span>}
+          <span>{waiting(waitingLabel(c.waitingHours))}</span>
+        </Facts>
+      </NightBand>
+
+      {/* 選ばれたあとは、やりとりが主役。相談者の言葉は読み返したいときに開く */}
+      {accepted ? (
+        <details className="group border-b border-line">
+          <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-t14 [&::-webkit-details-marker]:hidden">
+            {t('words')}<LineIcon name="down" size={20} className="shrink-0 group-open:rotate-180" />
+          </summary>
+          <div className="flex flex-col gap-6 pb-6">{words}</div>
+        </details>
+      ) : <section aria-label={t('words')} className="flex flex-col gap-6">{words}</section>}
 
       {mine?.status === 'INVITED' && (
-        <Card tone="support" className="flex flex-col gap-2 border-2 border-dawn p-4">
-          <span className="text-t14_5 font-bold">{t('invitation')}</span>
-          <Lead>{mine.message}</Lead>
-          <div className="flex gap-2">
-            <Button tone="support" variant="night" className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'accept' } }), 'failed')}>{t('acceptInvitation')}</Button>
-            <Button tone="support" variant="outline" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'decline' } }), 'failed')}>{t('declineInvitation')}</Button>
+        <section className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
+          <SectionLabel>{t('invitation')}</SectionLabel>
+          <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.8]">{mine.message}</p>
+          <div className="flex gap-4">
+            <Button className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'accept' } }), 'failed')}>{t('acceptInvitation')}</Button>
+            <Button variant="outline" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'decline' } }), 'failed')}>{t('declineInvitation')}</Button>
           </div>
-        </Card>
+        </section>
       )}
-
-      {data.member && <MemberCard caseId={c.id} face={face} member={data.member} onDone={reload} />}
 
       {!mine || ['WITHDRAWN', 'DECLINED'].includes(mine.status) ? (
         c.canOffer ? <OfferForm caseId={c.id} face={face} onDone={reload} /> : <CannotOffer block={c.offerBlock} />
       ) : mine.status === 'PENDING' ? (
-        <Card tone="support" className="flex flex-col gap-2 p-4">
-          <span className="text-t14 font-bold">{mine.invited ? t('waitingConsentInvite') : t('pending')}</span>
-          <Lead>{mine.message}</Lead>
-          <Button tone="support" variant="outline" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face } }), 'failed')}>{t('withdraw')}</Button>
-        </Card>
+        <section className="flex flex-col items-start gap-2 border-t border-line pt-6">
+          <SectionLabel>{mine.invited ? t('waitingConsentInvite') : t('pending')}</SectionLabel>
+          <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.8] text-ink-soft">{mine.message}</p>
+          <Button variant="quiet" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face } }), 'failed')}>{t('withdraw')}</Button>
+        </section>
       ) : null}
 
       {accepted && (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-4">
           <SectionLabel>{data.isLead ? t('youLead') : t('youTogether')}</SectionLabel>
           <Thread key={c.status} caseId={c.id} tone="support" />
           {data.isLead && c.status === 'MATCHED' && (
             c.supporterResolvedAt
-              ? <Card tone="support" className="p-3"><Lead>{t('reported')}</Lead></Card>
-              : <Button tone="support" variant="lamp" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/report`, { method: 'POST', json: { face } }), 'failed')}>{t('report')}</Button>
+              ? <Lead>{t('reported')}</Lead>
+              : <Button variant="outline" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/report`, { method: 'POST', json: { face } }), 'failed')}>{t('report')}</Button>
           )}
-          {data.isLead && c.status === 'MATCHED' && <InviteForm caseId={c.id} face={face} />}
           {c.status === 'MATCHED' && (
-            withdrawing ? (
-              <Card tone="support" className="flex flex-col gap-2 p-4">
-                <TextArea label={t('withdrawReason')} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
-                <div className="flex gap-2">
-                  <Button tone="support" variant="danger" disabled={!reason.trim()} className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face, reason } }), 'failed')}>{t('withdraw')}</Button>
-                  <Button tone="support" variant="outline" onClick={() => setWithdrawing(false)}>{t('back')}</Button>
-                </div>
-              </Card>
-            ) : <Button tone="support" variant="quiet" className="self-start text-t13" onClick={() => setWithdrawing(true)}>{t('withdrawMatched')}</Button>
+            <div className="flex flex-col items-start gap-2">
+              {data.isLead && <InviteForm caseId={c.id} face={face} />}
+              {withdrawing ? (
+                <Card className="flex w-full flex-col gap-4 p-4">
+                  <TextArea label={t('withdrawReason')} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+                  <div className="flex gap-4">
+                    <Button variant="danger" disabled={!reason.trim()} className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face, reason } }), 'failed')}>{t('withdraw')}</Button>
+                    <Button variant="outline" onClick={() => setWithdrawing(false)}>{t('back')}</Button>
+                  </div>
+                </Card>
+              ) : <Button variant="quiet" onClick={() => setWithdrawing(true)}>{t('withdrawMatched')}</Button>}
+            </div>
           )}
         </section>
       )}
+
+      {data.member && <MemberSection caseId={c.id} face={face} member={data.member} onDone={reload} />}
       <ErrorNote>{error ?? loadMessage}</ErrorNote>
     </>
   )

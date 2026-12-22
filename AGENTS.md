@@ -11,6 +11,7 @@ Codex / ClaudeCode がこのプロジェクトで作業するときに必ず読�
 | お知らせ欄の設計・決定ログ | `docs/news_section_design.md` |
 | 今の状況・次の担当者への申し送り | `HANDOFF.md` |
 | v2.0 で何をどう作るか(決まり・データ・未決) | `docs/v2_design.md` |
+| 画面の見た目の決まり(色・文字・余白・部品の選び方) | `docs/ui_rules.md` |
 
 ---
 

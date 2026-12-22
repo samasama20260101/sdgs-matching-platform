@@ -11,8 +11,7 @@ import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useMunicipalities } from '@/components/app/ProfileFields'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, Card, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, Spinner, TextField } from '@/components/app/ui'
-import { SelectField } from '@/components/coordinator/parts'
+import { Button, Card, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, SelectField, Spinner, TextField } from '@/components/app/ui'
 import { AreaPicker } from '@/components/support/AreaPicker'
 import { isAreaChoiceComplete, ServiceAreaPicker, useRegions, type AreaChoice } from '@/components/support/ServiceAreaPicker'
 import { canSupportAtAge } from '@/lib/domain/age'
@@ -29,9 +28,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function Choice({ on, title, note, onClick }: { on: boolean; title: string; note?: string; onClick: () => void }) {
   return (
-    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={cx('flex min-h-[52px] flex-col justify-center gap-0.5 rounded-tool px-3.5 py-2.5 text-left', on ? choiceOn : choiceOff)}>
-      <span className="text-t14_5 font-bold">{title}</span>
-      {note && <span className="text-t12_5 leading-[1.6]">{note}</span>}
+    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={cx('flex min-h-[52px] flex-col justify-center gap-1 rounded-tool px-4 py-2 text-left', on ? choiceOn : choiceOff)}>
+      <span className="text-t14 font-bold">{title}</span>
+      {note && <span className="text-t12 leading-[1.6]">{note}</span>}
     </button>
   )
 }
@@ -61,7 +60,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
 
   if (done) {
     return (
-      <Card tone="support" className="flex flex-col gap-2 p-5">
+      <Card tone="support" className="flex flex-col gap-2 p-6">
         <span className="text-t16 font-bold">{t('apply.doneTitle')}</span>
         <Lead>{t('apply.doneBody')}</Lead>
         <Link href="/support" className="text-t14 font-bold text-night">{t('apply.toHome')}</Link>
@@ -123,8 +122,8 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
           <Card tone="support" className="flex flex-col gap-4 p-4">
             {!existing && (
               <>
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-t13 font-bold">{t('apply.kind')}</span>
+                <div className="flex flex-col gap-2">
+                  <span className="text-t14 font-bold">{t('apply.kind')}</span>
                   <div role="radiogroup" aria-label={t('apply.kind')} className="grid grid-cols-2 gap-2">
                     {COORDINATOR_ORG_TYPES.map((k) => <Choice key={k} on={newType === k} title={t(`apply.kind${k}`)} onClick={() => setNewType(k)} />)}
                   </div>
@@ -134,13 +133,13 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
             )}
             {municipality ? (
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-                <legend className="p-0 pb-1.5 text-t13 font-bold">{t('apply.municipality')}</legend>
+                <legend className="p-0 pb-2 text-t14 font-bold">{t('apply.municipality')}</legend>
                 <div className="grid grid-cols-2 gap-2">
-                  <select aria-label={t('apply.prefecture')} value={prefecture} onChange={(e) => { setPrefecture(e.target.value); setCity('') }} className="min-h-[48px] w-full rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16 text-ink">
+                  <select aria-label={t('apply.prefecture')} value={prefecture} onChange={(e) => { setPrefecture(e.target.value); setCity('') }} className="min-h-[48px] w-full rounded-tool border border-line-strong bg-paper px-4 text-t16 text-ink">
                     <option value="">{t('apply.prefecture')}</option>
                     {(regions ?? []).map((r) => <option key={r.code} value={r.code}>{locale === 'ja' ? r.name_local : r.name_en}</option>)}
                   </select>
-                  <select aria-label={t('apply.city')} value={city} disabled={cities.length === 0} onChange={(e) => setCity(e.target.value)} className="min-h-[48px] w-full rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16 text-ink disabled:text-mist">
+                  <select aria-label={t('apply.city')} value={city} disabled={cities.length === 0} onChange={(e) => setCity(e.target.value)} className="min-h-[48px] w-full rounded-tool border border-line-strong bg-paper px-4 text-t16 text-ink disabled:text-mist">
                     <option value="">{t('apply.city')}</option>
                     {cities.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
                   </select>
@@ -149,39 +148,39 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
             ) : (
               <>
                 <div className="flex flex-col gap-2">
-                  <span className="text-t13 font-bold">{t('apply.region')}</span>
+                  <span className="text-t14 font-bold">{t('apply.region')}</span>
                   <ServiceAreaPicker country="JP" value={areas} onChange={setAreas} label={t('apply.region')} />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <span className="text-t13 font-bold">{t('apply.issues')}</span>
+                  <span className="text-t14 font-bold">{t('apply.issues')}</span>
                   <AreaPicker subjects={AREA_SUBJECTS} value={issueAreas} onChange={setIssueAreas} />
                 </div>
               </>
             )}
           </Card>
-          <Card tone="support" className="flex flex-col gap-1.5 p-4">
-            <span className="text-t13 font-bold">{t('apply.plan')}</span>
+          <Card tone="support" className="flex flex-col gap-2 p-4">
+            <span className="text-t14 font-bold">{t('apply.plan')}</span>
             <div role="radiogroup" aria-label={t('apply.plan')} className="flex flex-col gap-2">
               {CONTRACT_PLANS.map((p) => <Choice key={p} on={plan === p} title={t(`plan.${p}`)} note={planNote[p]} onClick={() => setPlan(p)} />)}
             </div>
           </Card>
           <Card tone="support" className="flex flex-col gap-4 p-4">
-            <span className="text-t14_5 font-bold">{t('apply.contact')}</span>
+            <span className="text-t14 font-bold">{t('apply.contact')}</span>
             <TextField label={t('contract.department')} value={contact.department} maxLength={100} onChange={(e) => setContact({ ...contact, department: e.target.value })} />
             <TextField label={t('contract.person')} value={contact.name} maxLength={100} autoComplete="name" onChange={(e) => setContact({ ...contact, name: e.target.value })} />
             <TextField label={t('contract.email')} hint={t('contract.emailNote')} type="email" autoComplete="email" value={contact.email} maxLength={254} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
           </Card>
           <Card tone="support" className="flex flex-col gap-2 p-4">
-            <label className="flex min-h-[44px] items-center gap-3 text-t14 font-bold">
+            <label className="flex min-h-[44px] items-center gap-4 text-t14 font-bold">
               <input type="checkbox" className="h-5 w-5 accent-night" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />{t('apply.terms')}
             </label>
-            <Link href="/terms" target="_blank" className="text-t13 font-bold text-night">{t('apply.termsLink')}</Link>
+            <Link href="/terms" target="_blank" className="text-t14 font-bold text-night">{t('apply.termsLink')}</Link>
           </Card>
           <ErrorNote>{error}</ErrorNote>
           <Button tone="support" variant="night" disabled={busy} onClick={() => void submit()}>{t('apply.submit')}</Button>
         </>
       )}
-      <Link href="/support/join" className="px-1 text-t13 font-bold text-night">{t('apply.prefectureStaff')}</Link>
+      <Link href="/support/join" className="px-1 text-t14 font-bold text-night">{t('apply.prefectureStaff')}</Link>
     </div>
   )
 }
@@ -200,14 +199,14 @@ export default function CoordinatorApplyPage() {
     <RequireMe>
       {(me) => (
         <AppFrame tone="support">
-          <Link href="/support/join" className="inline-flex min-h-[44px] items-center gap-1 self-start px-1 text-t13_5 font-bold text-night no-underline"><span aria-hidden>‹</span>{t('apply.back')}</Link>
+          <Link href="/support/join" className="inline-flex min-h-[44px] items-center gap-1 self-start px-1 text-t14 font-bold text-night no-underline"><span aria-hidden>‹</span>{t('apply.back')}</Link>
           <Heading level={2} className="px-1">{t('apply.title')}</Heading>
           <Lead className="px-1">{t('apply.lead')}</Lead>
           {canSupportAtAge(me.person.age) ? <Apply /> : (
             <Card tone="support" className="flex flex-col gap-2 p-4">
-              <span className="text-t15 font-bold">{tJoin('underAgeTitle')}</span>
+              <span className="text-t16 font-bold">{tJoin('underAgeTitle')}</span>
               <Lead>{tJoin('underAgeBody')}</Lead>
-              <Link href="/me" className="text-t13_5 font-bold text-night">{tJoin('underAgeFix')}</Link>
+              <Link href="/me" className="text-t14 font-bold text-night">{tJoin('underAgeFix')}</Link>
             </Card>
           )}
         </AppFrame>
