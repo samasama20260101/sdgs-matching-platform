@@ -592,7 +592,7 @@
         "all": "Todo el país",
         "mine": "Tu zona"
       },
-      "fromTo": "Consultas recibidas del {from} al {to} (redondeadas hacia abajo de 5 en 5)",
+      "fromTo": "Consultas recibidas del {from} al {to}",
       "csv": "Descargar CSV",
       "csvFailed": "No se pudo descargar. Inténtalo de nuevo.",
       "summary": {
@@ -607,7 +607,7 @@
       "few": "Menos de 5",
       "heatmap": "Mapa de necesidades",
       "tipLabel": "Cómo leer el mapa",
-      "tip": "Para proteger a las personas, los números se redondean hacia abajo de 5 en 5 (23 pasa a ser 20) y los menores de 5, incluido el 0, se muestran como \"Menos de 5\". Por eso, y porque una consulta puede tener dos o más temas sociales, la suma no coincide con las consultas recibidas. Las zonas con más población tienen más consultas; para comparar zonas, cambia a \"Porcentaje\". Es la parte de las consultas recibidas en esa zona que tiene ese tema social. No se muestra en las zonas con menos de 20 consultas.",
+      "tip": "Para proteger a las personas, los números menores de 5, incluido el 0, se muestran como \"Menos de 5\". Como una consulta puede tener dos o más temas sociales, la suma de los números de cada tema no coincide con el total de consultas recibidas. Las zonas con más población suelen tener más consultas; para comparar zonas, cambia a \"Porcentaje\". El porcentaje indica cuántas de las consultas recibidas en una zona tienen ese tema social. No se muestra en las zonas con menos de 20 consultas.",
       "subjectLabel": "De quién es la consulta",
       "subject": {
         "PERSON": "Personas",

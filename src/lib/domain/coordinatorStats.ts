@@ -1,17 +1,17 @@
 // コーディネーターの集計(純粋関数、#212)。困りごとのヒートマップ・件数・CSV は、すべてここを通した数だけを出す。
 // 個人が特定されないように、画面で隠すのでなく、API から出す前に次の形にする。
 //   - 5 件に満たない数は伏せる(プライバシーポリシーの改定案)。0 件も伏せる(0 と 1〜4 を分けると、増えたときに 1 件目だと分かる)
-//   - 5 件以上の数は、5 件ごとに切り捨てる(23 → 20)。期間・地域・担当を切り替えて引き算をしても、少ない数が分からない。
-//     そのままの数を出して「引き算で分かる数も伏せる」形は、切り替えの組み合わせが多く、ふさぎきれなかった
-//   - 割合は、切り捨てた数どうしで出す(元の数で出すと、割合から合計が分かる)
+//   - 5 件以上の数は、そのまま出す。期間や地域を切り替えた引き算で少ない数が分かることはあるが、分かるのは地域・社会課題・時期だけで、
+//     名前や本文は出ない。5 件ごとの切り捨て(23 → 20)は、増減が見えず報告にも使えないのでやめた(2026-12-22)
+//   - 伏せた数からは割合も出さない
 import { AREA_GOALS, caseAreaGoals, type AreaSubject } from './supportAreas'
 
-export const COUNT_STEP = 5
+export const MIN_COUNT = 5
 // null = 5 件に満たない数。画面と CSV では「5 件未満」と出す
 export type SafeCount = number | null
 
 export function safeCount(n: number): SafeCount {
-  return n < COUNT_STEP ? null : Math.floor(n / COUNT_STEP) * COUNT_STEP
+  return n < MIN_COUNT ? null : n
 }
 
 export const STATS_PERIODS = ['month', 'quarter', 'year'] as const
@@ -98,15 +98,15 @@ export function municipalityColumns(municipalityCode: string, prefectureCode: st
 // 社会課題 × 地域
 // ---------------------------------------------------------------------------
 // percent = その地域に届いた相談のうち、その社会課題が付いた相談の割合(整数)。
-// 切り捨てた数どうしで割るので、届いた相談が少ない地域では大きくずれる。MIN_PERCENT_BASE に満たない地域には出さない
+// 届いた相談が少ない地域では、1 件の違いで割合が大きく動く。MIN_PERCENT_BASE に満たない地域には出さない
 export type HeatCell = { count: SafeCount; percent: number | null }
 export type HeatRow = { goal: number; cells: HeatCell[]; nation: HeatCell }
 
 export const MIN_PERCENT_BASE = 20
 
 function heatCell(count: number, total: number): HeatCell {
-  const [part, whole] = [safeCount(count), safeCount(total)]
-  return { count: part, percent: part === null || whole === null || whole < MIN_PERCENT_BASE ? null : Math.round((part * 100) / whole) }
+  const safe = safeCount(count)
+  return { count: safe, percent: safe === null || total < MIN_PERCENT_BASE ? null : Math.round((count * 100) / total) }
 }
 
 // 相談者の種類ごとの相談と、それぞれに付く社会課題
