@@ -139,7 +139,7 @@
     "chosenLead": "Elegido. Dirigirá el apoyo",
     "chosenTogether": "Elegido. Apoyará también",
     "full": "Puedes elegir hasta 3",
-    "failed": "Algo salió mal. Inténtalo de nuevo.",
+    "failed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
     "unavailable": "Esta organización no puede empezar un nuevo apoyo en este momento. Elige otro ofrecimiento o espera a que llegue uno nuevo."
   },
   "resolve": {
@@ -279,7 +279,7 @@
     "exampleTag": "Ejemplo",
     "fromYourWordsTag": "A partir de tu texto",
     "next1Title": "La clasificamos nosotros y la enviamos a organizaciones de apoyo adecuadas",
-    "next1": "En las pantallas de las organizaciones de apoyo, el título y las áreas aparecen así. Las consultas sobre la vida o la violencia solo las ven quienes pasaron una segunda verificación, en organizaciones que hemos verificado con una entrevista o un contrato.",
+    "next1": "En las pantallas de las organizaciones de apoyo, el título y las áreas aparecen así. Las consultas sobre la vida o la violencia solo pueden leerlas personas de organizaciones que hemos verificado. Las de menores de 18 años también llegan solo a organizaciones que hemos verificado.",
     "next2Title": "Cuando lleguen ofrecimientos, tú eliges",
     "next2": "Elige con quién quieres hablar. Si dices que no, no se les explica el motivo.",
     "next3Title": "Hablas solo con quienes elegiste",

@@ -14,7 +14,7 @@ import { isVettedPurpose } from '@/lib/domain/orgVetting'
 import { DIRECTORY_ENTRY_KEY } from '@/lib/domain/directoryClaim'
 import { parseAreaKey, type AreaSubject } from '@/lib/domain/supportAreas'
 
-const STATUSES = [['APPLIED', '申し込み'], ['INTERVIEW', '面談の調整中'], ['APPROVED', '承認済み'], ['REJECTED', '見送り'], ['SUSPENDED', '停止'], ['NOT_APPLIED', '審査のない団体']] as const
+const STATUSES = [['APPLIED', '申し込み'], ['INTERVIEW', '面談の調整中'], ['APPROVED', '承認済み'], ['REJECTED', '見送り'], ['SUSPENDED', '停止'], ['NOT_APPLIED', '審査が不要な団体']] as const
 // 11/12 より前の申し込みにあった項目(今の申し込みの画面にはない)
 const LEGACY_LABELS: Record<string, string> = { activities: 'どんな活動をしていますか(前の項目)', targets: '支えられる困りごと・相手(前の項目)', areas: '活動している地域(前の項目)' }
 
@@ -127,7 +127,7 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
   const tSdgs = useTranslations('sdgs')
   const appLabel = (k: string) => LEGACY_LABELS[k] ?? (t.has(`application.${k}`) ? t(`application.${k}`) : k)
   const supporter = isVettedPurpose(org.application)
-  const purpose = supporter ? '支援団体の申し込み' : org.application?.purpose === 'COORDINATOR' ? 'コーディネーターの契約だけの団体' : '相談者の会社・地域'
+  const purpose = supporter ? '支援団体の申し込み' : org.application?.purpose === 'COORDINATOR' ? 'コーディネーターの契約だけの団体' : '相談する側の会社・地域'
   return (
     <div id={org.display_id} className="scroll-mt-4">
       <Card tone="support" className={cx('flex flex-col gap-2 p-4', focused && 'ring-2 ring-night')}>

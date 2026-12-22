@@ -43,7 +43,7 @@ function PeriodForm({ initial, label, busy, onSubmit, onCancel }: { initial: { s
         <TextField label="終了日" type="date" value={period.endsOn} onChange={(e) => setPeriod({ ...period, endsOn: e.target.value })} />
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Button tone="support" variant="outline" onClick={onCancel}>やめる</Button>
+        <Button tone="support" variant="outline" onClick={onCancel}>閉じる</Button>
         <Button tone="support" variant="night" disabled={busy || !period.startsOn || !period.endsOn || period.startsOn > period.endsOn} onClick={() => void onSubmit(period)}>{label}</Button>
       </div>
     </div>
@@ -71,7 +71,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
       setPaying(null)
       await onChanged()
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : '変えられませんでした')
+      setError(e instanceof ApiError ? e.message : '変更できませんでした。もう一度お試しください。')
     } finally {
       setBusy(false)
     }
@@ -114,10 +114,10 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
           <Button tone="support" variant="night" disabled={busy || !signed || !period.startsOn || !period.endsOn || period.startsOn > period.endsOn} onClick={() => void act({ action: 'CONFIRM', plan, signed: true, ...period })}>契約を確認して、使えるようにする</Button>
           {form === 'decline' ? (
             <div className="grid grid-cols-2 gap-2">
-              <Button tone="support" variant="outline" onClick={() => setForm(null)}>やめる</Button>
-              <Button tone="support" variant="danger" disabled={busy} onClick={() => void act({ action: 'DECLINE' })}>見送りにする</Button>
+              <Button tone="support" variant="outline" onClick={() => setForm(null)}>閉じる</Button>
+              <Button tone="support" variant="danger" disabled={busy} onClick={() => void act({ action: 'DECLINE' })}>申し込みを見送る</Button>
             </div>
-          ) : <Button tone="support" variant="quiet" className="self-start text-t13" onClick={() => setForm('decline')}>見送る</Button>}
+          ) : <Button tone="support" variant="quiet" className="self-start text-t13" onClick={() => setForm('decline')}>申し込みを見送る</Button>}
         </>
       ) : (
         <>
@@ -133,7 +133,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
                       <td className="py-2 pr-3 text-right">{yen(i.amountYen)}</td>
                       <td className="py-2">
                         {i.paidOn
-                          ? <span className="flex flex-wrap items-center gap-2">{day(i.paidOn)} 入金済み<button type="button" className="min-h-[44px] text-t12_5 font-bold text-night underline" onClick={() => void run(`/api/admin/coordinators/invoices/${i.id}`, 'PATCH', { paidOn: null })}>取り消す</button></span>
+                          ? <span className="flex flex-wrap items-center gap-2">{day(i.paidOn)} 入金済み<button type="button" className="min-h-[44px] text-t12_5 font-bold text-night underline" onClick={() => void run(`/api/admin/coordinators/invoices/${i.id}`, 'PATCH', { paidOn: null })}>入金の記録を取り消す</button></span>
                           : <button type="button" className="min-h-[44px] font-bold text-night underline" onClick={() => setPaying({ id: i.id, on: today })}>入金を記録する</button>}
                       </td>
                     </tr>
@@ -145,7 +145,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
           {paying && (
             <div className="flex flex-wrap items-end gap-2 rounded-tool bg-steel-faint p-3">
               <TextField label="入金日" type="date" value={paying.on} onChange={(e) => setPaying({ ...paying, on: e.target.value })} className="flex-1" />
-              <Button tone="support" variant="outline" onClick={() => setPaying(null)}>やめる</Button>
+              <Button tone="support" variant="outline" onClick={() => setPaying(null)}>閉じる</Button>
               <Button tone="support" variant="night" disabled={busy || !paying.on} onClick={() => void run(`/api/admin/coordinators/invoices/${paying.id}`, 'PATCH', { paidOn: paying.on })}>記録する</Button>
             </div>
           )}
@@ -157,7 +157,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
                 <TextField label="支払期限" type="date" value={invoice.dueOn} onChange={(e) => setInvoice({ ...invoice, dueOn: e.target.value })} />
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <Button tone="support" variant="outline" onClick={() => setForm(null)}>やめる</Button>
+                <Button tone="support" variant="outline" onClick={() => setForm(null)}>閉じる</Button>
                 <Button tone="support" variant="night" disabled={busy || !Number(invoice.amount) || !invoice.billedOn || !invoice.dueOn || invoice.billedOn > invoice.dueOn} onClick={() => void run(`/api/admin/coordinators/${c.id}/invoices`, 'POST', { amountYen: Number(invoice.amount), billedOn: invoice.billedOn, dueOn: invoice.dueOn })}>記録する</Button>
               </div>
             </div>
@@ -168,7 +168,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
             <div className="flex flex-col gap-2 rounded-tool bg-steel-faint p-3">
               <Lead>契約を終えると、終了日が今日になり、コーディネーターの画面はすぐに使えなくなります。支援している相談は、最後まで続けられます。</Lead>
               <div className="grid grid-cols-2 gap-2">
-                <Button tone="support" variant="outline" onClick={() => setForm(null)}>やめる</Button>
+                <Button tone="support" variant="outline" onClick={() => setForm(null)}>閉じる</Button>
                 <Button tone="support" variant="danger" disabled={busy} onClick={() => void act({ action: 'END' })}>契約を終える</Button>
               </div>
             </div>
@@ -196,13 +196,13 @@ function RecruitCard({ r, onChanged }: { r: Recruit; onChanged: () => Promise<vo
       await apiFetch(`/api/admin/coordinators/recruits/${r.id}`, { method: 'PATCH' })
       await onChanged()
     } catch {
-      setError('記録できませんでした')
+      setError('記録できませんでした。もう一度お試しください。')
     }
   }
   return (
     <Card tone="support" className="flex flex-col gap-2 p-4">
       <span className="flex items-start justify-between gap-2"><span className="text-t15 font-bold">{r.entry.name}</span>{r.handledAt && <Chip color="leaf">{JST_DAY.format(new Date(r.handledAt))} 連絡済み</Chip>}</span>
-      <span className="text-t13 text-ink-soft">{[r.entry.phone && `電話 ${r.entry.phone}`, r.caseDisplayId && `相談 ${r.caseDisplayId}`, r.coordinatorName && `${r.coordinatorName}から`, JST_DAY.format(new Date(r.createdAt))].filter(Boolean).join(' ・ ')}</span>
+      <span className="text-t13 text-ink-soft">{[r.entry.phone && `電話 ${r.entry.phone}`, r.caseDisplayId && `相談 ${r.caseDisplayId}`, r.coordinatorName && `${r.coordinatorName}からの依頼`, JST_DAY.format(new Date(r.createdAt))].filter(Boolean).join(' ・ ')}</span>
       {r.entry.website && <a href={r.entry.website} target="_blank" rel="noopener noreferrer" className="text-t13 font-bold text-night">サイト</a>}
       {!r.handledAt && <Button tone="support" variant="outline" onClick={() => void done()}>連絡したと記録する</Button>}
       <ErrorNote>{error}</ErrorNote>
