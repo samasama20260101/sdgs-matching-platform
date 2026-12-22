@@ -8,13 +8,13 @@ import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { AdminShell } from '@/components/admin/AdminShell'
-import { Button, Card, Chip, cx, ErrorNote, Lead, TextArea, TextField } from '@/components/app/ui'
+import { Button, Card, Chip, cx, ErrorNote, Lead, TextArea } from '@/components/app/ui'
 import { SUPPORTER_CHECKS, choiceKey, isSelfCheck, noteKey, parseCheckKey } from '@/lib/domain/supporterChecks'
-import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
+import { isVettedPurpose } from '@/lib/domain/orgVetting'
 import { DIRECTORY_ENTRY_KEY } from '@/lib/domain/directoryClaim'
 import { parseAreaKey, type AreaSubject } from '@/lib/domain/supportAreas'
 
-const STATUSES = [['APPLIED', '申し込み'], ['INTERVIEW', '面談の調整中'], ['APPROVED', '承認済み'], ['REJECTED', '見送り'], ['SUSPENDED', '停止'], ['NOT_APPLIED', '相談者の会社・地域']] as const
+const STATUSES = [['APPLIED', '申し込み'], ['INTERVIEW', '面談の調整中'], ['APPROVED', '承認済み'], ['REJECTED', '見送り'], ['SUSPENDED', '停止'], ['NOT_APPLIED', '審査が不要な団体']] as const
 // 11/12 より前の申し込みにあった項目(今の申し込みの画面にはない)
 const LEGACY_LABELS: Record<string, string> = { activities: 'どんな活動をしていますか(前の項目)', targets: '支えられる困りごと・相手(前の項目)', areas: '活動している地域(前の項目)' }
 
@@ -99,7 +99,6 @@ function issueAreaText(keys: readonly string[], label: (subject: AreaSubject, go
 
 function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: () => Promise<void>; onNotice: (message: string | null) => void; focused: boolean }) {
   const [note, setNote] = useState('')
-  const [region, setRegion] = useState('')
   const [error, setError] = useState<string | null>(null)
   const set = async (body: Record<string, unknown>) => {
     setError(null)
@@ -127,8 +126,8 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
   const t = useTranslations('support.join')
   const tSdgs = useTranslations('sdgs')
   const appLabel = (k: string) => LEGACY_LABELS[k] ?? (t.has(`application.${k}`) ? t(`application.${k}`) : k)
-  const supporter = isSupporterPurpose(org.application)
-  const purpose = supporter ? '支援団体の申し込み' : '相談者の会社・地域'
+  const supporter = isVettedPurpose(org.application)
+  const purpose = supporter ? '支援団体の申し込み' : org.application?.purpose === 'COORDINATOR' ? 'コーディネーターの契約だけの団体' : '相談する側の会社・地域'
   return (
     <div id={org.display_id} className="scroll-mt-4">
       <Card tone="support" className={cx('flex flex-col gap-2 p-4', focused && 'ring-2 ring-night')}>
@@ -177,12 +176,6 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
                 ? <Button tone="support" variant="outline" onClick={() => void set({ vettingStatus: 'NOT_APPLIED', note })}>止めるのを解く</Button>
                 : <Button tone="support" variant="danger" onClick={() => void set({ vettingStatus: 'SUSPENDED', note })}>停止する</Button>}
             </div>
-          </div>
-        )}
-        {supporter && org.vetting_status === 'APPROVED' && ['MUNICIPALITY', 'INTERMEDIARY'].includes(org.org_type) && (
-          <div className="flex items-end gap-2">
-            <TextField label="コーディネーターにする地域(例 JP-43)" value={region} onChange={(e) => setRegion(e.target.value.toUpperCase())} className="flex-1" />
-            <Button tone="support" variant="outline" onClick={() => void set({ coordinatorRegion: region || null })}>{region ? '設定する' : '外す'}</Button>
           </div>
         )}
         <ErrorNote>{error}</ErrorNote>

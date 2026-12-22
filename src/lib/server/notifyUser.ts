@@ -7,7 +7,7 @@ import 'server-only'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { senderForBinding, type Mailbox } from '@/lib/domain/mailbox'
-import { buildNoticeEmail } from './noticeEmail'
+import { buildNoticeEmail, buildNudgeEmail, buildCoordinatorMorningEmail, type MorningSection } from './noticeEmail'
 import { mapInBatches } from '@/lib/concurrency'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
 
@@ -29,31 +29,51 @@ async function emailBinding(): Promise<SendEmailBinding | null> {
   }
 }
 
-export async function notifyUsers(userIds: string[], kind: NoticeKind): Promise<void> {
+type Mail = { subject: string; text: string }
+
+// optIn: 本人が「メール」をオンにしている人だけに送る(利用者への知らせ)。朝のメールは所属ごとの設定で決めるので、呼ぶ側で絞る
+async function sendMails(userIds: string[], optIn: boolean, build: (locale: string, origin: string, userId: string) => Mail | null): Promise<number> {
   const from = senderForBinding(process.env.NOTIFY_FROM_EMAIL)
   const origin = process.env.APP_ORIGIN ?? 'https://app.samasama.site'
   const ids = [...new Set(userIds.filter(Boolean))]
-  if (!from || ids.length === 0) return
+  if (!from || ids.length === 0) return 0
   const binding = await emailBinding()
-  if (!binding) return
+  if (!binding) return 0
   // 受け取る設定と、宛先の人を並べて読む
   const [{ data: prefs }, { data: users }] = await Promise.all([
-    supabaseAdmin.from('notification_prefs').select('user_id').in('user_id', ids).eq('email_enabled', true),
+    optIn ? supabaseAdmin.from('notification_prefs').select('user_id').in('user_id', ids).eq('email_enabled', true) : Promise.resolve({ data: ids.map((id) => ({ user_id: id })) }),
     supabaseAdmin.from('users').select('id, auth_user_id, locale, withdrawn_at').in('id', ids),
   ])
   const enabled = new Set((prefs ?? []).map((p) => p.user_id as string))
   const targets = (users ?? []).filter((u) => enabled.has(u.id as string) && !u.withdrawn_at)
   // 1 人ずつ待つと、after() の 30 秒(Workers)に収まらないことがある。数人ずつ並べて送る
-  await mapInBatches(targets, NOTIFY_CONCURRENCY, async (u) => {
+  const sent = await mapInBatches(targets, NOTIFY_CONCURRENCY, async (u) => {
+    const mail = build(u.locale as string, origin, u.id as string)
+    if (!mail) return false
     const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(u.auth_user_id as string)
     const to = authUser.user?.email
-    if (!to) return
-    const mail = buildNoticeEmail(u.locale as string, kind, origin)
-    await binding.send({ from, to, subject: mail.subject, text: mail.text }).catch((e: unknown) => {
+    if (!to) return false
+    return binding.send({ from, to, subject: mail.subject, text: mail.text }).then(() => true).catch((e: unknown) => {
       const code = (e as { code?: unknown })?.code
       console.error('[notify] send failed', code ?? '', e instanceof Error ? e.message : e)
+      return false
     })
   })
+  return sent.filter(Boolean).length
+}
+
+export async function notifyUsers(userIds: string[], kind: NoticeKind): Promise<void> {
+  await sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin))
+}
+
+// コーディネーターから声がかかった支援団体のメンバーへ(#212)。相談の番号とコーディネーターの団体名だけで、相談の内容は書かない
+export async function notifyNudged(userIds: string[], nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }): Promise<void> {
+  await sendMails(userIds, true, (locale, origin) => buildNudgeEmail(locale, nudge, origin))
+}
+
+// 朝のメール(#212)。件数だけを書く。受け取るかは所属ごとの設定(organization_memberships.coordinator_mail_enabled)
+export async function sendCoordinatorMorning(sections: Map<string, MorningSection[]>): Promise<number> {
+  return sendMails([...sections.keys()], false, (locale, origin, userId) => buildCoordinatorMorningEmail(locale, sections.get(userId) ?? [], origin))
 }
 
 // 相談する側(本人の相談の持ち主・会社と地域の相談の担当者)

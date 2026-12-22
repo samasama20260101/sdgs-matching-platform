@@ -166,7 +166,7 @@ function CaseInner({ id }: { id: string }) {
       await apiFetch(`/api/cases/${id}/offers/${offerId}`, { method: 'POST', json: { action } })
       await reload()
     } catch (e) {
-      setError(e instanceof ApiError && e.code === 'MAX_REACHED' ? tOffers('full') : tOffers('failed'))
+      setError(tOffers(e instanceof ApiError && e.code === 'MAX_REACHED' ? 'full' : e instanceof ApiError && e.code === 'SUPPORTER_UNAVAILABLE' ? 'unavailable' : 'failed'))
     }
   }
   const cancel = async () => {

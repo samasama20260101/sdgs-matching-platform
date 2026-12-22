@@ -32,7 +32,7 @@
       },
       "whoSees": {
         "title": "Who sees what",
-        "body": "Supporters see only your nickname, your area and what you wrote. Requests about life, violence and those from people under 18 go only to support organizations we have interviewed."
+        "body": "Supporters see only your nickname, your area and what you wrote. Requests about life, violence and those from people under 18 go only to organizations we have checked through an interview or a contract."
       },
       "onlyChosen": {
         "title": "Only to people you choose",
@@ -189,7 +189,7 @@
       "step2": "See support organizations that may fit",
       "step2Note": "Right after you send it, we suggest up to 3",
       "step3": "Choose from the offers and talk",
-      "step3Note": "Personal requests are read by support organizations that have met with our team"
+      "step3Note": "Personal requests are read by organizations we have checked through an interview or a contract"
     },
     "empty": {
       "supporters": "Support organizations taking requests",

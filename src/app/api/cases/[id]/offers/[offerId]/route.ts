@@ -9,6 +9,7 @@ import { MAX_SUPPORTERS_PER_CASE } from '@/lib/domain/offers'
 import { postSystemMessage } from '@/lib/server/systemMessages'
 import { notifyUsers } from '@/lib/server/notifyUser'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
+import { organizationsAbleToSupport } from '@/lib/server/offerStanding'
 
 const schema = z.object({ action: z.enum(['accept', 'decline']) })
 
@@ -24,7 +25,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!access || access.role !== 'CONSULTEE') return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!access.canDecide) return NextResponse.json({ error: '担当の人だけが選べます', code: 'NOT_ASSIGNEE' }, { status: 403 })
 
-  const { data: offer, error } = await supabaseAdmin.from('offers').select('id, case_id, status').eq('id', offerId).maybeSingle()
+  const { data: offer, error } = await supabaseAdmin.from('offers').select('id, case_id, status, supporter_kind, supporter_organization_id').eq('id', offerId).maybeSingle()
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   if (!offer || offer.case_id !== id) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   // 招かれた団体がまだ受けていない招待(INVITED)は、相談する側からは選べない
@@ -39,6 +40,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .in('status', ['PENDING', 'INVITED'])
     if (declineError) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
     return NextResponse.json({ ok: true })
+  }
+
+  // 申し出たあとに契約が終わった・停止された団体は、新しく支え始められない(#212)
+  if (offer.supporter_kind === 'ORGANIZATION') {
+    const organizationId = offer.supporter_organization_id as string
+    const able = await organizationsAbleToSupport([organizationId]).catch((e: unknown) => { console.error('[api/cases/offers] standing:', e); return null })
+    if (!able) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+    if (!able.has(organizationId)) return NextResponse.json({ error: 'この団体は、いま支援を始められません', code: 'SUPPORTER_UNAVAILABLE' }, { status: 409 })
   }
 
   // 本人の相談では持ち主、会社・地域・代理の相談では担当者として選ぶ(DB の関数が確かめる)

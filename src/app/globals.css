@@ -33,6 +33,10 @@
   --color-coral-soft: #FEE9E5;
   --color-steel: #E6EEF6;       /* 支える側・団体・運営の淡い面 */
   --color-steel-faint: #F3F7FB;
+  --color-heat-1: #DDEBF7;      /* コーディネーターの集計のヒートマップ。1 色の濃淡で、4 だけ白い文字を載せる */
+  --color-heat-2: #B5D4EE;
+  --color-heat-3: #7FB2DC;
+  --color-heat-4: #14497F;
   --color-line-green: #06C755;  /* LINE の緑: 「LINEでログイン」のボタンだけに使う(LINE のボタンのガイドラインの色。白文字) */
 
   --radius-soft: 20px;          /* 相談する側の丸い角(20〜24px) */

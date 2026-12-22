@@ -102,7 +102,7 @@
     "deliveredLead": "Llegó a quienes pueden apoyarte. Los ofrecimientos aparecerán aquí.",
     "deliveredTipLabel": "Quién puede verla",
     "deliveredTip": "Solo se ven tu apodo y lo que escribiste. No tenemos tu nombre ni tus datos de contacto.",
-    "deliveredTipMinor": "Las consultas de menores de 18 años solo llegan a organizaciones de apoyo que hemos entrevistado. Solo se ven tu apodo y lo que escribiste.",
+    "deliveredTipMinor": "Solo pueden leer tu consulta las organizaciones que hemos verificado con una entrevista o un contrato. Solo ven tu apodo, tu zona y lo que escribiste.",
     "resolved": "Esta consulta está resuelta",
     "together": "Quienes te apoyan",
     "whatYouWrote": "Lo que escribiste",
@@ -139,7 +139,8 @@
     "chosenLead": "Elegido. Dirigirá el apoyo",
     "chosenTogether": "Elegido. Apoyará también",
     "full": "Puedes elegir hasta 3",
-    "failed": "Algo salió mal. Inténtalo de nuevo."
+    "failed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
+    "unavailable": "Esta organización no puede empezar un nuevo apoyo en este momento. Elige otro ofrecimiento o espera a que llegue uno nuevo."
   },
   "resolve": {
     "title": "Quien te apoya dice que está resuelto",
@@ -258,7 +259,7 @@
     },
     "limitTitle": "Hay cosas que no se pueden ocultar automáticamente",
     "limitBody": "Los nombres, escuelas y lugares de trabajo no se detectan automáticamente. Además, solo se oculta el texto que recibe la IA; quienes apoyan ven lo que escribiste tal cual. En el servicio real, no escribas tu nombre, teléfono ni dirección.",
-    "readerTitle": "Solo pueden leerlo nuestro equipo y los miembros de organizaciones de apoyo que entrevistamos y aprobamos",
+    "readerTitle": "Solo pueden leerlo nuestro equipo y los miembros de organizaciones que hemos verificado con una entrevista o un contrato",
     "readerBody": "Nunca se publica en internet.",
     "aiNote": "La IA que usamos tiene condiciones que no permiten usar lo que enviamos para entrenarla.",
     "guardTitle": "Cómo usamos la IA de forma segura",
@@ -278,7 +279,7 @@
     "exampleTag": "Ejemplo",
     "fromYourWordsTag": "A partir de tu texto",
     "next1Title": "La clasificamos nosotros y la enviamos a organizaciones de apoyo adecuadas",
-    "next1": "En las pantallas de las organizaciones de apoyo, el título y las áreas aparecen así. Las consultas sobre la vida o la violencia solo las ven, en organizaciones de apoyo entrevistadas, quienes pasaron una segunda verificación.",
+    "next1": "En las pantallas de las organizaciones de apoyo, el título y las áreas aparecen así. Las consultas sobre la vida o la violencia solo pueden leerlas personas de organizaciones que hemos verificado. Las de menores de 18 años también llegan solo a organizaciones que hemos verificado.",
     "next2Title": "Cuando lleguen ofrecimientos, tú eliges",
     "next2": "Elige con quién quieres hablar. Si dices que no, no se les explica el motivo.",
     "next3Title": "Hablas solo con quienes elegiste",

@@ -52,7 +52,7 @@ function useRegions(country: string) {
 }
 
 // 都道府県の市区町村(日本だけ)。読んだ一覧はどの都道府県のものかと一緒に持つ
-function useMunicipalities(country: string, regionCode: string) {
+export function useMunicipalities(country: string, regionCode: string) {
   const key = country === 'JP' && /^JP-\d{2}$/.test(regionCode) ? regionCode : ''
   const [loaded, setLoaded] = useState<{ key: string; list: Municipality[] }>({ key: '', list: [] })
   useEffect(() => {

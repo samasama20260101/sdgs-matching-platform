@@ -7,7 +7,8 @@
 //   会社・地域として相談するために登録した団体(相談のための団体)の管理の人は、その団体のまま申し込める(#131)
 //   活動地域(全国か地域)は必ず選ぶ。前もって載せている団体(掲載台帳)に名前の近い団体があれば「この団体でしょうか」と出し、
 //   選ばれたら申し込みに残す。運営が承認したときに、載せていた情報を申し込みの内容に合わせる(#140)
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { supabase } from '@/lib/supabase/client'
 import { normalizePhone, phoneChangeError } from '@/lib/domain/accountEmail'
@@ -17,7 +18,7 @@ import { localeLabels, locales, type AppLocale } from '@/i18n/routing'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, Card, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
+import { Button, Card, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, Spinner, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
 import type { MeOrganizationFace, MePerson, MeResponse } from '@/lib/client/meTypes'
 import { areaSubjectsForFace } from '@/lib/domain/supportAreas'
 import { canSupportAtAge } from '@/lib/domain/age'
@@ -240,7 +241,7 @@ function OrgChoice({ candidates, target, onChange }: { candidates: MeOrganizatio
 
 const NEW_ORG = 'new'
 
-function OrganizationForm({ person, orgChoices }: { person: MePerson; orgChoices: MeOrganizationFace[] }) {
+function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerson; orgChoices: MeOrganizationFace[]; inviteToken?: string }) {
   const t = useTranslations('support.join')
   const tType = useTranslations('support.orgType')
   // 相談のための団体があれば、その団体で申し込むのを先に出す
@@ -289,7 +290,7 @@ function OrganizationForm({ person, orgChoices }: { person: MePerson; orgChoices
         // 相談のための団体のまま、支え手の申し込みをする
         await apiFetch(`/api/orgs/${existing.organizationId}/supporter-application`, {
           method: 'POST',
-          json: { contactEmail: contactEmail.trim() || null, application, acceptSupporterTerms: true, serviceAreas, issueAreas, directoryEntryId },
+          json: { contactEmail: contactEmail.trim() || null, application, acceptSupporterTerms: true, serviceAreas, issueAreas, directoryEntryId, inviteToken },
         })
       } else {
         await apiFetch('/api/orgs', {
@@ -307,6 +308,7 @@ function OrganizationForm({ person, orgChoices }: { person: MePerson; orgChoices
             serviceAreas,
             issueAreas,
             directoryEntryId,
+            inviteToken,
           },
         })
       }
@@ -390,11 +392,14 @@ function OrganizationForm({ person, orgChoices }: { person: MePerson; orgChoices
 
 function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
   const t = useTranslations('support.join')
+  const tCoordinator = useTranslations('support.coordinator')
   const router = useRouter()
+  // コーディネーターの招待リンク(/invite/<token>)から来た人(#212)
+  const inviteToken = useSearchParams().get('invite')?.slice(0, 64) || undefined
   const candidates = me.faces.organizations.filter((o) => o.canApplySupporter)
   // 開いたときに、相談のための団体で申し込める人には団体を、ほかの人には個人を先に出す。
   // 最初の 1 回だけ決める(申し込んで読み直すと申し込める団体がなくなり、受け付けた表示ごと個人に切り替わってしまう)
-  const [tab, setTab] = useState<'individual' | 'organization'>(() => (candidates.length > 0 ? 'organization' : 'individual'))
+  const [tab, setTab] = useState<'individual' | 'organization'>(() => (candidates.length > 0 || inviteToken ? 'organization' : 'individual'))
   const [registered, setRegistered] = useState(false)
   const { refresh } = useSession()
   return (
@@ -429,8 +434,14 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
             <IndividualForm person={me.person} onDone={() => { setRegistered(true); void refresh() }} />
           )
         ) : (
-          <OrganizationForm person={me.person} orgChoices={candidates} />
+          <OrganizationForm person={me.person} orgChoices={candidates} inviteToken={inviteToken} />
         )}
+        {/* 市区町村と中間支援団体は、面談の審査なしの契約で使う(#212) */}
+        <Link href="/support/join/coordinator" className="no-underline">
+          <Card tone="support" className="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3 text-ink">
+            <span className="text-t13_5 font-bold leading-[1.6]">{tCoordinator('apply.entry')}</span><span aria-hidden>›</span>
+          </Card>
+        </Link>
         </>
       )}
     </AppFrame>
@@ -438,7 +449,7 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
 }
 
 function Join() {
-  return <RequireMe>{(me) => <JoinBody me={me} />}</RequireMe>
+  return <RequireMe>{(me) => <Suspense fallback={<Spinner />}><JoinBody me={me} /></Suspense>}</RequireMe>
 }
 
 export default function JoinPage() {

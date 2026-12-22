@@ -47,6 +47,10 @@ export type OpsEvent =
       regionName: string | null
     }
   | { kind: 'UNMATCHED'; cases: OpsCaseRef[] }
+  // コーディネーターの契約の申し込み(#212)。契約の種類・窓口の名前とメールは載せない(運営の画面で見る)
+  | { kind: 'COORDINATOR_APPLICATION'; organizationDisplayId: string; name: string; orgType: string; regionName: string | null }
+  // コーディネーターが、登録していない団体への連絡を運営に頼んだ(#212)。団体に伝えてよいのは分野と都道府県だけ
+  | (OpsCaseRef & { kind: 'COORDINATOR_RECRUIT'; coordinatorName: string; entryName: string; entryPhone: string | null })
   // お問い合わせ。category は送られたままの文字(一覧にないものは名前を出さない)。member = ログインした人から
   | { kind: 'NEW_INQUIRY'; displayId: string; category: string; member: boolean }
 
@@ -65,6 +69,10 @@ export function adminCaseUrl(origin: string, caseId: string): string {
 
 export function adminVettingUrl(origin: string, organizationDisplayId: string): string {
   return `${origin.replace(/\/$/, '')}/admin/vetting#${organizationDisplayId}`
+}
+
+export function adminCoordinatorsUrl(origin: string): string {
+  return `${origin.replace(/\/$/, '')}/admin/coordinators`
 }
 
 export function adminInquiriesUrl(origin: string): string {
@@ -153,6 +161,20 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
         ...(rest > 0 ? [`ほか ${rest} 件`] : []),
       ].join('\n')
     }
+    case 'COORDINATOR_APPLICATION':
+      return [
+        `コーディネーターの申し込みが届きました ${event.organizationDisplayId}`,
+        `${shortTitle(event.name)}(${ORG_TYPE_LABELS[event.orgType] ?? event.orgType}${event.regionName ? `・${event.regionName}` : ''})`,
+        adminCoordinatorsUrl(origin),
+      ].join('\n')
+    case 'COORDINATOR_RECRUIT':
+      return [
+        `コーディネーターから、未登録の団体への連絡を頼まれました ${event.displayId}`,
+        `連絡する団体: ${event.entryName}${event.entryPhone ? `(${event.entryPhone})` : ''}`,
+        `頼んだコーディネーター: ${shortTitle(event.coordinatorName)}`,
+        '団体に伝えてよいのは、相談の社会課題と都道府県だけです',
+        adminCoordinatorsUrl(origin),
+      ].join('\n')
     case 'NEW_INQUIRY':
       return [
         `お問い合わせが届きました ${event.displayId}`,
@@ -168,6 +190,6 @@ export type OpsWebhookEnv = { DISCORD_OPS_WEBHOOK_URL?: string; DISCORD_OPS_APPL
 
 export function opsWebhookFor(kind: OpsEvent['kind'], env: OpsWebhookEnv): string | null {
   const cases = env.DISCORD_OPS_WEBHOOK_URL?.trim() || null
-  if (kind === 'ORG_APPLICATION') return env.DISCORD_OPS_APPLICATION_WEBHOOK_URL?.trim() || cases
+  if (kind === 'ORG_APPLICATION' || kind === 'COORDINATOR_APPLICATION') return env.DISCORD_OPS_APPLICATION_WEBHOOK_URL?.trim() || cases
   return cases
 }

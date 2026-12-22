@@ -113,9 +113,9 @@ export async function resolveCaseAccess(userId: string, caseId: string, aal: 'aa
         // 相談のための団体は支え手として相談を開けない(#131)
         const org = faces.organizations.find((o) => o.organizationId === mine.supporter_organization_id && o.supporter)
         return org
-          ? { kind: 'ORGANIZATION' as const, userId, organizationId: org.organizationId, organizationApproved: org.vettingStatus === 'APPROVED', membershipActive: true, mfaVerified: aal === 'aal2' }
+          ? { kind: 'ORGANIZATION' as const, userId, organizationId: org.organizationId, organizationApproved: org.canSupport, keepsOngoing: org.keepsOngoing, membershipActive: true, mfaVerified: aal === 'aal2' }
           : null
       })()
-  if (!face || supporterCaseAccess(caseRow, face, { involved: true, requireMfaForSensitive: requireMfaForSensitive() }) !== 'FULL') return null
+  if (!face || supporterCaseAccess(caseRow, face, { involved: true, supporting: true, requireMfaForSensitive: requireMfaForSensitive() }) !== 'FULL') return null
   return { role: 'SUPPORTER', caseRow, offer: mine, organizationId: mine.supporter_organization_id, isLead: mine.accepted_order === 1 }
 }

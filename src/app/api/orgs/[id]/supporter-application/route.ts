@@ -20,6 +20,7 @@ import { SERVICE_AREAS_MAX, type ServiceAreas } from '@/lib/domain/serviceAreas'
 import { isClaimableEntryId } from '@/lib/server/directoryClaim'
 import { checkServiceAreas, saveServiceAreas } from '@/lib/server/serviceAreas'
 import { areaSubjectsForFace, sanitizeSkillAreas } from '@/lib/domain/supportAreas'
+import { recordInviteUse } from '@/lib/server/coordinatorInvites'
 
 const schema = z.object({
   contactEmail: z.string().email().max(254).nullable().optional(),
@@ -29,6 +30,8 @@ const schema = z.object({
   directoryEntryId: z.string().uuid().nullable().optional(),
   // 取り組む社会課題("PERSON:4" の形。知らない組み合わせは捨てる。#211)
   issueAreas: z.array(z.string().max(20)).max(64).optional(),
+  // コーディネーターの招待リンクから申し込んだときの印(#212)。期限切れでも申し込みは受け付ける
+  inviteToken: z.string().max(64).optional(),
 })
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -95,7 +98,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     })
     .eq('id', id)
     .eq('vetting_status', 'NOT_APPLIED')
-    .eq('application->>purpose', 'CONSULT')
+    .in('application->>purpose', ['CONSULT', 'COORDINATOR'])
     .select('id')
     .maybeSingle()
   if (error) {
@@ -106,6 +109,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 地域の保存に失敗しても申し込みは受け付ける(団体の画面の「活動地域を変える」で直せる)
   await saveServiceAreas(id, auth.appUser.id, country, areas).catch((e) => console.error('[api/orgs/[id]/supporter-application] service areas', e))
 
+  if (input.inviteToken) await recordInviteUse(input.inviteToken, id).catch((e) => console.error('[api/orgs/[id]/supporter-application] invite', e))
   await supabaseAdmin.from('audit_logs').insert({
     actor_user_id: auth.appUser.id,
     organization_id: id,

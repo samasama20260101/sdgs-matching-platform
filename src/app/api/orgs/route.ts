@@ -20,6 +20,7 @@ import { SERVICE_AREAS_MAX, type ServiceAreas } from '@/lib/domain/serviceAreas'
 import { isClaimableEntryId } from '@/lib/server/directoryClaim'
 import { checkServiceAreas, saveServiceAreas } from '@/lib/server/serviceAreas'
 import { areaSubjectsForFace, sanitizeSkillAreas } from '@/lib/domain/supportAreas'
+import { recordInviteUse } from '@/lib/server/coordinatorInvites'
 
 const ORG_TYPES = ['NPO', 'NGO', 'COMPANY', 'MUNICIPALITY', 'COMMUNITY', 'SCHOOL', 'NATIONAL_AGENCY', 'OTHER_PUBLIC', 'INTERMEDIARY', 'PRO_BONO_LAWYER', 'OTHER'] as const
 
@@ -42,6 +43,8 @@ const schema = z.object({
   directoryEntryId: z.string().uuid().nullable().optional(),
   // 取り組む社会課題(支え手の団体だけ。"PERSON:4" の形。知らない組み合わせは捨てる。#211)
   issueAreas: z.array(z.string().max(20)).max(64).optional(),
+  // コーディネーターの招待リンクから申し込んだときの印(#212)。期限切れでも申し込みは受け付ける
+  inviteToken: z.string().max(64).optional(),
 })
 
 export async function POST(request: Request) {
@@ -123,6 +126,7 @@ export async function POST(request: Request) {
     // 地域の保存に失敗しても申し込みは受け付ける(団体の画面の「活動地域を変える」で直せる。やり直すと団体が二重にできるため)
     await saveServiceAreas(org.id, auth.appUser.id, input.country, serviceAreas).catch((e) => console.error('[api/orgs] service areas', e))
   }
+  if (input.purpose === 'SUPPORT' && input.inviteToken) await recordInviteUse(input.inviteToken, org.id).catch((e) => console.error('[api/orgs] invite', e))
   if (input.purpose === 'SUPPORT') {
     // 申し込みは運営に知らせ、面談の日を決める(11/5 の審査の流れ: 申し込み → 運営へ → 面談 → 承認)
     await recordSupporterConsent(auth.appUser.id).catch((e) => console.error('[api/orgs] consent', e))

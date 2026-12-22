@@ -32,7 +32,7 @@
       },
       "whoSees": {
         "title": "Quién ve qué",
-        "body": "Quienes apoyan solo ven tu apodo, tu zona y lo que escribiste. Las consultas sobre la vida, la violencia y las de menores de 18 años solo llegan a organizaciones de apoyo que hemos entrevistado."
+        "body": "Quienes apoyan solo ven tu apodo, tu zona y lo que escribiste. Las consultas sobre la vida, la violencia y las de menores de 18 años solo llegan a organizaciones que hemos verificado con una entrevista o un contrato."
       },
       "onlyChosen": {
         "title": "Solo a quien tú elijas",
@@ -189,7 +189,7 @@
       "step2": "Conoce organizaciones de apoyo que pueden ayudarte",
       "step2Note": "Justo después de enviarla, te sugerimos hasta 3",
       "step3": "Elige entre los ofrecimientos y conversa",
-      "step3Note": "Las consultas personales las leen organizaciones de apoyo que se reunieron con nuestro equipo"
+      "step3Note": "Las consultas personales las leen organizaciones que hemos verificado con una entrevista o un contrato"
     },
     "empty": {
       "supporters": "Organizaciones de apoyo que reciben consultas",

@@ -6,6 +6,8 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { canSupportAtAge, currentAge, todayInTokyo } from '@/lib/domain/age'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { canApplyAsSupporter } from '@/lib/domain/orgVetting'
+import { supportStanding, upcomingStart } from '@/lib/domain/coordinator'
+import { loadContractPeriods } from '@/lib/server/coordinatorContracts'
 
 export type OrganizationFace = {
   kind: 'ORGANIZATION'
@@ -15,7 +17,16 @@ export type OrganizationFace = {
   vettingStatus: string
   role: 'OWNER' | 'MEMBER'
   membershipId: string
+  // 相談を見て申し出られるか(審査で承認済み、または有効なコーディネーターの契約がある。#212)
+  canSupport: boolean
+  // コーディネーターの画面を使えるか(有効な契約がある)
   isCoordinator: boolean
+  // 契約が終わった団体(支援中の相談だけは最後まで開ける)
+  keepsOngoing: boolean
+  // コーディネーターの契約の確認を待っている(#212)
+  contractRequested: boolean
+  // 運営が確認した、まだ始まっていない契約の開始日
+  contractStartsOn: string | null
   // 支え手の団体か(#131)。相談のための団体(false)は、会社・地域として相談するときだけ使い、支える側の顔にしない
   supporter: boolean
   // この団体で支え手の申し込みができるか(相談のための団体の管理の人)
@@ -70,15 +81,8 @@ export async function loadFaces(userId: string): Promise<Faces> {
 
   const rows = (memberships ?? []) as unknown as MembershipRow[]
   const orgIds = rows.map((m) => m.organization_id)
-  let coordinatorOrgIds = new Set<string>()
-  if (orgIds.length > 0) {
-    const { data: scopes, error: sErr } = await supabaseAdmin
-      .from('coordinator_scopes')
-      .select('organization_id')
-      .in('organization_id', orgIds)
-    if (sErr) throw sErr
-    coordinatorOrgIds = new Set((scopes ?? []).map((s) => s.organization_id as string))
-  }
+  const contracts = await loadContractPeriods(orgIds)
+  const today = todayInTokyo()
 
   const organizations: OrganizationFace[] = rows.flatMap((m) => {
     const org = m.organizations
@@ -92,7 +96,9 @@ export async function loadFaces(userId: string): Promise<Faces> {
       vettingStatus: org.vetting_status,
       role,
       membershipId: m.id,
-      isCoordinator: coordinatorOrgIds.has(m.organization_id),
+      ...supportStanding(org.vetting_status, contracts.get(m.organization_id) ?? [], today),
+      contractRequested: (contracts.get(m.organization_id) ?? []).some((c) => c.status === 'REQUESTED'),
+      contractStartsOn: upcomingStart(contracts.get(m.organization_id) ?? [], today),
       supporter: isSupporterPurpose(org.application),
       canApplySupporter: canApplyAsSupporter({ application: org.application, vettingStatus: org.vetting_status, status: org.status, role }),
     }]
