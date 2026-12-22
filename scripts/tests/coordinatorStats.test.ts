@@ -53,11 +53,11 @@ assert.deepEqual(muni([...many(6, own), ...many(5, { regionCode: 'JP-40' }), ...
 assert.deepEqual(muni([...many(3, own), ...many(5, { regionCode: 'JP-40' })]), [null, 8, 8])
 assert.deepEqual(muni(many(6, { regionCode: 'JP-40', municipalityCode: '401315', municipalityParentCode: '401307' })), [6, 6, 6])
 
-// CSV: 画面と同じ伏せ方
-const rows = csvRows([...many(10, { regionCode: 'JP-13' }), ...many(12, { regionCode: 'JP-13', status: 'RESOLVED', hasOffer: true }), ...many(3, { regionCode: 'JP-01', status: 'RESOLVED', hasOffer: true })], ['PERSON'], blockColumns())
+// CSV: 画面と同じ伏せ方。割合も画面と同じ(22 / 33)
+const rows = csvRows([...many(10, { regionCode: 'JP-13' }), ...many(12, { regionCode: 'JP-13', status: 'RESOLVED', hasOffer: true }), ...many(3, { regionCode: 'JP-01', status: 'RESOLVED', hasOffer: true }), ...many(11, { regionCode: 'JP-13', indicatorCodes: ['1.1.1'] })], ['PERSON'], blockColumns())
 const row = (key: string) => rows.find((r) => r.column === key && r.goal === 4)!
-assert.deepEqual(row('kanto'), { column: 'kanto', subject: 'PERSON', goal: 4, cases: 22, offered: 12, resolved: 12 })
-assert.deepEqual(row('hokkaido'), { column: 'hokkaido', subject: 'PERSON', goal: 4, cases: null, offered: null, resolved: null })
+assert.deepEqual(row('kanto'), { column: 'kanto', subject: 'PERSON', goal: 4, cases: 22, percent: 67, offered: 12, resolved: 12 })
+assert.deepEqual(row('hokkaido'), { column: 'hokkaido', subject: 'PERSON', goal: 4, cases: null, percent: null, offered: null, resolved: null })
 
 // CSV の書き方: 式として動く文字で始まる値・カンマ・引用符
 assert.equal(csvField('=1+1'), "'=1+1")

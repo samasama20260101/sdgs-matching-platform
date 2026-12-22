@@ -111,9 +111,10 @@ function Home() {
           <SectionLabel>{tCoordinator('home.nudged', { count: nudges.length })}</SectionLabel>
           <span className="px-1 text-t12_5 text-ink-soft">{tCoordinator('home.nudgedNote')}</span>
           {nudges.map((n) => (
-            <div key={`${n.item.id}${n.at}`} className="flex flex-col gap-1.5">
+            // 相談と伝言を 1 つの枠に入れ、どの相談への伝言かを見せる(12/22 代表の Staging の意見 ①)
+            <div key={`${n.item.id}${n.at}`} className="flex flex-col gap-2 rounded-soft bg-tomoshibi-soft p-2">
               <CaseCard item={n.item} face={current?.key ?? ''} />
-              <div className="flex flex-col gap-0.5 rounded-tool bg-tomoshibi-soft px-3.5 py-2.5">
+              <div className="flex flex-col gap-0.5 px-1.5 pb-1">
                 <span className="text-t12_5 font-bold">{tCoordinator('home.nudgedFrom', { name: n.from })}</span>
                 {n.message && <span className="whitespace-pre-wrap text-t13 leading-[1.7]">{n.message}</span>}
               </div>

@@ -6,7 +6,7 @@
   },
   "card": {
     "locked": "Consultas visibles tras la segunda verificación",
-    "lockedNote": "Las consultas sobre la vida, la violencia y las de menores de 18 años solo las pueden leer quienes introdujeron un código de una app de autenticación.",
+    "lockedNote": "Las consultas sobre situaciones de peligro para la vida o de violencia, y las de menores de 18 años, solo las pueden leer quienes introdujeron un código de una app de autenticación.",
     "urgent": "Urgente",
     "minor": "Menor de 18",
     "sensitive": "Delicada",
@@ -60,7 +60,7 @@
     "notOffered": "Sin ofrecimiento",
     "mine": "Ofrecido / apoyando",
     "everything": "Todas",
-    "locked": "Hay {count} consultas que puedes ver tras la segunda verificación. Configura una app de autenticación desde Yo.",
+    "locked": "Consultas que requieren la segunda verificación: {count}. Para leerlas, introduce el código de tu app de autenticación en «Segunda verificación», en la página «Yo». Si es la primera vez, configura antes la app. Se pide un código cada vez que inicias sesión.",
     "loadFailed": "No se pudo cargar",
     "count": "{count} consultas · primero las que llevan más tiempo esperando",
     "subject": "De quién es la solicitud",
@@ -125,7 +125,7 @@
     "declineInvitation": "Rechazar",
     "failed": "Algo salió mal",
     "notFound": "No encontramos la consulta.",
-    "lockedBody": "Puedes leer esta consulta tras la segunda verificación (código de una app de autenticación).",
+    "lockedBody": "Para leer esta consulta, introduce el código de tu app de autenticación en «Segunda verificación», en la página «Yo». Se pide cada vez que inicias sesión, aunque ya lo hayas hecho antes.",
     "addedOn": "Añadido el {date}"
   },
   "talk": {
@@ -395,6 +395,7 @@
     "areasNationwide": "Todo el país",
     "areasPick": "Elegir zonas",
     "areasEdit": "Cambiar zonas",
+    "issueAreasEdit": "Cambiar los temas en los que trabajan",
     "areasPicked": "{count} elegidas",
     "areasNeedOne": "Elijan al menos una zona",
     "areasCancel": "Cancelar",
@@ -593,7 +594,7 @@
         "mine": "Tu zona"
       },
       "fromTo": "Consultas recibidas del {from} al {to}",
-      "csv": "Descargar CSV",
+      "csv": "Descargar CSV (número y porcentaje)",
       "csvFailed": "No se pudo descargar. Inténtalo de nuevo.",
       "summary": {
         "total": "Recibidas",
@@ -628,9 +629,9 @@
         "count2": "10–19",
         "count3": "20–29",
         "count4": "30 o más",
-        "ratio1": "9% o menos",
-        "ratio2": "10–17%",
-        "ratio3": "18–24%",
+        "ratio1": "Menos del 10%",
+        "ratio2": "Del 10% a menos del 18%",
+        "ratio3": "Del 18% a menos del 25%",
         "ratio4": "25% o más",
         "noRatio": "— indica que hay muy pocas consultas para mostrar el porcentaje"
       },

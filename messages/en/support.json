@@ -6,7 +6,7 @@
   },
   "card": {
     "locked": "Requests visible after the second check",
-    "lockedNote": "Requests about life, violence and from people under 18 can only be read by people who entered an authenticator app code.",
+    "lockedNote": "Requests that involve danger to life or violence, or that come from people under 18, can only be read by people who entered an authenticator app code.",
     "urgent": "Urgent",
     "minor": "Under 18",
     "sensitive": "Sensitive",
@@ -60,7 +60,7 @@
     "notOffered": "Not offered yet",
     "mine": "Offered / supporting",
     "everything": "All",
-    "locked": "There are {count} requests you can see after the second check. Set up an authenticator app from Me.",
+    "locked": "Requests that need the second check: {count}. To read them, enter your authenticator app code under \"Second check\" on the Me page. If this is your first time, set up the app first. You need a code each time you log in.",
     "loadFailed": "Couldn't load",
     "count": "{count} matching requests · longest-waiting first",
     "subject": "Whose request",
@@ -125,7 +125,7 @@
     "declineInvitation": "Decline",
     "failed": "Something went wrong",
     "notFound": "Request not found.",
-    "lockedBody": "You can read this request after the second check (authenticator app code).",
+    "lockedBody": "To read this request, enter your authenticator app code under \"Second check\" on the Me page. You need to do this each time you log in, even if you have done it before.",
     "addedOn": "Added on {date}"
   },
   "talk": {
@@ -395,6 +395,7 @@
     "areasNationwide": "Nationwide",
     "areasPick": "Choose areas",
     "areasEdit": "Change areas",
+    "issueAreasEdit": "Edit the issues you work on",
     "areasPicked": "{count} selected",
     "areasNeedOne": "Choose at least one area",
     "areasCancel": "Cancel",
@@ -593,7 +594,7 @@
         "mine": "Your area"
       },
       "fromTo": "Requests received {from} – {to}",
-      "csv": "Download CSV",
+      "csv": "Download CSV (counts and percentages)",
       "csvFailed": "Could not download. Please try again.",
       "summary": {
         "total": "Received",
@@ -628,9 +629,9 @@
         "count2": "10–19",
         "count3": "20–29",
         "count4": "30 or more",
-        "ratio1": "9% or less",
-        "ratio2": "10–17%",
-        "ratio3": "18–24%",
+        "ratio1": "Under 10%",
+        "ratio2": "10% to under 18%",
+        "ratio3": "18% to under 25%",
         "ratio4": "25% or more",
         "noRatio": "— means there are too few requests to show a percentage"
       },
