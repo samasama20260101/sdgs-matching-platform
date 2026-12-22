@@ -1,0 +1,48 @@
+# 見た目の刷新案(#219)を、Staging とは別の URL で触れるようにする。
+# Staging の Worker に「配信しない別の版」として上げ、別名の URL を付ける(wrangler versions upload の --preview-alias)。
+#   https://redesign-samasama-app-staging.samasama.workers.dev
+# 鍵・binding・DB・入口のパスワードは Staging の Worker と同じ物が使われ、Staging で配信中の版と Cron は変わらない。
+# 刷新案を dev に取り込んだら、このファイルを消す。
+name: 刷新案の URL を更新
+
+on:
+  push:
+    branches: [feat/app-redesign]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-redesign-preview
+  cancel-in-progress: true
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: staging
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+      NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED: ${{ vars.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED }}
+      NEXT_PUBLIC_LINE_LOGIN_ENABLED: ${{ vars.NEXT_PUBLIC_LINE_LOGIN_ENABLED }}
+      # ビルド時にモジュールの読み込みで参照されるだけ。実行時は Worker の Secret が使われる
+      SUPABASE_SERVICE_ROLE_KEY: build-time-placeholder
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          check-latest: true
+          cache: npm
+      - run: npm ci
+      - name: ビルドして別の版として上げる
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          npx opennextjs-cloudflare build
+          npx opennextjs-cloudflare upload --env staging --preview-alias redesign --tag redesign | tee upload.log
+          grep -oE 'https://redesign-[a-zA-Z0-9.-]+\.workers\.dev' upload.log | head -1 | tee -a "$GITHUB_STEP_SUMMARY"
