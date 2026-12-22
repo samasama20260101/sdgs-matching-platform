@@ -241,6 +241,19 @@ export const LOCAL_GOV_WINDOW_TYPES: Readonly<Record<string, LocalGovWindowType>
     community: '宅建協会などの空き家相談窓口(都道府県に 1 つ)。地域の空き家・空き地を売る・貸す・管理することの、不動産の面からの相談',
     company: null,
   },
+
+  // ---- 都道府県の文化財と部活動の担当課(#193、2026-12-23。全国の一覧が無いので 47 都道府県のサイトを 1 つずつ調べたもの。directory-data#6) ----
+  // 神楽などの伝統芸能と部活動の相談では、合う窓口が市区町村の担当課 1 つしか無かった
+  PREF_CULTURAL_HERITAGE_WINDOW: {
+    person: null,
+    community: '都道府県の文化財の担当課。祭り・神楽・囃子などの伝統芸能や、地域の文化財の保存・継承と、その補助の相談',
+    company: null,
+  },
+  PREF_SCHOOL_CLUB_WINDOW: {
+    person: null,
+    community: '都道府県の部活動の地域移行の担当課(教育委員会など)。中学校の部活動を地域のクラブで続けることの相談',
+    company: null,
+  },
 }
 
 export const LOCAL_GOV_WINDOW_CATEGORIES = Object.keys(LOCAL_GOV_WINDOW_TYPES)
