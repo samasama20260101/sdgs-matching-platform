@@ -75,7 +75,10 @@ const demoWorker = {
     }
     // 運営の画面は見本のデータを持たない
     if (/^\/(?:(?:ja|en|es)\/)?admin(?:\/|$)/.test(url.pathname)) return Response.redirect(`${url.origin}/`, 302)
-    const response: Response = await handler.fetch(request, env, ctx)
+    // ブラウザの言語が英語でも、見本版は日本語で開く(言語は画面の地球儀のボタンで替えられる)
+    const headers = new Headers(request.headers)
+    headers.set('accept-language', 'ja')
+    const response: Response = await handler.fetch(new Request(request, { headers }), env, ctx)
     const page = response.headers.get('content-type')?.includes('text/html') ? new HTMLRewriter().on('head', inject).transform(response) : new Response(response.body, response)
     page.headers.set('X-Robots-Tag', 'noindex, nofollow')
     page.headers.set('Content-Security-Policy', CSP)
