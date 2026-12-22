@@ -95,7 +95,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     })
     .eq('id', id)
     .eq('vetting_status', 'NOT_APPLIED')
-    .eq('application->>purpose', 'CONSULT')
+    .in('application->>purpose', ['CONSULT', 'COORDINATOR'])
     .select('id')
     .maybeSingle()
   if (error) {

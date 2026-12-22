@@ -21,7 +21,7 @@ export function useFace() {
     // 相談のための団体は支える側の顔にしない(#131)
     const orgs = me.faces.organizations
       .filter(isSupporterFace)
-      .map((o) => ({ key: `org:${o.organizationId}`, label: o.organizationName, kind: 'ORGANIZATION' as const, approved: o.vettingStatus === 'APPROVED', role: o.role, organizationId: o.organizationId, coordinator: o.isCoordinator }))
+      .map((o) => ({ key: `org:${o.organizationId}`, label: o.organizationName, kind: 'ORGANIZATION' as const, approved: o.canSupport, role: o.role, organizationId: o.organizationId, coordinator: o.isCoordinator }))
     const ind = me.faces.individual ? [{ key: 'individual', label: me.faces.individual.realName, kind: 'INDIVIDUAL' as const, approved: me.faces.individual.status === 'ACTIVE' }] : []
     return [...orgs, ...ind]
   }, [me])

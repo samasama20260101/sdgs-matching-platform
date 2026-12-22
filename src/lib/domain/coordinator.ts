@@ -1,0 +1,149 @@
+// コーディネーターの決まり(純粋関数、#212)。
+// コーディネーターは、24 時間たっても支え手からの申し出がない相談を、支援団体につなぐ役割。市区町村と中間支援団体がなる。
+//   - 使えるのは、運営が確認した契約(ACTIVE)の期間のあいだだけ(2026-12-22 代表。面談の審査はしない)
+//   - 見られる相談の範囲は承認済みの支援団体と同じ。担当は一覧の並び・切り替え・朝のメールに使い、見える範囲は狭めない
+//   - 運営が止めた団体(SUSPENDED)は、契約があっても使えない
+import { caseAreaGoals, areaKey, isAreaSubject } from './supportAreas'
+import { matchTier, type CaseMatch, type RankCase } from './caseRanking'
+
+export const COORDINATOR_ORG_TYPES = ['MUNICIPALITY', 'INTERMEDIARY'] as const
+export type CoordinatorOrgType = (typeof COORDINATOR_ORG_TYPES)[number]
+
+export function isCoordinatorOrgType(value: unknown): value is CoordinatorOrgType {
+  return typeof value === 'string' && (COORDINATOR_ORG_TYPES as readonly string[]).includes(value)
+}
+
+export const CONTRACT_PLANS = ['TRIAL', 'ANNUAL'] as const
+export type ContractPlan = (typeof CONTRACT_PLANS)[number]
+export type ContractStatus = 'REQUESTED' | 'ACTIVE' | 'ENDED' | 'DECLINED'
+// 日付は日本時間の暦の日(YYYY-MM-DD)
+export type ContractPeriod = { status: string; startsOn: string | null; endsOn: string | null }
+
+// 今日使える契約か。終了日の当日までは使える
+export function isContractActive(c: ContractPeriod, today: string): boolean {
+  return c.status === 'ACTIVE' && c.startsOn !== null && c.endsOn !== null && c.startsOn <= today && today <= c.endsOn
+}
+
+// 前に使えた契約が終わっているか(期間が過ぎた・途中で終えた)。始まる前の契約は入らない
+export function isContractOver(c: ContractPeriod, today: string): boolean {
+  if (c.startsOn === null || c.endsOn === null || c.startsOn > today) return false
+  return c.status === 'ENDED' || (c.status === 'ACTIVE' && c.endsOn < today)
+}
+
+export type SupportStanding = {
+  // 支援団体として相談を見て申し出られる(審査で承認済み、または有効な契約がある)
+  canSupport: boolean
+  // コーディネーターの画面を使える(有効な契約がある)
+  isCoordinator: boolean
+  // 契約が終わった団体。支援中の相談だけは最後まで開ける
+  keepsOngoing: boolean
+}
+
+export function supportStanding(vettingStatus: string, contracts: readonly ContractPeriod[], today: string): SupportStanding {
+  if (vettingStatus === 'SUSPENDED') return { canSupport: false, isCoordinator: false, keepsOngoing: false }
+  const active = contracts.some((c) => isContractActive(c, today))
+  return {
+    canSupport: vettingStatus === 'APPROVED' || active,
+    isCoordinator: active,
+    keepsOngoing: contracts.some((c) => isContractOver(c, today)),
+  }
+}
+
+// 契約の終了日の初期値。開始日から数えて months か月後の前の日(1/8 から 6 か月なら 7/7)。
+// 月末で同じ日がない月は、その月の末日まで(8/31 から 6 か月なら 2/28)
+export function contractEndsOn(startsOn: string, months: number): string {
+  const [y, m, d] = startsOn.split('-').map(Number)
+  const monthIndex = m - 1 + months
+  const lastDay = new Date(Date.UTC(y, monthIndex + 1, 0)).getUTCDate()
+  const end = d > lastDay ? new Date(Date.UTC(y, monthIndex, lastDay)) : new Date(Date.UTC(y, monthIndex, d - 1))
+  return end.toISOString().slice(0, 10)
+}
+
+// ---------------------------------------------------------------------------
+// 担当
+// ---------------------------------------------------------------------------
+export type Assignment = {
+  // 地域を限らない
+  nationwide: boolean
+  regionCodes: readonly string[]
+  // 市区町村の担当。政令市は区の相談も入る
+  municipalityCode: string | null
+  // "PERSON:4" の形。空なら社会課題を限らない
+  issueAreas: readonly string[]
+}
+
+export type AssignableCase = Pick<RankCase, 'subjectType' | 'indicatorCodes' | 'regionCode'> & {
+  municipalityCode: string | null
+  // 政令市の区なら、その市のコード
+  municipalityParentCode: string | null
+}
+
+// 担当の地域・担当の社会課題のそれぞれに当てはまるか。
+// 全国が担当の団体はどの相談も地域が合うが、それだけでは担当とは言えないので region に数えない
+export function assignmentMatch(c: AssignableCase, a: Assignment): CaseMatch {
+  const subject = c.subjectType
+  const area = isAreaSubject(subject) && caseAreaGoals(subject, c.indicatorCodes).some((g) => a.issueAreas.includes(areaKey(subject, g)))
+  const region = a.municipalityCode !== null
+    ? c.municipalityCode === a.municipalityCode || c.municipalityParentCode === a.municipalityCode
+    : !a.nationwide && c.regionCode !== null && a.regionCodes.includes(c.regionCode)
+  return { area, region }
+}
+
+// 担当の相談か: 地域か社会課題のどちらかに当てはまる。全国で社会課題を選んでいない担当は、すべての相談
+export function isAssigned(m: CaseMatch, a: Assignment): boolean {
+  return m.area || m.region || (a.nationwide && a.issueAreas.length === 0)
+}
+
+export const COORDINATOR_SCOPES = ['mine', 'region', 'area', 'all'] as const
+export type CoordinatorScope = (typeof COORDINATOR_SCOPES)[number]
+
+export function inScope(m: CaseMatch, a: Assignment, scope: CoordinatorScope): boolean {
+  if (scope === 'all') return true
+  if (scope === 'region') return m.region
+  if (scope === 'area') return m.area
+  return isAssigned(m, a)
+}
+
+export type ScopeCounts = Record<CoordinatorScope, number>
+
+export function scopeCounts(matches: readonly CaseMatch[], a: Assignment): ScopeCounts {
+  const counts: ScopeCounts = { mine: 0, region: 0, area: 0, all: 0 }
+  for (const m of matches) for (const s of COORDINATOR_SCOPES) if (inScope(m, a, s)) counts[s] += 1
+  return counts
+}
+
+// 並び: 両方 → 社会課題だけ → 地域だけ → どちらも合わない。同じ段は待っている時間が長い順(#211 と同じ)
+export function rankAssigned<T extends { id: string; createdAt: string; match: CaseMatch }>(cases: readonly T[]): T[] {
+  return [...cases].sort((x, y) =>
+    matchTier(x.match) - matchTier(y.match) || x.createdAt.localeCompare(y.createdAt) || x.id.localeCompare(y.id))
+}
+
+// 朝のメールの内訳: 担当の地域・担当の社会課題・両方(両方は前の 2 つにも含む)
+export type MailCounts = { total: number; region: number; area: number; both: number }
+
+export function mailCounts(matches: readonly CaseMatch[], a: Assignment): MailCounts {
+  const mine = matches.filter((m) => isAssigned(m, a))
+  return {
+    total: mine.length,
+    region: mine.filter((m) => m.region).length,
+    area: mine.filter((m) => m.area).length,
+    both: mine.filter((m) => m.region && m.area).length,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 担当の入力
+// ---------------------------------------------------------------------------
+export type AssignmentInput = { nationwide: boolean; regionCodes: string[]; municipalityCode: string | null; issueAreas: string[] }
+export type AssignmentError = 'MUNICIPALITY_REQUIRED' | 'EMPTY'
+
+// 市区町村は自分の市区町村だけで、社会課題は選ばない。中間支援団体は地域・社会課題のどちらか 1 つ以上(全国も選べる)
+export function normalizeAssignment(orgType: CoordinatorOrgType, input: AssignmentInput): { ok: true; value: AssignmentInput } | { ok: false; reason: AssignmentError } {
+  if (orgType === 'MUNICIPALITY') {
+    if (!input.municipalityCode) return { ok: false, reason: 'MUNICIPALITY_REQUIRED' }
+    return { ok: true, value: { nationwide: false, regionCodes: [], municipalityCode: input.municipalityCode, issueAreas: [] } }
+  }
+  const regionCodes = input.nationwide ? [] : [...new Set(input.regionCodes)]
+  if (!input.nationwide && regionCodes.length === 0 && input.issueAreas.length === 0) return { ok: false, reason: 'EMPTY' }
+  return { ok: true, value: { nationwide: input.nationwide, regionCodes, municipalityCode: null, issueAreas: input.issueAreas } }
+}
