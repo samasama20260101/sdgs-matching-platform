@@ -25,6 +25,9 @@ export function periodStart(period: StatsPeriod, today: string): { day: string; 
   return { day, iso: new Date(`${day}T00:00:00+09:00`).toISOString() }
 }
 
+// 1 → JP-01
+const regionCodeOf = (n: number) => `JP-${String(n).padStart(2, '0')}`
+
 export type StatsCase = {
   subjectType: string
   indicatorCodes: readonly string[]
@@ -73,11 +76,17 @@ export const JP_BLOCKS: readonly { key: string; prefectures: readonly number[] }
   { key: 'kyushu', prefectures: [40, 41, 42, 43, 44, 45, 46, 47] },
 ]
 
+// 地方の中の都道府県(⑦ 地方の名前から都道府県ごとの表に切り替える)。都道府県が 1 つの地方(北海道)は、分けても同じなので切り替えない
+export function blockPrefectures(key: string | null): string[] | null {
+  const block = JP_BLOCKS.find((b) => b.key === key)
+  return block && block.prefectures.length > 1 ? block.prefectures.map(regionCodeOf) : null
+}
+
 export type StatsColumn = { key: string; includes: (c: StatsCase) => boolean }
 
 export function blockColumns(): StatsColumn[] {
   return JP_BLOCKS.map((b) => {
-    const codes = new Set(b.prefectures.map((n) => `JP-${String(n).padStart(2, '0')}`))
+    const codes = new Set(b.prefectures.map(regionCodeOf))
     return { key: b.key, includes: (c) => c.regionCode !== null && codes.has(c.regionCode) }
   })
 }
@@ -114,6 +123,12 @@ function bySubject(cases: readonly StatsCase[], subject: AreaSubject) {
   const own = cases.filter((c) => c.subjectType === subject && statsState(c) !== null)
   const goalsOf = new Map(own.map((c) => [c, caseAreaGoals(subject, c.indicatorCodes)]))
   return { own, hits: (goal: number) => own.filter((c) => goalsOf.get(c)?.includes(goal)) }
+}
+
+// 列ごとの、届いた相談の件数(社会課題に分ける前)。分けたあとより早く 5 件に届くので、表のいちばん上に出す
+export function columnTotals(cases: readonly StatsCase[], subject: AreaSubject, columns: readonly StatsColumn[]): { cells: SafeCount[]; nation: SafeCount } {
+  const { own } = bySubject(cases, subject)
+  return { cells: columns.map((col) => safeCount(own.filter(col.includes).length)), nation: safeCount(own.length) }
 }
 
 export function heatmap(cases: readonly StatsCase[], subject: AreaSubject, columns: readonly StatsColumn[]): HeatRow[] {

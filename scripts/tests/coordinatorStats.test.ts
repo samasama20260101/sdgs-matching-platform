@@ -1,7 +1,7 @@
 // コーディネーターの集計: 5 件に満たない数を伏せ、5 件以上はそのまま出す(#212)。実行: npm run test:units
 import assert from 'node:assert/strict'
 import {
-  blockColumns, csvField, csvRows, heatLevel, heatmap, JP_BLOCKS, municipalityColumns, periodStart, prefectureColumns, safeCount, statsState, summarize, toCsv,
+  blockColumns, blockPrefectures, columnTotals, csvField, csvRows, heatLevel, heatmap, JP_BLOCKS, municipalityColumns, periodStart, prefectureColumns, safeCount, statsState, summarize, toCsv,
   type StatsCase,
 } from '../../src/lib/domain/coordinatorStats'
 
@@ -45,6 +45,21 @@ assert.equal(heatmap(many(9, { subjectType: 'COMPANY' }), 'PERSON', blockColumns
 
 const pref = heatmap([...many(9, { regionCode: 'JP-40' }), ...many(2, { regionCode: 'JP-13' })], 'PERSON', prefectureColumns(['JP-40'])).find((r) => r.goal === 4)!
 assert.deepEqual([pref.nation.count, pref.cells[0].count], [11, 9])
+
+// 地方から都道府県へ: 九州・沖縄は 8 つ。1 つしかない北海道と、知らない名前は切り替えない
+assert.deepEqual(blockPrefectures('kyushu'), ['JP-40', 'JP-41', 'JP-42', 'JP-43', 'JP-44', 'JP-45', 'JP-46', 'JP-47'])
+assert.deepEqual([blockPrefectures('hokkaido'), blockPrefectures('x'), blockPrefectures(null)], [null, null, null])
+// どの地方も、都道府県に分けた件数の合計が地方の件数と合う
+const each = JP_BLOCKS.flatMap((b) => b.prefectures.map((n) => c({ regionCode: `JP-${String(n).padStart(2, '0')}` })))
+for (const b of blockColumns()) {
+  const list = blockPrefectures(b.key)
+  if (list) assert.equal(prefectureColumns(list).reduce((sum, col) => sum + each.filter(col.includes).length, 0), each.filter(b.includes).length)
+}
+// 届いた相談の行: 社会課題の数によらず 1 件を 1 回だけ数え、5 件に満たない数は伏せる。取り消した相談と、種類の違う相談は数えない
+assert.deepEqual(
+  columnTotals([...many(6, { regionCode: 'JP-40', indicatorCodes: ['4.1.1', '1.1.1'] }), ...many(4, { regionCode: 'JP-43' }), ...many(9, { regionCode: 'JP-43', status: 'CANCELLED' }), ...many(9, { regionCode: 'JP-43', subjectType: 'COMPANY' })], 'PERSON', prefectureColumns(['JP-40', 'JP-43'])),
+  { cells: [6, null], nation: 10 },
+)
 
 // 市区町村の 3 列(市・県・全国)。政令市の区の相談も自分の市に入る
 const own = { regionCode: 'JP-40', municipalityCode: '401307' }

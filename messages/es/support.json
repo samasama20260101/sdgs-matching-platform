@@ -598,6 +598,7 @@
       "csvFailed": "No se pudo descargar. Inténtalo de nuevo.",
       "summary": {
         "total": "Recibidas",
+        "totalIn": "Recibidas de {place}",
         "waiting": "Esperando ofrecimiento",
         "offered": "Con ofrecimiento",
         "supporting": "En apoyo",
@@ -622,6 +623,11 @@
       },
       "issue": "Tema social",
       "compare": "Zona para comparar con todo el país",
+      "blockHint": "Pulsa el nombre de una región para ver sus prefecturas",
+      "openBlock": "Ver {place} por prefecturas",
+      "backToBlocks": "Volver a las regiones",
+      "blockLabel": "Región",
+      "blockAll": "Todo {place}",
       "empty": "Aún no hay consultas.",
       "nation": "Todo el país",
       "legend": {

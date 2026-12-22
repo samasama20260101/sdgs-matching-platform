@@ -598,6 +598,7 @@
       "csvFailed": "Could not download. Please try again.",
       "summary": {
         "total": "Received",
+        "totalIn": "Received from {place}",
         "waiting": "Waiting for an offer",
         "offered": "Has an offer",
         "supporting": "Being supported",
@@ -622,6 +623,11 @@
       },
       "issue": "Social issue",
       "compare": "Area to compare with nationwide",
+      "blockHint": "Select a region name to see its prefectures",
+      "openBlock": "Show {place} by prefecture",
+      "backToBlocks": "Back to regions",
+      "blockLabel": "Region",
+      "blockAll": "All of {place}",
       "empty": "No requests yet.",
       "nation": "Nationwide",
       "legend": {

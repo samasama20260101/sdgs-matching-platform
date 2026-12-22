@@ -151,8 +151,8 @@ function Settings({ face }: { face: FaceOption }) {
     }
   }
   return (
-    <>
-      <section className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3 desk:grid desk:grid-cols-2 desk:items-start desk:gap-4">
+      <section className="flex min-w-0 flex-col gap-2">
         <div className="flex items-center justify-between pr-1">
           <SectionLabel>{municipality ? t('settings.assignment') : t('settings.teams')}</SectionLabel>
           {!municipality && <Tip label={t('settings.teamsTipLabel')}>{t('settings.teamsTip')}</Tip>}
@@ -172,28 +172,30 @@ function Settings({ face }: { face: FaceOption }) {
           </>
         )}
       </section>
-      <section className="flex flex-col gap-2">
-        <SectionLabel>{t('settings.memberCount', { count: data.members.length })}</SectionLabel>
-        <Card tone="support" className="flex flex-col px-4 py-1">
-          {data.members.map((m) => {
-            const names = teams.filter((x) => x.name !== null && x.membershipIds.includes(m.id)).map((x) => x.name)
-            return (
-              <span key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-3 first:border-t-0">
-                <span className="text-t14 font-bold">{m.displayName}{m.isMe && ` ${t('settings.me')}`}</span>
-                <span className="flex flex-wrap items-center gap-1.5"><Chip>{tRole(m.role)}</Chip>{names.length > 0 && <span className="text-t12_5 text-ink-soft">{names.join(locale === 'ja' ? '・' : ', ')}</span>}</span>
-              </span>
-            )
-          })}
+      <div className="flex min-w-0 flex-col gap-3">
+        <section className="flex flex-col gap-2">
+          <SectionLabel>{t('settings.memberCount', { count: data.members.length })}</SectionLabel>
+          <Card tone="support" className="flex flex-col px-4 py-1">
+            {data.members.map((m) => {
+              const names = teams.filter((x) => x.name !== null && x.membershipIds.includes(m.id)).map((x) => x.name)
+              return (
+                <span key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-3 first:border-t-0">
+                  <span className="text-t14 font-bold">{m.displayName}{m.isMe && ` ${t('settings.me')}`}</span>
+                  <span className="flex flex-wrap items-center gap-1.5"><Chip>{tRole(m.role)}</Chip>{names.length > 0 && <span className="text-t12_5 text-ink-soft">{names.join(locale === 'ja' ? '・' : ', ')}</span>}</span>
+                </span>
+              )
+            })}
+          </Card>
+          {owner && rowLink(t('settings.manageMembers'), t('settings.manageNote'), `/support/org/${data.organizationId}`)}
+        </section>
+        <Card tone="support" className="flex flex-col gap-2 px-4 py-2">
+          <Toggle checked={data.mailEnabled} disabled={mailBusy} onChange={(v) => void setMail(v)} label={t('settings.mail')} description={t('settings.mailNote')} />
+          {mailError && <ErrorNote>{t('saveFailed')}</ErrorNote>}
         </Card>
-        {owner && rowLink(t('settings.manageMembers'), t('settings.manageNote'), `/support/org/${data.organizationId}`)}
-      </section>
-      <Card tone="support" className="flex flex-col gap-2 px-4 py-2">
-        <Toggle checked={data.mailEnabled} disabled={mailBusy} onChange={(v) => void setMail(v)} label={t('settings.mail')} description={t('settings.mailNote')} />
-        {mailError && <ErrorNote>{t('saveFailed')}</ErrorNote>}
-      </Card>
-      {rowLink(t('settings.contract'), data.contract?.endsOn ? t('settings.until', { plan: t(`plan.${data.contract.plan}`), date: dayText(data.contract.endsOn, locale) }) : null, coordinatorHref('/contract', face.key))}
-      {rowLink(t('settings.guide'), null, coordinatorHref('/guide', face.key))}
-    </>
+        {rowLink(t('settings.contract'), data.contract?.endsOn ? t('settings.until', { plan: t(`plan.${data.contract.plan}`), date: dayText(data.contract.endsOn, locale) }) : null, coordinatorHref('/contract', face.key))}
+        {rowLink(t('settings.guide'), null, coordinatorHref('/guide', face.key))}
+      </div>
+    </div>
   )
 }
 

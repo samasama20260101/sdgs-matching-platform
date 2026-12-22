@@ -598,6 +598,7 @@
       "csvFailed": "ダウンロードできませんでした。もう一度お試しください。",
       "summary": {
         "total": "届いた相談",
+        "totalIn": "{place}の相談",
         "waiting": "申し出待ち",
         "offered": "申し出あり",
         "supporting": "支援中",
@@ -622,6 +623,11 @@
       },
       "issue": "社会課題",
       "compare": "全国と比べる地域",
+      "blockHint": "地方の名前を押すと、都道府県ごとの表に切り替わります",
+      "openBlock": "{place}を都道府県ごとに見る",
+      "backToBlocks": "地方ごとの表に戻る",
+      "blockLabel": "地方",
+      "blockAll": "{place}全体",
       "empty": "まだ相談が届いていません。",
       "nation": "全国",
       "legend": {
