@@ -102,7 +102,7 @@
     "deliveredLead": "Llegó a quienes pueden apoyarte. Los ofrecimientos aparecerán aquí.",
     "deliveredTipLabel": "Quién puede verla",
     "deliveredTip": "Solo se ven tu apodo y lo que escribiste. No tenemos tu nombre ni tus datos de contacto.",
-    "deliveredTipMinor": "Las consultas de menores de 18 años solo llegan a organizaciones que hemos verificado con una entrevista o un contrato. Solo se ven tu apodo y lo que escribiste.",
+    "deliveredTipMinor": "Solo pueden leer tu consulta las organizaciones que hemos verificado con una entrevista o un contrato. Solo ven tu apodo, tu zona y lo que escribiste.",
     "resolved": "Esta consulta está resuelta",
     "together": "Quienes te apoyan",
     "whatYouWrote": "Lo que escribiste",

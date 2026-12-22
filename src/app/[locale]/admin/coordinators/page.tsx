@@ -50,11 +50,12 @@ function PeriodForm({ initial, label, onSubmit, onCancel }: { initial: { startsO
   )
 }
 
-function ContractCard({ c, today, plans, onChanged }: { c: Contract; today: string; plans: Payload['plans']; onChanged: () => Promise<void> }) {
+// nextStart: いま使っている契約があれば、その終わりの次の日(お試しのあいだに本契約を申し込んだとき)
+function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; today: string; nextStart: string | null; plans: Payload['plans']; onChanged: () => Promise<void> }) {
   const tSdgs = useTranslations('sdgs')
   const endsFor = (plan: string, startsOn: string) => contractEndsOn(startsOn, plans.find((p) => p.plan === plan)?.months ?? 12)
   const [plan, setPlan] = useState<string>(c.plan)
-  const [period, setPeriod] = useState({ startsOn: today, endsOn: endsFor(c.plan, today) })
+  const [period, setPeriod] = useState({ startsOn: nextStart ?? today, endsOn: endsFor(c.plan, nextStart ?? today) })
   const [signed, setSigned] = useState(false)
   const [form, setForm] = useState<'period' | 'renew' | 'invoice' | 'end' | 'decline' | null>(null)
   const [invoice, setInvoice] = useState({ amount: '', billedOn: today, dueOn: '' })
@@ -223,10 +224,10 @@ export default function AdminCoordinatorsPage() {
         {TABS.map(([k, label]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={cx('min-h-[44px] rounded-full px-3 text-t12_5 font-bold', tab === k ? 'bg-night text-white' : 'border border-line bg-paper')}>{label} {data ? count(k) : ''}</button>)}
       </div>
       {error !== null && <ErrorNote>読み込めませんでした</ErrorNote>}
-      {missingFee && <Lead>本契約の年額がまだ入っていません。申し込みの画面には「金額は運営からご案内します」と出ています。</Lead>}
+      {missingFee && <Lead>本契約の年額がまだ設定されていません。申し込みの画面には「金額は運営からご案内します」と出ています。</Lead>}
       {tab === 'RECRUIT' && <SectionLabel>団体に伝えてよいのは、相談の社会課題と都道府県だけです</SectionLabel>}
       {data && empty && <Lead>ありません。</Lead>}
-      {data && tab !== 'RECRUIT' && contracts.map((c) => <ContractCard key={`${c.id}${c.state}`} c={c} today={data.today} plans={data.plans} onChanged={reload} />)}
+      {data && tab !== 'RECRUIT' && contracts.map((c) => <ContractCard key={`${c.id}${c.state}`} c={c} today={data.today} nextStart={data.contracts.find((x) => x.state === 'ACTIVE' && x.organization.id === c.organization.id)?.renewal?.startsOn ?? null} plans={data.plans} onChanged={reload} />)}
       {tab === 'RECRUIT' && recruits.map((r) => <RecruitCard key={r.id} r={r} onChanged={reload} />)}
     </AdminShell>
   )

@@ -102,7 +102,7 @@
     "deliveredLead": "It has reached supporters who fit. Offers will appear here.",
     "deliveredTipLabel": "Who can see it",
     "deliveredTip": "Only your nickname and what you wrote are visible. We don't have your name or contact details.",
-    "deliveredTipMinor": "Requests from people under 18 go only to organizations we have checked through an interview or a contract. Only your nickname and what you wrote are visible.",
+    "deliveredTipMinor": "Only organizations we have checked through an interview or a contract can read your request. They see only your nickname, your area and what you wrote.",
     "resolved": "This request is solved",
     "together": "Supporters working with you",
     "whatYouWrote": "What you wrote",
