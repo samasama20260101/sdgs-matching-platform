@@ -1,7 +1,7 @@
 'use client'
 
 // コーディネーターの画面「集計」(#212): 届いた相談の件数の帯と、社会課題 × 地域の困りごとヒートマップ。
-// 件数は API が 5 件ごとに切り捨て、5 件に満たない数を伏せて返す(src/lib/domain/coordinatorStats.ts)。画面では「5 件未満」と出すだけ。
+// 件数は API が 5 件に満たない数を伏せて返す(src/lib/domain/coordinatorStats.ts)。画面では「5 件未満」と出すだけ。
 // スマホで列が 4 つ以上になるときは、選んだ 1 つの地域と全国の 2 列にする
 import { useCallback, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'

@@ -1,5 +1,5 @@
 // コーディネーターの画面「集計」(#212)。?face&team&period=month|quarter|year&range=all|mine&subject=PERSON|COMPANY|COMMUNITY&format=csv
-// 出すのは、5 件未満を伏せて 5 件ごとに切り捨てた件数だけ。相談ごとの行は出さない。CSV を出したことは監査ログに残す
+// 出すのは、5 件未満を伏せた件数だけ。相談ごとの行は出さない。CSV を出したことは監査ログに残す
 import { NextResponse } from 'next/server'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
         start.day, today, byKey.get(r.column) ?? r.column, SUBJECT_JA[r.subject], (SUPPORT_AREA_LABELS_JA[r.subject] as Record<number, string>)[r.goal] ?? r.goal, safe(r.cases), safe(r.offered), safe(r.resolved),
       ])
       await supabaseAdmin.from('audit_logs').insert({ actor_user_id: ctx.userId, organization_id: ctx.organizationId, action: 'coordinator.stats_csv', target_table: 'cases', metadata: { period, range, team_id: team.id } })
-      return new Response(toCsv(['期間の始まり', '期間の終わり', '地域', '相談者の種類', '社会課題', '届いた相談(5件単位で切り捨て)', '申し出があった相談(同)', '解決した相談(同)'], rows), {
+      return new Response(toCsv(['期間の始まり', '期間の終わり', '地域', '相談者の種類', '社会課題', '届いた相談', '申し出があった相談', '解決した相談'], rows), {
         headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="samasama-${start.day}-${today}.csv"`, 'cache-control': 'no-store' },
       })
     }

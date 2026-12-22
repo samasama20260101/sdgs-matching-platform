@@ -592,7 +592,7 @@
         "all": "Nationwide",
         "mine": "Your area"
       },
-      "fromTo": "Requests received {from} – {to} (rounded down to the nearest 5)",
+      "fromTo": "Requests received {from} – {to}",
       "csv": "Download CSV",
       "csvFailed": "Could not download. Please try again.",
       "summary": {
@@ -607,7 +607,7 @@
       "few": "Under 5",
       "heatmap": "Heat map of needs",
       "tipLabel": "How to read the heat map",
-      "tip": "To protect individuals, numbers are rounded down to the nearest 5 (23 becomes 20), and numbers below 5, including 0, are shown as \"Under 5\". Because of this, and because one request can have two or more social issues, the numbers do not add up to the requests received. Areas with more people have more requests, so switch to \"Share\" to compare areas. Share is the percentage of the requests received in that area that have that social issue. It is not shown for areas with fewer than 20 requests.",
+      "tip": "To protect individuals, numbers below 5, including 0, are shown as \"Under 5\". Because one request can have two or more social issues, the counts for each social issue do not add up to the total number of requests received. Areas with more people tend to have more requests, so switch to \"Percentage\" to compare areas. The percentage shows how many of the requests received in an area have a given social issue. It is not shown for areas with fewer than 20 requests.",
       "subjectLabel": "Who the request is from",
       "subject": {
         "PERSON": "People",
@@ -617,7 +617,7 @@
       "modeLabel": "Show as",
       "mode": {
         "count": "Count",
-        "ratio": "Share"
+        "ratio": "Percentage"
       },
       "issue": "Social issue",
       "compare": "Area to compare with nationwide",
@@ -632,7 +632,7 @@
         "ratio2": "10–17%",
         "ratio3": "18–24%",
         "ratio4": "25% or more",
-        "noRatio": "— means there are too few requests to show a share"
+        "noRatio": "— means there are too few requests to show a percentage"
       },
       "block": {
         "hokkaido": "Hokkaido",
