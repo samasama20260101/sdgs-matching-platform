@@ -114,11 +114,11 @@ export function BottomTabs() {
   )
 }
 
-// wide: コーディネーターの集計(表の列が多い)だけ
-export function AppFrame({ tone, children, tabs = true, wide = false }: { tone?: Tone; children: ReactNode; tabs?: boolean; wide?: boolean }) {
+// wide: コーディネーターの集計(表の列が多い)だけ / desk: コーディネーターの画面。パソコンの幅のときだけ横に広げる
+export function AppFrame({ tone, children, tabs = true, wide = false, desk = false }: { tone?: Tone; children: ReactNode; tabs?: boolean; wide?: boolean; desk?: boolean }) {
   const { mode } = useSession()
   return (
-    <Screen tone={tone ?? (mode === 'support' ? 'support' : 'consult')} wide={wide}>
+    <Screen tone={tone ?? (mode === 'support' ? 'support' : 'consult')} wide={wide} className={desk ? 'desk:max-w-[1280px]' : undefined}>
       <AppHeader />
       <main className="flex flex-col gap-3">{children}</main>
       {tabs && <BottomTabs />}

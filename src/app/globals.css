@@ -6,6 +6,7 @@
   --color-night: #062F5E;       /* 夜: 主ボタンと見出しの面。白文字で 13.3:1 */
   --color-night-deep: #041F40;
   --color-night-soft: #14497F;
+  --breakpoint-desk: 67.5rem;   /* 1080px。コーディネーターの画面を、パソコン向けの横並びにする幅(src/lib/client/useDesk.ts と同じ) */
   --color-lamp: #30CCE4;        /* 水色: いま押すボタンとお知らせの面(ナミアの水色)。文字は墨で載せる(9.5:1)。夜の上の文字にも使える(6.9:1)。名前は 11 月までの「灯」のまま */
   --color-lamp-soft: #C8F1F7;
   --color-lamp-faint: #E6F8FB;
