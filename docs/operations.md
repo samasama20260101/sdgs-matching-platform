@@ -48,7 +48,7 @@
 | ホスティング | Vercel Pro |
 | AI | `src/lib/ai/client.ts` が唯一の入口。提供元は Anthropic(Claude Haiku の系統の最新。#198)だけ。埋め込みは Cloudflare Workers AI(`@cf/baai/bge-m3`、Worker の AI binding。#198 の 5)。本番(main、Vercel)は v1 のまま Gemini `gemini-2.5-flash` |
 | 見た目 | Tailwind CSS 4、Radix UI |
-| アクセス解析 | Google Analytics(`G-8S5GP8P7EZ`、`src/app/[locale]/layout.tsx`) |
+| アクセス解析 | Google Analytics(`G-8S5GP8P7EZ`)。入口と紹介の画面だけで動く(#187。送る画面の一覧は `src/lib/domain/analytics.ts`、読み込みと停止は `src/lib/client/analytics.ts`) |
 | 郵便番号 | zipcloud → 見つからなければ HeartRails Geo API(`/api/zipcode`) |
 
 ### 2.1.1 Cloudflare Workers(v2.0 で載せ替え中、#72)

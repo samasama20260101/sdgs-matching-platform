@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Noto_Sans, Noto_Serif, Noto_Serif_JP, Zen_Maru_Gothic } from "next/font/google";
-import { GoogleAnalytics } from "@next/third-parties/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { isAppLocale, locales, type SupportedLocale } from "@/i18n/routing";
 import "../globals.css";
+import { Analytics } from "@/components/app/Analytics";
 import { SessionProvider } from "@/components/app/SessionProvider";
 import { textSizeBootScript } from "@/lib/domain/textSize";
 
@@ -107,7 +107,7 @@ export default async function LocaleLayout({
         <NextIntlClientProvider messages={messages}>
           <SessionProvider>{children}</SessionProvider>
         </NextIntlClientProvider>
-        <GoogleAnalytics gaId="G-8S5GP8P7EZ" />
+        <Analytics />
       </body>
     </html>
   );
