@@ -12,6 +12,8 @@ interface Env {
 // cron の式 → 呼ぶ API。wrangler.jsonc の triggers.crons と合わせる
 export const CRON_ROUTES: Record<string, string[]> = {
   '0 17 * * *': ['/api/cron/auto-close-cases'],
+  // JST 8:00 コーディネーターへの朝のメール(#212)
+  '0 23 * * *': ['/api/cron/coordinator-mail'],
 }
 
 export default {

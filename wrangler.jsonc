@@ -44,7 +44,7 @@
       // 知らせのメール(#166)。samasama.site は 2026-11-26 に Email Sending を有効化した。差出人を限定する
       "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@samasama.site"] }],
       // 毎日 JST 2:00(UTC 17:00)。式を変えるときは worker/index.ts の CRON_ROUTES も直す
-      "triggers": { "crons": ["0 17 * * *"] }
+      "triggers": { "crons": ["0 17 * * *", "0 23 * * *"] }
     },
     "production": {
       "name": "samasama-app-production",
@@ -61,7 +61,7 @@
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "samasama-app-production" }],
       // 知らせのメール(#166)。samasama.site は 2026-11-26 に Email Sending を有効化した。差出人を限定する
       "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@samasama.site"] }],
-      "triggers": { "crons": ["0 17 * * *"] }
+      "triggers": { "crons": ["0 17 * * *", "0 23 * * *"] }
     }
   }
 }

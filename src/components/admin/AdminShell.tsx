@@ -7,8 +7,9 @@ import { RequireMe } from '@/components/app/RequireMe'
 import { Card, cx, Heading, Lead, Screen } from '@/components/app/ui'
 
 // 運営の道具。countKey のあるものは、運営のホームの札に待っている件数を出す(/api/admin/counts)。
-export const ADMIN_TOOLS: readonly { href: string; title: string; note: string; countKey?: 'vetting' | 'indicators' | 'inquiries' }[] = [
-  { href: '/admin/vetting', title: '審査', note: '支援団体の申し込み・面談・承認・コーディネーター', countKey: 'vetting' },
+export const ADMIN_TOOLS: readonly { href: string; title: string; note: string; countKey?: 'vetting' | 'coordinators' | 'indicators' | 'inquiries' }[] = [
+  { href: '/admin/vetting', title: '審査', note: '支援団体の申し込み・面談・承認', countKey: 'vetting' },
+  { href: '/admin/coordinators', title: 'コーディネーター', note: '契約の確認・請求と入金・団体への連絡', countKey: 'coordinators' },
   { href: '/admin/indicators', title: '指標の仕分け', note: '届けるときに AI が選んだ指標を確定する', countKey: 'indicators' },
   { href: '/admin/summaries', title: '解決の要約', note: '内容・手立て・その後のナレッジ' },
   { href: '/admin/inquiries', title: 'お問い合わせ', note: '退会・付け替え・困りごとの連絡', countKey: 'inquiries' },

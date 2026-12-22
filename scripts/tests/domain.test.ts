@@ -125,6 +125,14 @@ assert.equal(supporterCaseAccess({ ...base, is_minor: true }, org, { ...opts, re
 // 承認前の団体・所属が外れた人には何も見えない
 assert.equal(supporterCaseAccess(base, { ...org, organizationApproved: false }, opts), 'NONE')
 assert.equal(supporterCaseAccess(base, { ...org, membershipActive: false }, opts), 'NONE')
+// コーディネーターの契約が終わった団体(#212): 支援中の相談だけを最後まで開ける。新しい相談・申し出中の相談は見えない
+const over: SupporterFace = { ...org, organizationApproved: false, keepsOngoing: true }
+assert.equal(supporterCaseAccess(base, over, opts), 'NONE')
+assert.equal(supporterCaseAccess(base, over, { ...opts, involved: true }), 'NONE')
+assert.equal(supporterCaseAccess(base, over, { ...opts, involved: true, supporting: true }), 'FULL')
+assert.equal(supporterCaseAccess({ ...base, is_sensitive: true }, over, { ...opts, involved: true, supporting: true }), 'LOCKED')
+assert.equal(supporterCaseAccess(base, { ...over, membershipActive: false }, { ...opts, involved: true, supporting: true }), 'NONE')
+assert.equal(supporterCaseAccess(base, { ...org, organizationApproved: false }, { ...opts, involved: true, supporting: true }), 'NONE')
 // 自分の相談・自分の団体の相談は支える側に出さない
 assert.equal(supporterCaseAccess({ ...base, owner_user_id: 'staff' }, org, opts), 'NONE')
 assert.equal(supporterCaseAccess({ ...company, subject_organization_id: 'npo' }, org, opts), 'NONE')

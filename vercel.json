@@ -6,6 +6,10 @@
     {
       "path": "/api/cron/auto-close-cases",
       "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/cron/coordinator-mail",
+      "schedule": "0 23 * * *"
     }
   ]
 }

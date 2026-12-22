@@ -11,6 +11,9 @@ assert.equal(opsWebhookFor('REFERRAL_CONSENT', both), 'https://example.test/case
 assert.equal(opsWebhookFor('CASE_RAISED', both), 'https://example.test/cases')
 assert.equal(opsWebhookFor('UNMATCHED', both), 'https://example.test/cases')
 assert.equal(opsWebhookFor('ORG_APPLICATION', both), 'https://example.test/apps')
+// コーディネーターの契約の申し込みは「サポーター申請」、団体への連絡の頼まれごとは「新着sos」(#212)
+assert.equal(opsWebhookFor('COORDINATOR_APPLICATION', both), 'https://example.test/apps')
+assert.equal(opsWebhookFor('COORDINATOR_RECRUIT', both), 'https://example.test/cases')
 // お問い合わせも「新着sos」(#175)
 assert.equal(opsWebhookFor('NEW_INQUIRY', both), 'https://example.test/cases')
 

@@ -11,7 +11,7 @@ import { Button, Card, Heading, Screen } from '@/components/app/ui'
 import { MfaGate } from '@/components/app/MfaGate'
 import { ADMIN_TOOLS as TOOLS } from '@/components/admin/AdminShell'
 
-type Counts = { vetting: number; indicators: number; inquiries: number }
+type Counts = { vetting: number; coordinators: number; indicators: number; inquiries: number }
 
 // 道具の札に、いま待っている件数を出す(画面の見直し 所見 14)
 function ToolCards() {

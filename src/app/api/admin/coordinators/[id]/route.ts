@@ -1,0 +1,62 @@
+// 運営｜契約を確認して使えるようにする・見送る・期間を直す・更新する・終える(#212)。操作はすべて監査ログに残す
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { requireAdmin } from '@/lib/api/auth'
+import { isUuid } from '@/lib/api/validation'
+import { supabaseAdmin } from '@/lib/supabase/server'
+import { todayInTokyo } from '@/lib/domain/age'
+import { CONTRACT_PLANS } from '@/lib/domain/coordinator'
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v)
+const period = { startsOn: day, endsOn: day }
+const schema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('CONFIRM'), plan: z.enum(CONTRACT_PLANS), signed: z.literal(true), ...period }),
+  z.object({ action: z.literal('DECLINE') }),
+  z.object({ action: z.literal('CHANGE_PERIOD'), ...period }),
+  z.object({ action: z.literal('RENEW'), ...period }),
+  z.object({ action: z.literal('END') }),
+]).refine((v) => !('startsOn' in v) || v.startsOn <= v.endsOn)
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const auth = await requireAdmin(request)
+  if ('response' in auth) return auth.response
+  if (!isUuid(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const parsed = schema.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  const p = parsed.data
+  const failed = (e: unknown) => {
+    console.error('[api/admin/coordinators/:id]', e)
+    return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  }
+  const { data: contract, error } = await supabaseAdmin.from('coordinator_contracts').select('*').eq('id', id).maybeSingle()
+  if (error) return failed(error)
+  if (!contract) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const wrongState = NextResponse.json({ error: 'いまの状態ではできません', code: 'WRONG_STATE' }, { status: 409 })
+  const now = new Date().toISOString()
+  const requested = p.action === 'CONFIRM' || p.action === 'DECLINE'
+  if (contract.status !== (requested ? 'REQUESTED' : 'ACTIVE')) return wrongState
+
+  let targetId = id
+  if (p.action === 'RENEW') {
+    const { data: next, error: iError } = await supabaseAdmin.from('coordinator_contracts').insert({
+      organization_id: contract.organization_id, plan: 'ANNUAL', status: 'ACTIVE', starts_on: p.startsOn, ends_on: p.endsOn,
+      contact_department: contract.contact_department, contact_name: contract.contact_name, contact_email: contract.contact_email,
+      confirmed_by_user_id: auth.appUser.id, confirmed_at: now,
+    }).select('id').single()
+    if (iError) return failed(iError)
+    targetId = next.id as string
+  } else {
+    const today = todayInTokyo()
+    const update = p.action === 'CONFIRM' ? { status: 'ACTIVE', plan: p.plan, starts_on: p.startsOn, ends_on: p.endsOn, confirmed_by_user_id: auth.appUser.id, confirmed_at: now }
+      : p.action === 'DECLINE' ? { status: 'DECLINED', closed_at: now }
+      : p.action === 'CHANGE_PERIOD' ? { starts_on: p.startsOn, ends_on: p.endsOn }
+      // 途中で終えたら、終了日を今日にする(始まる前なら開始日のまま)
+      : { status: 'ENDED', closed_at: now, ends_on: contract.starts_on > today ? contract.starts_on : contract.ends_on < today ? contract.ends_on : today }
+    const { data: updated, error: uError } = await supabaseAdmin.from('coordinator_contracts').update(update).eq('id', id).eq('status', contract.status).select('id').maybeSingle()
+    if (uError) return failed(uError)
+    if (!updated) return wrongState
+  }
+  await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.appUser.id, organization_id: contract.organization_id, action: 'admin.coordinator_contract', target_table: 'coordinator_contracts', target_id: targetId, metadata: { ...p, from: contract.status } })
+  return NextResponse.json({ ok: true })
+}
