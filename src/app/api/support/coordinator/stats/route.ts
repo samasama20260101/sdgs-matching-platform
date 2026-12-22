@@ -1,5 +1,5 @@
 // コーディネーターの画面「集計」(#212)。?face&team&period=month|quarter|year&range=all|mine&subject=PERSON|COMPANY|COMMUNITY&format=csv
-// 出すのは 5 件未満を伏せた件数だけ。相談ごとの行は出さない。CSV を出したことは監査ログに残す
+// 出すのは、5 件未満を伏せて 5 件ごとに切り捨てた件数だけ。相談ごとの行は出さない。CSV を出したことは監査ログに残す
 import { NextResponse } from 'next/server'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
@@ -14,7 +14,7 @@ const BLOCK_JA: Record<string, string> = { hokkaido: '北海道', tohoku: '東�
 const SUBJECT_JA = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域' } as const
 
 const columnJa = (l: StatsColumnLabel) => (l.kind === 'nation' ? '全国' : l.kind === 'block' ? BLOCK_JA[l.key] ?? l.key : l.name?.local ?? l.key)
-const safe = (n: SafeCount) => (n === null ? '非表示' : n)
+const safe = (n: SafeCount) => (n === null ? '5件未満' : n)
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams
@@ -32,15 +32,15 @@ export async function GET(request: Request) {
     const subject = isAreaSubject(subjectParam) ? subjectParam : 'PERSON'
     const today = todayInTokyo()
     const start = periodStart(period, today)
-    const [cases, { layout, labels, within }] = await Promise.all([loadStatsCases(start.iso), statsLayout(team, range)])
+    const [cases, { columns, labels, within }] = await Promise.all([loadStatsCases(start.iso), statsLayout(team, range)])
 
     if (params.get('format') === 'csv') {
       const byKey = new Map(labels.map((l) => [l.key, columnJa(l)]))
-      const rows = csvRows(cases, AREA_SUBJECTS, layout).map((r) => [
+      const rows = csvRows(cases, AREA_SUBJECTS, columns).map((r) => [
         start.day, today, byKey.get(r.column) ?? r.column, SUBJECT_JA[r.subject], (SUPPORT_AREA_LABELS_JA[r.subject] as Record<number, string>)[r.goal] ?? r.goal, safe(r.cases), safe(r.offered), safe(r.resolved),
       ])
       await supabaseAdmin.from('audit_logs').insert({ actor_user_id: ctx.userId, organization_id: ctx.organizationId, action: 'coordinator.stats_csv', target_table: 'cases', metadata: { period, range, team_id: team.id } })
-      return new Response(toCsv(['期間の始まり', '期間の終わり', '地域', '相談者の種類', '社会課題', '届いた相談', '申し出があった相談', '解決した相談'], rows), {
+      return new Response(toCsv(['期間の始まり', '期間の終わり', '地域', '相談者の種類', '社会課題', '届いた相談(5件ごとに切り捨て)', '申し出があった相談(同)', '解決した相談(同)'], rows), {
         headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="samasama-${start.day}-${today}.csv"`, 'cache-control': 'no-store' },
       })
     }
@@ -53,7 +53,7 @@ export async function GET(request: Request) {
       canNarrow: team.municipalityCode !== null || team.regionCodes.length > 0,
       columns: labels,
       summary: summarize(cases.filter(within)),
-      rows: heatmap(cases, subject, layout),
+      rows: heatmap(cases, subject, columns),
     })
   } catch (e) {
     console.error('[api/support/coordinator/stats]', e)

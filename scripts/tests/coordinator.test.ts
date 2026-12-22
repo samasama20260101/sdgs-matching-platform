@@ -1,7 +1,7 @@
 // コーディネーターの契約・担当・並び(#212)。実行: npm run test:units
 import assert from 'node:assert/strict'
 import {
-  assignmentMatch, contractEndsOn, inScope, isAssigned, isContractActive, isContractOver, mailCounts, normalizeAssignment, rankAssigned, scopeCounts, supportStanding,
+  assignmentMatch, contractEndsOn, inScope, isAssigned, isContractActive, isContractOver, mailCounts, normalizeAssignment, rankAssigned, scopeCounts, supportStanding, upcomingStart,
   type AssignableCase, type Assignment,
 } from '../../src/lib/domain/coordinator'
 
@@ -30,6 +30,11 @@ assert.deepEqual(supportStanding('SUSPENDED', [active], '2027-02-01'), { canSupp
 // お試しのあとに本契約が続くときは、切れ目なく使える
 const next = { status: 'ACTIVE', startsOn: '2027-07-08', endsOn: '2028-07-07' }
 assert.equal(supportStanding('NOT_APPLIED', [active, next], '2027-07-08').isCoordinator, true)
+
+// 確認が済み、まだ始まっていない契約の開始日
+assert.equal(upcomingStart([next, active], '2027-01-01'), '2027-01-08')
+assert.equal(upcomingStart([active], '2027-01-08'), null)
+assert.equal(upcomingStart([{ ...active, status: 'REQUESTED' }], '2027-01-01'), null)
 
 // 終了日の初期値
 assert.equal(contractEndsOn('2027-01-08', 6), '2027-07-07')

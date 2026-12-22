@@ -481,7 +481,8 @@
       "requested": "Esperando a que nuestro equipo confirme el contrato. Escribiremos al contacto del contrato de tu organización con los siguientes pasos. Cuando lo confirmemos, podrás usar la página de coordinación.",
       "ended": "Tu contrato de coordinación ha terminado, así que la página de coordinación no está disponible. Puedes continuar hasta el final los apoyos ya iniciados.",
       "endedChip": "Contrato de coordinación terminado",
-      "proxyUnderContract": "Disponible solo mientras el contrato de coordinación está vigente"
+      "proxyUnderContract": "Disponible solo mientras el contrato de coordinación está vigente",
+      "upcoming": "Nuestro equipo confirmó el contrato. Podrás usar la página de coordinación desde el {date}, cuando empieza el contrato."
     },
     "list": {
       "tipLabel": "Qué hace la coordinación y qué significa \"asignadas\"",
@@ -559,7 +560,8 @@
       "recruitSelfNote": "No compartas nada que identifique a la persona ni lo que escribió. Solo puedes compartir el tema social y la prefectura.",
       "recruitOps": "Pedirlo al equipo de samasama",
       "recruitOpsNote": "Contactaremos con ellos y les invitaremos a registrarse. Solo compartimos el tema social y la prefectura.",
-      "recruitOpsDo": "Pedirlo al equipo"
+      "recruitOpsDo": "Pedirlo al equipo",
+      "hasOffer": "Esta consulta ya tiene un ofrecimiento, así que no puedes avisar a otras organizaciones."
     },
     "invite": {
       "title": "Enlace de invitación",
@@ -590,7 +592,7 @@
         "all": "Todo el país",
         "mine": "Tu zona"
       },
-      "fromTo": "Consultas recibidas del {from} al {to}",
+      "fromTo": "Consultas recibidas del {from} al {to} (redondeadas hacia abajo de 5 en 5)",
       "csv": "Descargar CSV",
       "csvFailed": "No se pudo descargar. Inténtalo de nuevo.",
       "summary": {
@@ -605,7 +607,7 @@
       "few": "Menos de 5",
       "heatmap": "Mapa de necesidades",
       "tipLabel": "Cómo leer el mapa",
-      "tip": "Una consulta puede tener dos o más temas sociales, así que la suma puede superar las consultas recibidas. Para proteger a las personas, se ocultan los números menores de 5. También se ocultan algunos números mayores cuando permitirían deducir uno pequeño. Las zonas con más población tienen más consultas; cambia a \"Porcentaje\" para compararlas. El porcentaje es la parte de las consultas de esa zona con ese tema social.",
+      "tip": "Para proteger a las personas, los números se redondean hacia abajo de 5 en 5 (23 pasa a ser 20) y los menores de 5, incluido el 0, se muestran como \"Menos de 5\". Por eso, y porque una consulta puede tener dos o más temas sociales, la suma no coincide con las consultas recibidas. Las zonas con más población tienen más consultas; para comparar zonas, cambia a \"Porcentaje\". Es la parte de las consultas recibidas en esa zona que tiene ese tema social. No se muestra en las zonas con menos de 20 consultas.",
       "subjectLabel": "De quién es la consulta",
       "subject": {
         "PERSON": "Personas",
@@ -619,9 +621,9 @@
       },
       "issue": "Tema social",
       "compare": "Zona para comparar con todo el país",
-      "hidden": "Oculto",
+      "empty": "Aún no hay consultas.",
+      "nation": "Todo el país",
       "legend": {
-        "hidden": "Oculto (números menores de 5, etc.)",
         "count1": "5–9",
         "count2": "10–19",
         "count3": "20–29",
@@ -629,10 +631,9 @@
         "ratio1": "9% o menos",
         "ratio2": "10–17%",
         "ratio3": "18–24%",
-        "ratio4": "25% o más"
+        "ratio4": "25% o más",
+        "noRatio": "— indica que hay muy pocas consultas para mostrar el porcentaje"
       },
-      "empty": "Aún no hay consultas.",
-      "nation": "Todo el país",
       "block": {
         "hokkaido": "Hokkaido",
         "tohoku": "Tohoku",

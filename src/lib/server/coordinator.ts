@@ -4,7 +4,7 @@ import 'server-only'
 // 見える相談の範囲は visibility.ts(承認済みの支援団体と同じ)、担当の決まりは src/lib/domain/coordinator.ts
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { supporterCaseAccess } from '@/lib/domain/visibility'
+import { isOwnCase, supporterCaseAccess, type CaseForVisibility } from '@/lib/domain/visibility'
 import { isListedSupporter } from '@/lib/domain/publicSupporter'
 import { caseMatch, matchTier, type CaseMatch } from '@/lib/domain/caseRanking'
 import {
@@ -188,7 +188,8 @@ export async function coordinatorList(rf: ResolvedFace, team: Assignment, scope:
 // 声をかけた相談のその後
 // ---------------------------------------------------------------------------
 export type NudgedState = 'waiting' | 'offered' | 'supporting' | 'resolved' | 'closed'
-export type NudgedCase = { id: string; title: string | null; locked: boolean; state: NudgedState; byNudged: boolean; nudgedAt: string }
+// title が null = 2 つ目の確認がまだ(locked)か、もう見えない相談(番号と状態だけを出す)
+export type NudgedCase = { id: string; displayId: string; title: string | null; locked: boolean; state: NudgedState; byNudged: boolean; nudgedAt: string }
 
 const NUDGED_LIMIT = 50
 
@@ -200,22 +201,25 @@ export async function nudgedCases(rf: ResolvedFace, organizationId: string): Pro
   const ids = [...new Set((nudges ?? []).map((n) => n.case_id as string))].slice(0, NUDGED_LIMIT)
   if (ids.length === 0) return []
   const [{ data: cases, error: cError }, { data: offers, error: oError }] = await Promise.all([
-    supabaseAdmin.from('cases').select('id, title, status, is_sensitive, is_minor').in('id', ids),
+    supabaseAdmin.from('cases').select('id, display_id, title, status, visibility, subject_type, subject_organization_id, owner_user_id, assignee_user_id, is_sensitive, is_minor').in('id', ids),
     supabaseAdmin.from('offers').select('case_id, supporter_organization_id, status').in('case_id', ids).in('status', ACTIVE_OFFER),
   ])
   if (cError ?? oError) throw cError ?? oError
-  const mfa = rf.face.kind === 'ORGANIZATION' && rf.face.mfaVerified
-  const byId = new Map((cases ?? []).map((c) => [c.id as string, c]))
+  const byId = new Map(((cases ?? []) as (CaseForVisibility & { id: string; display_id: string; title: string })[]).map((c) => [c.id, c]))
   return ids.flatMap((id) => {
     const c = byId.get(id)
-    if (!c) return []
+    // 自分の相談・自分の団体の相談は、支える側には行ごと出さない(visibility.ts)
+    if (!c || isOwnCase(c, rf.face)) return []
     const caseOffers = (offers ?? []).filter((o) => o.case_id === id)
     const targets = new Set((nudges ?? []).filter((n) => n.case_id === id).map((n) => n.target_organization_id as string))
-    const locked = Boolean(c.is_sensitive || c.is_minor) && requireMfaForSensitive() && !mfa
+    const mine = caseOffers.filter((o) => o.supporter_organization_id === organizationId)
+    const access = supporterCaseAccess(c, rf.face, { involved: mine.length > 0, supporting: mine.some((o) => o.status === 'ACCEPTED'), requireMfaForSensitive: requireMfaForSensitive() })
     const state: NudgedState = c.status === 'OPEN' ? (caseOffers.length > 0 ? 'offered' : 'waiting') : c.status === 'MATCHED' ? 'supporting' : c.status === 'RESOLVED' ? 'resolved' : 'closed'
     return [{
-      id, locked, state,
-      title: locked ? null : (c.title as string),
+      id, state,
+      displayId: c.display_id,
+      locked: access === 'LOCKED',
+      title: access === 'FULL' ? c.title : null,
       byNudged: caseOffers.some((o) => o.supporter_organization_id !== null && targets.has(o.supporter_organization_id as string)),
       nudgedAt: (nudges ?? []).find((n) => n.case_id === id)?.created_at as string,
     }]
@@ -281,13 +285,26 @@ export async function coordinatorCaseDetail(ctx: CoordinatorContext, caseId: str
   return { suggested, orgs: ranked, nudged: (nudges ?? []).map((n) => ({ organizationId: n.target_organization_id as string, at: n.created_at as string })) }
 }
 
-export type NudgeResult = { ok: true; memberIds: string[]; displayId: string } | { ok: false; code: 'NOT_FOUND' | 'NOT_OPEN' | 'NOT_LISTED' | 'SELF' | 'ALREADY' }
+// 団体に声をかけたり、運営に連絡を頼んだりできる相談か。24 時間たっても申し出がない、受付中の相談だけ
+export async function askable(caseId: string): Promise<'OK' | 'NOT_OPEN' | 'HAS_OFFER' | 'TOO_EARLY'> {
+  const [{ data: c, error }, offered] = await Promise.all([
+    supabaseAdmin.from('cases').select('status, escalated_at').eq('id', caseId).single(),
+    caseIdsWithOffers([caseId]),
+  ])
+  if (error) throw error
+  if (c.status !== 'OPEN') return 'NOT_OPEN'
+  if (offered.has(caseId)) return 'HAS_OFFER'
+  return c.escalated_at === null ? 'TOO_EARLY' : 'OK'
+}
+
+export type NudgeResult = { ok: true; memberIds: string[]; displayId: string } | { ok: false; code: 'NOT_FOUND' | 'NOT_OPEN' | 'HAS_OFFER' | 'TOO_EARLY' | 'NOT_LISTED' | 'SELF' | 'ALREADY' }
 
 // 声をかける。相手は公開の一覧に載る支援団体だけで、相談した団体自身は除く。1 つの相談につき、同じ団体には 1 回
 export async function nudge(ctx: CoordinatorContext, caseId: string, targetId: string, message: string | null): Promise<NudgeResult> {
   const loaded = await loadSupportCase(ctx.rf, caseId)
   if (!loaded?.caseRow) return { ok: false, code: 'NOT_FOUND' }
-  if (loaded.caseRow.status !== 'OPEN') return { ok: false, code: 'NOT_OPEN' }
+  const state = await askable(caseId)
+  if (state !== 'OK') return { ok: false, code: state }
   if (targetId === ctx.organizationId || targetId === loaded.caseRow.subject_organization_id) return { ok: false, code: 'SELF' }
   const { data: target, error } = await supabaseAdmin.from('organizations').select('id, vetting_status, status, application').eq('id', targetId).maybeSingle()
   if (error) throw error
@@ -309,8 +326,9 @@ export type ReceivedNudge = { from: string; message: string | null; at: string; 
 export async function receivedNudges(rf: ResolvedFace): Promise<ReceivedNudge[]> {
   if (rf.face.kind !== 'ORGANIZATION') return []
   const { data: rows, error } = await supabaseAdmin
-    .from('coordinator_nudges').select('case_id, coordinator_organization_id, message, created_at')
-    .eq('target_organization_id', rf.face.organizationId).order('created_at', { ascending: false }).limit(50)
+    .from('coordinator_nudges').select('case_id, coordinator_organization_id, message, created_at, cases!inner(status)')
+    // 受付中の相談に絞ってから数を切る(終わった相談の声かけで埋まらないように)
+    .eq('target_organization_id', rf.face.organizationId).eq('cases.status', 'OPEN').order('created_at', { ascending: false }).limit(50)
   if (error) throw error
   if (!rows || rows.length === 0) return []
   const [{ data: cases, error: cError }, { data: orgs, error: oError }] = await Promise.all([
@@ -322,6 +340,6 @@ export async function receivedNudges(rf: ResolvedFace): Promise<ReceivedNudge[]>
   return rows.flatMap((r) => {
     const item = items.get(r.case_id as string)
     if (!item || (item.myOfferStatus !== null && item.myOfferStatus !== 'WITHDRAWN')) return []
-    return [{ from: ((orgs ?? []).find((o) => o.id === r.coordinator_organization_id)?.name as string | undefined) ?? '—', message: r.message as string | null, at: r.created_at as string, item }]
+    return [{ from: ((orgs ?? []).find((o) => o.id === r.coordinator_organization_id)?.name as string | undefined) ?? '—', message: item.locked ? null : (r.message as string | null), at: r.created_at as string, item }]
   })
 }

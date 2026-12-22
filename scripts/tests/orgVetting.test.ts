@@ -67,5 +67,9 @@ assert.equal(isSupporterFace({ supporter: true, vettingStatus: 'APPROVED' }), tr
 assert.equal(isSupporterFace({ supporter: true, vettingStatus: 'REJECTED' }), false)
 assert.equal(isSupporterFace({ supporter: true, vettingStatus: 'SUSPENDED' }), false)
 assert.equal(isSupporterFace({ supporter: false, vettingStatus: 'NOT_APPLIED' }), false)
+// コーディネーターの契約がある団体は、審査で見送った団体・相談のための団体でも出す。停止した団体は出さない(#212)
+assert.equal(isSupporterFace({ supporter: true, vettingStatus: 'REJECTED', coordinatorContract: true }), true)
+assert.equal(isSupporterFace({ supporter: false, vettingStatus: 'NOT_APPLIED', coordinatorContract: true }), true)
+assert.equal(isSupporterFace({ supporter: true, vettingStatus: 'SUSPENDED', coordinatorContract: true }), false)
 
 console.log('orgVetting: ok')

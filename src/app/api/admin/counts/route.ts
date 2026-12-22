@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   if ('response' in auth) return auth.response
   const [vetting, contracts, recruits, indicators, inquiries] = await Promise.all([
     supabaseAdmin.from('organizations').select('id', { count: 'exact', head: true }).in('vetting_status', ['APPLIED', 'INTERVIEW']).neq('status', 'ARCHIVED'),
-    supabaseAdmin.from('coordinator_contracts').select('id', { count: 'exact', head: true }).eq('status', 'REQUESTED'),
+    supabaseAdmin.from('coordinator_contracts').select('id, organizations!inner(status)', { count: 'exact', head: true }).eq('status', 'REQUESTED').neq('organizations.status', 'ARCHIVED'),
     supabaseAdmin.from('coordinator_recruits').select('id', { count: 'exact', head: true }).eq('status', 'REQUESTED'),
     supabaseAdmin.rpc('admin_cases_with_proposed_indicators'),
     supabaseAdmin.from('inquiries').select('id', { count: 'exact', head: true }).eq('status', 'OPEN'),

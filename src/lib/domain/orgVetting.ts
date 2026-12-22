@@ -62,7 +62,10 @@ export function supporterApplication(current: unknown, answers: Record<string, s
   return { ...base, ...answers, purpose: 'SUPPORT' }
 }
 
-// 支える側の顔に出す団体か。支え手の団体で、見送り・停止でないもの(審査中は出し、承認を待っていると示す)
-export function isSupporterFace(org: { supporter: boolean; vettingStatus: string }): boolean {
-  return org.supporter && org.vettingStatus !== 'REJECTED' && org.vettingStatus !== 'SUSPENDED'
+// 支える側の顔に出す団体か。停止した団体は出さない。
+//   - コーディネーターの契約がある(確認待ち・開始前・期間中・終わったあと)団体は、面談の審査で見送った団体・相談のための団体でも出す(#212)
+//   - ほかは支え手の団体で、見送りでないもの(審査中は出し、承認を待っていると示す)
+export function isSupporterFace(org: { supporter: boolean; vettingStatus: string; coordinatorContract?: boolean }): boolean {
+  if (org.vettingStatus === 'SUSPENDED') return false
+  return Boolean(org.coordinatorContract) || (org.supporter && org.vettingStatus !== 'REJECTED')
 }

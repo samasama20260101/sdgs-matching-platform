@@ -6,6 +6,7 @@ import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { todayInTokyo } from '@/lib/domain/age'
 import { CONTRACT_PLANS } from '@/lib/domain/coordinator'
+import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { withdrawOffersOfEndedContracts } from '@/lib/server/offerStanding'
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v)
@@ -38,6 +39,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const requested = p.action === 'CONFIRM' || p.action === 'DECLINE'
   if (contract.status !== (requested ? 'REQUESTED' : 'ACTIVE')) return wrongState
 
+  // 同じ団体の契約の期間は重ねない(更新の二度押しや、お試しの途中から始まる本契約を断る)
+  const overlapping = NextResponse.json({ error: 'この契約の期間が、この団体のほかの契約と重なっています。開始日と終了日を確かめてください。', code: 'OVERLAP' }, { status: 409 })
+  if ('startsOn' in p) {
+    let q = supabaseAdmin.from('coordinator_contracts').select('id').eq('organization_id', contract.organization_id).eq('status', 'ACTIVE').lte('starts_on', p.endsOn).gte('ends_on', p.startsOn)
+    if (p.action !== 'RENEW') q = q.neq('id', id)
+    const { data: others, error: lError } = await q.limit(1)
+    if (lError) return failed(lError)
+    if ((others ?? []).length > 0) return overlapping
+  }
+
   let targetId = id
   if (p.action === 'RENEW') {
     const { data: next, error: iError } = await supabaseAdmin.from('coordinator_contracts').insert({
@@ -45,7 +56,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       contact_department: contract.contact_department, contact_name: contract.contact_name, contact_email: contract.contact_email,
       confirmed_by_user_id: auth.appUser.id, confirmed_at: now,
     }).select('id').single()
-    if (iError) return failed(iError)
+    // 同時に 2 回押されたときは、DB の一意の索引が 2 つ目を断る
+    if (iError) return iError.code === '23505' ? overlapping : failed(iError)
     targetId = next.id as string
   } else {
     const today = todayInTokyo()
@@ -55,8 +67,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       // 途中で終えたら、終了日を今日にする(始まる前なら開始日のまま)
       : { status: 'ENDED', closed_at: now, ends_on: contract.starts_on > today ? contract.starts_on : contract.ends_on < today ? contract.ends_on : today }
     const { data: updated, error: uError } = await supabaseAdmin.from('coordinator_contracts').update(update).eq('id', id).eq('status', contract.status).select('id').maybeSingle()
-    if (uError) return failed(uError)
+    if (uError) return uError.code === '23505' ? overlapping : failed(uError)
     if (!updated) return wrongState
+    if (p.action === 'CONFIRM') {
+      // 相談のための団体は、確認したときに支える側の用途に変える(見送ったときは相談のための団体のまま。団体としての相談は続けられる)
+      const { data: org, error: oError } = await supabaseAdmin.from('organizations').select('application').eq('id', contract.organization_id).single()
+      if (oError) return failed(oError)
+      if (!isSupporterPurpose(org.application)) {
+        const { error: pError } = await supabaseAdmin.from('organizations').update({ application: { ...(org.application as Record<string, unknown> | null), purpose: 'COORDINATOR' } }).eq('id', contract.organization_id)
+        if (pError) return failed(pError)
+      }
+    }
     // 終えた・期間を過去に縮めた団体の、まだ選ばれていない申し出を取り下げる。失敗しても毎日の処理で拾う
     if (p.action === 'END' || p.action === 'CHANGE_PERIOD') await withdrawOffersOfEndedContracts([contract.organization_id as string]).catch((e: unknown) => console.error('[api/admin/coordinators/:id] offers:', e))
   }

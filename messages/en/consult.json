@@ -140,7 +140,7 @@
     "chosenTogether": "Chosen. They will support together",
     "full": "You can choose up to 3",
     "failed": "Something went wrong. Please try again.",
-    "unavailable": "This organization cannot start new support at the moment. Please choose another offer or wait for the next one."
+    "unavailable": "This organization cannot start new support at the moment. Please choose another offer or wait for a new one."
   },
   "resolve": {
     "title": "A supporter says it is solved",

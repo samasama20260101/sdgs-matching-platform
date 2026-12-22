@@ -59,6 +59,8 @@ CREATE TABLE IF NOT EXISTS coordinator_contracts (
 CREATE INDEX IF NOT EXISTS idx_coordinator_contracts_org ON coordinator_contracts (organization_id, status);
 -- 確認を待つ申し込みは、団体ごとに 1 つ
 CREATE UNIQUE INDEX IF NOT EXISTS idx_coordinator_contracts_requested ON coordinator_contracts (organization_id) WHERE status = 'REQUESTED';
+-- 同じ日に始まる契約を 2 つ作らない(更新の二度押し)。期間の重なりは API が断る
+CREATE UNIQUE INDEX IF NOT EXISTS idx_coordinator_contracts_active_start ON coordinator_contracts (organization_id, starts_on) WHERE status = 'ACTIVE';
 DROP TRIGGER IF EXISTS set_coordinator_contracts_updated_at ON coordinator_contracts;
 CREATE TRIGGER set_coordinator_contracts_updated_at BEFORE UPDATE ON coordinator_contracts
   FOR EACH ROW EXECUTE FUNCTION touch_updated_at();

@@ -72,7 +72,7 @@ function NudgeDialog({ caseId, face, target, onClose, onDone }: { caseId: string
       onClose()
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined
-      setError(code === 'ALREADY' ? t('case.nudgeAlready') : code === 'RATE_LIMIT' ? t('case.nudgeTooMany') : code === 'NOT_OPEN' ? t('case.notOpen') : t('case.nudgeFailed'))
+      setError(code === 'ALREADY' ? t('case.nudgeAlready') : code === 'RATE_LIMIT' ? t('case.nudgeTooMany') : code === 'NOT_OPEN' ? t('case.notOpen') : code === 'HAS_OFFER' ? t('case.hasOffer') : t('case.nudgeFailed'))
       setBusy(false)
     }
   }
@@ -158,17 +158,19 @@ function Detail({ id, face }: { id: string; face: FaceOption }) {
   if (detail.locked) return <Card tone="support" className="p-4"><Lead>{tCase('lockedBody')}</Lead></Card>
   const c = detail.case
   const open = c.status === 'OPEN'
+  // 声をかける・登録をすすめるのは、まだ申し出がない相談だけ(API の askable と同じ)
+  const canAsk = open && c.offersCount === 0
   const nudgedAt = new Map((orgs?.nudged ?? []).map((n) => [n.organizationId, n.at]))
   const nudgeButton = (organizationId: string, name: string) => {
     const at = nudgedAt.get(organizationId)
     if (at) return <span className="text-t12_5 font-bold text-leaf-ink">{t('case.nudgedAt', { date: dayText(at, locale) })}</span>
-    if (!open) return null
+    if (!canAsk) return null
     return <Button tone="support" variant="outline" className="min-h-[44px] text-t13_5" onClick={() => setTarget({ id: organizationId, name })}>{t('case.nudge')}</Button>
   }
   return (
     <>
       <CaseBody data={detail} />
-      {!open && <Card tone="support" className="p-4"><Lead>{t('case.notOpen')}</Lead></Card>}
+      {!canAsk && <Card tone="support" className="p-4"><Lead>{open ? t('case.hasOffer') : t('case.notOpen')}</Lead></Card>}
       {!orgs ? (orgsError ? <ErrorNote>{t('loadFailed')}</ErrorNote> : <Spinner />) : (
         <>
           {orgs.suggested.length > 0 ? (
@@ -184,7 +186,7 @@ function Detail({ id, face }: { id: string; face: FaceOption }) {
                   {o.kind === 'registered' && o.organizationId ? nudgeButton(o.organizationId, o.name) : o.kind === 'window' ? <ContactLinks org={o} /> : (
                     <>
                       {o.recruitedAt && <span className="text-t12_5 font-bold text-leaf-ink">{t('case.recruitedAt', { date: dayText(o.recruitedAt, locale) })}</span>}
-                      {open && <Button tone="support" variant="outline" className="min-h-[44px] text-t13_5" onClick={() => setRecruit(o)}>{t('case.recruit')}</Button>}
+                      {canAsk && <Button tone="support" variant="outline" className="min-h-[44px] text-t13_5" onClick={() => setRecruit(o)}>{t('case.recruit')}</Button>}
                     </>
                   )}
                 </Card>

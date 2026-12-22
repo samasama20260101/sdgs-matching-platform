@@ -40,9 +40,10 @@ export async function recordInviteUse(token: string, organizationId: string): Pr
   if (error) throw error
 }
 
-export type InvitedOrg = { name: string; approved: boolean; at: string }
+// state: 承認済み / 申し込み・面談の調整中。見送り・停止は、招待した団体に知らせることではないので null(札を出さない)
+export type InvitedOrg = { name: string; state: 'APPROVED' | 'PENDING' | null; at: string }
 
-// 招待から申し込んだ団体(新しい順)。面談が済むと approved になり、声をかけられる
+// 招待から申し込んだ団体(新しい順)。面談が済むと APPROVED になり、声をかけられる
 export async function invitedOrgs(organizationId: string): Promise<InvitedOrg[]> {
   const { data: invites, error } = await supabaseAdmin.from('coordinator_invites').select('id').eq('organization_id', organizationId)
   if (error) throw error
@@ -54,6 +55,6 @@ export async function invitedOrgs(organizationId: string): Promise<InvitedOrg[]>
   if (oError) throw oError
   return uses.flatMap((u) => {
     const o = (orgs ?? []).find((x) => x.id === u.organization_id)
-    return o ? [{ name: o.name as string, approved: o.vetting_status === 'APPROVED', at: u.created_at as string }] : []
+    return o ? [{ name: o.name as string, state: o.vetting_status === 'APPROVED' ? 'APPROVED' as const : o.vetting_status === 'APPLIED' || o.vetting_status === 'INTERVIEW' ? 'PENDING' as const : null, at: u.created_at as string }] : []
   })
 }

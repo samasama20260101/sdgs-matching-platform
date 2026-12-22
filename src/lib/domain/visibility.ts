@@ -2,7 +2,7 @@
 //   - 個人の相談は団体を通して支える。個人の支え手には、会社・地域の相談のうち機微でも18歳未満でもないものだけを出す
 //   - 団体は、運営が承認した団体か、コーディネーターの契約が有効な団体(#212)の、今いるメンバーだけ。
 //     機微な相談の中身は2つ目の確認(AAL2)を通った人だけ
-//   - コーディネーターの契約が終わった団体は、支援中(選ばれた)の相談だけを最後まで開ける
+//   - コーディネーターの契約が終わった団体は、支援中(選ばれていて、まだ解決・終了していない)の相談だけを開ける。終わった相談は開けない
 //   - 自分が持ち主・担当の相談と、自分の団体が相談した相談は、支える側には出さない(1アカウントでも相談の秘密を守る)
 //   - 関わっている(申し出中・選ばれた)相談は、受付が終わっていても見える
 
@@ -36,7 +36,7 @@ export function isOwnCase(c: CaseForVisibility, face: SupporterFace): boolean {
 export function supporterCaseAccess(
   c: CaseForVisibility,
   face: SupporterFace,
-  // involved: 申し出中・招かれた・選ばれた / supporting: 選ばれている(支援中・解決まで)
+  // involved: 申し出中・招かれた・選ばれた / supporting: 選ばれている
   options: { involved: boolean; supporting?: boolean; requireMfaForSensitive: boolean },
 ): CaseAccess {
   if (isOwnCase(c, face)) return 'NONE'
@@ -50,7 +50,7 @@ export function supporterCaseAccess(
   }
 
   if (!face.membershipActive) return 'NONE'
-  if (!face.organizationApproved && !(face.keepsOngoing && options.supporting)) return 'NONE'
+  if (!face.organizationApproved && !(face.keepsOngoing && options.supporting && c.status === 'MATCHED')) return 'NONE'
   if (!options.involved && (c.visibility !== 'LISTED' || !ACTIVE_STATUSES.has(c.status))) return 'NONE'
   if ((c.is_sensitive || c.is_minor) && options.requireMfaForSensitive && !face.mfaVerified) return 'LOCKED'
   return 'FULL'

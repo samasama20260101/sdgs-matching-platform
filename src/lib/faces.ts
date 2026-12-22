@@ -6,7 +6,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { canSupportAtAge, currentAge, todayInTokyo } from '@/lib/domain/age'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { canApplyAsSupporter } from '@/lib/domain/orgVetting'
-import { supportStanding } from '@/lib/domain/coordinator'
+import { supportStanding, upcomingStart } from '@/lib/domain/coordinator'
 import { loadContractPeriods } from '@/lib/server/coordinatorContracts'
 
 export type OrganizationFace = {
@@ -25,6 +25,8 @@ export type OrganizationFace = {
   keepsOngoing: boolean
   // コーディネーターの契約の確認を待っている(#212)
   contractRequested: boolean
+  // 運営が確認した、まだ始まっていない契約の開始日
+  contractStartsOn: string | null
   // 支え手の団体か(#131)。相談のための団体(false)は、会社・地域として相談するときだけ使い、支える側の顔にしない
   supporter: boolean
   // この団体で支え手の申し込みができるか(相談のための団体の管理の人)
@@ -96,6 +98,7 @@ export async function loadFaces(userId: string): Promise<Faces> {
       membershipId: m.id,
       ...supportStanding(org.vetting_status, contracts.get(m.organization_id) ?? [], today),
       contractRequested: (contracts.get(m.organization_id) ?? []).some((c) => c.status === 'REQUESTED'),
+      contractStartsOn: upcomingStart(contracts.get(m.organization_id) ?? [], today),
       supporter: isSupporterPurpose(org.application),
       canApplySupporter: canApplyAsSupporter({ application: org.application, vettingStatus: org.vetting_status, status: org.status, role }),
     }]

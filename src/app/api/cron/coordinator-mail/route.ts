@@ -4,7 +4,7 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { isValidCronAuthorization } from '@/lib/api/cronAuth'
-import { todayInTokyo } from '@/lib/domain/age'
+import { canSupportAtAge, currentAge, todayInTokyo } from '@/lib/domain/age'
 import { assignmentMatch, isAssigned, isContractActive, mailCounts } from '@/lib/domain/coordinator'
 import { isOwnCase } from '@/lib/domain/visibility'
 import { loadTeams, unmatchedCases } from '@/lib/server/coordinator'
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     if (active.length === 0) return NextResponse.json({ sent: 0 })
     const [{ data: orgs, error: oError }, { data: members, error: mError }, teams, cases] = await Promise.all([
       supabaseAdmin.from('organizations').select('id, name').in('id', active).eq('status', 'ACTIVE').neq('vetting_status', 'SUSPENDED'),
-      supabaseAdmin.from('organization_memberships').select('organization_id, user_id').in('organization_id', active).eq('status', 'ACTIVE').eq('coordinator_mail_enabled', true),
+      supabaseAdmin.from('organization_memberships').select('organization_id, user_id, users!organization_memberships_user_id_fkey(age_years, age_base_date)').in('organization_id', active).eq('status', 'ACTIVE').eq('coordinator_mail_enabled', true),
       loadTeams(active),
       unmatchedCases(),
     ])
@@ -37,6 +37,9 @@ export async function GET(request: Request) {
       const userId = m.user_id as string
       const org = (orgs ?? []).find((o) => o.id === organizationId)
       if (!org) continue
+      // 支える側として活動できるのは 18 歳以上(画面と API は requireFace が断る)
+      const age = m.users as unknown as { age_years: number | null; age_base_date: string | null } | null
+      if (!canSupportAtAge(currentAge(age?.age_years ?? null, age?.age_base_date ?? null, today))) continue
       const all = teams.get(organizationId) ?? []
       const own = all.filter((t) => t.name !== null && t.memberIds.includes(userId))
       const face = { kind: 'ORGANIZATION' as const, userId, organizationId, organizationApproved: true, membershipActive: true, mfaVerified: true }

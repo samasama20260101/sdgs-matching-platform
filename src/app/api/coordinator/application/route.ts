@@ -11,7 +11,6 @@ import { recordSupporterConsent } from '@/lib/server/consents'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { COORDINATOR_ORG_TYPES, CONTRACT_PLANS, isCoordinatorOrgType } from '@/lib/domain/coordinator'
 import { initialVettingStatus, newApplication } from '@/lib/domain/orgVetting'
-import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { assignmentSchema, checkAssignment, contactSchema } from '@/lib/server/coordinatorInput'
 import { saveWholeAssignment } from '@/lib/server/coordinator'
 
@@ -47,7 +46,7 @@ export async function GET(request: Request) {
     const waiting = new Set((requested ?? []).map((r) => r.organization_id as string))
     return NextResponse.json({
       plans: Object.fromEntries((plans ?? []).map((p) => [p.plan, { feeYen: p.fee_yen, months: p.months }])),
-      organizations: mine.map((o) => ({ id: o.organizationId, name: o.organizationName, orgType: o.orgType, state: o.isCoordinator ? 'ACTIVE' : waiting.has(o.organizationId) ? 'REQUESTED' : 'NONE' })),
+      organizations: mine.map((o) => ({ id: o.organizationId, name: o.organizationName, orgType: o.orgType, state: o.isCoordinator ? 'ACTIVE' : waiting.has(o.organizationId) || o.contractStartsOn !== null ? 'REQUESTED' : 'NONE' })),
     })
   } catch (e) {
     console.error('[api/coordinator/application] GET', e)
@@ -73,6 +72,8 @@ export async function POST(request: Request) {
       }
       // 使えているあいだの契約の変更は、設定の「契約と支払い」から
       if (face.isCoordinator) return NextResponse.json({ error: 'もう使えます', code: 'ALREADY_ACTIVE' }, { status: 409 })
+      // 確認待ち・運営の確認が済んで開始日を待っている
+      if (face.contractRequested || face.contractStartsOn !== null) return NextResponse.json({ error: 'もう申し込んでいます', code: 'ALREADY_REQUESTED' }, { status: 409 })
       orgType = face.orgType
     }
     if (!orgType) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
@@ -104,6 +105,8 @@ export async function POST(request: Request) {
     if (!organizationId) return serverError()
 
     await recordSupporterConsent(userId)
+    // 担当を先に、契約の行を最後に入れる。途中で失敗したとき、担当のない申し込みが残らず、もう一度申し込める
+    await saveWholeAssignment(organizationId, checked.value)
     const { data: contract, error: cError } = await supabaseAdmin.from('coordinator_contracts').insert({
       organization_id: organizationId,
       plan: input.plan,
@@ -116,14 +119,8 @@ export async function POST(request: Request) {
       if (cError.code === '23505') return NextResponse.json({ error: 'もう申し込んでいます', code: 'ALREADY_REQUESTED' }, { status: 409 })
       throw cError
     }
-    await saveWholeAssignment(organizationId, checked.value)
-    const { data: org, error: oError } = await supabaseAdmin.from('organizations').select('display_id, name, org_type, application').eq('id', organizationId).single()
+    const { data: org, error: oError } = await supabaseAdmin.from('organizations').select('display_id, name, org_type').eq('id', organizationId).single()
     if (oError) throw oError
-    // 相談のための団体は、支える側の顔を持てる用途に変える(団体としての相談は続けられる)
-    if (!isSupporterPurpose(org.application)) {
-      const { error: pError } = await supabaseAdmin.from('organizations').update({ application: { ...(org.application as Record<string, unknown>), purpose: 'COORDINATOR' } }).eq('id', organizationId)
-      if (pError) throw pError
-    }
     await supabaseAdmin.from('audit_logs').insert({ actor_user_id: userId, organization_id: organizationId, action: 'coordinator.apply', target_table: 'coordinator_contracts', target_id: contract.id, metadata: { plan: input.plan } })
     after(async () => {
       const { data: region } = checked.prefectureCode

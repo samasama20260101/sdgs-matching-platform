@@ -9,8 +9,8 @@ import { useStoredValue } from '@/lib/client/storedValue'
 import { canSupportAtAge } from '@/lib/domain/age'
 import { isSupporterFace } from '@/lib/domain/orgVetting'
 
-// vetted = 運営と面談して承認済み / contractOnly = 面談を受けていない、コーディネーターの契約だけの団体 / contractEnded = 契約が終わった団体(#212)
-export type FaceOption = { key: string; label: string; kind: 'ORGANIZATION' | 'INDIVIDUAL'; approved: boolean; role?: 'OWNER' | 'MEMBER'; organizationId?: string; orgType?: string; coordinator?: boolean; vetted?: boolean; contractOnly?: boolean; contractEnded?: boolean; contractRequested?: boolean }
+// vetted = 運営と面談して承認済み / contractOnly = 面談の承認がなく、コーディネーターの契約だけの団体(支援団体の審査で見送った団体を含む) / contractEnded = 契約が終わった団体(#212)
+export type FaceOption = { key: string; label: string; kind: 'ORGANIZATION' | 'INDIVIDUAL'; approved: boolean; role?: 'OWNER' | 'MEMBER'; organizationId?: string; orgType?: string; coordinator?: boolean; vetted?: boolean; contractOnly?: boolean; contractEnded?: boolean; contractRequested?: boolean; contractStartsOn?: string | null }
 
 const STORAGE_KEY = 'samasama.face'
 
@@ -19,10 +19,10 @@ export function useFace() {
   const options = useMemo<FaceOption[]>(() => {
     // 18歳未満の人には立場を出さない(相談する側の団体は me.faces にそのまま残る)
     if (!me || !canSupportAtAge(me.person.age)) return []
-    // 相談のための団体は支える側の顔にしない(#131)
+    // 相談のための団体は支える側の顔にしない(#131)。コーディネーターの契約がある団体は出す(#212)
     const orgs = me.faces.organizations
-      .filter(isSupporterFace)
-      .map((o) => ({ key: `org:${o.organizationId}`, label: o.organizationName, kind: 'ORGANIZATION' as const, approved: o.canSupport, role: o.role, organizationId: o.organizationId, orgType: o.orgType, coordinator: o.isCoordinator, vetted: o.vettingStatus === 'APPROVED', contractOnly: o.vettingStatus === 'NOT_APPLIED', contractEnded: o.contractEnded, contractRequested: o.contractRequested }))
+      .filter((o) => isSupporterFace({ ...o, coordinatorContract: o.isCoordinator || o.contractEnded || o.contractRequested || o.contractStartsOn !== null }))
+      .map((o) => ({ key: `org:${o.organizationId}`, label: o.organizationName, kind: 'ORGANIZATION' as const, approved: o.canSupport, role: o.role, organizationId: o.organizationId, orgType: o.orgType, coordinator: o.isCoordinator, vetted: o.vettingStatus === 'APPROVED', contractOnly: o.vettingStatus === 'NOT_APPLIED' || o.vettingStatus === 'REJECTED', contractEnded: o.contractEnded, contractRequested: o.contractRequested, contractStartsOn: o.contractStartsOn }))
     const ind = me.faces.individual ? [{ key: 'individual', label: me.faces.individual.realName, kind: 'INDIVIDUAL' as const, approved: me.faces.individual.status === 'ACTIVE' }] : []
     return [...orgs, ...ind]
   }, [me])

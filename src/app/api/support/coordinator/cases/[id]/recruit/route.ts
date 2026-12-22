@@ -4,7 +4,7 @@ import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { coordinatorCaseDetail, requireCoordinator } from '@/lib/server/coordinator'
+import { askable, coordinatorCaseDetail, requireCoordinator } from '@/lib/server/coordinator'
 import { notifyOps } from '@/lib/server/opsNotify'
 
 const schema = z.object({ face: z.string(), entryId: z.string().uuid() })
@@ -20,6 +20,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const detail = await coordinatorCaseDetail(ctx, id)
     const entry = detail?.suggested.find((s) => s.entryId === body.data.entryId && s.kind === 'unregistered')
     if (!entry) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const state = await askable(id)
+    if (state !== 'OK') return NextResponse.json({ error: 'この相談では頼めません', code: state }, { status: 409 })
     const { error } = await supabaseAdmin.from('coordinator_recruits').insert({ case_id: id, directory_entry_id: entry.entryId, coordinator_organization_id: ctx.organizationId, requested_by_user_id: ctx.userId })
     if (error) {
       if (error.code === '23505') return NextResponse.json({ error: 'もう頼んでいます', code: 'ALREADY' }, { status: 409 })

@@ -10,7 +10,9 @@ export type MeOrganizationFace = {
   isCoordinator: boolean
   // コーディネーターの契約が終わった団体(支援中の相談だけ最後まで開ける、#212)
   contractEnded: boolean
+  // 契約の確認を待っている / 確認が済み、まだ始まっていない契約の開始日
   contractRequested: boolean
+  contractStartsOn: string | null
   // 支え手の団体か(#131)。相談のための団体は支える側の顔にしない
   supporter: boolean
   // この団体で支え手の申し込みができるか(相談のための団体の管理の人)

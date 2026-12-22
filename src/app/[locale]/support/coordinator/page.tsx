@@ -79,7 +79,7 @@ function NudgedRow({ item, face }: { item: NudgedCase; face: string }) {
   const t = useTranslations('support.coordinator.list')
   const body = (
     <>
-      <span className="text-t13_5 font-bold leading-[1.5]">{item.locked ? t('locked') : item.title}</span>
+      <span className="text-t13_5 font-bold leading-[1.5]">{item.locked ? t('locked') : item.title ?? item.displayId}</span>
       <span className="flex flex-wrap items-center gap-2">
         <Chip color={item.state === 'waiting' ? 'outline' : item.state === 'closed' ? 'steel' : 'leaf'}>{t(`state.${item.state}`)}</Chip>
         {item.byNudged && <span className="text-t12 text-ink-soft">{t('byNudged')}</span>}
@@ -88,7 +88,7 @@ function NudgedRow({ item, face }: { item: NudgedCase; face: string }) {
   )
   const className = 'flex flex-col gap-1.5 border-t border-line py-3 text-ink no-underline'
   // 受付が続いている相談だけ開ける(支援中・終わった相談の中身は、支えている団体だけが読める)
-  const open = !item.locked && (item.state === 'waiting' || item.state === 'offered')
+  const open = item.title !== null && (item.state === 'waiting' || item.state === 'offered')
   return <li>{open ? <Link href={coordinatorHref(`/cases/${item.id}`, face)} className={className}>{body}</Link> : <span className={className}>{body}</span>}</li>
 }
 
@@ -154,7 +154,7 @@ function CaseList({ face }: { face: FaceOption }) {
           {invited.organizations.map((o) => (
             <li key={`${o.name}${o.at}`} className="flex items-center justify-between gap-2 border-t border-line py-3">
               <span className="text-t13_5 font-bold">{o.name}</span>
-              <Chip color={o.approved ? 'leaf' : 'outline'}>{o.approved ? t('list.invitedApproved') : t('list.invitedPending')}</Chip>
+              {o.state && <Chip color={o.state === 'APPROVED' ? 'leaf' : 'outline'}>{o.state === 'APPROVED' ? t('list.invitedApproved') : t('list.invitedPending')}</Chip>}
             </li>
           ))}
         </Fold>

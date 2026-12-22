@@ -17,7 +17,7 @@ const schema = z.object({
   message: z.string().max(NUDGE_MESSAGE_MAX).transform((v) => v.trim() || null).nullable(),
 })
 
-const STATUS = { NOT_FOUND: 404, NOT_OPEN: 409, NOT_LISTED: 400, SELF: 400, ALREADY: 409 } as const
+const STATUS = { NOT_FOUND: 404, NOT_OPEN: 409, HAS_OFFER: 409, TOO_EARLY: 409, NOT_LISTED: 400, SELF: 400, ALREADY: 409 } as const
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

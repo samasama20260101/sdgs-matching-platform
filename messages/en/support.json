@@ -481,7 +481,8 @@
       "requested": "Waiting for our team to confirm the contract. We will email the contract contact at your organization about the next steps. Once we confirm it, the coordinator page becomes available.",
       "ended": "Your coordinator contract has ended, so the coordinator page is not available. You can continue any support already under way until the end.",
       "endedChip": "Coordinator contract ended",
-      "proxyUnderContract": "Available only while your coordinator contract is active"
+      "proxyUnderContract": "Available only while your coordinator contract is active",
+      "upcoming": "Our team has confirmed the contract. You can use the coordinator page from {date}, when the contract starts."
     },
     "list": {
       "tipLabel": "What coordinators do and what \"assigned\" means",
@@ -559,7 +560,8 @@
       "recruitSelfNote": "Do not share anything that identifies the person or what they wrote. You may share only the social issue and the prefecture.",
       "recruitOps": "Ask the samasama team",
       "recruitOpsNote": "We will contact them and encourage them to register. We share only the social issue and the prefecture.",
-      "recruitOpsDo": "Ask the team"
+      "recruitOpsDo": "Ask the team",
+      "hasOffer": "This request already has an offer, so you cannot ask other organizations about it."
     },
     "invite": {
       "title": "Invitation link",
@@ -590,7 +592,7 @@
         "all": "Nationwide",
         "mine": "Your area"
       },
-      "fromTo": "Requests received {from} – {to}",
+      "fromTo": "Requests received {from} – {to} (rounded down to the nearest 5)",
       "csv": "Download CSV",
       "csvFailed": "Could not download. Please try again.",
       "summary": {
@@ -605,7 +607,7 @@
       "few": "Under 5",
       "heatmap": "Heat map of needs",
       "tipLabel": "How to read the heat map",
-      "tip": "A request can have two or more social issues, so the numbers can add up to more than the requests received. To protect individuals, numbers under 5 are hidden. Some larger numbers are also hidden when they would reveal a small one. Areas with more people have more requests, so switch to \"Share\" to compare areas. Share is the percentage of requests in that area with that social issue.",
+      "tip": "To protect individuals, numbers are rounded down to the nearest 5 (23 becomes 20), and numbers below 5, including 0, are shown as \"Under 5\". Because of this, and because one request can have two or more social issues, the numbers do not add up to the requests received. Areas with more people have more requests, so switch to \"Share\" to compare areas. Share is the percentage of the requests received in that area that have that social issue. It is not shown for areas with fewer than 20 requests.",
       "subjectLabel": "Who the request is from",
       "subject": {
         "PERSON": "People",
@@ -619,9 +621,9 @@
       },
       "issue": "Social issue",
       "compare": "Area to compare with nationwide",
-      "hidden": "Hidden",
+      "empty": "No requests yet.",
+      "nation": "Nationwide",
       "legend": {
-        "hidden": "Hidden (numbers under 5, etc.)",
         "count1": "5–9",
         "count2": "10–19",
         "count3": "20–29",
@@ -629,10 +631,9 @@
         "ratio1": "9% or less",
         "ratio2": "10–17%",
         "ratio3": "18–24%",
-        "ratio4": "25% or more"
+        "ratio4": "25% or more",
+        "noRatio": "— means there are too few requests to show a share"
       },
-      "empty": "No requests yet.",
-      "nation": "Nationwide",
       "block": {
         "hokkaido": "Hokkaido",
         "tohoku": "Tohoku",

@@ -1,7 +1,7 @@
 'use client'
 
 // コーディネーターの画面「集計」(#212): 届いた相談の件数の帯と、社会課題 × 地域の困りごとヒートマップ。
-// 5 件に満たない数は API が伏せて返す(src/lib/domain/coordinatorStats.ts)。画面では「非表示」と出すだけ。
+// 件数は API が 5 件ごとに切り捨て、5 件に満たない数を伏せて返す(src/lib/domain/coordinatorStats.ts)。画面では「5 件未満」と出すだけ。
 // スマホで列が 4 つ以上になるときは、選んだ 1 つの地域と全国の 2 列にする
 import { useCallback, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -37,7 +37,7 @@ function Summary({ summary }: { summary: StatsSummary }) {
           <div key={c.key} className="flex flex-col gap-0.5">
             <dt className="text-t12_5 text-mist">{t(`summary.${c.key}`)}</dt>
             <dd className={cx('m-0 font-bold', c.value === null ? 'text-t14 leading-[1.9] text-mist' : 'text-t18')}>
-              {c.value !== null ? t('count', { count: c.value }) : c.key === 'total' ? t('few') : t('hidden')}
+              {c.value !== null ? t('count', { count: c.value }) : t('few')}
             </dd>
           </div>
         ))}
@@ -66,7 +66,7 @@ function HeatTable({ columns, rows, subject, mode, className }: { columns: { key
               const level = heatLevel(cell, mode)
               return (
                 <td key={c.key} className={cx('h-10 rounded-[4px] p-0 text-center', HEAT[level], level === 0 ? 'text-t11_5' : 'text-t14 font-bold')}>
-                  {level === 0 ? t('hidden') : mode === 'count' ? cell.count : `${cell.percent}%`}
+                  {level === 0 ? (mode === 'count' ? t('few') : '—') : mode === 'count' ? cell.count : `${cell.percent}%`}
                 </td>
               )
             })}
@@ -157,7 +157,7 @@ function Stats({ face }: { face: FaceOption }) {
         )}
         <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-t12 text-ink-soft">
           {legend.map((key, i) => <li key={key} className="inline-flex items-center gap-1.5"><span aria-hidden className={cx('h-3.5 w-[18px] rounded-[3px]', SWATCH[i + 1])} />{t(`data.legend.${key}`)}</li>)}
-          <li className="inline-flex items-center gap-1.5"><span aria-hidden className={cx('h-3.5 w-[18px] rounded-[3px]', SWATCH[0])} />{t('data.legend.hidden')}</li>
+          <li className="inline-flex items-center gap-1.5"><span aria-hidden className={cx('h-3.5 w-[18px] rounded-[3px]', SWATCH[0])} />{t(mode === 'count' ? 'data.few' : 'data.legend.noRatio')}</li>
         </ul>
       </Card>
     </>

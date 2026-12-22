@@ -129,10 +129,13 @@ assert.equal(supporterCaseAccess(base, { ...org, membershipActive: false }, opts
 const over: SupporterFace = { ...org, organizationApproved: false, keepsOngoing: true }
 assert.equal(supporterCaseAccess(base, over, opts), 'NONE')
 assert.equal(supporterCaseAccess(base, over, { ...opts, involved: true }), 'NONE')
-assert.equal(supporterCaseAccess(base, over, { ...opts, involved: true, supporting: true }), 'FULL')
-assert.equal(supporterCaseAccess({ ...base, is_sensitive: true }, over, { ...opts, involved: true, supporting: true }), 'LOCKED')
-assert.equal(supporterCaseAccess(base, { ...over, membershipActive: false }, { ...opts, involved: true, supporting: true }), 'NONE')
-assert.equal(supporterCaseAccess(base, { ...org, organizationApproved: false }, { ...opts, involved: true, supporting: true }), 'NONE')
+const chosen = { ...opts, involved: true, supporting: true }
+assert.equal(supporterCaseAccess({ ...base, status: 'MATCHED' }, over, chosen), 'FULL')
+// 終わった相談は、支えていた団体でも開けない(契約のない団体が、相談の中身を期限なく読めてしまうため)
+for (const status of ['OPEN', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const) assert.equal(supporterCaseAccess({ ...base, status }, over, chosen), 'NONE')
+assert.equal(supporterCaseAccess({ ...base, status: 'MATCHED', is_sensitive: true }, over, { ...opts, involved: true, supporting: true }), 'LOCKED')
+assert.equal(supporterCaseAccess({ ...base, status: 'MATCHED' }, { ...over, membershipActive: false }, { ...opts, involved: true, supporting: true }), 'NONE')
+assert.equal(supporterCaseAccess({ ...base, status: 'MATCHED' }, { ...org, organizationApproved: false }, { ...opts, involved: true, supporting: true }), 'NONE')
 // 自分の相談・自分の団体の相談は支える側に出さない
 assert.equal(supporterCaseAccess({ ...base, owner_user_id: 'staff' }, org, opts), 'NONE')
 assert.equal(supporterCaseAccess({ ...company, subject_organization_id: 'npo' }, org, opts), 'NONE')

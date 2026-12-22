@@ -2,7 +2,7 @@
 
 // 支える｜ホーム(盤 20): 一番上に「あなたの番」(返す番のやりとり・招かれた相談)、あなたに合う新しい相談(画面の見直し 所見 7)
 import { useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { apiFetch } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
@@ -15,17 +15,20 @@ import { Invitations } from '@/components/support/Invitations'
 import { TalkRow } from '@/components/thread/TalkRow'
 import { sortTalks, talkTurn } from '@/lib/domain/talk'
 import { coordinatorHref } from '@/components/coordinator/CoordinatorPage'
+import { dayText } from '@/components/coordinator/parts'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import type { ReceivedNudge } from '@/lib/server/coordinator'
 
 function Home() {
   const t = useTranslations('support.home')
+  const locale = useLocale()
   const tCoordinator = useTranslations('support.coordinator')
   const titleOf = useSupportCaseTitle()
   const { options, current, choose } = useFace()
   const [involved, setInvolved] = useState<SupportCaseItem[] | null>(null)
   const [fresh, setFresh] = useState<SupportCaseItem[] | null>(null)
-  const [nudges, setNudges] = useState<ReceivedNudge[]>([])
+  // どの立場の声かけかと一緒に持つ(立場を切り替えたら、前の団体の分を出さない)
+  const [received, setReceived] = useState<{ face: string; nudges: ReceivedNudge[] } | null>(null)
   const [waiting, setWaiting] = useState<{ face: string; count: number } | null>(null)
   // 顔の key(文字列)で読み直す。/api/me を読み直すたびに顔の中身が作り直されても、同じ顔なら読み直さない
   const faceKey = current?.key ?? null
@@ -38,12 +41,13 @@ function Home() {
     apiFetch<{ cases: SupportCaseItem[] }>(`/api/support/involved?face=${face}`).then((d) => setInvolved(d.cases)).catch(() => setInvolved([]))
     apiFetch<{ cases: SupportCaseItem[] }>(`/api/support/cases?face=${face}&involvement=notOffered`).then((d) => setFresh(d.cases)).catch(() => setFresh([]))
     // コーディネーターから声がかかった相談(#212)。個人の支え手には空で返る
-    apiFetch<{ nudges: ReceivedNudge[] }>(`/api/support/nudges?face=${face}`).then((d) => setNudges(d.nudges)).catch(() => setNudges([]))
+    apiFetch<{ nudges: ReceivedNudge[] }>(`/api/support/nudges?face=${face}`).then((d) => setReceived({ face: faceKey, nudges: d.nudges })).catch(() => setReceived(null))
     // コーディネーターの札に出す、担当の申し出のない相談の件数。読めなくても札は出す
     if (coordinator) apiFetch<{ counts: { mine: number } }>(`/api/support/coordinator?face=${face}`).then((d) => setWaiting({ face: faceKey, count: d.counts.mine })).catch(() => setWaiting(null))
   }, [faceKey, coordinator])
 
   // 声がかかった相談は上の欄に出すので、下の「あなたに合う相談」には重ねて出さない
+  const nudges = received?.face === faceKey ? received.nudges : []
   const nudgedIds = new Set(nudges.map((n) => n.item.id))
   const forYou = (fresh ?? []).filter((c) => !nudgedIds.has(c.id)).slice(0, 3)
   const visible = sortTalks((involved ?? []).filter((c) => !c.locked), 'SUPPORTER')
@@ -71,7 +75,7 @@ function Home() {
           <span className="flex flex-wrap gap-1">
             <Chip color={current.kind === 'INDIVIDUAL' ? 'dawn' : 'steel'}>{current.kind === 'INDIVIDUAL' ? t('individual') : t('organization')}</Chip>
             {current.kind === 'ORGANIZATION' && !current.contractOnly && (current.vetted ? <Chip color="leaf">{t('approved')}</Chip> : <Chip color="outline">{t('applied')}</Chip>)}
-            {current.coordinator ? <Chip color="leaf">{tCoordinator('home.underContract')}</Chip> : current.contractEnded && <Chip color="outline">{tCoordinator('home.endedChip')}</Chip>}
+            {current.coordinator ? <Chip color="leaf">{tCoordinator('home.underContract')}</Chip> : current.contractEnded && !current.contractStartsOn && <Chip color="outline">{tCoordinator('home.endedChip')}</Chip>}
           </span>
         </div>
       )}
@@ -80,8 +84,9 @@ function Home() {
           {/* 審査中の団体と、コーディネーターの契約だけの団体(確認待ち・終わった・申し込んでいない)で、次に起きることが違う */}
           {!current.contractOnly ? <Lead>{t('appliedNote')}</Lead>
             : current.contractRequested ? <Lead>{tCoordinator('home.requested')}</Lead>
+              : current.contractStartsOn ? <Lead>{tCoordinator('home.upcoming', { date: dayText(current.contractStartsOn, locale) })}</Lead>
               : current.contractEnded ? <Lead>{tCoordinator('home.ended')}</Lead> : null}
-          {current.contractOnly && !current.contractRequested && <Link href="/support/join/coordinator" className="text-t14 font-bold text-night">{tCoordinator('toApply')}</Link>}
+          {current.contractOnly && !current.contractRequested && !current.contractStartsOn && <Link href="/support/join/coordinator" className="text-t14 font-bold text-night">{tCoordinator('toApply')}</Link>}
         </Card>
       )}
       {coordinator && (

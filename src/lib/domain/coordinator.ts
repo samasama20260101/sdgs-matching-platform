@@ -30,6 +30,11 @@ export function isContractOver(c: ContractPeriod, today: string): boolean {
   return c.status === 'ENDED' || (c.status === 'ACTIVE' && c.endsOn < today)
 }
 
+// 運営が確認した、まだ始まっていない契約の開始日(いちばん早いもの)
+export function upcomingStart(contracts: readonly ContractPeriod[], today: string): string | null {
+  return contracts.flatMap((c) => (c.status === 'ACTIVE' && c.startsOn !== null && c.startsOn > today ? [c.startsOn] : [])).sort()[0] ?? null
+}
+
 export type SupportStanding = {
   // 支援団体として相談を見て申し出られる(審査で承認済み、または有効な契約がある)
   canSupport: boolean

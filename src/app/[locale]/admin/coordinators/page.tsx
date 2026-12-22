@@ -34,7 +34,7 @@ const day = (v: string | null) => (v ? v.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$
 const yen = (n: number) => `${n.toLocaleString('ja-JP')}円`
 const inTab = (c: Contract, tab: Tab) => c.state === tab || (tab === 'ACTIVE' && c.state === 'UPCOMING')
 
-function PeriodForm({ initial, label, onSubmit, onCancel }: { initial: { startsOn: string; endsOn: string }; label: string; onSubmit: (p: { startsOn: string; endsOn: string }) => Promise<void>; onCancel: () => void }) {
+function PeriodForm({ initial, label, busy, onSubmit, onCancel }: { initial: { startsOn: string; endsOn: string }; label: string; busy: boolean; onSubmit: (p: { startsOn: string; endsOn: string }) => Promise<void>; onCancel: () => void }) {
   const [period, setPeriod] = useState(initial)
   return (
     <div className="flex flex-col gap-3 rounded-tool bg-steel-faint p-3">
@@ -44,7 +44,7 @@ function PeriodForm({ initial, label, onSubmit, onCancel }: { initial: { startsO
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Button tone="support" variant="outline" onClick={onCancel}>やめる</Button>
-        <Button tone="support" variant="night" disabled={!period.startsOn || !period.endsOn || period.startsOn > period.endsOn} onClick={() => void onSubmit(period)}>{label}</Button>
+        <Button tone="support" variant="night" disabled={busy || !period.startsOn || !period.endsOn || period.startsOn > period.endsOn} onClick={() => void onSubmit(period)}>{label}</Button>
       </div>
     </div>
   )
@@ -162,8 +162,8 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
               </div>
             </div>
           )}
-          {form === 'period' && c.startsOn && c.endsOn && <PeriodForm initial={{ startsOn: c.startsOn, endsOn: c.endsOn }} label="期間を変える" onCancel={() => setForm(null)} onSubmit={(p) => act({ action: 'CHANGE_PERIOD', ...p })} />}
-          {form === 'renew' && c.renewal && <PeriodForm initial={c.renewal} label="本契約で更新する" onCancel={() => setForm(null)} onSubmit={(p) => act({ action: 'RENEW', ...p })} />}
+          {form === 'period' && c.startsOn && c.endsOn && <PeriodForm initial={{ startsOn: c.startsOn, endsOn: c.endsOn }} label="期間を変える" busy={busy} onCancel={() => setForm(null)} onSubmit={(p) => act({ action: 'CHANGE_PERIOD', ...p })} />}
+          {form === 'renew' && c.renewal && <PeriodForm initial={c.renewal} label="本契約で更新する" busy={busy} onCancel={() => setForm(null)} onSubmit={(p) => act({ action: 'RENEW', ...p })} />}
           {form === 'end' && (
             <div className="flex flex-col gap-2 rounded-tool bg-steel-faint p-3">
               <Lead>契約を終えると、終了日が今日になり、コーディネーターの画面はすぐに使えなくなります。支援している相談は、最後まで続けられます。</Lead>
