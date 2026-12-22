@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { requireAdmin } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { optionsFor, type SubjectType } from '@/lib/domain/intake'
+import { logAdminCaseExcerpts } from '@/lib/server/caseViewLog'
 
 const decideSchema = z.object({
   caseId: z.string().uuid(),
@@ -28,6 +29,10 @@ export async function GET(request: Request) {
     supabaseAdmin.from('cases').select('id, display_id, title, status, subject_type, description_free').in('id', caseIds),
     supabaseAdmin.from('case_indicators').select('case_id, indicator_code, source').in('case_id', caseIds).eq('status', 'CONFIRMED'),
   ])
+  // 本文の書き出しを返すので、並べた相談を残す
+  if (!(await logAdminCaseExcerpts(auth.appUser.id, (cases ?? []).map((c) => c.display_id as string)))) {
+    return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  }
   const text = (subject: string, code: string) => optionsFor(subject as SubjectType).find((o) => o.id === code)?.text ?? code
   return NextResponse.json({
     cases: (cases ?? []).map((c) => ({
