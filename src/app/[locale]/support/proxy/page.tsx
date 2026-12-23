@@ -10,7 +10,11 @@ import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
+import { RegionFields, regionPayload, type RegionDraft } from '@/components/app/ProfileFields'
 import { formatNewsDate } from '@/lib/news/format'
+
+// 本人の地域。登録する人の地域は初めに入れない(違う地域の相談として届いてしまう)
+const NO_REGION: RegionDraft = { country: 'JP', regionCode: '', municipalityCode: '' }
 
 function Inner() {
   const t = useTranslations('support.proxy')
@@ -18,6 +22,7 @@ function Inner() {
   const face = useSearchParams().get('face') ?? ''
   const [name, setName] = useState('')
   const [minor, setMinor] = useState<boolean | null>(null)
+  const [region, setRegion] = useState(NO_REGION)
   const [words, setWords] = useState('')
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -30,14 +35,14 @@ function Inner() {
         const myOrg = me.faces.organizations.find((o) => `org:${o.organizationId}` === face)
         const pendingOrg = Boolean(myOrg && !myOrg.canSupport)
         const submit = async () => {
-          if (!name.trim() || minor === null || !words.trim() || !consent) {
+          if (!name.trim() || minor === null || !region.country || !words.trim() || !consent) {
             setError(t('required'))
             return
           }
           setBusy(true)
           setError(null)
           try {
-            setDone(await apiFetch('/api/support/proxy', { method: 'POST', json: { face, displayName: name, isMinor: minor, country: me.person.country, regionCode: me.person.regionCode, words, consent: true } }))
+            setDone(await apiFetch('/api/support/proxy', { method: 'POST', json: { face, displayName: name, isMinor: minor, ...regionPayload(region), words, locale, consent: true } }))
           } catch (e) {
             // 断られた理由が分かるときは、それを出す(「登録できませんでした」だけでは何をすればよいか分からない。11/11 代表の Staging メモ 3)
             setError(e instanceof ApiError && e.code === 'NOT_ALLOWED' ? t('notApproved') : t('failed'))
@@ -88,6 +93,7 @@ function Inner() {
                     ))}
                   </div>
                 </div>
+                <RegionFields value={region} onChange={setRegion} countryLabel={t('country')} />
                 <TextArea label={t('words')} value={words} maxLength={2000} onChange={(e) => setWords(e.target.value)} />
                 <label className="flex min-h-[56px] items-center gap-4 border-t border-line pt-6">
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="h-5 w-5 shrink-0 accent-night" />

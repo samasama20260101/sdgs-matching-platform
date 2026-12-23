@@ -2,33 +2,33 @@
 // 本人がスマホを持ったら引き継ぎコードで自分の相談にできる。それまで申し出とやりとりは、この支援団体の「代理の相談」に届く。
 // 困りごとは選ばない。相談者が届けるときと同じく、保存する前に AI が分類する(#133、src/lib/server/caseAi.ts)
 import { NextResponse, after } from 'next/server'
-import { z } from 'zod'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { requireFace } from '@/lib/server/supportAuth'
-import { assessIntake, DESCRIPTION_MAX, optionsFor, provisionalTitle } from '@/lib/domain/intake'
+import { assessIntake, optionsFor, provisionalTitle } from '@/lib/domain/intake'
 import { newHandoverCode } from '@/lib/server/handover'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { classifyConsultation } from '@/lib/server/caseAi'
 import { classificationRecordFor } from '@/lib/ai/prompts/classifyCase'
-
-const schema = z.object({
-  face: z.string(),
-  displayName: z.string().transform((v) => v.trim()).pipe(z.string().min(1).max(20)),
-  isMinor: z.boolean(),
-  country: z.string().regex(/^[A-Z]{2}$/),
-  regionCode: z.string().regex(/^[A-Z]{2}-[0-9A-Z]{1,3}$/).nullable().optional(),
-  words: z.string().transform((v) => v.trim()).pipe(z.string().min(1).max(DESCRIPTION_MAX)),
-  consent: z.literal(true),
-})
+import { municipalityAllowed } from '@/lib/server/municipalities'
+import { proxyCaseSchema } from '@/lib/validation/proxy'
 
 export async function POST(request: Request) {
-  const parsed = schema.safeParse(await request.json().catch(() => null))
+  const parsed = proxyCaseSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
   const input = parsed.data
   const auth = await requireFace(request, input.face)
   if ('response' in auth) return auth.response
   if (auth.rf.face.kind !== 'ORGANIZATION' || !auth.rf.face.organizationApproved) {
     return NextResponse.json({ error: '代理の登録は、運営が承認した支援団体のメンバーだけができます', code: 'NOT_ALLOWED' }, { status: 403 })
+  }
+  // 市区町村は、選んだ都道府県の中のものだけ(本人が登録するときと同じ。#173)
+  try {
+    if (!(await municipalityAllowed(input.municipalityCode, input.country, input.regionCode))) {
+      return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+    }
+  } catch (e) {
+    console.error('[api/support/proxy] municipality', e)
+    return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   }
   const orgId = auth.rf.face.organizationId
   const classified = await classifyConsultation('PERSON', input.words)
@@ -56,10 +56,11 @@ export async function POST(request: Request) {
     urgency: assessment.urgency,
     status: 'OPEN',
     visibility: 'LISTED',
-    intake_qna: { version: 4, indicators: indicatorIds, indicator_texts: indicatorIds.map((id) => texts.get(id) ?? id), indicator_source: 'AI', proxy_display_name: input.displayName, locale: 'ja' },
+    intake_qna: { version: 4, indicators: indicatorIds, indicator_texts: indicatorIds.map((id) => texts.get(id) ?? id), indicator_source: 'AI', proxy_display_name: input.displayName, locale: input.locale },
     region_country: input.country,
     region_code: input.regionCode ?? null,
-    locale: 'ja',
+    municipality_code: input.municipalityCode ?? null,
+    locale: input.locale,
     is_minor: assessment.isMinor,
     is_sensitive: assessment.isSensitive,
     sensitive_reasons: assessment.sensitiveReasons,
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
       entryChannel: 'PROXY',
       entryCode: null,
       proxyName: (proxyOrg?.name as string | undefined) ?? null,
-      locale: 'ja',
+      locale: input.locale,
       country: input.country,
     }).catch(() => undefined)
   })

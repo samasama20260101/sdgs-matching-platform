@@ -294,6 +294,7 @@
     "minor": "Are they under 18?",
     "yes": "Yes",
     "no": "No",
+    "country": "Country where they live",
     "words": "In their words (as you heard them)",
     "consent": "The person agreed to registering this request here",
     "submit": "Register and show the handover code",

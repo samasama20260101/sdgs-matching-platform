@@ -294,6 +294,7 @@
     "minor": "¿Tiene menos de 18 años?",
     "yes": "Sí",
     "no": "No",
+    "country": "País donde vive",
     "words": "Con sus palabras (tal como las escuchaste)",
     "consent": "La persona aceptó que registremos esta consulta aquí",
     "submit": "Registrar y mostrar el código de traspaso",
