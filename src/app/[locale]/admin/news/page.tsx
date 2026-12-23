@@ -4,7 +4,7 @@
 // 設計: docs/news_section_design.md §2.2 / §3。管理ダッシュボードには足さず独立ページにする。
 // 2026-10-21 レビュー(運営者・操作設計・安全の 3 観点)を反映: 状態ごとの操作ボタン、毎回の確認、
 // 未保存の変更の保護、保存中・AI 作成中の切り替え禁止、本物と同じ見え方の確認。
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase/client'
 import {
@@ -16,10 +16,12 @@ import { LinkCardView } from '@/components/news/LinkCardView'
 import type { LinkPreview } from '@/lib/news/linkPreview'
 import { SupporterTileView } from '@/components/news/SupporterTileView'
 import { supporterIdFromUrl, supporterPageUrl, type SupporterTileData } from '@/lib/news/supporterTile'
-import { NewsCategoryChip } from '@/components/news/NewsCategoryChip'
 import { formatNewsDate } from '@/lib/news/format'
 import { AdminShell } from '@/components/admin/AdminShell'
-import { Lead } from '@/components/app/ui'
+import { AdminTabs, Inset } from '@/components/admin/parts'
+import { ButtonAnchor } from '@/components/app/ButtonLink'
+import { LineIcon } from '@/components/app/LineIcon'
+import { Button, buttonClass, Card, Chip, cx, ErrorNote, Facts, FieldName, Heading, Rows, Segmented, SelectField, Spinner, TextArea, TextField, Tip } from '@/components/app/ui'
 import { hasUnresolvedPlaceholder, parseNewsBody } from '@/lib/news/bodyBlocks'
 
 type FormState = {
@@ -54,10 +56,22 @@ const formFromPost = (post: NewsPostAdmin): FormState => ({
 const sameForm = (a: FormState, b: FormState) => JSON.stringify(a) === JSON.stringify(b)
 
 const STATUS_LABEL: Record<NewsStatus, string> = { DRAFT: '下書き', PUBLISHED: '公開中' }
+const LIST_FILTERS: readonly ListFilter[] = ['ALL', 'PUBLISHED', 'DRAFT']
+const EDITOR_TABS = [{ key: 'write', text: '書く' }, { key: 'preview', text: '見え方を確認' }] as const
 const DISCARD_MESSAGE = '保存していない変更があります。破棄して移動しますか?'
 
 function hostnameOf(url: string) {
     try { return new URL(url).hostname } catch { return url }
+}
+
+// 入力欄の下に置く説明
+function Note({ children }: { children: ReactNode }) {
+    return <p className="m-0 text-note leading-[1.6] text-mist">{children}</p>
+}
+
+// 入力欄の名前の横に置く補足(TextArea は hint を持たないので、TextField の hint と同じ見た目で添える)
+function LabelHint({ children }: { children: ReactNode }) {
+    return <span className="ml-2 text-note font-normal tracking-normal text-mist">{children}</span>
 }
 
 // 管理画面のプレビュー用のリンクカード。リンク先の情報が取れたら公開ページと同じカード、取得中・失敗は仮の枠
@@ -68,9 +82,9 @@ function PreviewLinkCard({ url, previews }: { url: string; previews: PreviewMap 
         return 'tile' in state ? <SupporterTileView data={state.tile} /> : <LinkCardView preview={state} />
     }
     return (
-        <div className="rounded-tool border border-dashed border-line-strong bg-steel-faint px-4 py-3">
-            <p className="text-xs text-mist">{state === 'error' ? (supporterIdFromUrl(url) ? 'サイト内の支援団体が見つかりませんでした(公開ページでは何も出ません)' : 'リンク先のカードを取得できませんでした(公開ページではドメインだけのカードになります)') : 'リンク先のカードを読み込んでいます…'}</p>
-            <p className="mt-1 text-sm font-medium text-ink-soft break-all">{hostnameOf(url)}</p>
+        <div className="rounded-tool border border-dashed border-line-strong bg-kinari p-4">
+            <p className="m-0 text-note text-mist">{state === 'error' ? (supporterIdFromUrl(url) ? 'サイト内の支援団体が見つかりませんでした(公開ページでは何も出ません)' : 'リンク先のカードを取得できませんでした(公開ページではドメインだけのカードになります)') : 'リンク先のカードを読み込んでいます…'}</p>
+            <p className="m-0 mt-1 break-all text-body text-ink-soft">{hostnameOf(url)}</p>
         </div>
     )
 }
@@ -85,31 +99,38 @@ function previewUrlsOf(form: FormState) {
     return [...new Set(urls)]
 }
 
-// 記事ページと同じ見た目(タイトル・日付・種別・本文・外部リンク)
+// 記事ページ(news/[id]/page.tsx)と同じ並び(題・日付・種別・本文・外部リンク)
 function ArticlePreview({ form, previews }: { form: FormState; previews: PreviewMap }) {
     const dateIso = form.published_at ? `${form.published_at}T00:00:00+09:00` : new Date().toISOString()
+    const externalUrl = form.external_url.trim()
     return (
-        <article className="rounded-tool border border-line bg-paper px-5 py-8 sm:px-8">
-            <div className="mb-8">
-                <div className="flex items-center gap-3 text-xs text-mist">
-                    <time>{formatNewsDate(dateIso, 'ja')}</time>
-                    <NewsCategoryChip category={form.category} label={NEWS_CATEGORY_META[form.category].labelJa} />
+        <Card className="p-4 desk:p-6">
+            {/* data-side: 公開ページと同じ文字の大きさで出す(globals.css) */}
+            <article data-side="consult" className="flex flex-col gap-8">
+                <div className="flex flex-col gap-2">
+                    <Heading className="wrap-anywhere">{form.title || '(タイトル未入力)'}</Heading>
+                    <Facts>
+                        <time>{formatNewsDate(dateIso, 'ja')}</time>
+                        <span>{NEWS_CATEGORY_META[form.category].labelJa}</span>
+                    </Facts>
                 </div>
-                <h1 className="mt-3 text-2xl sm:text-3xl font-black text-ink leading-snug">{form.title || '(タイトル未入力)'}</h1>
-            </div>
-            {form.body.trim()
-                ? <NewsBodyView body={form.body} renderLinkCard={(url, key) => <PreviewLinkCard key={key} url={url} previews={previews} />} />
-                : <p className="text-sm text-mist">(本文なし)</p>}
-            {form.external_url.trim() && (
-                <div className="mt-10 space-y-4">
-                    <PreviewLinkCard url={form.external_url.trim()} previews={previews} />
-                    <span className="inline-flex items-center gap-2 rounded-tool bg-night px-6 py-3 text-sm font-bold text-white">
-                        続きを読む(外部サイトが開きます) <span aria-hidden="true">↗</span>
-                    </span>
-                    <p className="text-xs text-mist">リンク先: {hostnameOf(form.external_url.trim())}</p>
-                </div>
-            )}
-        </article>
+                {form.body.trim()
+                    ? <NewsBodyView body={form.body} renderLinkCard={(url, key) => <PreviewLinkCard key={key} url={url} previews={previews} />} />
+                    : <p className="m-0 text-body text-mist">(本文なし)</p>}
+                {externalUrl && (
+                    <div className="flex flex-col gap-4">
+                        <PreviewLinkCard url={externalUrl} previews={previews} />
+                        <div className="flex flex-col gap-2">
+                            {/* 見た目だけ。押しても開かない */}
+                            <span className={buttonClass('night')}>
+                                続きを読む(外部サイトが開きます)<LineIcon name="external" size={20} className="shrink-0" />
+                            </span>
+                            <span className="text-note text-mist wrap-anywhere">リンク先: {hostnameOf(externalUrl)}</span>
+                        </div>
+                    </div>
+                )}
+            </article>
+        </Card>
     )
 }
 
@@ -272,8 +293,8 @@ export default function AdminNewsPage() {
     }, [isDirty])
 
     const scrollToEditor = () => {
-        // 編集欄は開いたあとに描画されるので、描画を待ってから移動する
-        if (typeof window !== 'undefined' && window.innerWidth < 1024) setTimeout(() => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+        // 編集欄は開いたあとに描画されるので、描画を待ってから移動する。1080 は 2 列になる幅(globals.css の --breakpoint-desk)
+        if (typeof window !== 'undefined' && window.innerWidth < 1080) setTimeout(() => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
     }
 
     const resetEditor = (nextMode: 'none' | 'new') => {
@@ -490,10 +511,10 @@ export default function AdminNewsPage() {
             const where = 'お知らせ一覧ページに出ています'
             const time = JST_TIME.format(new Date())
             const message: Record<SaveAction, string> = {
-                draft: `✓ ${time} 下書き保存しました。サイトにはまだ出ていません`,
-                publish: `✓ ${time} 公開しました。いま${where}`,
-                apply: `✓ ${time} サイトの記事を更新しました。${where}`,
-                unpublish: `✓ ${time} サイトから下げました。記事は下書きとして残っています`,
+                draft: `${time} 下書き保存しました。サイトにはまだ出ていません`,
+                publish: `${time} 公開しました。いま${where}`,
+                apply: `${time} サイトの記事を更新しました。${where}`,
+                unpublish: `${time} サイトから下げました。記事は下書きとして残っています`,
             }
             setNotice(message[action])
             setNoticeLink(status === 'PUBLISHED' ? `/news/${saved.id}` : null)
@@ -573,11 +594,8 @@ export default function AdminNewsPage() {
         }
     }
 
-    if (loading) {
-        return <div className="min-h-screen bg-steel-faint flex items-center justify-center text-mist">読み込み中...</div>
-    }
-
     const isSupporterJoined = form.category === 'SUPPORTER_JOINED'
+    const isUrlSource = URL_SOURCE_CATEGORIES.includes(form.category)
     // AI の下書きが残す「[要確認]」(公開はサーバーでも止める)
     const hasPlaceholder = hasUnresolvedPlaceholder(form.title, form.body)
     const query = listQuery.trim().toLowerCase()
@@ -595,202 +613,139 @@ export default function AdminNewsPage() {
     }
     listGroups.sort((a, b) => (a.label === '下書き' ? -1 : b.label === '下書き' ? 1 : b.label.localeCompare(a.label)))
     const counts = { ALL: posts.length, PUBLISHED: posts.filter((p) => p.status === 'PUBLISHED').length, DRAFT: posts.filter((p) => p.status === 'DRAFT').length }
+    const editing = mode !== 'none'
 
     return (
-        <AdminShell title="お知らせ" wide canLeave={() => !isDirty || window.confirm(DISCARD_MESSAGE)}>
-            <Lead>お知らせ一覧ページ(/news)に出す記事を書いて公開します。公開中の記事が新しい順に並びます。</Lead>
-            <div>
-                {error && (
-                    <div className="mb-6 rounded-tool border border-coral/30 bg-coral-soft px-4 py-3 text-sm text-coral-ink">{error}</div>
-                )}
+        <AdminShell
+            title="お知らせ"
+            tip="お知らせ一覧ページに出す記事を書いて公開します。公開中の記事が新しい順に並びます。"
+            // 編集中の主ボタンは「公開」「更新」なので、こちらは 2 番目に下げる
+            tools={<Button variant={editing ? 'outline' : 'night'} onClick={startNew} disabled={busy || loading}>新しいお知らせを書く</Button>}
+            canLeave={() => !isDirty || window.confirm(DISCARD_MESSAGE)}
+        >
+            <ErrorNote>{error}</ErrorNote>
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            {loading ? <Spinner /> : (
+                // 編集中だけ、パソコンの幅で左に一覧・右に編集欄を並べる
+                <div className={cx('grid grid-cols-[minmax(0,1fr)] gap-8', editing && 'desk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')}>
                     {/* ── 一覧 ── */}
-                    <section className="rounded-tool bg-paper border border-line overflow-hidden self-start">
-                        <div className="px-5 py-4 border-b border-line space-y-3">
-                            <div className="flex items-center justify-between">
-                                <h2 className="font-semibold text-ink">投稿一覧</h2>
-                                <button onClick={startNew} disabled={busy} className="text-sm font-medium bg-night hover:bg-night-deep disabled:opacity-50 text-white px-3 py-2 rounded-tool transition">
-                                    ＋ 新しいお知らせ
-                                </button>
-                            </div>
-                            <div className="flex gap-1 rounded-tool bg-steel p-0.5 text-xs">
-                                {(['ALL', 'PUBLISHED', 'DRAFT'] as ListFilter[]).map((f) => (
-                                    <button key={f} type="button" onClick={() => setListFilter(f)}
-                                        className={`flex-1 rounded-[8px] px-2 py-1.5 font-semibold transition ${listFilter === f ? 'bg-paper text-ink' : 'text-mist hover:text-ink'}`}>
-                                        {f === 'ALL' ? 'すべて' : STATUS_LABEL[f]} ({counts[f]})
-                                    </button>
-                                ))}
-                            </div>
-                            <div className="flex gap-2">
-                                <input
-                                    type="search"
-                                    value={listQuery}
-                                    onChange={(e) => setListQuery(e.target.value)}
-                                    placeholder="タイトルで探す"
-                                    aria-label="タイトルで探す"
-                                    className="min-w-0 flex-1 rounded-tool border border-line-strong px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-night/30"
-                                />
-                                <select
-                                    value={listCategory}
-                                    onChange={(e) => setListCategory(e.target.value as NewsCategory | 'ALL')}
-                                    aria-label="種別で絞り込む"
-                                    className="shrink-0 rounded-tool border border-line-strong bg-paper px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-night/30"
-                                >
-                                    <option value="ALL">すべての種別</option>
-                                    {NEWS_CATEGORIES.map((c) => <option key={c} value={c}>{NEWS_CATEGORY_META[c].labelJa}</option>)}
-                                </select>
-                            </div>
-                            {(query || listCategory !== 'ALL') && (
-                                <p className="text-xs text-mist">{visiblePosts.length}件見つかりました <button type="button" onClick={() => { setListQuery(''); setListCategory('ALL') }} className="ml-1 text-night underline">条件を外す</button></p>
-                            )}
+                    <section aria-label="投稿一覧" className="flex min-w-0 flex-col gap-4">
+                        <AdminTabs
+                            label="状態で絞り込む"
+                            options={LIST_FILTERS.map((f) => ({ key: f, text: f === 'ALL' ? 'すべて' : STATUS_LABEL[f], count: counts[f] }))}
+                            value={listFilter}
+                            onChange={setListFilter}
+                        />
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
+                            <TextField type="search" label="タイトルで探す" value={listQuery} onChange={(e) => setListQuery(e.target.value)} className="min-w-0" />
+                            <SelectField label="種別で絞り込む" hideLabel value={listCategory} onChange={(e) => setListCategory(e.target.value as NewsCategory | 'ALL')}>
+                                <option value="ALL">すべての種別</option>
+                                {NEWS_CATEGORIES.map((c) => <option key={c} value={c}>{NEWS_CATEGORY_META[c].labelJa}</option>)}
+                            </SelectField>
                         </div>
+                        {(query || listCategory !== 'ALL') && (
+                            <div className="flex flex-wrap items-center gap-x-4 text-mist">
+                                <span>{visiblePosts.length}件見つかりました</span>
+                                <Button variant="quiet" onClick={() => { setListQuery(''); setListCategory('ALL') }}>条件を外す</Button>
+                            </div>
+                        )}
                         {visiblePosts.length === 0 ? (
-                            <p className="px-5 py-8 text-sm text-mist text-center">
-                                {posts.length === 0 ? 'まだ投稿がありません。「＋ 新しいお知らせ」から始めてください。' : 'この条件の投稿はありません。'}
+                            <p className="m-0 py-8 text-mist">
+                                {posts.length === 0 ? 'まだ投稿がありません。「新しいお知らせを書く」から始めてください。' : 'この条件の投稿はありません。'}
                             </p>
                         ) : (
-                            <div className="lg:max-h-[calc(100vh-16rem)] lg:overflow-y-auto">
-                            {listGroups.map((group) => (
-                            <div key={group.label}>
-                            <p className="sticky top-0 z-10 border-b border-line bg-steel-faint/95 px-5 py-1.5 text-xs font-bold text-mist backdrop-blur">{group.label}({group.items.length})</p>
-                            <ul className="divide-y divide-line">
-                                {group.items.map((post) => {
-                                    const isSelected = post.id === selectedId
-                                    return (
-                                        <li key={post.id} className={`flex items-stretch border-l-4 transition-colors duration-700 ${flashId === post.id ? 'bg-leaf-soft' : isSelected ? 'bg-steel' : 'hover:bg-steel-faint'} ${isSelected ? 'border-night' : 'border-transparent'}`}>
-                                            <button
-                                                onClick={() => selectPost(post)}
-                                                disabled={busy && !isSelected}
-                                                className="min-w-0 flex-1 text-left pl-4 pr-2 py-3 disabled:opacity-50"
-                                            >
-                                                <div className="flex flex-wrap items-center gap-2 text-xs">
-                                                    <span className={`rounded-full px-2 py-0.5 font-bold ${post.status === 'PUBLISHED' ? 'bg-leaf-soft text-leaf-ink' : 'bg-steel text-mist'}`}>
-                                                        {STATUS_LABEL[post.status]}
-                                                    </span>
-                                                    <span className="text-mist">{NEWS_CATEGORY_META[post.category]?.labelJa ?? post.category}</span>
-                                                    <span className="text-mist tabular-nums">{toDateInput(post.published_at) || '日付なし'}</span>
-                                                </div>
-                                                <p className="mt-1 text-sm font-medium text-ink line-clamp-2">{post.title}</p>
-                                            </button>
-                                            <div className="flex shrink-0 flex-col justify-center gap-1.5 pr-3 py-2">
-                                                {isSelected ? (
-                                                    <span className="rounded-[8px] px-2.5 py-1 text-center text-xs font-bold text-night">編集中</span>
-                                                ) : (
-                                                    <button type="button" onClick={() => selectPost(post)} disabled={busy}
-                                                        className="rounded-[8px] border border-line bg-paper px-2.5 py-1 text-xs font-semibold text-ink-soft hover:bg-steel-faint disabled:opacity-50">
-                                                        {openingId === post.id ? '開いています…' : '編集'}
-                                                    </button>
-                                                )}
-                                                <button type="button" onClick={() => deletePost(post)} disabled={busy}
-                                                    className="rounded-[8px] border border-coral/20 bg-paper px-2.5 py-1 text-xs font-semibold text-coral hover:bg-coral-soft disabled:opacity-50">
-                                                    削除
-                                                </button>
-                                            </div>
-                                        </li>
-                                    )
-                                })}
-                            </ul>
-                            </div>
-                            ))}
+                            <div className={cx('flex flex-col gap-6', editing && 'desk:max-h-[calc(100dvh-16rem)] desk:overflow-y-auto')}>
+                                {listGroups.map((group) => (
+                                    <div key={group.label}>
+                                        <p className="sticky top-0 z-10 m-0 bg-paper py-2 text-note text-mist">{group.label}({group.items.length})</p>
+                                        <Rows label={group.label}>
+                                            {group.items.map((post) => {
+                                                const isSelected = post.id === selectedId
+                                                return (
+                                                    // 題の欄が 16rem より狭くなる幅では、操作が題の下に回る
+                                                    <li key={post.id} className={cx('flex flex-wrap items-center gap-x-6 gap-y-2 py-4 transition-colors duration-700', isSelected && 'px-4 shadow-[inset_3px_0_0_var(--color-night)]', flashId === post.id ? 'bg-kinari-deep' : isSelected && 'bg-kinari')}>
+                                                        <button type="button" onClick={() => selectPost(post)} disabled={busy && !isSelected} className="flex min-w-[min(100%,16rem)] flex-1 flex-col gap-1 text-left hover:text-night disabled:opacity-60">
+                                                            <span className="line-clamp-2 text-lead font-bold leading-[1.6] wrap-anywhere">{post.title}</span>
+                                                            <Facts>
+                                                                <Chip color={post.status === 'PUBLISHED' ? 'leaf' : 'steel'}>{STATUS_LABEL[post.status]}</Chip>
+                                                                <span>{NEWS_CATEGORY_META[post.category]?.labelJa ?? post.category}</span>
+                                                                <span className="tabular-nums">{toDateInput(post.published_at) || '日付なし'}</span>
+                                                            </Facts>
+                                                        </button>
+                                                        <div className="flex items-center gap-6">
+                                                            {isSelected
+                                                                ? <span className="text-mist">編集中</span>
+                                                                : <Button variant="quiet" onClick={() => selectPost(post)} disabled={busy}>{openingId === post.id ? '開いています…' : '編集'}</Button>}
+                                                            <Button variant="quiet" onClick={() => deletePost(post)} disabled={busy}>削除</Button>
+                                                        </div>
+                                                    </li>
+                                                )
+                                            })}
+                                        </Rows>
+                                    </div>
+                                ))}
                             </div>
                         )}
                     </section>
 
                     {/* ── 編集欄 ── */}
-                    {mode === 'none' ? (
-                        <section className="rounded-tool bg-paper border border-dashed border-line self-start px-6 py-10 text-center">
-                            <p className="text-sm text-ink-soft">一覧から記事の「編集」を押すか、「＋ 新しいお知らせ」を押してください。</p>
-                            <button onClick={startNew} disabled={busy} className="mt-4 text-sm font-medium bg-night hover:bg-night-deep disabled:opacity-50 text-white px-4 py-2 rounded-tool transition">
-                                ＋ 新しいお知らせ
-                            </button>
-                        </section>
-                    ) : (
-                    <section ref={editorRef} className="rounded-tool bg-paper border border-line scroll-mt-4">
-                        <div className="px-5 py-4 border-b border-line space-y-3">
-                            <div className="flex items-start justify-between gap-3">
-                                <h2 className="font-semibold text-ink line-clamp-2">
+                    {editing && (
+                        <section ref={editorRef} aria-label="編集欄" className="flex min-w-0 scroll-mt-4 flex-col gap-6 desk:border-l desk:border-line desk:pl-8">
+                            <div className="flex flex-col gap-2">
+                                <Heading level={2} sentence className="line-clamp-2 wrap-anywhere">
                                     {selectedId ? `編集中:「${savedForm.title || selected?.title || ''}」` : '新しいお知らせ'}
-                                </h2>
-                                <div className="flex shrink-0 items-center gap-3">
-                                    {selected?.status === 'PUBLISHED' && (
-                                        <a href={`/news/${selected.id}`} target="_blank" rel="noopener noreferrer" className="text-xs text-night hover:underline">
-                                            公開ページを見る ↗
-                                        </a>
+                                </Heading>
+                                {/* 今の状態(サイトに出ているかどうか)を常に見せる */}
+                                <Facts>
+                                    {savedStatus === 'PUBLISHED' ? (
+                                        <><Chip color="leaf">サイトに公開中</Chip><span>お知らせ一覧ページに出ています</span></>
+                                    ) : savedStatus === 'DRAFT' ? (
+                                        <><Chip>下書き</Chip><span>まだサイトに出ていません</span></>
+                                    ) : (
+                                        <span>まだ保存していません。保存するまでサイトには出ません</span>
                                     )}
-                                    <button type="button" onClick={closeEditor} disabled={busy}
-                                        className="rounded-[8px] border border-line px-2.5 py-1 text-xs font-semibold text-ink-soft hover:bg-steel-faint disabled:opacity-50">
-                                        ✕ 閉じる
-                                    </button>
+                                </Facts>
+                                <div className="flex flex-wrap items-center gap-x-6">
+                                    {selected?.status === 'PUBLISHED' && (
+                                        <ButtonAnchor variant="quiet" href={`/news/${selected.id}`} target="_blank" rel="noopener noreferrer">
+                                            公開ページを見る<LineIcon name="external" size={20} className="shrink-0" />
+                                        </ButtonAnchor>
+                                    )}
+                                    <Button variant="quiet" onClick={closeEditor} disabled={busy}>閉じる</Button>
                                 </div>
                             </div>
-                            {/* 今の状態(サイトに出ているかどうか)を常に見せる */}
-                            {savedStatus === 'PUBLISHED' ? (
-                                <div className="rounded-tool bg-leaf-soft border border-leaf/40 px-3 py-2 text-sm text-leaf-ink">
-                                    <span className="font-bold">● サイトに公開中</span> — お知らせ一覧ページに出ています
-                                </div>
-                            ) : savedStatus === 'DRAFT' ? (
-                                <div className="rounded-tool bg-steel border border-line-strong px-3 py-2 text-sm text-ink">
-                                    <span className="font-bold">○ 下書き</span> — まだサイトに出ていません
-                                </div>
-                            ) : (
-                                <div className="rounded-tool bg-steel-faint border border-line px-3 py-2 text-sm text-ink-soft">
-                                    まだ保存していません。保存するまでサイトには出ません
-                                </div>
-                            )}
-                            {isDirty && <p className="text-xs font-semibold text-ink-soft">● 保存していない変更があります</p>}
-                        </div>
-
-                        <div className="p-5 space-y-5">
 
                             {/* 書く / 見え方 の切り替え */}
-                            <div className="flex gap-1 rounded-tool bg-steel p-0.5 text-sm">
-                                {([['write', '書く'], ['preview', '見え方を確認']] as const).map(([key, label]) => (
-                                    <button key={key} type="button" onClick={() => setTab(key)}
-                                        className={`flex-1 rounded-[8px] px-3 py-2 font-semibold transition ${tab === key ? 'bg-paper text-ink' : 'text-mist hover:text-ink'}`}>
-                                        {label}
-                                    </button>
-                                ))}
-                            </div>
+                            <Segmented label="編集欄の表示" role="tablist" options={EDITOR_TABS} value={tab} onChange={setTab} className="self-start" />
 
                             {tab === 'preview' ? (
-                                <div className="space-y-2">
-                                    <p className="text-xs text-mist">公開したときの記事ページの見え方です。</p>
+                                <div className="flex flex-col gap-2">
+                                    <Note>公開したときの記事ページの見え方です。</Note>
                                     <ArticlePreview form={form} previews={previews} />
                                 </div>
                             ) : (
                                 <>
                                     {/* 種別 */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-ink-soft mb-1">種別</label>
-                                        <div className="flex flex-wrap gap-2">
-                                            {NEWS_CATEGORIES.map((category) => (
-                                                <button
-                                                    key={category}
-                                                    type="button"
-                                                    onClick={() => update('category', category)}
-                                                    className={`rounded-full border px-3 py-1.5 text-sm transition ${form.category === category ? 'border-night bg-steel text-night font-bold' : 'border-line text-ink-soft hover:bg-steel-faint'}`}
-                                                >
-                                                    {NEWS_CATEGORY_META[category].labelJa}
-                                                </button>
-                                            ))}
-                                        </div>
-                                        <p className="mt-1.5 text-xs text-mist">{NEWS_CATEGORY_META[form.category].hintJa}</p>
+                                    <div className="flex flex-col gap-2">
+                                        <SelectField label="種別" value={form.category} onChange={(e) => update('category', e.target.value as NewsCategory)}>
+                                            {NEWS_CATEGORIES.map((c) => <option key={c} value={c}>{NEWS_CATEGORY_META[c].labelJa}</option>)}
+                                        </SelectField>
+                                        <Note>{NEWS_CATEGORY_META[form.category].hintJa}</Note>
                                     </div>
 
                                     {/* AI 下書き(新しいお知らせでは開いた状態、編集中は閉じた状態から) */}
-                                    <details open={aiOpen} onToggle={(e) => setAiOpen((e.currentTarget as HTMLDetailsElement).open)} className="rounded-tool border border-line bg-steel/60 p-4">
-                                        <summary className="cursor-pointer text-sm font-bold text-night">AIで下書きを作る(材料から)</summary>
-                                        <div className="mt-3 space-y-3">
-                                            <p className="text-xs text-night/80">
-                                                材料を貼って押すと、タイトルと本文の下書きが入ります。材料にない事実は書かれず、足りない所は [要確認] として残ります。
-                                                個人名・連絡先は「掲載可」と書いた場合だけ使われます。
-                                            </p>
+                                    <details open={aiOpen} onToggle={(e) => setAiOpen(e.currentTarget.open)} className="rounded-tool bg-kinari p-4">
+                                        <summary className="cursor-pointer text-lead font-bold leading-[1.6]">AIで下書きを作る(材料から)</summary>
+                                        <div className="flex flex-col gap-6 pt-4">
+                                            <div className="flex items-center gap-2">
+                                                <span>材料を貼って押すと、タイトルと本文の下書きが入ります。</span>
+                                                <Tip label="AIの下書きについて">AI が材料から下書きを作ります。材料に足りない所は、下書きに [要確認] と入ります。AI が間違えることもあるので、公開する前に材料と見比べて確かめてください。個人名・連絡先は、材料に「掲載可」と書いた場合だけ下書きに使われます。</Tip>
+                                            </div>
                                             {/* 話題: 外の記事を紹介するときの決まり(設計 §5・決定ログ 2026-10-24) */}
                                             {form.category === 'TOPIC' && (
-                                                <div className="rounded-tool border border-lamp bg-lamp-faint p-3 text-xs leading-relaxed text-ink">
-                                                    <p className="font-semibold">話題に載せるときの決まり</p>
-                                                    <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                                                <div className="flex flex-col gap-2">
+                                                    <FieldName>話題に載せるときの決まり</FieldName>
+                                                    <ul className="m-0 flex list-disc flex-col gap-1 pl-6 leading-[1.6]">
                                                         <li>DV・虐待・自殺・未成年・裁判中の、個人の話は載せない(報道された記事でも)</li>
                                                         <li>金額・期限・対象・受付時間は、公開前に元のページと照らし合わせる</li>
                                                         <li>明日もsamasama が関わっていない取り組みを、関わったように書かない(「連携」「推奨」も使わない)</li>
@@ -798,70 +753,64 @@ export default function AdminNewsPage() {
                                                     </ul>
                                                 </div>
                                             )}
-                                            {URL_SOURCE_CATEGORIES.includes(form.category) && (
-                                                <div className="space-y-2 rounded-tool border border-line-strong bg-paper p-3">
-                                                    <p className="text-sm font-semibold text-night">
-                                                        {form.category === 'INTERVIEW' ? 'インタビュー記事の URL(note・新聞社・団体のブログなど)' : form.category === 'TOPIC' ? '紹介する記事・ページの URL(市のホームページ・新聞社・団体のブログなど)' : '団体のサイトの URL'}
-                                                        <span className="ml-1 text-xs font-normal text-night/80">(最大{NEWS_SOURCE_URLS_MAX}つ。ページを読み取って要約します)</span>
-                                                    </p>
+                                            {isUrlSource && (
+                                                <div className="flex flex-col gap-4">
+                                                    <div className="flex flex-col gap-1">
+                                                        <FieldName>
+                                                            {form.category === 'INTERVIEW' ? 'インタビュー記事の URL(note・新聞社・団体のブログなど)' : form.category === 'TOPIC' ? '紹介する記事・ページの URL(市のホームページ・新聞社・団体のブログなど)' : '団体のサイトの URL'}
+                                                        </FieldName>
+                                                        <Note>最大{NEWS_SOURCE_URLS_MAX}つ。ページを読み取って要約します</Note>
+                                                    </div>
                                                     {materials.urls.map((url, index) => (
-                                                        <div key={index} className="flex items-center gap-2">
-                                                            <input
+                                                        <div key={index} className="flex items-end gap-4">
+                                                            <TextField
                                                                 type="url"
+                                                                label={`URL ${index + 1}`}
                                                                 value={url}
                                                                 onChange={(e) => setMaterials((m) => ({ ...m, urls: m.urls.map((u, k) => (k === index ? e.target.value : u)) }))}
                                                                 placeholder={form.category === 'INTERVIEW' || form.category === 'TOPIC' ? 'https://(記事のページ)' : 'https://(団体の「私たちについて」「活動内容」などのページ)'}
-                                                                aria-label={`URL ${index + 1}`}
-                                                                className="min-w-0 flex-1 rounded-tool border border-line-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-night/30"
+                                                                className="min-w-0 flex-1"
                                                             />
                                                             {/* 欄が 1 つなら中身を消す、2 つ以上なら欄ごと消す */}
                                                             {(materials.urls.length > 1 || url) && (
-                                                                <button
-                                                                    type="button"
+                                                                <Button
+                                                                    variant="quiet"
                                                                     onClick={() => setMaterials((m) => ({ ...m, urls: m.urls.length > 1 ? m.urls.filter((_, k) => k !== index) : [''] }))}
                                                                     disabled={busy}
                                                                     aria-label={`URL ${index + 1} を消す`}
-                                                                    className="shrink-0 rounded-[8px] border border-line px-2.5 py-2 text-xs font-semibold text-mist hover:bg-steel-faint hover:text-ink disabled:opacity-50"
+                                                                    className="shrink-0"
                                                                 >
-                                                                    ✕
-                                                                </button>
+                                                                    消す
+                                                                </Button>
                                                             )}
                                                         </div>
                                                     ))}
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <button
-                                                            type="button"
-                                                            onClick={handleGenerateFromUrls}
-                                                            disabled={busy}
-                                                            className="rounded-tool bg-night hover:bg-night-deep disabled:opacity-60 text-white text-sm font-bold px-4 py-2 transition"
-                                                        >
+                                                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                                                        <Button variant="outline" onClick={handleGenerateFromUrls} disabled={busy}>
                                                             {genPhase === 'reading' ? 'ページを読み取っています…' : genPhase === 'writing' && materials.urls.some((u) => u.trim()) ? '下書きを作っています…(20秒ほど)' : 'URL から下書きを作る'}
-                                                        </button>
+                                                        </Button>
                                                         {materials.urls.length < NEWS_SOURCE_URLS_MAX && (
-                                                            <button type="button" onClick={() => setMaterials((m) => ({ ...m, urls: [...m.urls, ''] }))} disabled={busy}
-                                                                className="text-xs font-semibold text-night hover:underline disabled:opacity-50">
-                                                                ＋ URL を追加
-                                                            </button>
+                                                            <Button variant="quiet" onClick={() => setMaterials((m) => ({ ...m, urls: [...m.urls, ''] }))} disabled={busy}>URL を追加</Button>
                                                         )}
                                                     </div>
                                                     {materials.pageText && (
-                                                        <details className="rounded-tool bg-steel-faint px-3 py-2">
-                                                            <summary className="cursor-pointer text-xs font-semibold text-ink-soft">AI が読んだ内容を確かめる({materials.pageText.length}文字。直してから「材料から下書きを作る」で作り直せます)</summary>
-                                                            <textarea
-                                                                value={materials.pageText}
-                                                                onChange={(e) => setMaterials((m) => ({ ...m, pageText: e.target.value }))}
-                                                                maxLength={NEWS_PAGE_TEXT_MAX}
-                                                                rows={8}
-                                                                className="mt-2 w-full rounded-tool border border-line-strong bg-paper px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-night/30"
-                                                            />
+                                                        <details>
+                                                            <summary className="cursor-pointer leading-[1.6]">AI が読んだ内容を確かめる({materials.pageText.length}文字。直してから「材料から下書きを作る」で作り直せます)</summary>
+                                                            <div className="pt-4">
+                                                                <TextArea
+                                                                    label="AI が読んだ内容"
+                                                                    value={materials.pageText}
+                                                                    onChange={(e) => setMaterials((m) => ({ ...m, pageText: e.target.value }))}
+                                                                    maxLength={NEWS_PAGE_TEXT_MAX}
+                                                                    rows={8}
+                                                                />
+                                                            </div>
                                                         </details>
                                                     )}
                                                 </div>
                                             )}
-                                            {URL_SOURCE_CATEGORIES.includes(form.category) && (
-                                                <p className="text-xs font-semibold text-night">材料(追加のメモ。電話で聞いたことなど。URL がないときはここにページの文章を貼る)</p>
-                                            )}
-                                            <textarea
+                                            <TextArea
+                                                label={isUrlSource ? <>材料<LabelHint>追加のメモ。電話で聞いたことなど。URL がないときはここにページの文章を貼る</LabelHint></> : '材料'}
                                                 value={materials.notes}
                                                 onChange={(e) => setMaterials((m) => ({ ...m, notes: e.target.value }))}
                                                 maxLength={NEWS_MATERIAL_MAX}
@@ -871,189 +820,133 @@ export default function AdminNewsPage() {
                                                         ? '例: 10月5日(日) 午前2時〜4時 サーバーメンテナンス。ログインと相談の投稿ができない'
                                                         : form.category === 'INTERVIEW'
                                                             ? '例: 誰に何を聞いたか、印象に残った一言(URL を入れたなら空でもよい)'
-                                                        : form.category === 'TOPIC'
-                                                            ? '例: 紹介したい理由、読者に伝えたいこと(URL を入れたなら空でもよい。読み取れないページは、ここに本文を貼る)'
-                                                            : isSupporterJoined
-                                                                ? '例:\n【電話で聞いたこと】・担当は○○さん(掲載可) ・活動地域は熊本市\n書かないでと言われた話には「非公開」と付ける'
-                                                                : '伝えたいことの箇条書き(何が・いつから・変わらないこと・変わること)'
+                                                            : form.category === 'TOPIC'
+                                                                ? '例: 紹介したい理由、読者に伝えたいこと(URL を入れたなら空でもよい。読み取れないページは、ここに本文を貼る)'
+                                                                : isSupporterJoined
+                                                                    ? '例:\n【電話で聞いたこと】・担当は○○さん(掲載可) ・活動地域は熊本市\n書かないでと言われた話には「非公開」と付ける'
+                                                                    : '伝えたいことの箇条書き(何が・いつから・変わらないこと・変わること)'
                                                 }
-                                                className="w-full rounded-tool border border-line-strong bg-paper px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-night/30"
                                             />
-                                            <button
-                                                type="button"
-                                                onClick={handleGenerate}
-                                                disabled={busy}
-                                                className="rounded-tool border border-line-strong bg-paper hover:bg-steel disabled:opacity-60 text-night text-sm font-medium px-4 py-2 transition"
-                                            >
+                                            <Button variant="outline" onClick={handleGenerate} disabled={busy} className="self-start">
                                                 {genPhase === 'writing' && !materials.urls.some((u) => u.trim()) ? '下書きを作っています…(20秒ほど)' : '材料から下書きを作る'}
-                                            </button>
-                                            {aiMessage && (
-                                                <p role={aiMessage.kind === 'error' ? 'alert' : 'status'} className={`text-sm ${aiMessage.kind === 'error' ? 'text-coral-ink' : 'text-night'}`}>
-                                                    {aiMessage.kind === 'error' ? '✕ ' : '✓ '}{aiMessage.text}
-                                                </p>
-                                            )}
+                                            </Button>
+                                            {aiMessage && (aiMessage.kind === 'error'
+                                                ? <ErrorNote>{aiMessage.text}</ErrorNote>
+                                                : <p role="status" className="m-0 leading-[1.6] text-leaf-ink">{aiMessage.text}</p>)}
                                         </div>
                                     </details>
 
-                                    {/* タイトル */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-ink-soft mb-1">
-                                            タイトル <span className="text-xs font-normal text-mist">{form.title.length}/{NEWS_TITLE_MAX}</span>
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={form.title}
-                                            onChange={(e) => update('title', e.target.value)}
-                                            maxLength={NEWS_TITLE_MAX}
-                                            className="w-full rounded-tool border border-line-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-night/30"
-                                        />
-                                    </div>
+                                    <TextField label="タイトル" hint={`${form.title.length}/${NEWS_TITLE_MAX}`} type="text" value={form.title} onChange={(e) => update('title', e.target.value)} maxLength={NEWS_TITLE_MAX} />
 
-                                    {/* 本文 */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-ink-soft mb-1">
-                                            本文 <span className="text-xs font-normal text-mist">{form.body.length}/{NEWS_BODY_MAX}</span>
-                                        </label>
-                                        <textarea
-                                            value={form.body}
-                                            onChange={(e) => update('body', e.target.value)}
-                                            maxLength={NEWS_BODY_MAX}
-                                            rows={14}
-                                            className="w-full rounded-tool border border-line-strong px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-night/30"
-                                        />
-                                        <p className="mt-1 text-xs text-mist">書式は3つだけ: 空行で段落を分ける / 行頭「## 」で小見出し / https:// から始まるURLは自動でリンクになる。見た目は上の「見え方を確認」で確かめられます</p>
+                                    <div className="flex flex-col gap-2">
+                                        <TextArea label={<>本文<LabelHint>{form.body.length}/{NEWS_BODY_MAX}</LabelHint></>} value={form.body} onChange={(e) => update('body', e.target.value)} maxLength={NEWS_BODY_MAX} rows={14} />
+                                        <Note>書式は3つだけ: 空行で段落を分ける / 行頭「## 」で小見出し / https:// から始まるURLは自動でリンクになる。見た目は上の「見え方を確認」で確かめられます</Note>
                                     </div>
 
                                     {/* サイト内の団体(参加団体のみ) */}
                                     {isSupporterJoined && (
-                                        <div>
-                                            <label className="block text-sm font-medium text-ink-soft mb-1">サイト内の支援団体 <span className="text-xs font-normal text-mist">(選ぶと、本文の下に支援団体のタイルと「この支援団体のページを見る」ボタンが出ます)</span></label>
-                                            <select
-                                                value={linkedSupporterId}
-                                                onChange={(e) => setLinkedSupporter(e.target.value)}
-                                                className="w-full rounded-tool border border-line-strong bg-paper px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-night/30"
-                                            >
+                                        <div className="flex flex-col gap-2">
+                                            <SelectField label="サイト内の支援団体" value={linkedSupporterId} onChange={(e) => setLinkedSupporter(e.target.value)}>
                                                 <option value="">{supporterOptions === null ? '読み込んでいます…' : '選ばない'}</option>
                                                 {(supporterOptions ?? []).map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
                                                 {linkedSupporterId && supporterOptions && !supporterOptions.some((sp) => sp.id === linkedSupporterId) && (
                                                     <option value={linkedSupporterId}>(公開されていない支援団体)</option>
                                                 )}
-                                            </select>
-                                            <p className="mt-1 text-xs text-mist">本文の最後に支援団体のページのアドレスが 1 行入ります(消すと外れます)。団体サイトのカードは、下の外部リンクで出ます</p>
+                                            </SelectField>
+                                            <Note>選ぶと、本文の下に支援団体のタイルと「この支援団体のページを見る」ボタンが出ます。本文の最後に支援団体のページのアドレスが 1 行入ります(消すと外れます)。団体サイトのカードは、下の外部リンクで出ます</Note>
                                         </div>
                                     )}
 
                                     {/* 外部リンク */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-ink-soft mb-1">外部リンク <span className="text-xs font-normal text-mist">(任意。note・新聞社・団体のブログの記事など)</span></label>
-                                        <input
-                                            type="url"
-                                            value={form.external_url}
-                                            onChange={(e) => update('external_url', e.target.value)}
-                                            placeholder="https://(記事のページ)"
-                                            className="w-full rounded-tool border border-line-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-night/30"
-                                        />
-                                        <p className="mt-1 text-xs text-mist">入れると、記事ページの本文の下に「続きを読む(外部サイトが開きます)」ボタンが出ます。トップと一覧からは必ずサイト内の記事ページに入るので、本文に2〜3行の導入文を書いてください</p>
+                                    <div className="flex flex-col gap-2">
+                                        <TextField type="url" label="外部リンク" hint="任意。note・新聞社・団体のブログの記事など" value={form.external_url} onChange={(e) => update('external_url', e.target.value)} placeholder="https://(記事のページ)" />
+                                        <Note>入れると、記事ページの本文の下に「続きを読む(外部サイトが開きます)」ボタンが出ます。トップと一覧からは必ずサイト内の記事ページに入るので、本文に2〜3行の導入文を書いてください</Note>
                                     </div>
 
                                     {/* 公開日 */}
-                                    <div className="sm:max-w-xs">
-                                        <label className="block text-sm font-medium text-ink-soft mb-1">公開日 <span className="text-xs font-normal text-mist">(表示日・並び順)</span></label>
-                                        <input
-                                            type="date"
-                                            value={form.published_at}
-                                            onChange={(e) => update('published_at', e.target.value)}
-                                            className="w-full rounded-tool border border-line-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-night/30"
-                                        />
-                                        <p className="mt-1 text-xs text-mist">空のままなら、公開した日が入ります。未来の日付にしても予約公開にはなりません</p>
+                                    <div className="flex flex-col gap-2">
+                                        <TextField type="date" label="公開日" hint="表示日・並び順" value={form.published_at} onChange={(e) => update('published_at', e.target.value)} className="max-w-[320px]" />
+                                        <Note>空のままなら、公開した日が入ります。未来の日付にしても予約公開にはなりません</Note>
                                     </div>
 
                                     {isSupporterJoined && (
-                                        <p className="rounded-tool bg-dawn-soft px-3 py-2 text-xs text-dawn-ink">参加した支援団体の記事は、下書き保存して、本文を支援団体に送って OK をもらってから公開してください</p>
+                                        <Inset><p className="m-0 leading-[1.6]">参加した支援団体の記事は、下書き保存して、本文を支援団体に送って OK をもらってから公開してください</p></Inset>
                                     )}
                                 </>
                             )}
 
                             {hasPlaceholder && (
-                                <div className="rounded-tool border border-lamp bg-lamp-faint px-3 py-2 text-sm text-ink">
-                                    「[要確認]」が残っています。AI が材料から分からなかった所なので、正しい内容に書き換えてください。残っている間は公開できません(下書きとしては保存できます)。
-                                </div>
+                                <p className="m-0 flex gap-2 rounded-tool bg-kinari p-4 leading-[1.6]">
+                                    <LineIcon name="warn" size={20} className="shrink-0 text-coral" />
+                                    <span>「[要確認]」が残っています。AI が材料から分からなかった所なので、正しい内容に書き換えてください。残っている間は公開できません(下書きとしては保存できます)。</span>
+                                </p>
                             )}
-                        </div>
 
-                        {/* 操作欄(状態ごとに押すものを決める。スマホでは画面下に固定)。結果はボタンのすぐ上に出す */}
-                        <div className="sticky bottom-0 lg:static rounded-b-tool border-t border-line bg-paper/95 backdrop-blur px-5 py-3 lg:py-4 space-y-2.5">
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                                <span className={`font-bold ${savedStatus === 'PUBLISHED' ? 'text-leaf-ink' : 'text-ink-soft'}`}>
-                                    状態：{savedStatus === 'PUBLISHED' ? '● サイトに公開中' : savedStatus === 'DRAFT' ? '○ 下書き(サイトに出ていません)' : 'まだ保存していません'}
-                                </span>
-                                {isDirty && <span className="font-semibold text-ink-soft">● 保存していない変更があります</span>}
+                            {/* 操作欄(状態ごとに押すものを決める。スマホの幅では画面の下に固定)。結果はボタンのすぐ上に出す */}
+                            <div className="sticky bottom-0 z-10 -mx-6 flex flex-col gap-2 border-t border-line bg-paper px-6 py-2 max-[22.5rem]:-mx-4 max-[22.5rem]:px-4 desk:static desk:mx-0 desk:gap-4 desk:px-0 desk:py-4">
+                                {/* 状態は、パソコンの幅では編集欄の頭に出ているので繰り返さない */}
+                                <Facts className={cx(!isDirty && 'desk:hidden')}>
+                                    <span className="desk:hidden">
+                                        {savedStatus === 'PUBLISHED' ? <Chip color="leaf">サイトに公開中</Chip> : savedStatus === 'DRAFT' ? '下書き(サイトに出ていません)' : 'まだ保存していません'}
+                                    </span>
+                                    {isDirty && <span className="text-ink">保存していない変更があります</span>}
+                                </Facts>
+                                {/* 結果の行(読み上げにも伝わるよう、要素は常に置いて中身だけ変える) */}
+                                <div role="status" aria-live="polite" className="empty:hidden">
+                                    {notice && (
+                                        <p className="m-0 flex flex-wrap items-center gap-x-4 text-leaf-ink">
+                                            <span className="flex gap-2"><LineIcon name="check" size={20} className="shrink-0" />{notice}</span>
+                                            {noticeLink && (
+                                                <ButtonAnchor variant="quiet" href={noticeLink} target="_blank" rel="noopener noreferrer">
+                                                    サイトで見る<LineIcon name="external" size={20} className="shrink-0" />
+                                                </ButtonAnchor>
+                                            )}
+                                        </p>
+                                    )}
+                                </div>
+                                <ErrorNote>{formError}</ErrorNote>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                    {savedStatus === 'PUBLISHED' ? (
+                                        <>
+                                            <Button onClick={handleApplyChanges} disabled={busy || hasPlaceholder || !isDirty} aria-busy={savingAction === 'apply'}>
+                                                {savingAction === 'apply' ? 'サイトを更新しています…' : isDirty ? '直した内容でサイトを更新' : '変更はありません'}
+                                            </Button>
+                                            <Button variant="outline" onClick={handleUnpublish} disabled={busy} aria-busy={savingAction === 'unpublish'}>
+                                                {savingAction === 'unpublish' ? 'サイトから下げています…' : 'サイトから下げる(記事は残ります)'}
+                                            </Button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Button onClick={handlePublish} disabled={busy || hasPlaceholder} aria-busy={savingAction === 'publish'}>
+                                                {savingAction === 'publish' ? '公開しています…' : 'サイトに公開する'}
+                                            </Button>
+                                            <Button variant="outline" onClick={handleSaveDraft} disabled={busy} aria-busy={savingAction === 'draft'}>
+                                                {savingAction === 'draft' ? '下書きを保存しています…' : '下書き保存(サイトには出ません)'}
+                                            </Button>
+                                        </>
+                                    )}
+                                    {isDirty && savedStatus !== null && (
+                                        <Button variant="quiet" onClick={revertChanges} disabled={busy}>変更を取り消す</Button>
+                                    )}
+                                </div>
                             </div>
-                            {/* 結果の行(読み上げにも伝わるよう、要素は常に置いて中身だけ変える) */}
-                            <div role="status" aria-live="polite" className="empty:hidden">
-                                {notice && (
-                                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-tool bg-leaf-soft border border-leaf/30 px-3 py-2 text-sm font-semibold text-leaf-ink">
-                                        <span>{notice}</span>
-                                        {noticeLink && (
-                                            <a href={noticeLink} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-night underline underline-offset-2 hover:text-night-deep">
-                                                サイトで見る ↗
-                                            </a>
-                                        )}
-                                    </p>
-                                )}
-                            </div>
-                            {formError && (
-                                <p role="alert" className="rounded-tool bg-coral-soft border border-coral/30 px-3 py-2 text-sm font-semibold text-coral-ink">✕ {formError}</p>
+                            {/* 削除は、スマホの幅で固定の操作欄が高くなりすぎないよう、その下に置く */}
+                            {selected && (
+                                <Button variant="danger" onClick={() => deletePost(selected)} disabled={busy} className="self-start">
+                                    {deleting ? '削除しています…' : 'この記事を削除する(元に戻せません)'}
+                                </Button>
                             )}
-                            <div className="flex flex-wrap items-center gap-2">
-                                {savedStatus === 'PUBLISHED' ? (
-                                    <>
-                                        <button type="button" onClick={handleApplyChanges} disabled={busy || hasPlaceholder || !isDirty} aria-busy={savingAction === 'apply'}
-                                            className={`rounded-tool bg-night hover:bg-night-deep text-white text-sm font-bold px-5 py-2.5 transition disabled:cursor-not-allowed ${savingAction === 'apply' ? '' : 'disabled:opacity-40'}`}>
-                                            {savingAction === 'apply' ? 'サイトを更新しています…' : isDirty ? '直した内容でサイトを更新' : '変更はありません'}
-                                        </button>
-                                        <button type="button" onClick={handleUnpublish} disabled={busy} aria-busy={savingAction === 'unpublish'}
-                                            className={`rounded-tool border border-line-strong text-ink-soft hover:bg-steel-faint text-sm font-medium px-4 py-2.5 transition ${savingAction === 'unpublish' ? '' : 'disabled:opacity-40'}`}>
-                                            {savingAction === 'unpublish' ? 'サイトから下げています…' : 'サイトから下げる(記事は残ります)'}
-                                        </button>
-                                    </>
-                                ) : (
-                                    <>
-                                        <button type="button" onClick={handlePublish} disabled={busy || hasPlaceholder} aria-busy={savingAction === 'publish'}
-                                            className={`rounded-tool bg-night hover:bg-night-deep text-white text-sm font-bold px-5 py-2.5 transition disabled:cursor-not-allowed ${savingAction === 'publish' ? '' : 'disabled:opacity-40'}`}>
-                                            {savingAction === 'publish' ? '公開しています…' : 'サイトに公開する'}
-                                        </button>
-                                        <button type="button" onClick={handleSaveDraft} disabled={busy} aria-busy={savingAction === 'draft'}
-                                            className={`rounded-tool border border-line-strong text-ink-soft hover:bg-steel-faint text-sm font-medium px-4 py-2.5 transition ${savingAction === 'draft' ? '' : 'disabled:opacity-40'}`}>
-                                            {savingAction === 'draft' ? '下書きを保存しています…' : '下書き保存(サイトには出ません)'}
-                                        </button>
-                                    </>
-                                )}
-                                {isDirty && savedStatus !== null && (
-                                    <button type="button" onClick={revertChanges} disabled={busy}
-                                        className="rounded-tool px-3 py-2.5 text-sm font-medium text-mist hover:text-ink hover:underline disabled:opacity-40">
-                                        変更を取り消す
-                                    </button>
-                                )}
-                                {selected && (
-                                    <button type="button" onClick={() => deletePost(selected)} disabled={busy}
-                                        className="ml-auto rounded-tool border border-coral/30 text-coral hover:bg-coral-soft disabled:opacity-40 text-sm font-medium px-4 py-2.5 transition">
-                                        {deleting ? '削除しています…' : 'この記事を削除…'}
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    </section>
+                        </section>
                     )}
                 </div>
-            </div>
+            )}
 
             {/* 削除の知らせ(編集欄ごと消えることがあるので、画面の下に 6 秒出す) */}
             <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex justify-center sm:inset-x-auto sm:right-6 sm:justify-end">
                 {toast && (
-                    <div className="pointer-events-auto flex items-center gap-3 rounded-tool bg-night px-4 py-3 text-sm text-white sm:w-96">
-                        <span className="flex-1">✓ {toast}</span>
-                        <button type="button" onClick={() => setToast(null)} aria-label="閉じる" className="text-mist-light hover:text-white">✕</button>
+                    <div className="pointer-events-auto flex w-full items-center gap-4 rounded-tool bg-ink px-4 py-2 text-white sm:w-96">
+                        <span className="min-w-0 flex-1 wrap-anywhere">{toast}</span>
+                        <button type="button" onClick={() => setToast(null)} className="min-h-[44px] shrink-0 underline underline-offset-4">閉じる</button>
                     </div>
                 )}
             </div>

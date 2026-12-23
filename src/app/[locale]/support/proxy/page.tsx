@@ -3,16 +3,18 @@
 // 代理で相談を登録(盤 23)。本人から同意を得てから。登録したら引き継ぎコードを紙に書いて本人に渡す。
 // 困りごとは選ばない。相談者が届けるときと同じく、登録するときに AI が分類する(#133)
 import { Suspense, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
+import { formatNewsDate } from '@/lib/news/format'
 
 function Inner() {
   const t = useTranslations('support.proxy')
+  const locale = useLocale()
   const face = useSearchParams().get('face') ?? ''
   const [name, setName] = useState('')
   const [minor, setMinor] = useState<boolean | null>(null)
@@ -62,7 +64,7 @@ function Inner() {
                     <Tip label={t('codeTipLabel')}>{t('codeTip')}</Tip>
                   </div>
                   <span className="font-mono text-title tracking-[0.2em]">{done.code}</span>
-                  <Lead>{t('handOnPaper', { date: done.expiresAt.slice(0, 10) })}</Lead>
+                  <Lead>{t('handOnPaper', { date: formatNewsDate(done.expiresAt, locale) })}</Lead>
                 </section>
                 <div className="flex flex-col items-start gap-4">
                   <Button tone="support" variant="night" onClick={() => window.print()}>{t('print')}</Button>

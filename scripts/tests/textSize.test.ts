@@ -30,7 +30,7 @@ assert.deepEqual(run('large', true), {})
 
 console.log('textSize: ok')
 
-// 画面の文字の大きさは text-t13 のような名前で書く。text-[13px] と書くと「わたし」の文字の大きさが効かない
+// 画面の文字の大きさは text-body のような名前で書く。text-[13px] と書くと「わたし」の文字の大きさが効かない
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
@@ -41,9 +41,8 @@ const offenders = walk(join(process.cwd(), 'src')).filter((f) => /text-\[\d+(\.\
 assert.deepEqual(offenders, [], `text-[Npx] を使っている: ${offenders.join(', ')}`)
 console.log('textSize (px の文字の大きさなし): ok')
 
-// 相談する側と支える側の画面は、文字の大きさを役割の名前 6 つで書く(docs/ui_rules.md、#219)。数字の名前(text-t13)は運営の画面だけに残す
+// 文字の大きさは役割の名前 6 つで書く(docs/ui_rules.md、#219)。数字の名前(text-t13)は globals.css から消したので、書いても効かない
 const extra = walk(join(process.cwd(), 'src'))
-  .filter((f) => !/[\\/](admin|api)[\\/]/.test(f))
   .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\btext-t\d+(?:_\d+)?\b/g)].map((m) => `${f}: ${m[0]}`))
 assert.deepEqual(extra, [], `役割の名前でない文字の大きさ: ${extra.join(', ')}`)
 console.log('textSize (役割の名前だけ): ok')

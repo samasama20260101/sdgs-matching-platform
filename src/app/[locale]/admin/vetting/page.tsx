@@ -8,7 +8,8 @@ import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { AdminShell } from '@/components/admin/AdminShell'
-import { Button, Card, Chip, cx, ErrorNote, Lead, TextArea } from '@/components/app/ui'
+import { AdminItem, AdminList, AdminTabs, Details, Inset } from '@/components/admin/parts'
+import { Button, Chip, cx, Lead, SectionLabel, TextArea } from '@/components/app/ui'
 import { SUPPORTER_CHECKS, choiceKey, isSelfCheck, noteKey, parseCheckKey } from '@/lib/domain/supporterChecks'
 import { isVettedPurpose } from '@/lib/domain/orgVetting'
 import { DIRECTORY_ENTRY_KEY } from '@/lib/domain/directoryClaim'
@@ -16,6 +17,7 @@ import { parseAreaKey, type AreaSubject } from '@/lib/domain/supportAreas'
 import { ORG_KIND_JA, orgKind } from '@/lib/domain/orgKind'
 
 const STATUSES = [['APPLIED', '申し込み'], ['INTERVIEW', '面談の調整中'], ['APPROVED', '承認済み'], ['REJECTED', '見送り'], ['SUSPENDED', '停止'], ['NOT_APPLIED', '審査が不要な団体']] as const
+type Status = (typeof STATUSES)[number][0]
 // 11/12 より前の申し込みにあった項目(今の申し込みの画面にはない)
 const LEGACY_LABELS: Record<string, string> = { activities: 'どんな活動をしていますか(前の項目)', targets: '支えられる困りごと・相手(前の項目)', areas: '活動している地域(前の項目)' }
 
@@ -24,19 +26,21 @@ function SelfCheckAnswers({ application }: { application: Record<string, string>
   const t = useTranslations('support.join')
   if (!SUPPORTER_CHECKS.some((c) => application[choiceKey(c)] || application[noteKey(c)])) return null
   return (
-    <ol className="m-0 flex list-none flex-col gap-2 rounded-tool bg-steel-faint p-3 text-t12_5">
-      {SUPPORTER_CHECKS.map((c, i) => {
-        const choice = application[choiceKey(c)]
-        const note = application[noteKey(c)]
-        return (
-          <li key={c} className="flex flex-col gap-0.5">
-            <span className="text-mist">{i + 1}. {t(`checks.${c}.statement`)}</span>
-            <span className={cx('font-bold', choice === 'discuss' && 'text-dawn-ink')}>{isSelfCheck(choice) ? t(`selfCheck.${choice}`) : '(未回答)'}</span>
-            {note && <span className="whitespace-pre-wrap">{note}</span>}
-          </li>
-        )
-      })}
-    </ol>
+    <Inset title="申し込みのときの自己採点">
+      <ol className="m-0 flex list-none flex-col gap-4 p-0">
+        {SUPPORTER_CHECKS.map((c, i) => {
+          const choice = application[choiceKey(c)]
+          const note = application[noteKey(c)]
+          return (
+            <li key={c} className="flex flex-col gap-1">
+              <span className="text-note text-mist">{i + 1}. {t(`checks.${c}.statement`)}</span>
+              <span className={cx('text-body', choice === 'discuss' && 'font-bold text-coral-ink')}>{isSelfCheck(choice) ? t(`selfCheck.${choice}`) : '(未回答)'}</span>
+              {note && <span className="whitespace-pre-wrap text-body text-ink-soft">{note}</span>}
+            </li>
+          )
+        })}
+      </ol>
+    </Inset>
   )
 }
 
@@ -44,7 +48,7 @@ type DirectoryEntry =
   | { id: string; name: string; prefectureName: string | null; website: string | null; corporateNumber: string | null; state: 'LINKABLE' | 'LINKED' | 'TAKEN' }
   | { id: string; state: 'GONE' }
 type Org = {
-  id: string; display_id: string; name: string; org_type: string; vetting_status: string; applied_at: string | null; application: Record<string, string>
+  id: string; display_id: string; name: string; org_type: string; vetting_status: string; vetting_note: string | null; applied_at: string | null; application: Record<string, string>
   contact_email: string | null; prefecture: string | null; population: number | null; photo_url: string | null
   issue_areas: string[] | null
   service_areas: { nationwide: boolean; regionNames: string[] } | null
@@ -63,32 +67,35 @@ const LINK_MESSAGES: Record<string, string> = {
 function DirectoryEntryBox({ entry, approved, onUnlink, onLink }: { entry: DirectoryEntry; approved: boolean; onUnlink: () => void; onLink: () => void }) {
   if (entry.state === 'GONE') {
     return (
-      <div className="flex flex-col gap-1 rounded-tool bg-steel-faint p-3 text-t12_5">
-        <span className="font-bold">掲載台帳の行: 見つかりません(消えたか、民間の団体の行ではありません)</span>
-        <div><Button tone="support" variant="outline" onClick={onUnlink}>選んだ行を外す</Button></div>
-      </div>
+      <Inset title="掲載台帳の行">
+        <Lead>申し込んだ方が選んだ行を、掲載台帳で確かめられません。行が消えたか、民間の団体ではない行が選ばれています。「選んだ行を外す」を押してください。承認はできます。</Lead>
+        <Button variant="outline" className="self-start" onClick={onUnlink}>選んだ行を外す</Button>
+      </Inset>
     )
   }
   const status = entry.state === 'LINKED' ? '結び済み'
     : entry.state === 'TAKEN' ? 'ほかの支援団体と結び済み(結べません)'
       : approved ? 'まだ結んでいません' : '承認すると結びます'
   return (
-    <div className="flex flex-col gap-1.5 rounded-tool bg-steel-faint p-3 text-t12_5">
-      <span className="text-mist">申し込みで選んだ、前もって載せていた団体(掲載台帳の行)。面談で、この団体の方かを確かめてください</span>
-      <span className="text-t14 font-bold">{entry.name}</span>
-      <span>
-        {[entry.prefectureName, entry.corporateNumber && `法人番号 ${entry.corporateNumber}`].filter(Boolean).join(' / ')}
-        {entry.website && <> / <a href={entry.website} target="_blank" rel="noopener noreferrer" className="font-bold text-night">サイト</a></>}
-      </span>
-      <span className={cx('font-bold', entry.state === 'TAKEN' && 'text-dawn-ink')}>{status}</span>
+    <Inset title="掲載台帳の行">
+      <Lead>掲載台帳に前から載っていた団体の中から、申し込んだ方が選んだものです。面談で、申し込んだ方がこの団体の方かを確かめてください。</Lead>
+      <Details rows={[
+        ['団体', entry.name],
+        ['地域', entry.prefectureName],
+        ['法人番号', entry.corporateNumber],
+        ['サイト', entry.website && <a href={entry.website} target="_blank" rel="noopener noreferrer" className="break-all text-night">{entry.website}</a>],
+        ['状態', <span key="state" className={cx(entry.state === 'TAKEN' && 'font-bold text-coral')}>{status}</span>],
+      ]} />
       {entry.state !== 'LINKED' && (
-        <span className="text-mist">承認すると、行の名前と活動地域をこの申し込みの内容に合わせ、相談に合う支援団体の提案に出なくなります(出典・電話・住所・相談の受け方は残します)。</span>
+        <>
+          <span className="text-note leading-[1.8] text-mist">承認すると、掲載台帳のこの行の名前と活動地域が、申し込みの内容に変わります。出典・電話・住所・相談の受け方は残ります。この行は、相談者への提案には出なくなります。承認した団体は、自分で相談を見て申し出られるようになります。</span>
+          <div className="flex flex-wrap gap-2">
+            {approved && entry.state === 'LINKABLE' && <Button variant="outline" onClick={onLink}>掲載台帳の行と結ぶ</Button>}
+            <Button variant="quiet" onClick={onUnlink}>選んだ行を外す</Button>
+          </div>
+        </>
       )}
-      <div className="flex flex-wrap gap-2">
-        {entry.state !== 'LINKED' && <Button tone="support" variant="outline" onClick={onUnlink}>選んだ行を外す</Button>}
-        {approved && entry.state === 'LINKABLE' && <Button tone="support" variant="night" onClick={onLink}>掲載台帳の行と結ぶ</Button>}
-      </div>
-    </div>
+    </Inset>
   )
 }
 
@@ -99,7 +106,8 @@ function issueAreaText(keys: readonly string[], label: (subject: AreaSubject, go
 }
 
 function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: () => Promise<void>; onNotice: (message: string | null) => void; focused: boolean }) {
-  const [note, setNote] = useState('')
+  // 前に書いたメモから始める(空から始めると、状態を変えたときに空の文で上書きしてしまう)
+  const [note, setNote] = useState(org.vetting_note ?? '')
   const [error, setError] = useState<string | null>(null)
   const set = async (body: Record<string, unknown>) => {
     setError(null)
@@ -129,59 +137,64 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
   const appLabel = (k: string) => LEGACY_LABELS[k] ?? (t.has(`application.${k}`) ? t(`application.${k}`) : k)
   const supporter = isVettedPurpose(org.application)
   const purpose = supporter ? '支援団体の申し込み' : org.application?.purpose === 'COORDINATOR' ? 'コーディネーターの契約だけの団体' : '相談する側の会社・地域'
-  return (
-    <div id={org.display_id} className="scroll-mt-4">
-      <Card tone="support" className={cx('flex flex-col gap-2 p-4', focused && 'ring-2 ring-night')}>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-t15 font-bold">{org.name}</span>
-          <Chip>{ORG_KIND_JA[orgKind(org.org_type)]}</Chip><Chip color="outline">{purpose}</Chip><span className="text-t12 text-mist">{org.display_id}</span>
-        </div>
-        <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-t12_5">
-          {org.contact_email && <><dt className="text-mist">連絡先</dt><dd className="m-0">{org.contact_email}</dd></>}
-          {org.prefecture && <><dt className="text-mist">地域</dt><dd className="m-0">{org.prefecture}</dd></>}
-          {org.service_areas && <><dt className="text-mist">活動地域</dt><dd className="m-0">{org.service_areas.nationwide ? '全国' : org.service_areas.regionNames.join('・')}</dd></>}
-          {supporter && <><dt className="text-mist">取り組む社会課題</dt><dd className="m-0">{issueAreaText(org.issue_areas ?? [], (s, g) => tSdgs(`area.${s}.${g}`)) || '(選んでいない)'}</dd></>}
-          {org.population && <><dt className="text-mist">対象の人数</dt><dd className="m-0">{org.population.toLocaleString('ja')}</dd></>}
-          {Object.entries(org.application ?? {}).filter(([k]) => k !== 'purpose' && k !== DIRECTORY_ENTRY_KEY && !parseCheckKey(k)).flatMap(([k, v]) => [<dt key={`${k}-t`} className="text-mist">{appLabel(k)}</dt>, <dd key={`${k}-d`} className="m-0 whitespace-pre-wrap">{v}</dd>])}
-        </dl>
-        <SelfCheckAnswers application={org.application ?? {}} />
-        {org.photo_url && (
-          <div className="flex items-center gap-3 rounded-tool bg-steel-faint p-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element -- 団体が載せた写真(#178)。合わないときは外す */}
-            <img src={org.photo_url} alt="" className="h-16 w-16 shrink-0 rounded-[12px] border border-line object-cover" />
-            <span className="flex-1 text-t12_5 text-mist">団体が載せた写真です。公開の一覧・団体のページ・相談者のホーム・申し出に出ます。</span>
-            <Button tone="support" variant="danger" onClick={() => void removePhoto()}>写真を外す</Button>
-          </div>
-        )}
-        {supporter && org.directory_entry && (
-          <DirectoryEntryBox
-            entry={org.directory_entry}
-            approved={org.vetting_status === 'APPROVED'}
-            onUnlink={() => void set({ directoryEntry: 'UNLINK' })}
-            onLink={() => void set({ directoryEntry: 'LINK' })}
-          />
-        )}
-        <TextArea label="面談のメモ・チェックリスト(運営が決める項目)" value={note} rows={3} onChange={(e) => setNote(e.target.value)} />
-        {supporter ? (
-          <div className="flex flex-wrap gap-2">
-            {org.vetting_status === 'APPLIED' && <Button tone="support" variant="outline" onClick={() => void set({ vettingStatus: 'INTERVIEW', note })}>面談の調整中にする</Button>}
-            {org.vetting_status !== 'APPROVED' && <Button tone="support" variant="night" onClick={() => void set({ vettingStatus: 'APPROVED', note })}>承認する(一覧に載る)</Button>}
-            {org.vetting_status !== 'REJECTED' && org.vetting_status !== 'APPROVED' && <Button tone="support" variant="danger" onClick={() => void set({ vettingStatus: 'REJECTED', note })}>見送る</Button>}
-            {org.vetting_status === 'APPROVED' && <Button tone="support" variant="danger" onClick={() => void set({ vettingStatus: 'SUSPENDED', note })}>停止する</Button>}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            <span className="text-t12_5 text-mist">相談者の会社・地域は審査しません。支える側に立つには、この会社・地域の管理の人が支援団体の申し込みをします。止めると、この会社・地域として相談できなくなります。</span>
-            <div className="flex flex-wrap gap-2">
-              {org.vetting_status === 'SUSPENDED'
-                ? <Button tone="support" variant="outline" onClick={() => void set({ vettingStatus: 'NOT_APPLIED', note })}>止めるのを解く</Button>
-                : <Button tone="support" variant="danger" onClick={() => void set({ vettingStatus: 'SUSPENDED', note })}>停止する</Button>}
-            </div>
-          </div>
-        )}
-        <ErrorNote>{error}</ErrorNote>
-      </Card>
+  const actions = supporter ? (
+    <div className="flex flex-col gap-2">
+      {org.vetting_status !== 'APPROVED' && <Button variant="night" onClick={() => void set({ vettingStatus: 'APPROVED', note })}>承認する(一覧に載る)</Button>}
+      {org.vetting_status === 'APPLIED' && <Button variant="outline" onClick={() => void set({ vettingStatus: 'INTERVIEW', note })}>面談の調整中にする</Button>}
+      {org.vetting_status !== 'REJECTED' && org.vetting_status !== 'APPROVED' && <Button variant="danger" onClick={() => void set({ vettingStatus: 'REJECTED', note })}>見送る</Button>}
+      {org.vetting_status === 'APPROVED' && <Button variant="danger" onClick={() => void set({ vettingStatus: 'SUSPENDED', note })}>停止する</Button>}
+      <span className="text-note leading-[1.8] text-mist">
+        {org.vetting_status === 'APPROVED'
+          ? '停止すると、公開の一覧から外れ、この団体として支援できなくなります。いま支援している相談も開けなくなります。「停止」の一覧から、もう一度承認すると戻せます。'
+          : org.vetting_status === 'APPLIED' || org.vetting_status === 'INTERVIEW' ? '見送ると、公開の一覧に載りません。あとから承認することもできます。' : '承認すると、公開の一覧に載り、支援できるようになります。'}
+      </span>
     </div>
+  ) : (
+    <>
+      <span className="text-note leading-[1.8] text-mist">相談者の会社・地域は審査しません。支える側に立つには、この会社・地域の管理者が支援団体の申し込みをします。停止すると、この会社・地域として相談できなくなります。</span>
+      {org.vetting_status === 'SUSPENDED'
+        ? <Button variant="outline" onClick={() => void set({ vettingStatus: 'NOT_APPLIED', note })}>停止を解く</Button>
+        : <Button variant="danger" onClick={() => void set({ vettingStatus: 'SUSPENDED', note })}>停止する</Button>}
+    </>
+  )
+  return (
+    <AdminItem
+      id={org.display_id}
+      focused={focused}
+      title={org.name}
+      facts={<><Chip>{ORG_KIND_JA[orgKind(org.org_type)]}</Chip><span>{purpose}</span><span>{org.display_id}</span></>}
+      error={error}
+      side={<><TextArea label="面談のメモ" value={note} onChange={(e) => setNote(e.target.value)} />{note !== (org.vetting_note ?? '') && <Button variant="outline" onClick={() => void set({ note })}>メモを保存する</Button>}{actions}</>}
+    >
+      <Details rows={[
+        ['連絡先', org.contact_email],
+        ['地域', org.prefecture],
+        ['活動地域', org.service_areas && (org.service_areas.nationwide ? '全国' : org.service_areas.regionNames.join('・'))],
+        ['取り組む社会課題', supporter && (issueAreaText(org.issue_areas ?? [], (s, g) => tSdgs(`area.${s}.${g}`)) || '(選んでいない)')],
+        ['対象の人数', org.population && `${org.population.toLocaleString('ja')}人`],
+        ...Object.entries(org.application ?? {}).filter(([k]) => k !== 'purpose' && k !== DIRECTORY_ENTRY_KEY && !parseCheckKey(k)).map(([k, v]) => [appLabel(k), v] as const),
+      ]} />
+      <SelfCheckAnswers application={org.application ?? {}} />
+      {supporter && org.directory_entry && (
+        <DirectoryEntryBox
+          entry={org.directory_entry}
+          approved={org.vetting_status === 'APPROVED'}
+          onUnlink={() => void set({ directoryEntry: 'UNLINK' })}
+          onLink={() => void set({ directoryEntry: 'LINK' })}
+        />
+      )}
+      {org.photo_url && (
+        <div className="flex flex-wrap items-center gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 団体が載せた写真(#178)。合わないときは外す */}
+          <img src={org.photo_url} alt="" className="h-16 w-16 shrink-0 rounded-tool border border-line object-cover" />
+          <span className="flex min-w-[200px] flex-1 flex-col gap-1">
+            <SectionLabel>団体が載せた写真</SectionLabel>
+            <span className="text-note text-mist">公開の一覧・団体のページ・相談者のホーム・申し出に出ます。</span>
+          </span>
+          <Button variant="danger" onClick={() => void removePhoto()}>写真を外す</Button>
+        </div>
+      )}
+    </AdminItem>
   )
 }
 
@@ -198,27 +211,24 @@ function OrgList({ organizations, onChanged, onNotice }: { organizations: Org[];
     const timer = window.setTimeout(() => setFocus(hash), 0)
     return () => window.clearTimeout(timer)
   }, [organizations])
-  return organizations.map((o) => <OrgCard key={o.id} org={o} onChanged={onChanged} onNotice={onNotice} focused={focus === o.display_id} />)
+  return <AdminList>{organizations.map((o) => <OrgCard key={o.id} org={o} onChanged={onChanged} onNotice={onNotice} focused={focus === o.display_id} />)}</AdminList>
 }
 
 export default function VettingPage() {
-  const [status, setStatus] = useState<string>('APPLIED')
+  const [status, setStatus] = useState<Status>('APPLIED')
   const fetchOrgs = useCallback(() => apiFetch<{ organizations: Org[]; counts: Record<string, number> }>(`/api/admin/orgs?status=${status}`).catch(() => null), [status])
   const { data, reload } = useLoad(fetchOrgs)
   const [notice, setNotice] = useState<string | null>(null)
   return (
-    <AdminShell title="審査">
-      <Lead>支援団体の申し込みフォーム → 運営へ知らせ → 面談 → 承認で一覧に載ります(11/5 定例)。承認した支援団体は、機微な相談と18歳未満の相談も受けられます。会社・地域として相談するために登録したもの(相談者の会社・地域)は審査に並ばず、「相談者の会社・地域」に入ります。</Lead>
-      <div className="flex flex-wrap gap-1.5">
-        {STATUSES.map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setStatus(k)} className={cx('min-h-[44px] rounded-full px-3 text-t12_5 font-bold', status === k ? 'bg-night text-white' : 'border border-line bg-paper')}>
-            {label} {data?.counts?.[k] ?? ''}
-          </button>
-        ))}
-      </div>
-      {notice && <Card tone="support" className="p-3 text-t13 font-bold"><span role="status">{notice}</span></Card>}
+    <AdminShell
+      title="審査"
+      fresh={data}
+      tip="申し込みが届いたら面談をして、承認すると公開の一覧に載ります。承認した支援団体は、機微な相談と18歳未満の相談も受けられます(中身が見えるのは、認証アプリでの確認を済ませたメンバーだけです)。会社・地域として相談するために登録した団体は審査せず、「審査が不要な団体」に入ります。"
+    >
+      <AdminTabs label="審査の状態" options={STATUSES.map(([key, text]) => ({ key, text, count: data?.counts?.[key] }))} value={status} onChange={setStatus} />
+      {notice && <p role="status" className="m-0 rounded-tool bg-leaf-soft px-4 py-3 text-body text-leaf-ink">{notice}</p>}
       {data?.organizations.length === 0 && <Lead>ありません。</Lead>}
-      {data && <OrgList organizations={data.organizations} onChanged={reload} onNotice={setNotice} />}
+      {data && data.organizations.length > 0 && <OrgList organizations={data.organizations} onChanged={reload} onNotice={setNotice} />}
     </AdminShell>
   )
 }
