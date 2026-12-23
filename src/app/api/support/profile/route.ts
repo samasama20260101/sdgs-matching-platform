@@ -1,10 +1,11 @@
-// 支え手になる(個人。盤 21)。本名・得意なこと(会社・地域の相談ごとの大項目。src/lib/domain/supportAreas.ts)・地域・遠隔で可・言語。「支える人と団体の決まり」への同意を残す。
+// 支え手になる(個人。盤 21)。本名・得意なこと(会社・地域の相談ごとの大項目。src/lib/domain/supportAreas.ts)・地域・遠隔で可・言語。支え手向け利用規約への同意を残す。
 // 本名は申し出た相談の相手と、手を挙げた団体にだけ見せる。相談する側では使わない(決めてほしいこと 10)
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { recordSupporterConsent } from '@/lib/server/consents'
+import { supporterConsentShape } from '@/lib/validation/person'
 import { canSupportNow } from '@/lib/faces'
 import { underSupporterAgeResponse } from '@/lib/server/supportAuth'
 import { isCountryCode } from '@/lib/constants/countries'
@@ -20,7 +21,7 @@ const schema = z.object({
   remoteOk: z.boolean(),
   languages: z.array(z.enum(locales)).min(1),
   intro: z.string().max(500).optional(),
-  acceptSupporterTerms: z.literal(true),
+  ...supporterConsentShape,
 })
 
 export async function GET(request: Request) {

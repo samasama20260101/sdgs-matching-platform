@@ -1,4 +1,4 @@
-// やりとりの訳(本人が「訳を見る」を押したときだけ)。原文は残し、訳を message_translations に足す。
+// やりとりの訳(本人が「訳を見る」を押したときだけ。押した人と、文を書いた人の両方が訳に同意しているものだけ。利用規約 第5条5項)。原文は残し、訳を message_translations に足す。
 // 外の AI に送る前に maskPii で伏せ、fenceConsultation で囲む(11/5 定例。プライバシーポリシーに書く)
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -32,11 +32,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const access = await resolveCaseAccess(auth.appUser.id, id, auth.aal).catch(() => null)
   if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
+  const { data: me, error: meError } = await supabaseAdmin.from('users').select('translate_consent_at').eq('id', auth.appUser.id).single()
+  if (meError) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  if (me.translate_consent_at === null) return NextResponse.json({ error: '訳を見るには同意が必要です', code: 'CONSENT_REQUIRED' }, { status: 403 })
+
   const { data: rows, error } = await supabaseAdmin
     .from('messages')
-    .select('id, content, original_language')
+    .select('id, content, original_language, sender:users!messages_sender_user_id_fkey!inner(translate_consent_at)')
     .eq('case_id', id)
     .eq('message_type', 'USER')
+    // 書いた人が同意していない文・止めた人の文は送らない
+    .not('sender.translate_consent_at', 'is', null)
     // v1 のメッセージは言語の印がないので、それも訳す対象にする
     .or(`original_language.is.null,original_language.neq.${lang}`)
     .order('created_at', { ascending: false })

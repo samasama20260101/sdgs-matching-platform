@@ -65,7 +65,6 @@
     "send": "Send",
     "closed": "This conversation has ended. You can still read it.",
     "translate": "See translation",
-    "showTranslation": "See translation",
     "showOriginal": "See original",
     "translated": "Automatic translation",
     "loadFailed": "Couldn't load",
@@ -85,7 +84,13 @@
       "resolvedConfirmed": "You confirmed it was solved",
       "resolvedNotYet": "You replied \"not solved yet\"",
       "cancelled": "You cancelled the request"
-    }
+    },
+    "translateNote": "This sends the messages, with contact details hidden, to an AI company (Anthropic, United States) for translation.",
+    "consentTitle": "Translation needs your consent",
+    "consentBody": "We send messages, with contact details hidden, to an AI company (Anthropic, United States) for translation. Messages you write are also sent when the other person presses “See translation”. You can stop this any time on the “Me” page (settings).",
+    "consentYes": "Agree and see translation",
+    "consentNo": "Cancel",
+    "noTranslation": "We cannot show a translation of this message"
   },
   "case": {
     "stepsLabel": "Progress",

@@ -26,38 +26,73 @@
   },
   "consent": {
     "points": {
-      "noPersonalInfo": {
-        "title": "What we don't keep",
-        "body": "We only ask for a nickname, your age, where you live and your language. We don't keep your name, phone number, address, gender or date of birth. There is no password."
+      "asks": {
+        "title": "What we ask people seeking help",
+        "body": "A nickname, age, the area you live in and your language. We also keep your email address or similar information for login. We do not ask for your name, phone number or address."
       },
       "whoSees": {
-        "title": "Who sees what",
-        "body": "Supporters see only your nickname, your area and what you wrote. Requests about life, violence and those from people under 18 go only to organizations we have checked through an interview or a contract."
+        "title": "Who reads a request",
+        "body": "The team running this app, staff of support organizations we have approved, and staff of coordinators under contract with us (such as local governments). Requests made as a company or community are also read by registered individual supporters. Requests about life-threatening situations or violence, and requests from people under 18, are read only by staff who have also verified with an authenticator app."
+      },
+      "sensitive": {
+        "title": "Health and family matters",
+        "body": "A request may include information that needs special care, such as illness, disability or family circumstances. The people listed above under “Who reads a request” read this too. It may also be part of what we send to companies abroad (see below)."
+      },
+      "thread": {
+        "title": "Who reads your messages",
+        "body": "Only you and the supporter you choose. If you choose an organization, its current members can read them. We do not look at them unless the law requires it or there is an urgent need to protect someone’s life or safety."
       },
       "onlyChosen": {
-        "title": "Only to people you choose",
-        "body": "We pass your nickname and what you wrote to a suggested support organization only when you choose \"Ask the team to pass it on\"."
+        "title": "When our team contacts an organization the app suggested",
+        "body": "We share your nickname and request only when you choose “Have us contact them”. We never share your contact details."
       },
       "records": {
-        "title": "How records are kept",
-        "body": "When a request is solved, the samasama team keeps a short summary of the request (names and contact details are hidden). Messages with supporters are not used for the summary. Supporters' contribution records belong to them and are deleted if they leave."
-      },
-      "roles": {
-        "title": "One account",
-        "body": "You can ask for help and support others with the same account. To become a supporter, you also agree to the rules for supporters and organizations."
-      },
-      "providers": {
-        "title": "Companies we use",
-        "body": "We use companies outside Japan, such as Cloudflare, Supabase and AI providers (OpenAI, xAI). Before anything is sent to AI, we hide what looks like names and contact details."
+        "title": "What stays and what is deleted",
+        "body": "Resolved requests are kept as a summary that does not show whose request it was. When you leave, we delete your nickname, age and area, and the requests you made as an individual with their messages. Messages you sent to others as a supporter, and requests of a company or community that has other members, stay."
       }
     },
-    "terms": "Terms of use",
-    "privacy": "Privacy policy",
-    "agree": "I agree to the points above, the terms of use and the privacy policy",
-    "error": "We couldn't save this. Please try again.",
-    "updatedTitle": "Our promises have changed",
-    "updatedLead": "Please check what has changed before you continue.",
-    "continue": "Agree and continue"
+    "terms": "Terms of Use",
+    "privacy": "Privacy Policy",
+    "abroad": {
+      "title": "Information sent to companies abroad",
+      "lead": "To run this app we use services from companies in the United States and Singapore. The information we send may include health or family matters written in your request. We hide contact details before sending text to an AI service.",
+      "details": "What each company does and receives",
+      "supabase": {
+        "name": "Supabase (Singapore)",
+        "body": "Data storage and login. It holds all information. The data is stored in Tokyo."
+      },
+      "anthropic": {
+        "name": "Anthropic (United States)",
+        "body": "Classifies and summarizes requests with AI and suggests organizations. We send the request with contact details hidden."
+      },
+      "cloudflare": {
+        "name": "Cloudflare (United States)",
+        "body": "Delivers the app, sends email and helps find matching organizations. We send your email address, and the request with contact details hidden."
+      },
+      "google": {
+        "name": "Google (United States)",
+        "body": "Google login, and usage statistics for pages such as the first page and news. We send login information and a record of opening those pages. We do not send your request."
+      },
+      "discord": {
+        "name": "Discord (United States)",
+        "body": "Notices to our team. We send the request number, its topic and similar items. We do not send your text or nickname."
+      },
+      "law": "Personal data protection laws in the United States and Singapore (page of Japan’s Personal Information Protection Commission)",
+      "measures": "Safety measures of each company (Privacy Policy, Article 6)"
+    },
+    "agree": "I agree to the Terms of Use, the Privacy Policy, and sending information to companies abroad",
+    "translate": {
+      "title": "Message translation (you can use the app without agreeing)",
+      "body": "When you and the other person use different languages, pressing “See translation” sends the messages to an AI company (Anthropic, United States) to translate them. Contact details are hidden first. Messages you write are also sent when the other person presses “See translation”.",
+      "agree": "I agree to sending messages to AI for translation",
+      "note": "If you do not agree, your messages are not sent and you cannot see translations. You can change this any time on the “Me” page (settings)."
+    },
+    "error": "We could not save this. Please try again.",
+    "updatedTitle": "Our Terms of Use and Privacy Policy have changed",
+    "updatedLead": "We changed them to match the new app. The main changes are about information sent to companies abroad, message translation, and what is deleted when you leave. Please read and agree before you continue.",
+    "continue": "Agree and continue",
+    "agreeNote": "You cannot use this app unless you agree to all three: the Terms of Use, the Privacy Policy, and sending information to companies abroad.",
+    "signOut": "Sign out without agreeing"
   },
   "guardian": {
     "title": "If you are under 16",
@@ -273,7 +308,10 @@
     "withdrawWithLine": "Confirm with LINE and delete",
     "withdrawNoLine": "If you can't sign in to LINE",
     "withdrawNoLineBody": "If you can't sign in to LINE, you can delete your account and leave the LINE connection as it is. You can remove the connection in the LINE app under Settings > Account > Authorized apps.",
-    "withdrawNoLineYes": "Delete my account and keep the LINE connection"
+    "withdrawNoLineYes": "Delete my account and keep the LINE connection",
+    "translate": "Message translation",
+    "translateNote": "When this is on, pressing “See translation” sends messages, with contact details hidden, to an AI company (Anthropic, United States). Messages you write are also sent when the other person presses “See translation”. When it is off, your messages are not sent and you cannot see translations.",
+    "translateFailed": "We could not change this. Please try again."
   },
   "contact": {
     "title": "Contact us",

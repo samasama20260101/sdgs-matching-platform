@@ -8,7 +8,7 @@ import { lineConfig } from '@/lib/server/lineAuth'
 import { finishWithdraw, startWithdraw } from '@/lib/server/withdraw'
 
 export async function POST(request: Request) {
-  const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
+  const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: true })
   if ('response' in auth) return auth.response
   const body = (await request.json().catch(() => null)) as { confirm?: unknown; skipLine?: unknown } | null
   if (body?.confirm !== true) return NextResponse.json({ error: '確認が必要です', code: 'INVALID' }, { status: 400 })

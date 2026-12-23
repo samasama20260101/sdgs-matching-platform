@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session } from '@supabase/supabase-js'
 import { useLocale } from 'next-intl'
 import { supabase } from '@/lib/supabase/client'
-import { apiFetch, ApiError } from '@/lib/client/api'
+import { apiFetch, ApiError, CONSENT_OUTDATED_EVENT } from '@/lib/client/api'
 import type { MeResponse } from '@/lib/client/meTypes'
 import { usePathname, useRouter } from '@/i18n/navigation'
 import { isAppLocale } from '@/i18n/routing'
@@ -92,6 +92,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     })
     return () => sub.subscription.unsubscribe()
   }, [load])
+
+  // 開いているあいだに規約が変わった(API が同意を求めた)ときは、読み直して同意の画面を出す
+  useEffect(() => {
+    const onOutdated = () => void load(session)
+    window.addEventListener(CONSENT_OUTDATED_EVENT, onOutdated)
+    return () => window.removeEventListener(CONSENT_OUTDATED_EVENT, onOutdated)
+  }, [load, session])
 
   // 本人が選んだ言語に合わせる(セッションのあいだ1回だけ。そのあとは画面の切り替えを優先する)
   useEffect(() => {

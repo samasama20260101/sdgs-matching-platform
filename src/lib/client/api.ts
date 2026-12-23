@@ -2,6 +2,10 @@
 
 // ブラウザから API を呼ぶ唯一の入口。ログイン中なら Bearer を付ける(DB はブラウザから直接読まない。operations.md §7)
 import { supabase } from '@/lib/supabase/client'
+import { isConsentOutdatedCode } from '@/lib/domain/consents'
+
+// 画面を開いているあいだに規約が変わったとき、SessionProvider がこれを受けて /api/me を読み直し、同意の画面を出す
+export const CONSENT_OUTDATED_EVENT = 'samasama:consent-outdated'
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string | undefined, message: string) {
@@ -28,6 +32,7 @@ export async function apiFetch<T>(path: string, init: RequestInit & { json?: unk
   const data = text ? (JSON.parse(text) as unknown) : null
   if (!response.ok) {
     const err = (data ?? {}) as { error?: string; code?: string }
+    if (isConsentOutdatedCode(err.code)) window.dispatchEvent(new Event(CONSENT_OUTDATED_EVENT))
     throw new ApiError(response.status, err.code, err.error ?? `HTTP ${response.status}`)
   }
   return data as T

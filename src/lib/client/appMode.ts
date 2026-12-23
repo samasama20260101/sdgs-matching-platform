@@ -10,8 +10,12 @@ function under(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`)
 }
 
+export function isSupportPath(pathname: string): boolean {
+  return under(pathname, '/support')
+}
+
 export function modeForPath(pathname: string, stored: AppMode): AppMode {
-  if (under(pathname, '/support')) return 'support'
+  if (isSupportPath(pathname)) return 'support'
   if (CONSULT_ONLY.some((p) => under(pathname, p))) return 'consult'
   return stored
 }

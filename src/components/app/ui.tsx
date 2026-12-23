@@ -342,6 +342,16 @@ export function TextArea({ label, error, compact = false, ...rest }: TextareaHTM
   )
 }
 
+// 同意や申告のチェック欄。行の全体が押せる
+export function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: string }) {
+  return (
+    <label className="flex min-h-[56px] cursor-pointer items-center gap-4 rounded-tool border border-field bg-paper px-4 py-2">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-6 w-6 shrink-0 accent-night" />
+      <span className="text-body leading-[1.6]">{children}</span>
+    </label>
+  )
+}
+
 export function Toggle({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; description?: ReactNode; disabled?: boolean }) {
   return (
     <button
