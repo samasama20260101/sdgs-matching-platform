@@ -30,7 +30,8 @@ import {
   type SuggestCandidate,
   type SuggestCase,
 } from '@/lib/domain/suggestions'
-import { SUGGEST_SCHEMA, buildSuggestPrompt, parseSuggestPicks } from '@/lib/ai/prompts/suggestOrganizations'
+import { askSuggestPicks } from '@/lib/ai/askSuggestPicks'
+import { SUGGEST_SCHEMA, buildSuggestPrompt } from '@/lib/ai/prompts/suggestOrganizations'
 import { AFTER_RESPONSE_AI_TIMEOUT_MS } from './caseAi'
 
 const CANDIDATE_COLUMNS = 'id, kind, categories, name, prefecture_code, local_gov_code, service_scope, service_codes, accepts_consultation, claim_status, org_type, consult_indicators, sdgs_goals, consult_targets, consult_subjects, consult_channels, consult_summary'
@@ -47,8 +48,6 @@ const SUGGEST_MAX_TOKENS = 4096
 // 提案だけ考える量を上げる(ほかの用途は環境変数の low)。low は考えるのを飛ばすことがあり、合わない団体を選ぶ率が上がる(#193)。
 // 12-15 の試験で時間の中央 6.0 秒・90% 8.7 秒・最大 12.6 秒(low は 4.4・7.0・10.4)。応答のあとに作るので、届ける人は待たない
 const SUGGEST_EFFORT = 'medium'
-// 崩れた答え(候補にない番号・中身の無い理由など、parseSuggestPicks が null)を聞き直すのに要る残り時間。12-11 の試験で 1 回は 1〜10 秒
-const SUGGEST_RETRY_MIN_MS = 6_000
 
 type CandidateRow = {
   id: string
@@ -215,20 +214,11 @@ export async function computeSuggestions(k: SuggestCase, body: string, locale: s
         area: aiAreaLabel(r, k.regionCode),
       })),
     })
-    // 崩れた答えは、待ち時間の上限(AFTER_RESPONSE_AI_TIMEOUT_MS)の残りで 1 回だけ聞き直す。だめなら決まりの並び
-    const candidateIds = forAi.map((r) => r.candidate.id)
-    const deadline = Date.now() + AFTER_RESPONSE_AI_TIMEOUT_MS
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const result = await generateJson('suggest', prompt, { schema: SUGGEST_SCHEMA, maxTokens: SUGGEST_MAX_TOKENS, effort: SUGGEST_EFFORT, timeoutMs: deadline - Date.now() })
-      if (result.ok) aiPicks = parseSuggestPicks(result.json, candidateIds)
-      if (aiPicks) break
-      const broken = result.ok || result.code === 'INVALID_JSON'
-      if (!broken || attempt === 2 || deadline - Date.now() < SUGGEST_RETRY_MIN_MS) {
-        console.error(`[suggestions] AI unavailable (${result.ok ? 'BROKEN_PICKS' : result.code}); using rule order`)
-        break
-      }
-      console.warn(`[suggestions] AI returned broken picks (${result.ok ? 'BROKEN_PICKS' : result.code}); asking once more`)
-    }
+    aiPicks = await askSuggestPicks(
+      (timeoutMs) => generateJson('suggest', prompt, { schema: SUGGEST_SCHEMA, maxTokens: SUGGEST_MAX_TOKENS, effort: SUGGEST_EFFORT, timeoutMs }),
+      forAi.map((r) => r.candidate.id),
+      AFTER_RESPONSE_AI_TIMEOUT_MS,
+    )
   }
   return { picks: pickSuggestions(ranked, aiPicks), ranked, aiUsed: aiPicks !== null }
 }
