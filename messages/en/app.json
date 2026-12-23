@@ -138,7 +138,7 @@
     "changeEmail": "Use a different email",
     "profileTitle": "Just tell us a nickname and where you live",
     "profileTipLabel": "What we ask and what we don't",
-    "profileTip": "We don't ask for your name, phone number, address, gender or date of birth. As a rule, you and your supporters keep in touch inside this app. Your area is used to find support organizations that fit and public help desks in your city and prefecture. Your age goes up by one each year from today.",
+    "profileTip": "We don't ask for your name, phone number, address, gender or date of birth. As a rule, you and your supporters keep in touch inside this app. Your area is used to find support organizations that fit and public help desks in your city and prefecture. The age you enter goes up by one automatically every year, counting from the day you enter it.",
     "agreeRequired": "You need to agree to continue",
     "saveFailed": "We couldn't save this. Please try again.",
     "finish": "Start",
