@@ -9,6 +9,7 @@ import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { recordSupporterConsent } from '@/lib/server/consents'
+import { hasSupporterConsent } from '@/lib/validation/person'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { myOrgRole } from '@/lib/server/orgAccess'
 import { underSupporterAgeResponse } from '@/lib/server/supportAuth'
@@ -25,7 +26,8 @@ import { recordInviteUse } from '@/lib/server/coordinatorInvites'
 const schema = z.object({
   contactEmail: z.string().email().max(254).nullable().optional(),
   application: z.record(z.string(), z.string().max(2000)),
-  acceptSupporterTerms: z.boolean(),
+  acceptSupporterTerms: z.boolean().optional(),
+  declareAdult: z.boolean().optional(),
   serviceAreas: z.object({ nationwide: z.boolean(), regionCodes: z.array(z.string().max(16)).max(SERVICE_AREAS_MAX * 2) }),
   directoryEntryId: z.string().uuid().nullable().optional(),
   // 取り組む社会課題("PERSON:4" の形。知らない組み合わせは捨てる。#211)
@@ -42,7 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
   const input = parsed.data
-  if (input.acceptSupporterTerms !== true) return NextResponse.json({ error: '同意が必要です', code: 'CONSENT_REQUIRED' }, { status: 400 })
+  if (!hasSupporterConsent(input)) return NextResponse.json({ error: '同意が必要です', code: 'CONSENT_REQUIRED' }, { status: 400 })
   if (missingChecks(input.application).length > 0) return NextResponse.json({ error: '6つの点をすべて選んでください', code: 'CHECKS_REQUIRED' }, { status: 400 })
   if (!(await canSupportNow(auth.appUser.id))) return underSupporterAgeResponse()
 

@@ -8,6 +8,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { canSupportNow, loadFaces } from '@/lib/faces'
 import { underSupporterAgeResponse } from '@/lib/server/supportAuth'
 import { recordSupporterConsent } from '@/lib/server/consents'
+import { supporterConsentShape } from '@/lib/validation/person'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { COORDINATOR_ORG_TYPES, CONTRACT_PLANS, coordinatorKind } from '@/lib/domain/coordinator'
 import { initialVettingStatus, newApplication } from '@/lib/domain/orgVetting'
@@ -26,7 +27,7 @@ const schema = z.object({
   assignment: assignmentSchema,
   plan: z.enum(CONTRACT_PLANS),
   contact: contactSchema,
-  acceptSupporterTerms: z.literal(true),
+  ...supporterConsentShape,
 }).refine((v) => (v.organizationId === null) !== (v.newOrganization === null))
 
 export async function GET(request: Request) {

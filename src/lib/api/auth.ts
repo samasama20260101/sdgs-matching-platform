@@ -3,6 +3,7 @@ import 'server-only'
 import type { User } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
+import { consentStatus, type ConsentStatus } from '@/lib/domain/consents'
 
 // v2.0: 1人1アカウント。ロールは「人」(相談する・支える)と「運営」の2つだけ。
 // 支える側の顔(団体の一員・個人の支え手)はロールでなく所属と支え手の登録で決まる(src/lib/faces.ts)。
@@ -20,12 +21,15 @@ type RequireActiveUserOptions = {
   roles?: AppRole[]
   // 2つ目の確認(認証アプリのコード)まで済んだログインだけを通す。運営の API は必ず付ける
   requireMfa?: boolean
+  // 規約が変わったあと、まだ同意し直していない人も通す(同意する・退会する API だけに付ける)
+  allowOutdatedConsent?: boolean
 }
 
 type AuthSuccess = {
   token: string
   authUser: User
   appUser: ActiveAppUser
+  consents: ConsentStatus
   aal: 'aal1' | 'aal2'
 }
 
@@ -73,7 +77,7 @@ export async function requireActiveAppUser(
 
   const { data: appUser, error: appUserError } = await supabaseAdmin
     .from('users')
-    .select('id, auth_user_id, role, is_suspended, locale')
+    .select('id, auth_user_id, role, is_suspended, locale, user_consents(document, version)')
     .eq('auth_user_id', auth.authUser.id)
     .maybeSingle()
 
@@ -89,11 +93,14 @@ export async function requireActiveAppUser(
   if (!role) return json(403, 'Forbidden')
   if (options.roles && !options.roles.includes(role)) return json(403, 'Forbidden')
   if (options.requireMfa && auth.aal !== 'aal2') return json(403, 'MFA required', 'MFA_REQUIRED')
+  const consents = consentStatus(appUser.user_consents ?? [])
+  if (!options.allowOutdatedConsent && !consents.terms) return json(403, '利用規約とプライバシーポリシーへの同意が必要です', 'TERMS_CONSENT_REQUIRED')
 
   return {
     token: auth.token,
     authUser: auth.authUser,
     appUser: { id: appUser.id, auth_user_id: appUser.auth_user_id, role, is_suspended: appUser.is_suspended, locale: appUser.locale },
+    consents,
     aal: auth.aal,
   }
 }

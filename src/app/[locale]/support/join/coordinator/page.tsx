@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
+import { NO_SUPPORTER_CONSENT, SUPPORTER_CONSENT_JSON, SupporterConsentChecks, supporterConsentDone } from '@/components/support/SupporterConsent'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useMunicipalities } from '@/components/app/ProfileFields'
 import { useSession } from '@/components/app/SessionProvider'
@@ -52,7 +53,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
   const [issueAreas, setIssueAreas] = useState<string[]>([])
   const [plan, setPlan] = useState<ContractPlan>('TRIAL')
   const [contact, setContact] = useState({ department: '', name: '', email: '' })
-  const [agreed, setAgreed] = useState(false)
+  const [consent, setConsent] = useState(NO_SUPPORTER_CONSENT)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
@@ -75,7 +76,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
       : municipality && !city ? t('apply.requiredMunicipality')
         : !municipality && !isAreaChoiceComplete(areas) ? t('settings.assignmentRequired')
           : !contact.department.trim() || !contact.name.trim() || !EMAIL.test(contact.email.trim()) ? t('apply.requiredContact')
-            : !agreed ? t('apply.requiredTerms') : null
+            : !supporterConsentDone(consent) ? t('apply.requiredTerms') : null
     if (problem) return setError(problem)
     setBusy(true)
     setError(null)
@@ -89,7 +90,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
           assignment: { nationwide, regionCodes: municipality || nationwide ? [] : areas.regionCodes, municipalityCode: municipality ? city : null, issueAreas: municipality ? [] : issueAreas },
           plan,
           contact,
-          acceptSupporterTerms: true,
+          ...SUPPORTER_CONSENT_JSON,
         },
       })
       setDone(true)
@@ -170,9 +171,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
             <TextField label={t('contract.email')} hint={t('contract.emailNote')} type="email" autoComplete="email" value={contact.email} maxLength={254} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
           </FormSection>
           <FormSection className="gap-2">
-            <label className="flex min-h-[48px] items-center gap-4 text-body">
-              <input type="checkbox" className="h-5 w-5 shrink-0 accent-night" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />{t('apply.terms')}
-            </label>
+            <SupporterConsentChecks value={consent} onChange={setConsent} />
             <ButtonLink href="/terms" target="_blank" variant="quiet" className="self-start">{t('apply.termsLink')}</ButtonLink>
           </FormSection>
           <ErrorNote>{error}</ErrorNote>

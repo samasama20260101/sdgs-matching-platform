@@ -13,7 +13,7 @@ import { isAppLocale, withLocalePath } from '@/i18n/routing'
 import { useSession } from '@/components/app/SessionProvider'
 import { AppHeader } from '@/components/app/AppShell'
 import { Button, ErrorNote, Heading, Lead, Screen, SectionLabel, Spinner, StepBar, TextField, Tip } from '@/components/app/ui'
-import { ConsentCheckbox, ConsentSummary } from '@/components/app/ConsentPanel'
+import { ConsentFields, NO_CONSENT } from '@/components/app/ConsentPanel'
 import { draftToPayload, emptyProfileDraft, profileDraftErrors, ProfileFields, type ProfileDraft } from '@/components/app/ProfileFields'
 
 import { safeNext } from '@/lib/domain/safeNext'
@@ -294,22 +294,22 @@ function ProfileStep({ onDone, onRestartWithEmail }: { onDone: () => void; onRes
   const { refresh, signOut, session } = useSession()
   const lineOnly = isLineOnly((session?.user.identities ?? []).map((i) => i.provider))
   const [draft, setDraft] = useState<ProfileDraft>(() => emptyProfileDraft(isAppLocale(locale) ? locale : 'ja'))
-  const [agreed, setAgreed] = useState(false)
+  const [consent, setConsent] = useState(NO_CONSENT)
   const [showErrors, setShowErrors] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const submit = async () => {
     const errs = profileDraftErrors(draft)
-    if (errs.displayName || errs.age || errs.country || !agreed) {
+    if (errs.displayName || errs.age || errs.country || !consent.agreed) {
       setShowErrors(true)
-      if (!agreed) setError(t('agreeRequired'))
+      if (!consent.agreed) setError(t('agreeRequired'))
       return
     }
     setBusy(true)
     setError(null)
     try {
-      await apiFetch('/api/me', { method: 'POST', json: { ...draftToPayload(draft), acceptTerms: true } })
+      await apiFetch('/api/me', { method: 'POST', json: { ...draftToPayload(draft), acceptTerms: true, translate: consent.translate } })
       await refresh()
       onDone()
     } catch {
@@ -327,8 +327,7 @@ function ProfileStep({ onDone, onRestartWithEmail }: { onDone: () => void; onRes
       </div>
       {lineOnly && <ReturningEmailUser onRestart={onRestartWithEmail} />}
       <ProfileFields draft={draft} onChange={setDraft} showErrors={showErrors} />
-      <ConsentSummary />
-      <ConsentCheckbox checked={agreed} onChange={setAgreed} />
+      <ConsentFields value={consent} onChange={setConsent} />
       <ErrorNote>{error}</ErrorNote>
       <Button variant="night" disabled={busy} onClick={() => void submit()}>{t('finish')}</Button>
       <Button variant="quiet" className="self-start" onClick={() => void signOut()}>{t('useAnotherAccount')}</Button>

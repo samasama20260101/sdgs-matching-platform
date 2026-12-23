@@ -29,7 +29,7 @@ async function unlinkIdentity(userToken: string, identityId: string): Promise<bo
 }
 
 export async function POST(request: Request) {
-  const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
+  const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: true })
   if ('response' in auth) return auth.response
   const body = (await request.json().catch(() => null)) as { code?: unknown; state?: unknown } | null
   if (typeof body?.code !== 'string' || !body.code || typeof body.state !== 'string') return fail(400, 'INVALID', '入力を確かめてください')

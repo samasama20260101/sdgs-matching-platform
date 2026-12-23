@@ -304,6 +304,31 @@ function LoginMethodsSection({ email, loginMethods, residenceCountry, onChanged,
   )
 }
 
+// やりとりの訳の同意(利用規約 第5条5項)。いつでも止められ、また同意できる
+function TranslateRow({ on, onChanged }: { on: boolean; onChanged: () => Promise<void> }) {
+  const t = useTranslations('app.me')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const change = async (agree: boolean) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await apiFetch('/api/me/translate-consent', { method: 'PUT', json: { agree } })
+      await onChanged()
+    } catch {
+      setError(t('translateFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <li className="flex flex-col gap-2 py-4">
+      <Toggle label={t('translate')} description={t('translateNote')} checked={on} disabled={busy} onChange={(v) => void change(v)} />
+      <ErrorNote>{error}</ErrorNote>
+    </li>
+  )
+}
+
 // LINE がつながっている人は、LINE に入り直して権限を取り消してから退会する(#181、LINE ログイン開発ガイドラインの必須事項)。
 // LINE に入れない人だけは、取り消さずに退会できる(LINE のアプリの「連動アプリ」から外せると案内する)
 function Withdraw({ lineLinked }: { lineLinked: boolean }) {
@@ -402,6 +427,7 @@ export default function MePage() {
           <Rows>
             <ProfileRow person={me.person} onSaved={refresh} />
             <TextSizeRow />
+            <TranslateRow on={me.translateConsent} onChanged={refresh} />
           </Rows>
           <NotificationsSection hasEmail={Boolean(me.email)} />
           <LoginMethodsSection

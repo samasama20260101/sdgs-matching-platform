@@ -29,28 +29,12 @@ import { AreaPicker } from '@/components/support/AreaPicker'
 import { DirectoryCandidates, useClaimCandidates } from '@/components/support/DirectoryCandidates'
 import { FormSection, LinkRow, StepNumber } from '@/components/support/formParts'
 import { UnderAge } from '@/components/support/UnderAge'
+import { NO_SUPPORTER_CONSENT, SUPPORTER_CONSENT_JSON, SupporterConsentFields, supporterConsentDone } from '@/components/support/SupporterConsent'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { ORG_KINDS, ORG_TYPE_OF, type OrgKind } from '@/lib/domain/orgKind'
 
-const SUPPORTER_POINTS = ['age', 'purpose', 'sensitive', 'realName', 'records', 'stop'] as const
 // 活動地域は文章で聞かず、全国か地域を選んでもらう(#140。前は areas の欄に書いてもらっていた)
 const APPLICATION_ITEMS = ['staff', 'safeguarding', 'website', 'howFound'] as const
-
-function SupporterTerms({ agreed, onChange }: { agreed: boolean; onChange: (v: boolean) => void }) {
-  const t = useTranslations('support.join')
-  return (
-    <FormSection label={t('termsTitle')}>
-      <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-body leading-[1.7] text-ink-soft">
-        {SUPPORTER_POINTS.map((k) => <li key={k}>{t(`terms.${k}`)}</li>)}
-      </ol>
-      <ButtonLink href="/terms" variant="quiet" className="self-start">{t('termsLink')}</ButtonLink>
-      <label className="flex min-h-[48px] items-center gap-4">
-        <input type="checkbox" checked={agreed} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 shrink-0 accent-night" />
-        <span className="text-body">{t('agree')}</span>
-      </label>
-    </FormSection>
-  )
-}
 
 function PhoneVerify() {
   const t = useTranslations('support.join')
@@ -127,11 +111,11 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
   const [remote, setRemote] = useState(false)
   const [languages, setLanguages] = useState<AppLocale[]>([locale === 'en' || locale === 'es' ? locale : 'ja'])
   const [intro, setIntro] = useState('')
-  const [agreed, setAgreed] = useState(false)
+  const [consent, setConsent] = useState(NO_SUPPORTER_CONSENT)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const submit = async () => {
-    if (!realName.trim() || !agreed) {
+    if (!realName.trim() || !supporterConsentDone(consent)) {
       setError(!realName.trim() ? t('realNameRequired') : t('agreeRequired'))
       return
     }
@@ -140,7 +124,7 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
     try {
       await apiFetch('/api/support/profile', {
         method: 'PUT',
-        json: { realName, skillAreas: skills, country: person.country, regionCode: person.regionCode, remoteOk: remote, languages, intro: intro || undefined, acceptSupporterTerms: true },
+        json: { realName, skillAreas: skills, country: person.country, regionCode: person.regionCode, remoteOk: remote, languages, intro: intro || undefined, ...SUPPORTER_CONSENT_JSON },
       })
       onDone()
     } catch {
@@ -173,7 +157,7 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
         <TextArea label={t('intro')} value={intro} maxLength={500} onChange={(e) => setIntro(e.target.value)} />
         <p className="m-0 rounded-tool bg-kinari p-4 text-body leading-[1.8] text-ink-soft">{t('individualLimit')}</p>
       </div>
-      <SupporterTerms agreed={agreed} onChange={setAgreed} />
+      <SupporterConsentFields value={consent} onChange={setConsent} />
       <ErrorNote>{error}</ErrorNote>
       <Button tone="support" variant="night" disabled={busy || languages.length === 0} onClick={() => void submit()}>{t('registerIndividual')}</Button>
     </div>
@@ -249,7 +233,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [choices, setChoices] = useState<Partial<Record<SupporterCheck, SelfCheck>>>({})
   const [notes, setNotes] = useState<Partial<Record<SupporterCheck, string>>>({})
-  const [agreed, setAgreed] = useState(false)
+  const [consent, setConsent] = useState(NO_SUPPORTER_CONSENT)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -264,7 +248,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
     const nameMissing = !existing && !name.trim()
     const corporateInvalid = !existing && corporateNumber.trim() !== '' && corporate === null
     const areasMissing = !isAreaChoiceComplete(areas)
-    if (nameMissing || corporateInvalid || areasMissing || missing.length > 0 || !agreed) {
+    if (nameMissing || corporateInvalid || areasMissing || missing.length > 0 || !supporterConsentDone(consent)) {
       setError(nameMissing ? t('orgNameRequired')
         : corporateInvalid ? t('corporateNumberInvalid')
           : areasMissing ? t('areasRequired')
@@ -281,7 +265,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
         // 相談のための団体のまま、支え手の申し込みをする
         await apiFetch(`/api/orgs/${existing.organizationId}/supporter-application`, {
           method: 'POST',
-          json: { contactEmail: contactEmail.trim() || null, application, acceptSupporterTerms: true, serviceAreas, issueAreas, directoryEntryId, inviteToken },
+          json: { contactEmail: contactEmail.trim() || null, application, ...SUPPORTER_CONSENT_JSON, serviceAreas, issueAreas, directoryEntryId, inviteToken },
         })
       } else {
         await apiFetch('/api/orgs', {
@@ -295,7 +279,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
             corporateNumber: corporate,
             contactEmail: contactEmail.trim() || null,
             application,
-            acceptSupporterTerms: true,
+            ...SUPPORTER_CONSENT_JSON,
             serviceAreas,
             issueAreas,
             directoryEntryId,
@@ -371,7 +355,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
           <TextArea compact key={k} label={t(`application.${k}`)} value={answers[k] ?? ''} maxLength={2000} rows={3} onChange={(e) => setAnswers({ ...answers, [k]: e.target.value })} />
         ))}
       </FormSection>
-      <SupporterTerms agreed={agreed} onChange={setAgreed} />
+      <SupporterConsentFields value={consent} onChange={setConsent} />
       <ErrorNote>{error}</ErrorNote>
       <Button tone="support" variant="night" disabled={busy} onClick={() => void submit()}>{t('apply')}</Button>
     </div>

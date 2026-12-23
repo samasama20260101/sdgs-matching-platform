@@ -10,6 +10,11 @@ export function underSupporterAgeResponse() {
   return NextResponse.json({ error: '支える側として活動できるのは18歳からです', code: 'UNDER_SUPPORTER_AGE' }, { status: 403 })
 }
 
+// 支え手向け利用規約が変わったあと、まだ同意し直していない人
+export function supporterConsentResponse() {
+  return NextResponse.json({ error: '支え手向け利用規約への同意が必要です', code: 'SUPPORTER_CONSENT_REQUIRED' }, { status: 403 })
+}
+
 export async function requireFace(request: Request, faceParam: string | null): Promise<{ userId: string; rf: ResolvedFace } | { response: NextResponse }> {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
   if ('response' in auth) return auth
@@ -19,5 +24,6 @@ export async function requireFace(request: Request, faceParam: string | null): P
   if (!rf) return { response: NextResponse.json({ error: 'Forbidden', code: 'NOT_YOUR_FACE' }, { status: 403 }) }
   // あとから年齢を直して18歳未満になった人も、ここで止まる
   if (!allowed) return { response: underSupporterAgeResponse() }
+  if (!auth.consents.supporter) return { response: supporterConsentResponse() }
   return { userId: auth.appUser.id, rf }
 }

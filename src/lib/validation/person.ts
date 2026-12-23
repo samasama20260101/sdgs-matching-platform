@@ -11,6 +11,13 @@ export const CURRENT_TERMS_VERSION = '2026-11-v2-draft'
 export const CURRENT_PRIVACY_VERSION = '2026-11-v2-draft'
 export const CURRENT_SUPPORTER_TERMS_VERSION = '2026-11-v2-draft'
 
+// 支え手向け利用規約への同意。18歳以上で、住んでいる国の成人の年齢に達していることの申告と一緒にもらう(同意だけでは受け付けない)
+export const supporterConsentShape = { acceptSupporterTerms: z.literal(true), declareAdult: z.literal(true) }
+
+export function hasSupporterConsent(v: { acceptSupporterTerms?: boolean; declareAdult?: boolean }): boolean {
+  return v.acceptSupporterTerms === true && v.declareAdult === true
+}
+
 const displayName = z
   .string()
   .transform((v) => v.normalize('NFKC').replace(/\s+/g, ' ').trim())
@@ -32,6 +39,8 @@ export const onboardingSchema = z.object({
   municipalityCode,
   locale,
   acceptTerms: z.literal(true),
+  // やりとりの訳の同意(任意。利用規約 第5条5項)
+  translate: z.boolean().default(false),
 })
 
 export const profileUpdateSchema = z
