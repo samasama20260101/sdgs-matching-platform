@@ -7,7 +7,7 @@
 #
 # わざと書いていないもの
 # - 送信(auth.email.smtp): 本番にはもう Cloudflare Email Sending の設定が入っている(2026-12-23 の diff で、Staging と違うのはなし)
-# - Google(auth.external.google): 本番用のクライアントとブランドの確認が要る(#183)。済むまでは画面のボタンも出さない
+# - Google(auth.external.google): 本番用のクライアントとブランドの確認が要る(#183)。済むまでは画面のボタンも出さない。足し方は docs/operations.md §2.4
 # - LINE(custom:line): config push では扱えないので ops/supabase-auth/line-provider.mjs で入れる
 project_id = "sdgs-production"
 
