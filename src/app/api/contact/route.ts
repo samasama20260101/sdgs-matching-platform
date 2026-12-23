@@ -1,10 +1,15 @@
 // src/app/api/contact/route.ts
 // お問い合わせの受付。ログイン中なら Authorization の本人に結び付け、メールは Auth から取る(送られた値を信じない)。
 // LINE だけで入っている人(#181)は Auth にメールがないので、画面で書いてもらった返事の宛先を使う
+// ログインしていない人だけ、ボットよけの印(#225)と回数の上限を確かめる。Cloudflare に聞けない・回数を数えられないときは通す(相談する人を締め出さない)
 // 受け付けたら運営へ知らせる(#175。載せるのは番号・種類・ログインした人からかだけ。opsNotifyFormat.ts)
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { getBearerToken } from '@/lib/api/auth'
+import { contactAllowed } from '@/lib/domain/turnstile'
+import { clientIpFrom } from '@/lib/rateLimitKey'
 import { notifyOps } from '@/lib/server/opsNotify'
+import { allowedByRateLimit } from '@/lib/server/rateLimit'
+import { verifyTurnstile } from '@/lib/server/turnstile'
 import { after, NextResponse } from 'next/server'
 
 const MAX_NAME_LENGTH = 100
@@ -12,6 +17,9 @@ const MAX_EMAIL_LENGTH = 254
 const MAX_ORGANIZATION_LENGTH = 120
 const MAX_CATEGORY_LENGTH = 50
 const MAX_MESSAGE_LENGTH = 5000
+// ログインしていない人の回数の上限(端末ごと・全体)
+const PER_DEVICE = { bucket: 'contact', windowSeconds: 10 * 60, max: 5 }
+const PER_DAY = { bucket: 'contact-day', windowSeconds: 24 * 60 * 60, max: 200 }
 
 function sanitizeText(value: unknown, maxLength: number) {
     return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
@@ -52,6 +60,16 @@ export async function POST(request: Request) {
     }
     if (typeof body.message === 'string' && body.message.length > MAX_MESSAGE_LENGTH) {
         return NextResponse.json({ error: `お問い合わせ内容は${MAX_MESSAGE_LENGTH}文字以内で入力してください` }, { status: 400 })
+    }
+
+    if (!userId) {
+        const outcome = await verifyTurnstile({ token: body.turnstileToken, action: 'contact', headers: request.headers })
+        if (!contactAllowed(outcome)) {
+            return NextResponse.json({ error: '送信の確認ができませんでした', code: 'CAPTCHA_FAILED' }, { status: 403 })
+        }
+        // 数えるのは印を確かめたあと(断った送信で、ほかの人の分の回数を使い切らせない)。端末ごとの上限を超えた分は全体に数えない
+        const allowed = (await allowedByRateLimit(PER_DEVICE, clientIpFrom(request.headers) ?? 'unknown', true)) && (await allowedByRateLimit(PER_DAY, 'all', true))
+        if (!allowed) return NextResponse.json({ error: '送信の回数の上限を超えました', code: 'RATE_LIMIT' }, { status: 429 })
     }
 
     const { data, error } = await supabaseAdmin
