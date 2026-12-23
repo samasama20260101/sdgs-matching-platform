@@ -167,17 +167,6 @@
     "realNameRequired": "Please enter your name",
     "agreeRequired": "You need to agree to continue",
     "saveFailed": "Couldn't save",
-    "termsTitle": "Rules for supporters and organizations (key points)",
-    "terms": {
-      "age": "You can act as a supporter only if you are 18 or older",
-      "purpose": "Use what people write and their nicknames only to support them, and never share them",
-      "sensitive": "Requests about life or violence and from people under 18 go only to organizations we have checked through an interview or a contract",
-      "realName": "An individual supporter's real name is shared with the requesters they offer to help and the support organizations they raise their hand for",
-      "records": "Contribution records belong to you and are all deleted if you leave",
-      "stop": "If the rules aren't followed, samasama may suspend use"
-    },
-    "termsLink": "Full text (draft)",
-    "agree": "I agree to the rules for supporters and organizations",
     "phoneTitle": "Phone verification (needed to make offers)",
     "phoneTipLabel": "How your phone number is used",
     "phoneTip": "Your number is used only for verification and is never shared with requesters or support organizations. Enter the code sent by SMS.",
@@ -345,10 +334,12 @@
   },
   "invitations": {
     "title": "{name} has invited you",
-    "lead": "If you accept, you can support requests as a member of this support organization. You also agree to the rules for supporters and organizations.",
+    "lead": "If you accept, you can respond to requests from people who need help as a member of this support organization.",
     "underAge": "You can accept this as a supporter from age 18. You can still decline it.",
     "accept": "Accept",
-    "decline": "Decline"
+    "decline": "Decline",
+    "agreeAndAccept": "Agree and accept",
+    "consentLead": "To accept the invitation, you need to agree to the Terms for Supporters. You can still use the requester screens without agreeing."
   },
   "org": {
     "members": "Members",
@@ -751,7 +742,6 @@
       "annualNote": "{amount} yen a year (tax not included). One-year contract, paid by bank transfer",
       "annualNoteNoFee": "One-year contract, paid by bank transfer. We will tell you the fee",
       "contact": "Contract contact",
-      "terms": "I agree to the terms for supporters",
       "termsLink": "Read the terms",
       "submit": "Apply",
       "prefectureStaff": "Prefectural staff can register as individual supporters",
@@ -766,5 +756,24 @@
       "doneBody": "We will email your contract contact about the next steps. Once we confirm the contract, the coordinator page becomes available.",
       "toHome": "Go to the support page"
     }
+  },
+  "terms": {
+    "title": "Key points of the Terms for Supporters",
+    "points": {
+      "age": "You can act as a supporter only if you are 18 or older and have reached the age of adulthood in the country where you live",
+      "purpose": "Use requests and requesters' nicknames only to support them, and never share them",
+      "sensitive": "Requests about life-threatening situations or violence, and requests from people under 18, can be read only by staff of organizations we have checked through an interview or a contract",
+      "realName": "If you registered as an individual and offer to help a requester, your real name is shown to that requester",
+      "records": "Contribution records are kept as your own record. They are all deleted if you leave",
+      "stop": "If you do not follow the terms, we may suspend your use"
+    },
+    "link": "Read the Terms for Supporters",
+    "adult": "I am 18 or older and have reached the age of adulthood in the country where I live",
+    "agree": "I agree to the Terms for Supporters",
+    "updatedTitle": "The Terms for Supporters have changed",
+    "updatedLead": "We have reorganized the Terms for Supporters to match the new app. You cannot use the supporter screens until you agree. You can still use the requester screens without agreeing.",
+    "continue": "Agree and continue",
+    "later": "Not now. Go to the requester screens",
+    "error": "We could not save your agreement. Please try again."
   }
 }

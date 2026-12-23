@@ -6,12 +6,11 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { loadFaces } from '@/lib/faces'
 import { currentAge, isMinorAge, todayInTokyo } from '@/lib/domain/age'
 import {
-  CURRENT_PRIVACY_VERSION,
-  CURRENT_TERMS_VERSION,
   onboardingSchema,
   profileUpdateSchema,
 } from '@/lib/validation/person'
 import type { MeResponse } from '@/lib/client/meTypes'
+import { consentStatus } from '@/lib/domain/consents'
 import { recordConsents, setTranslateConsent } from '@/lib/server/consents'
 import { municipalityAllowed, municipalityName } from '@/lib/server/municipalities'
 
@@ -37,17 +36,11 @@ function serverError(where: string, error: unknown) {
   return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
 }
 
-async function consentsUpToDate(userId: string) {
-  const { data, error } = await supabaseAdmin
-    .from('user_consents')
-    .select('document, version')
-    .eq('user_id', userId)
-    .in('document', ['TERMS', 'PRIVACY'])
+async function loadConsents(userId: string) {
+  const { data, error } = await supabaseAdmin.from('user_consents').select('document, version').eq('user_id', userId)
   if (error) throw error
-  const has = (doc: string, version: string) => (data ?? []).some((r) => r.document === doc && r.version === version)
-  return has('TERMS', CURRENT_TERMS_VERSION) && has('PRIVACY', CURRENT_PRIVACY_VERSION)
+  return consentStatus(data ?? [])
 }
-
 
 export async function GET(request: Request) {
   const auth = await requireAuthUser(request)
@@ -68,9 +61,9 @@ export async function GET(request: Request) {
     const role = row.role === 'ADMIN' ? 'ADMIN' : 'PERSON'
     const age = currentAge(row.age_years, row.age_base_date, todayInTokyo())
     // 顔と同意の版は互いに関係しないので並べて読む(開くたびに呼ばれる API)
-    const [faces, consentsOk, cityName] = await Promise.all([
+    const [faces, consents, cityName] = await Promise.all([
       role === 'ADMIN' ? Promise.resolve({ organizations: [], individual: null }) : loadFaces(row.id),
-      consentsUpToDate(row.id),
+      loadConsents(row.id),
       municipalityName(row.municipality_code),
     ])
     const factors = auth.authUser.factors ?? []
@@ -90,7 +83,8 @@ export async function GET(request: Request) {
         municipalityName: cityName,
         locale: row.locale,
       },
-      consentsUpToDate: consentsOk,
+      consentsUpToDate: consents.terms,
+      supporterConsentUpToDate: consents.supporter,
       translateConsent: row.translate_consent_at !== null,
       faces: {
         organizations: faces.organizations.map(({ organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, keepsOngoing, contractRequested, contractStartsOn, supporter, canApplySupporter }) => ({

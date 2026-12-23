@@ -91,7 +91,8 @@
     "updatedTitle": "Han cambiado los Términos de uso y la Política de privacidad",
     "updatedLead": "Los hemos cambiado para adaptarlos a la nueva aplicación. Los cambios principales tratan de los datos que enviamos a empresas en el extranjero, la traducción de mensajes y lo que se borra al darse de baja. Léelos y acéptalos antes de continuar.",
     "continue": "Aceptar y continuar",
-    "agreeNote": "Sin aceptar los Términos de uso, la Política de privacidad y el envío de datos a empresas en el extranjero no se puede usar esta aplicación."
+    "agreeNote": "Para usar esta aplicación hay que aceptar las tres cosas: los Términos de uso, la Política de privacidad y el envío de datos a empresas en el extranjero.",
+    "signOut": "Cerrar sesión sin aceptar"
   },
   "guardian": {
     "title": "Si tienes menos de 16 años",

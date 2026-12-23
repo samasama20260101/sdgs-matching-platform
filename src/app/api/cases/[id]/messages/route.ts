@@ -3,6 +3,7 @@
 import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
+import { supporterConsentResponse } from '@/lib/server/supportAuth'
 import { isUuid } from '@/lib/api/validation'
 import { resolveCaseAccess } from '@/lib/server/caseAccess'
 import { isThreadOpen, listThread, MESSAGE_MAX, postUserMessage } from '@/lib/server/messages'
@@ -41,6 +42,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const access = await resolveCaseAccess(auth.appUser.id, id, auth.aal)
     if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (access.role === 'SUPPORTER' && !auth.consents.supporter) return supporterConsentResponse()
     // やりとりは、支え手を選んで「一緒に進める」ようになってから(受付中は申し出のメッセージだけ)
     if (access.caseRow.status !== 'MATCHED') return NextResponse.json({ error: 'いまはメッセージを送れません', code: 'NOT_MATCHED' }, { status: 409 })
     const messageId = await postUserMessage(access, auth.appUser.id, parsed.data.content)

@@ -12,7 +12,7 @@ import { needsGuardianConsent } from '@/lib/domain/age'
 import { GuardianConsentNote } from './GuardianConsentNote'
 import { LineIcon } from './LineIcon'
 import { useReadyMe, useSession } from './SessionProvider'
-import { Button, ErrorNote, FieldName, Frame, Heading, Lead, Screen } from './ui'
+import { Button, CheckRow, ErrorNote, FieldName, Frame, Heading, Lead, Screen } from './ui'
 import { ButtonAnchor, ButtonLink } from '@/components/app/ButtonLink'
 
 const CONSENT_POINTS = ['asks', 'whoSees', 'sensitive', 'thread', 'onlyChosen', 'records'] as const
@@ -67,15 +67,6 @@ function CompaniesAbroad() {
   )
 }
 
-function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: string }) {
-  return (
-    <label className="flex min-h-[56px] cursor-pointer items-center gap-4 rounded-tool border border-field bg-paper px-4 py-2">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-6 w-6 shrink-0 accent-night" />
-      <span className="text-body leading-[1.6]">{children}</span>
-    </label>
-  )
-}
-
 export type ConsentChoice = { agreed: boolean; translate: boolean }
 export const NO_CONSENT: ConsentChoice = { agreed: false, translate: false }
 
@@ -100,7 +91,7 @@ export function ConsentFields({ value, onChange }: { value: ConsentChoice; onCha
 
 export function ConsentPanel() {
   const t = useTranslations('app.consent')
-  const { refresh } = useSession()
+  const { refresh, signOut } = useSession()
   const me = useReadyMe()
   const [choice, setChoice] = useState(NO_CONSENT)
   const [busy, setBusy] = useState(false)
@@ -128,6 +119,7 @@ export function ConsentPanel() {
         <ConsentFields value={choice} onChange={setChoice} />
         <ErrorNote>{error}</ErrorNote>
         <Button variant="night" disabled={!choice.agreed || busy} onClick={() => void submit()}>{t('continue')}</Button>
+        <Button variant="quiet" className="self-start" onClick={() => void signOut()}>{t('signOut')}</Button>
       </div>
     </Screen>
   )

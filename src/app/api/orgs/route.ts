@@ -10,6 +10,7 @@ import { requireActiveAppUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { isCountryCode } from '@/lib/constants/countries'
 import { recordSupporterConsent } from '@/lib/server/consents'
+import { hasSupporterConsent } from '@/lib/validation/person'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { canSupportNow } from '@/lib/faces'
 import { underSupporterAgeResponse } from '@/lib/server/supportAuth'
@@ -35,8 +36,9 @@ const schema = z.object({
   corporateNumber: z.string().regex(/^\d{13}$/).nullable().optional(),
   contactEmail: z.string().email().max(254).nullable().optional(),
   application: z.record(z.string(), z.string().max(2000)).optional(),
-  // 支え手の団体として申し込むときは「支える人と団体の決まり」への同意が要る
+  // 支え手の団体として申し込むときは支え手向け利用規約への同意と、成人の申告が要る
   acceptSupporterTerms: z.boolean().optional(),
+  declareAdult: z.boolean().optional(),
   // 支え手の団体の活動地域(全国か地域の一覧。必ず選ぶ)
   serviceAreas: z.object({ nationwide: z.boolean(), regionCodes: z.array(z.string().max(16)).max(SERVICE_AREAS_MAX * 2) }).optional(),
   // 掲載台帳から「この団体です」と選んだ行(支え手の団体だけ)
@@ -53,7 +55,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
   const input = parsed.data
-  if (input.purpose === 'SUPPORT' && input.acceptSupporterTerms !== true) {
+  if (input.purpose === 'SUPPORT' && !hasSupporterConsent(input)) {
     return NextResponse.json({ error: '同意が必要です', code: 'CONSENT_REQUIRED' }, { status: 400 })
   }
   // 支え手の団体の申し込みは、面談で確かめる6つの点の自己採点がそろっていること(11/12 定例)

@@ -7,6 +7,9 @@ import { useRouter, usePathname } from '@/i18n/navigation'
 import { useSession, useReadyMe } from './SessionProvider'
 import { Button, Lead, Screen, Spinner } from './ui'
 import { ConsentPanel } from './ConsentPanel'
+import { SupporterConsentPanel } from '@/components/support/SupporterConsent'
+import { useFace } from '@/components/support/useFace'
+import { isSupportPath } from '@/lib/client/appMode'
 import { loginPathFor } from '@/lib/domain/safeNext'
 
 type ReadyMe = NonNullable<ReturnType<typeof useReadyMe>>
@@ -16,6 +19,7 @@ export function RequireMe({ children, admin = false }: { children: (me: ReadyMe)
   const router = useRouter()
   const pathname = usePathname()
   const t = useTranslations('app.gate')
+  const isSupporter = useFace().options.length > 0
 
   const isAdmin = state.status === 'ready' && state.me.person.role === 'ADMIN'
   useEffect(() => {
@@ -46,6 +50,8 @@ export function RequireMe({ children, admin = false }: { children: (me: ReadyMe)
   }
   if (!admin && me.person.role === 'ADMIN') return <Screen><Spinner /></Screen>
   if (!me.consentsUpToDate) return <ConsentPanel />
+  // 支える側の画面だけを止める。相談する側と「わたし」はそのまま使える
+  if (isSupporter && isSupportPath(pathname) && !me.supporterConsentUpToDate) return <SupporterConsentPanel />
   return <>{children(me)}</>
 }
 

@@ -15,7 +15,7 @@ import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { handleAdmin, initialAdmin, type AdminState } from './admin'
 import { hoursAgo, ME, MY_ORG_ID, myCase, myCases, offerOf, ORGS, photoUrl, poolCases, PREFECTURES, regionNameOf, statsCases, supportedCase, uuid, type PoolCase } from './data'
 
-export const SCENES = ['entry', 'first', 'consult', 'support', 'coordinator', 'terms', 'admin'] as const
+export const SCENES = ['entry', 'first', 'consult', 'support', 'coordinator', 'terms', 'supporterTerms', 'admin'] as const
 export type Scene = (typeof SCENES)[number]
 
 type Side = 'CONSULTEE' | 'SUPPORTER'
@@ -30,6 +30,8 @@ export type DemoState = {
   onboarded: boolean
   // 規約の新しい版と、やりとりの訳に同意したか
   consented: boolean
+  // 支え手向け利用規約に同意しているか
+  supporterConsented: boolean
   translate: boolean
   // 訳を頼んだ相談
   translated: string[]
@@ -58,16 +60,17 @@ const face = (name: string, x: Partial<MeOrganizationFace>): MeOrganizationFace 
 const msg = (n: number, side: Msg['side'], by: string, content: string, hours: number, key?: string): Msg => ({ id: `m${n}`, side, by, content, at: hoursAgo(hours), key })
 
 export function initialState(scene: Scene): DemoState {
-  const supporting = scene === 'support' || scene === 'coordinator'
+  const supporting = scene === 'support' || scene === 'supporterTerms' || scene === 'coordinator'
   return {
     scene,
     signedIn: scene !== 'entry',
     onboarded: scene !== 'entry',
     consented: scene !== 'terms',
+    supporterConsented: scene !== 'supporterTerms',
     translate: false,
     translated: [],
     person: { id: ME, displayId: 'S-1', role: scene === 'admin' ? 'ADMIN' : 'PERSON', displayName: scene === 'admin' ? '運営' : '花子', age: 35, isMinor: false, country: 'JP', regionCode: 'JP-40', municipalityCode: null, municipalityName: null, locale: 'ja' },
-    organizations: scene === 'support' ? [face('見本若者支援センター', {}), face('見本商店街の会', { organizationId: uuid(901), orgType: 'COMMUNITY', vettingStatus: 'NOT_APPLIED', supporter: false, canSupport: false, canApplySupporter: true })] : scene === 'coordinator' ? [face('見本地域つながりセンター', { orgType: 'INTERMEDIARY', isCoordinator: true })] : [],
+    organizations: scene === 'support' || scene === 'supporterTerms' ? [face('見本若者支援センター', {}), face('見本商店街の会', { organizationId: uuid(901), orgType: 'COMMUNITY', vettingStatus: 'NOT_APPLIED', supporter: false, canSupport: false, canApplySupporter: true })] : scene === 'coordinator' ? [face('見本地域つながりセンター', { orgType: 'INTERMEDIARY', isCoordinator: true })] : [],
     individual: null,
     mailOn: true,
     mine: scene === 'consult' || scene === 'terms' || supporting ? myCases() : [],
@@ -120,7 +123,7 @@ const now = () => new Date().toISOString()
 
 function me(s: DemoState): MeResponse {
   if (!s.onboarded) return { onboarded: false, email: 'sample@example.com' }
-  return { onboarded: true, email: 'sample@example.com', person: s.person, consentsUpToDate: s.consented, translateConsent: s.translate, faces: { organizations: s.organizations, individual: s.individual }, mfa: { enrolled: true, verified: true }, loginMethods: ['email'] }
+  return { onboarded: true, email: 'sample@example.com', person: s.person, consentsUpToDate: s.consented, supporterConsentUpToDate: s.supporterConsented, translateConsent: s.translate, faces: { organizations: s.organizations, individual: s.individual }, mfa: { enrolled: true, verified: true }, loginMethods: ['email'] }
 }
 
 const lastOf = (list: Msg[] | undefined): LastMessage | null => {
@@ -252,6 +255,7 @@ export function handleApi(s: DemoState, method: string, url: URL, body: Body): D
   }
   if (p === '/api/me/invitations') return ok({ invitations: [] })
   if (p === '/api/me/consents') { s.consented = true; s.translate = body.translate === true; return ok() }
+  if (p === '/api/me/supporter-consent') { s.supporterConsented = true; return ok() }
   if (p === '/api/me/translate-consent') { s.translate = body.agree === true; return ok() }
   if (p === '/api/me/withdraw' && method === 'GET') {
     return ok({
@@ -357,7 +361,7 @@ export function handleApi(s: DemoState, method: string, url: URL, body: Body): D
   if (p === '/api/support/involved') return ok({ cases: visible.filter((c) => involvedStatuses.includes(c.myOfferStatus ?? '')) })
   if (p === '/api/support/nudges') {
     const c = visible.find((x) => x.id === uuid(10))
-    return ok({ nudges: s.scene === 'support' && c && c.status === 'OPEN' && !c.myOfferStatus ? [{ item: c, at: hoursAgo(6), from: '見本市 暮らし支援係', message: '働きながらの介護に詳しい貴団体に、見ていただけると助かります。' }] : [] })
+    return ok({ nudges: (s.scene === 'support' || s.scene === 'supporterTerms') && c && c.status === 'OPEN' && !c.myOfferStatus ? [{ item: c, at: hoursAgo(6), from: '見本市 暮らし支援係', message: '働きながらの介護に詳しい貴団体に、見ていただけると助かります。' }] : [] })
   }
   if (p === '/api/support/cases') {
     const kind = q.get('involvement')

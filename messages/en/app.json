@@ -91,7 +91,8 @@
     "updatedTitle": "Our Terms of Use and Privacy Policy have changed",
     "updatedLead": "We changed them to match the new app. The main changes are about information sent to companies abroad, message translation, and what is deleted when you leave. Please read and agree before you continue.",
     "continue": "Agree and continue",
-    "agreeNote": "You cannot use this app without agreeing to the Terms of Use, the Privacy Policy and sending information to companies abroad."
+    "agreeNote": "You cannot use this app unless you agree to all three: the Terms of Use, the Privacy Policy, and sending information to companies abroad.",
+    "signOut": "Sign out without agreeing"
   },
   "guardian": {
     "title": "If you are under 16",

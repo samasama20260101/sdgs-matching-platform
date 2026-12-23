@@ -17,6 +17,7 @@ v2.0(#72)を Staging で代表に使ってもらい、やりたいことが反�
 - 2026-12-10: 埋め込みを OpenAI から Cloudflare Workers AI(`@cf/baai/bge-m3`、1024 次元。Worker の AI binding)に移した(#198 の 5)。`migrations/v2_23_consult_embedding_bge_m3.sql` で列を `vector(1024)` に作り直し(今の埋め込みは消える)、`scripts/embed-directory-entries.mts --env staging --apply` で台帳を作り直すまで、提案の候補は指標の重なりだけで引く(手順と要るトークンは `docs/operations.md` §5.4)
 - 2026-12-11: 提案で、AI に選び終えたあと理由を読み返させ、合わなかった候補を `drop` に挙げさせて除き、候補にない id を返した崩れた答えは 1 回だけ聞き直すようにした(#193)。掲載台帳の取り込みで公開できなくなった行を取り下げ(`visibility = WITHDRAWN`)にする。`migrations/v2_24_directory_withdrawn.sql`(CHECK の値を足すだけ)を流すまで、取り込みの `--apply` は取り下げで失敗する
 - 2026-12-22: コーディネーター専用の画面(相談・集計・設定、契約と申し込み、招待リンク、運営の契約の画面)を入れた(#212)。`migrations/v2_26_coordinator.sql` は Staging に流した。**本番はコードより先に流す**(`docs/operations.md` §5.3.1)。使い方の動画と Discord の案内は、素材ができたら足す(`src/app/[locale]/support/coordinator/guide/page.tsx`)
+- 2026-12-23: 規約が変わったときに同意をもらい直す仕組みと画面(利用規約とポリシー・支え手向け利用規約・成人の申告・やりとりの訳の同意)を入れた(#224)。`migrations/v2_27_translate_consent.sql` は Staging に流した。**本番はコードより先に流す**(先にコードを出すと `/api/me` が落ちて、だれも入れない)。版はまだ上げていない。規約 3 冊の文を載せるとき(#190)に一緒に上げる。同意の画面の「退会すると消えるもの」は、退会の処理(#224 の残り)が入るまで実際の動きと違うので、本番に出すのは両方そろってから
 ### main(本番)
 - v1 のまま。本番の DB には何も流していない
 

@@ -167,17 +167,6 @@
     "realNameRequired": "Escribe tu nombre",
     "agreeRequired": "Tienes que aceptar para continuar",
     "saveFailed": "No se pudo guardar",
-    "termsTitle": "Normas para personas y organizaciones que apoyan (resumen)",
-    "terms": {
-      "age": "Solo pueden apoyar personas de 18 años o más",
-      "purpose": "Usa lo que escriben y sus apodos solo para apoyar y no lo compartas nunca",
-      "sensitive": "Las consultas sobre la vida o la violencia y las de menores de 18 años solo llegan a organizaciones que hemos verificado con una entrevista o un contrato",
-      "realName": "El nombre real de quien apoya a título individual se comparte con quienes consultan a quienes ofrece apoyo y con las organizaciones de apoyo a las que se ofrece",
-      "records": "Los registros de contribución son tuyos y se borran todos si te das de baja",
-      "stop": "Si no se cumplen las normas, samasama puede suspender el uso"
-    },
-    "termsLink": "Texto completo (borrador)",
-    "agree": "Acepto las normas para personas y organizaciones que apoyan",
     "phoneTitle": "Verificación del teléfono (necesaria para ofrecer apoyo)",
     "phoneTipLabel": "Cómo se usa tu teléfono",
     "phoneTip": "Tu número solo se usa para verificar y nunca se comparte con quienes consultan ni con organizaciones de apoyo. Escribe el código que te llegue por SMS.",
@@ -345,10 +334,12 @@
   },
   "invitations": {
     "title": "{name} te ha invitado",
-    "lead": "Si aceptas, podrás apoyar consultas como miembro de esta organización de apoyo. También aceptas las normas para personas y organizaciones que apoyan.",
+    "lead": "Si aceptas, podrás atender consultas de personas que necesitan ayuda como miembro de esta organización de apoyo.",
     "underAge": "Puedes aceptarlo para apoyar a partir de los 18 años. También puedes rechazarlo.",
     "accept": "Aceptar",
-    "decline": "Rechazar"
+    "decline": "Rechazar",
+    "agreeAndAccept": "Aceptar las condiciones y la invitación",
+    "consentLead": "Para aceptar la invitación tienes que aceptar las Condiciones para personas de apoyo. Las pantallas para consultar se pueden usar sin aceptarlas."
   },
   "org": {
     "members": "Miembros",
@@ -751,7 +742,6 @@
       "annualNote": "{amount} yenes al año (sin impuesto). Contrato de un año, con transferencia bancaria",
       "annualNoteNoFee": "Contrato de un año, con transferencia bancaria. Te informaremos del precio",
       "contact": "Contacto del contrato",
-      "terms": "Acepto las condiciones para personas de apoyo",
       "termsLink": "Leer las condiciones",
       "submit": "Solicitar",
       "prefectureStaff": "El personal de las prefecturas puede registrarse como persona de apoyo individual",
@@ -766,5 +756,24 @@
       "doneBody": "Escribiremos al contacto del contrato con los siguientes pasos. Cuando confirmemos el contrato, podrás usar la página de coordinación.",
       "toHome": "Ir a la página de apoyo"
     }
+  },
+  "terms": {
+    "title": "Puntos clave de las Condiciones para personas de apoyo",
+    "points": {
+      "age": "Solo pueden apoyar quienes tengan 18 años o más y hayan alcanzado la mayoría de edad en el país donde viven",
+      "purpose": "Usa las consultas y los apodos de quienes consultan solo para apoyar y no los compartas nunca",
+      "sensitive": "Las consultas sobre peligro para la vida o violencia, y las de menores de 18 años, solo las puede leer el personal de organizaciones que hemos verificado con una entrevista o un contrato",
+      "realName": "Si te registraste a título individual y ofreces apoyo a quien consulta, tu nombre real se muestra a esa persona",
+      "records": "Los registros de contribución quedan a tu nombre. Se borran todos si te das de baja",
+      "stop": "Si no cumples las condiciones, podemos suspender el uso"
+    },
+    "link": "Leer las Condiciones para personas de apoyo",
+    "adult": "Tengo 18 años o más y he alcanzado la mayoría de edad en el país donde vivo",
+    "agree": "Acepto las Condiciones para personas de apoyo",
+    "updatedTitle": "Las Condiciones para personas de apoyo han cambiado",
+    "updatedLead": "Hemos reorganizado las Condiciones para personas de apoyo para adaptarlas a la nueva aplicación. No puedes usar las pantallas de apoyo hasta que las aceptes. Las pantallas para consultar se pueden usar sin aceptarlas.",
+    "continue": "Aceptar y continuar",
+    "later": "Ahora no. Ir a las pantallas para consultar",
+    "error": "No se pudo guardar tu aceptación. Inténtalo de nuevo."
   }
 }

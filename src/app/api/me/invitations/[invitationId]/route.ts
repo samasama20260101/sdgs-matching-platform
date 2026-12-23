@@ -5,10 +5,11 @@ import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { recordSupporterConsent } from '@/lib/server/consents'
+import { hasSupporterConsent } from '@/lib/validation/person'
 import { canSupportNow } from '@/lib/faces'
 import { underSupporterAgeResponse } from '@/lib/server/supportAuth'
 
-const schema = z.object({ action: z.enum(['accept', 'decline']), acceptSupporterTerms: z.boolean().optional() })
+const schema = z.object({ action: z.enum(['accept', 'decline']), acceptSupporterTerms: z.boolean().optional(), declareAdult: z.boolean().optional() })
 
 export async function POST(request: Request, { params }: { params: Promise<{ invitationId: string }> }) {
   const { invitationId } = await params
@@ -28,7 +29,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ inv
     await supabaseAdmin.from('organization_invitations').update({ status: 'CANCELLED', updated_at: now }).eq('id', invitationId)
     return NextResponse.json({ ok: true })
   }
-  if (parsed.data.acceptSupporterTerms !== true) return NextResponse.json({ error: '同意が必要です', code: 'CONSENT_REQUIRED' }, { status: 400 })
+  // 今の版に同意している人には、もう一度聞かない
+  if (!auth.consents.supporter && !hasSupporterConsent(parsed.data)) return NextResponse.json({ error: '同意が必要です', code: 'CONSENT_REQUIRED' }, { status: 400 })
   if (!(await canSupportNow(auth.appUser.id))) return underSupporterAgeResponse()
   const { error } = await supabaseAdmin.from('organization_memberships').insert({
     organization_id: inv.organization_id,

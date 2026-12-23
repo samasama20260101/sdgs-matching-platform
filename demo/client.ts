@@ -7,7 +7,7 @@ import { handleApi, initialState, SCENES, type DemoState, type Scene } from './s
 
 const STATE_KEY = 'samasama-demo.state'
 const SEEN_KEY = 'samasama-demo.seen'
-const START: Record<Scene, string> = { entry: '/', first: '/home', consult: '/home', support: '/support', coordinator: '/support/coordinator', terms: '/home', admin: '/admin' }
+const START: Record<Scene, string> = { entry: '/', first: '/home', consult: '/home', support: '/support', coordinator: '/support/coordinator', supporterTerms: '/support', terms: '/home', admin: '/admin' }
 const MENU: { scene: Scene; title: string; note: string }[] = [
   { scene: 'entry', title: '最初の画面', note: 'ログインする前。相談を書いて届けるところまで' },
   { scene: 'first', title: '相談する人(はじめて)', note: 'まだ相談がないときのホーム' },
@@ -18,6 +18,7 @@ const MENU: { scene: Scene; title: string; note: string }[] = [
 // 規約の改定で変わる画面(2026-12-24 の読み合わせで見てもらう案)
 const TERMS_MENU: { scene: Scene; to?: string; title: string; note: string }[] = [
   { scene: 'terms', title: '規約が変わったあとの同意', note: '続けて使う前に出る画面。はじめて登録するときも、同じものを出す' },
+  { scene: 'supporterTerms', title: '支え手向け利用規約への同意', note: '支える側を続けて使う前に出る画面。成人の申告も一緒にもらう' },
   { scene: 'consult', to: `/cases/${uuid(25)}`, title: 'やりとりの訳', note: '違う言語のやりとり。「訳を見る」を押すと、同意を聞く' },
   { scene: 'consult', to: '/me', title: '訳を止める設定', note: '「わたし」の画面で、いつでも止められる' },
   { scene: 'support', to: '/me/withdraw', title: '退会', note: '次の管理者を選ぶ。ほかにメンバーがいない団体は閉じる' },
@@ -135,7 +136,7 @@ function go(scene: Scene, to = START[scene]) {
   state.person.locale = locale ?? 'ja'
   save()
   applySession()
-  try { localStorage.setItem('samasama.mode', scene === 'support' || scene === 'coordinator' ? 'support' : 'consult') } catch { /* 覚えられなければ相談する側から始まる */ }
+  try { localStorage.setItem('samasama.mode', scene === 'support' || scene === 'supporterTerms' || scene === 'coordinator' ? 'support' : 'consult') } catch { /* 覚えられなければ相談する側から始まる */ }
   location.assign(new URL(`${locale ? `/${locale}` : ''}${to}`, location.origin))
 }
 

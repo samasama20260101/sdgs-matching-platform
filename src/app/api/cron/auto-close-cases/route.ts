@@ -5,6 +5,7 @@
 // 2.5. 契約が終わった団体の、まだ選ばれていない申し出を取り下げる(#212)。相談を「申し出待ち」に戻すので、3 より先に行う
 // 3. 24 時間申し出のない受付中の相談 → コーディネーターの一覧に回す印(escalated_at)を付け、運営に件数と番号を知らせる
 // 4. 届けたときに AI で分類できなかった相談を分類し直す(緊急・機微は上げる方向だけ。機微を外すのは運営)。
+//    規約が変わったあと、まだ同意し直していない人の相談は AI に送らない(4 と 5。同意したあとの回で拾う)。
 //    AI に断られた相談は断りの記録(ai_sdg_suggestion の kind REFUSED、#198)があるので拾わない(毎日呼んでも断られやすい)
 // 5. 提案(#138)を作り終えていない相談を作る(届けた直後・書き足した直後の処理が落ちたもの)
 // 6. 回数の上限の古い行(2 日より前)を消す(v2_12)
@@ -17,6 +18,7 @@ import { reclassifyCase } from '@/lib/server/caseAi'
 import { generateSuggestions } from '@/lib/server/suggestions'
 import { autoCloseCutoffs } from '@/lib/domain/schedule'
 import { mapInBatches } from '@/lib/concurrency'
+import { withCurrentConsent } from '@/lib/server/consents'
 import { pruneRateLimitHits } from '@/lib/server/rateLimit'
 import { withdrawOffersOfEndedContracts } from '@/lib/server/offerStanding'
 
@@ -24,6 +26,9 @@ import { withdrawOffersOfEndedContracts } from '@/lib/server/offerStanding'
 const CRON_BATCH_MAX = 200
 const CRON_CONCURRENCY = 5
 const CLASSIFY_CONCURRENCY = 3
+// AI に送り直す相談は 1 回に 10 件まで。規約に同意し直していない人の相談を除くので、多めに読んでから絞る
+const AI_BATCH_MAX = 10
+const AI_FETCH_MAX = 100
 
 type CaseRef = { id: string; owner_user_id: string | null; assignee_user_id: string | null; updated_at: string; created_at: string }
 
@@ -122,15 +127,15 @@ export async function GET(request: Request) {
   let classified = 0
   const { data: unclassified, error: uErr } = await supabaseAdmin
     .from('cases')
-    .select('id')
+    .select('id, owner_user_id')
     .is('ai_sdg_suggestion', null)
     .eq('status', 'OPEN')
     .lt('created_at', new Date(Date.now() - 10 * 60_000).toISOString())
     .gt('created_at', new Date(Date.now() - 7 * 24 * 3_600_000).toISOString())
     .order('created_at', { ascending: true })
-    .limit(10)
+    .limit(AI_FETCH_MAX)
   if (uErr) console.error('[cron] unclassified:', uErr)
-  const classifiedFlags = await mapInBatches(unclassified ?? [], CLASSIFY_CONCURRENCY, async (c) => {
+  const classifiedFlags = await mapInBatches((await withCurrentConsent(unclassified ?? [])).slice(0, AI_BATCH_MAX), CLASSIFY_CONCURRENCY, async (c) => {
     try {
       return await reclassifyCase(c.id as string)
     } catch (e) {
@@ -144,16 +149,16 @@ export async function GET(request: Request) {
   let suggested = 0
   const { data: unsuggested, error: sErr } = await supabaseAdmin
     .from('cases')
-    .select('id')
+    .select('id, owner_user_id')
     .is('suggestions_generated_at', null)
     .not('ai_sdg_suggestion', 'is', null)
     .eq('status', 'OPEN')
     .lt('created_at', new Date(Date.now() - 10 * 60_000).toISOString())
     .gt('created_at', new Date(Date.now() - 7 * 24 * 3_600_000).toISOString())
     .order('created_at', { ascending: true })
-    .limit(10)
+    .limit(AI_FETCH_MAX)
   if (sErr) console.error('[cron] unsuggested:', sErr)
-  const suggestedFlags = await mapInBatches(unsuggested ?? [], CLASSIFY_CONCURRENCY, async (c) => {
+  const suggestedFlags = await mapInBatches((await withCurrentConsent(unsuggested ?? [])).slice(0, AI_BATCH_MAX), CLASSIFY_CONCURRENCY, async (c) => {
     try {
       return await generateSuggestions(c.id as string)
     } catch (e) {
