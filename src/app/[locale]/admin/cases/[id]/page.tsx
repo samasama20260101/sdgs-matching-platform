@@ -55,7 +55,7 @@ type Payload = {
 
 const STATUS: Record<string, string> = { OPEN: '申し出を待っている', MATCHED: '一緒に進めている', RESOLVED: '解決', CLOSED: '終了', CANCELLED: '取り消し' }
 const SUBJECT: Record<string, string> = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域', NATION: '国' }
-const REASON: Record<string, string> = { WORDS: '書いた言葉', MINOR: '18歳未満', INDICATOR: '指標の印', AI: 'AI の判定', AI_UNAVAILABLE: 'AI で分類できなかった', ADMIN: '運営が機微にした', ADMIN_CLEARED: '運営が外した' }
+const REASON: Record<string, string> = { WORDS: '相談に書かれた言葉', MINOR: '18歳未満', INDICATOR: '指標の印', AI: 'AI の判定', AI_UNAVAILABLE: 'AI で分類できなかった', ADMIN: '運営が機微にした', ADMIN_CLEARED: '運営が外した' }
 const SOURCE: Record<string, string> = { SELF: '相談者', AI: 'AI', ADMIN: '運営' }
 const INDICATOR_STATUS: Record<string, string> = { PROPOSED: '候補', CONFIRMED: '確定', REJECTED: '外した' }
 const OFFER_STATUS: Record<string, string> = { PENDING: '返事待ち', INVITED: '招待', ACCEPTED: '選ばれた', DECLINED: '見送り', WITHDRAWN: '取り下げ', EXPIRED: '期限切れ' }
@@ -101,13 +101,13 @@ function SensitivityPanel({ c, onDone }: { c: AdminCase; onDone: () => Promise<v
         {c.sensitiveReasons.length > 0 ? `(理由: ${c.sensitiveReasons.map((r) => REASON[r] ?? r).join('・')})` : ''}。
       </span>
       {unavailable && (
-        <Lead>届けたときに AI で分類できなかったので、念のため機微にしました。本文を読んで、命・暴力・性・虐待・依存・偏見を受けやすい病気にかかわらなければ外してください。毎日自動で分類し直しますが、機微は自動では外れません。</Lead>
+        <Lead>相談が届いたときに AI で分類できなかったので、念のため機微にしました。本文を読んで、命・暴力・性・虐待・依存・偏見を受けやすい病気にかかわらなければ外してください。毎日自動で分類し直しますが、機微は自動では外れません。</Lead>
       )}
       <span className="text-note leading-[1.8] text-mist">
-        機微な相談の中身が見えるのは、面談済みの支援団体のメンバーのうち、認証アプリでの確認を済ませた人だけです。個人の支え手には出ません。
+        機微な相談の中身が見えるのは、承認済みの支援団体と、契約中のコーディネーターのメンバーのうち、認証アプリでの確認を済ませた人だけです。個人の支え手には出ません。
         {c.isMinor
           ? '18歳未満の相談は、機微を外しても、見える人は変わりません。'
-          : `機微を外すと、面談済みの支援団体のメンバー全員が読めるようになります。${c.subjectType === 'PERSON' ? '' : '会社・地域の相談は、個人の支え手にも出ます。'}`}
+          : `機微を外すと、これらの団体のメンバー全員が読めるようになります。${c.subjectType === 'PERSON' ? '' : '会社・地域の相談なので、個人の支え手にも出ます。'}外したあとで、機微に戻すこともできます。`}
       </span>
       <ErrorNote>{error}</ErrorNote>
       <Button variant="outline" disabled={busy} onClick={() => void set(!c.isSensitive)}>{c.isSensitive ? '機微を外す' : '機微として扱う'}</Button>
@@ -178,7 +178,7 @@ function Inner({ id }: { id: string }) {
         </Section>
 
         <Section title="相談者が「運営から伝えてもらう」を選んだ団体">
-          {data.referrals.length > 0 && <Lead>この団体に、相談者の呼び名と相談の内容を伝えます。連絡先は伝えません。</Lead>}
+          {data.referrals.length > 0 && <Lead>運営からこの団体に連絡し、相談者の呼び名と相談の内容を伝えてください。相談者の連絡先は伝えないでください。</Lead>}
           {data.referrals.length === 0 ? <Lead>ありません。</Lead> : (
             <Rows>
               {data.referrals.map((r, i) => (
@@ -212,8 +212,8 @@ function Inner({ id }: { id: string }) {
           <span className="text-note leading-[1.8] text-mist">
             {c.indicatorsBy === 'AI'
               ? c.classification
-                ? `${c.classification.addenda > 0 ? `相談者の書き足し(${c.classification.addenda} 回目)を合わせて AI が選び直しました` : '届けたときに AI が選びました'}(${c.classification.model ?? 'モデル不明'}・${jst(c.classification.generatedAt)})。AI の判定: ${c.classification.urgent ? '緊急' : '緊急でない'}・${c.classification.sensitive ? '機微' : '機微でない'}。`
-                : '届けたときに AI で分類できませんでした。毎日午前2時に、自動で分類し直します。'
+                ? `${c.classification.addenda > 0 ? `相談者の書き足し(${c.classification.addenda} 回目)を合わせて AI が選び直しました` : '相談が届いたときに AI が選びました'}(${c.classification.model ?? 'モデル不明'}・${jst(c.classification.generatedAt)})。AI の判定: ${c.classification.urgent ? '緊急' : '緊急でない'}・${c.classification.sensitive ? '機微' : '機微でない'}。`
+                : '相談が届いたときに AI で分類できませんでした。毎日午前2時に、自動で分類し直します。'
               : '相談者が選んだもの(相談フォームに困りごとを選ぶ欄があった頃の相談)と、AI の候補です。'}
           </span>
           {c.indicators.length === 0 ? <Lead>ありません(分野は「SDGsの隣のお困りごと」)。</Lead> : (

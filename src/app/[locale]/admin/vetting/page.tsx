@@ -68,7 +68,7 @@ function DirectoryEntryBox({ entry, approved, onUnlink, onLink }: { entry: Direc
   if (entry.state === 'GONE') {
     return (
       <Inset title="掲載台帳の行">
-        <Lead>選んだ行が掲載台帳に見つかりません。行が消えたか、民間の団体ではない行です。</Lead>
+        <Lead>申し込んだ方が選んだ行を、掲載台帳で確かめられません。行が消えたか、民間の団体ではない行が選ばれています。「選んだ行を外す」を押してください。承認はできます。</Lead>
         <Button variant="outline" className="self-start" onClick={onUnlink}>選んだ行を外す</Button>
       </Inset>
     )
@@ -78,7 +78,7 @@ function DirectoryEntryBox({ entry, approved, onUnlink, onLink }: { entry: Direc
       : approved ? 'まだ結んでいません' : '承認すると結びます'
   return (
     <Inset title="掲載台帳の行">
-      <Lead>申し込んだ方が、前もって載せていた団体の中から選んだ団体です。面談で、申し込んだ方がこの団体の方かを確かめてください。</Lead>
+      <Lead>掲載台帳に前から載っていた団体の中から、申し込んだ方が選んだものです。面談で、申し込んだ方がこの団体の方かを確かめてください。</Lead>
       <Details rows={[
         ['団体', entry.name],
         ['地域', entry.prefectureName],
@@ -145,7 +145,7 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
       {org.vetting_status === 'APPROVED' && <Button variant="danger" onClick={() => void set({ vettingStatus: 'SUSPENDED', note })}>停止する</Button>}
       <span className="text-note leading-[1.8] text-mist">
         {org.vetting_status === 'APPROVED'
-          ? '停止すると、公開の一覧から外れ、この団体として支援できなくなります。「停止」の一覧から、もう一度承認すると戻せます。'
+          ? '停止すると、公開の一覧から外れ、この団体として支援できなくなります。いま支援している相談も開けなくなります。「停止」の一覧から、もう一度承認すると戻せます。'
           : org.vetting_status === 'APPLIED' || org.vetting_status === 'INTERVIEW' ? '見送ると、公開の一覧に載りません。あとから承認することもできます。' : '承認すると、公開の一覧に載り、支援できるようになります。'}
       </span>
     </div>

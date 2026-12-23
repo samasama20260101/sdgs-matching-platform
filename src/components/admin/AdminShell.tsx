@@ -20,14 +20,14 @@ type AdminTool = { href: string; title: string; note: string; countKey?: keyof A
 export const ADMIN_TASKS: readonly (AdminTool & { countKey: keyof AdminCounts })[] = [
   { href: '/admin/vetting', title: '審査', note: '支援団体の申し込み・面談・承認', countKey: 'vetting' },
   { href: '/admin/coordinators', title: 'コーディネーター', note: '契約の確認・請求と入金・団体への連絡', countKey: 'coordinators' },
-  { href: '/admin/indicators', title: '指標の仕分け', note: '届けるときに AI が選んだ指標を確定する', countKey: 'indicators' },
+  { href: '/admin/indicators', title: '指標の仕分け', note: '相談が届いたときに AI が選んだ指標を確定する', countKey: 'indicators' },
   { href: '/admin/inquiries', title: 'お問い合わせ', note: '退会・付け替え・困りごとの連絡', countKey: 'inquiries' },
 ]
 export const ADMIN_TOOLS: readonly AdminTool[] = [
   { href: '/admin/news', title: 'お知らせ', note: '書く・公開する・AI の下書き' },
   { href: '/admin/stats', title: '分析', note: '今月の相談・解決の割合・待っている相談' },
   { href: '/admin/summaries', title: '解決の要約', note: '内容・手立て・その後のナレッジ' },
-  { href: '/admin/ledger', title: '指標の台帳', note: '相談の選択肢と緊急・機微の印(読むだけ)' },
+  { href: '/admin/ledger', title: '指標の台帳', note: '指標の一覧と緊急・機微の印(読むだけ)' },
   { href: '/admin/accounts', title: 'メールアドレスの変更', note: 'ログインできなくなった支援団体のメンバー' },
 ]
 

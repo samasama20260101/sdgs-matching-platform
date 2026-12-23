@@ -97,7 +97,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
       </SelectField>
       <DateRange value={period} onChange={(p, changed) => setPeriod(changed === 'startsOn' && p.startsOn ? { ...p, endsOn: endsFor(plan, p.startsOn) } : p)} />
       <label className="flex min-h-[44px] items-center gap-3 text-body font-bold"><input type="checkbox" className="h-5 w-5 shrink-0 accent-night" checked={signed} onChange={(e) => setSigned(e.target.checked)} />契約書を取り交わした</label>
-      <Button variant="night" disabled={busy || !signed || !validPeriod(period)} onClick={() => void act({ action: 'CONFIRM', plan, signed: true, ...period })}>契約を確認して、画面を使えるようにする</Button>
+      <Button variant="night" disabled={busy || !signed || !validPeriod(period)} onClick={() => void act({ action: 'CONFIRM', plan, signed: true, ...period })}>契約を確認して、使えるようにする</Button>
       {form === 'decline'
         ? <FormButtons onCancel={() => setForm(null)}><Button variant="danger" disabled={busy} onClick={() => void act({ action: 'DECLINE' })}>申し込みを見送る</Button></FormButtons>
         : <Button variant="quiet" className="self-start" onClick={() => setForm('decline')}>見送る</Button>}
