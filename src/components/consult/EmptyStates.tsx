@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
-import { Facts, Heading, Lead, RowArrow, Rows } from '@/components/app/ui'
+import { Facts, FieldName, Heading, Lead, RowArrow, Rows } from '@/components/app/ui'
 import { NamiaGlow } from '@/components/app/NamiaGlow'
 import { homeSupporterTiles } from '@/lib/domain/emptyStates'
 import { SupporterAvatar } from '@/components/supporters/SupporterAvatar'
@@ -39,7 +39,7 @@ export function HowItGoes() {
           <li key={n} className="flex items-baseline gap-4 py-4">
             <span aria-hidden className="w-6 shrink-0 text-title font-light leading-none tabular-nums text-night">{n}</span>
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-body font-bold">{t(`step${n}`)}</span>
+              <FieldName>{t(`step${n}`)}</FieldName>
               <span className="text-balance text-note leading-[1.7] text-mist [word-break:auto-phrase]">{t(`step${n}Note`)}</span>
             </span>
           </li>

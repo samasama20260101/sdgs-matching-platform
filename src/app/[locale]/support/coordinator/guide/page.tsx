@@ -2,7 +2,7 @@
 
 // コーディネーターの「使い方」(#212)。動画ができたら VIDEOS に YouTube の動画 ID を入れると、手順の上に出る
 import { useTranslations } from 'next-intl'
-import { Lead } from '@/components/app/ui'
+import { FieldName, Lead } from '@/components/app/ui'
 import { CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
 import { StepNumber } from '@/components/support/formParts'
 
@@ -22,7 +22,7 @@ export default function CoordinatorGuidePage() {
               <div className="flex items-baseline gap-4">
                 <StepNumber n={i + 1} />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-body font-bold">{t(`guide.${s}`)}</span>
+                  <FieldName>{t(`guide.${s}`)}</FieldName>
                   <Lead>{t(`guide.${s}Body`)}</Lead>
                 </div>
               </div>

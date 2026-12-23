@@ -8,7 +8,7 @@ import { useSearchParams } from 'next/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
 
 function Inner() {
@@ -77,7 +77,7 @@ function Inner() {
                 </div>
                 <TextField label={t('name')} hint={t('nameHint')} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
                 <div className="flex flex-col gap-2">
-                  <span className="text-body font-bold">{t('minor')}</span>
+                  <FieldName>{t('minor')}</FieldName>
                   <div className="flex gap-4">
                     {[true, false].map((v) => (
                       <button key={String(v)} type="button" aria-pressed={minor === v} onClick={() => setMinor(v)} className={cx('min-h-[48px] flex-1 rounded-tool text-body font-bold', minor === v ? choiceOn : choiceOff)}>

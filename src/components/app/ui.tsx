@@ -109,6 +109,11 @@ export function Lead({ children, className }: { children: ReactNode; className?:
   return <p className={cx('m-0 text-body leading-[1.8] text-pretty text-ink-soft', className)}>{children}</p>
 }
 
+// 入力や選ぶ所のまとまりに付ける名前(TextField などの label と同じ見た目)
+export function FieldName({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cx('text-body font-bold', spacingOf(children), className)}>{children}</span>
+}
+
 // 画面の中のまとまりの名前
 export function SectionLabel({ children }: { children: ReactNode }) {
   return <span className={cx('block text-lead font-bold leading-[1.6] text-ink', spacingOf(children))}>{children}</span>

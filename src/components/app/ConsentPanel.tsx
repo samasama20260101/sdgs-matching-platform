@@ -7,7 +7,7 @@ import { apiFetch } from '@/lib/client/api'
 import { needsGuardianConsent } from '@/lib/domain/age'
 import { GuardianConsentNote } from './GuardianConsentNote'
 import { useReadyMe, useSession } from './SessionProvider'
-import { Button, ErrorNote, Heading, Lead, Screen } from './ui'
+import { Button, ErrorNote, FieldName, Heading, Lead, Screen } from './ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
 
 export const CONSENT_POINTS = ['noPersonalInfo', 'whoSees', 'onlyChosen', 'records', 'roles', 'providers'] as const
@@ -21,7 +21,7 @@ export function ConsentSummary() {
           <li key={key} className="flex items-baseline gap-4 py-4">
             <span className="w-6 shrink-0 text-title font-light leading-none tabular-nums text-night">{i + 1}</span>
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-body font-bold">{t(`points.${key}.title`)}</span>
+              <FieldName>{t(`points.${key}.title`)}</FieldName>
               <span className="text-note leading-[1.7] text-ink-soft">{t(`points.${key}.body`)}</span>
             </span>
           </li>

@@ -18,7 +18,7 @@ import { localeLabels, locales, type AppLocale } from '@/i18n/routing'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, Rows, SectionLabel, Segmented, SelectField, Spinner, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, Rows, SectionLabel, Segmented, SelectField, Spinner, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
 import type { MeOrganizationFace, MePerson, MeResponse } from '@/lib/client/meTypes'
 import { areaSubjectsForFace } from '@/lib/domain/supportAreas'
 import { canSupportAtAge } from '@/lib/domain/age'
@@ -155,12 +155,12 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
         <TextField label={<span className="inline-flex items-center gap-2">{t('realName')} <Tip label={t('realNameTipLabel')}>{t('realNameTip')}</Tip></span>} value={realName} maxLength={100} autoComplete="name" onChange={(e) => setRealName(e.target.value)} />
         {/* 得意なことは相談した人の種類ごとに選ぶ(大項目の名前が種類で違う。個人の支え手は会社と地域の相談だけ) */}
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-2 text-body font-bold">{t('skills')} <Tip label={t('skills')}>{t('skillsNote')}</Tip></span>
+          <span className="inline-flex items-center gap-2"><FieldName>{t('skills')}</FieldName><Tip label={t('skills')}>{t('skillsNote')}</Tip></span>
           <AreaPicker subjects={areaSubjectsForFace('INDIVIDUAL')} value={skills} onChange={setSkills} />
         </div>
         <Toggle checked={remote} onChange={setRemote} label={t('remote')} description={t('remoteNote')} />
         <div className="flex flex-col gap-2">
-          <span className="text-body font-bold">{t('languages')}</span>
+          <FieldName>{t('languages')}</FieldName>
           <div className="flex flex-wrap gap-4">
             {locales.map((l) => (
               <label key={l} className="flex min-h-[40px] items-center gap-2 text-body">
@@ -356,11 +356,11 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
           </SelectField>
         )}
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-2 text-body font-bold">{t('areas')} <Tip label={t('areasTipLabel')}>{t('areasTip')}</Tip></span>
+          <span className="inline-flex items-center gap-2"><FieldName>{t('areas')}</FieldName><Tip label={t('areasTipLabel')}>{t('areasTip')}</Tip></span>
           <ServiceAreaPicker country={person.country} value={areas} onChange={setAreas} label={t('areas')} />
         </div>
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-2 text-body font-bold">{t('issueAreas')} <Tip label={t('issueAreas')}>{t('issueAreasTip')}</Tip></span>
+          <span className="inline-flex items-center gap-2"><FieldName>{t('issueAreas')}</FieldName><Tip label={t('issueAreas')}>{t('issueAreasTip')}</Tip></span>
           <AreaPicker subjects={areaSubjectsForFace('ORGANIZATION')} value={issueAreas} onChange={setIssueAreas} />
         </div>
         <TextField label={<span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip')}</Tip></span>} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />

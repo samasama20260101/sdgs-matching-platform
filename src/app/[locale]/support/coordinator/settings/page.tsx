@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
-import { Button, ErrorNote, Facts, Heading, Rows, SectionLabel, Spinner, TextField, Tip, Toggle } from '@/components/app/ui'
+import { Button, ErrorNote, Facts, FieldName, Heading, Rows, SectionLabel, Spinner, TextField, Tip, Toggle } from '@/components/app/ui'
 import { coordinatorHref, CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
 import { dayText, IssueAreaChips } from '@/components/coordinator/parts'
 import { AreaPicker } from '@/components/support/AreaPicker'
@@ -57,11 +57,11 @@ function TeamEditor({ face, team, members, onClose, onSaved }: { face: string; t
     <li className="flex flex-col gap-6 py-6">
       {whole ? <Heading level={2} size={3}>{t('wholeOrg')}</Heading> : <TextField label={t('settings.teamName')} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />}
       <div className="flex flex-col gap-2">
-        <span className="text-body font-bold">{t('settings.region')}</span>
+        <FieldName>{t('settings.region')}</FieldName>
         <ServiceAreaPicker country="JP" value={areas} onChange={setAreas} label={t('settings.region')} />
       </div>
       <div className="flex flex-col gap-2">
-        <span className="text-body font-bold">{t('settings.issues')}</span>
+        <FieldName>{t('settings.issues')}</FieldName>
         <AreaPicker subjects={AREA_SUBJECTS} value={issueAreas} onChange={setIssueAreas} />
       </div>
       {!whole && (

@@ -10,7 +10,7 @@ import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useMunicipalities } from '@/components/app/ProfileFields'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, SelectField, Spinner, TextField } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, SelectField, Spinner, TextField } from '@/components/app/ui'
 import { AreaPicker } from '@/components/support/AreaPicker'
 import { BackLink, FormSection } from '@/components/support/formParts'
 import { isAreaChoiceComplete, ServiceAreaPicker, useRegions, type AreaChoice } from '@/components/support/ServiceAreaPicker'
@@ -123,7 +123,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
             {!existing && (
               <>
                 <div className="flex flex-col gap-2">
-                  <span className="text-body font-bold">{t('apply.kind')}</span>
+                  <FieldName>{t('apply.kind')}</FieldName>
                   <div role="radiogroup" aria-label={t('apply.kind')} className="grid grid-cols-2 gap-4">
                     {COORDINATOR_ORG_TYPES.map((k) => <Choice key={k} on={newType === k} title={t(`apply.kind${k}`)} onClick={() => setNewType(k)} />)}
                   </div>
@@ -148,11 +148,11 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
             ) : (
               <>
                 <div className="flex flex-col gap-2">
-                  <span className="text-body font-bold">{t('apply.region')}</span>
+                  <FieldName>{t('apply.region')}</FieldName>
                   <ServiceAreaPicker country="JP" value={areas} onChange={setAreas} label={t('apply.region')} />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <span className="text-body font-bold">{t('apply.issues')}</span>
+                  <FieldName>{t('apply.issues')}</FieldName>
                   <AreaPicker subjects={AREA_SUBJECTS} value={issueAreas} onChange={setIssueAreas} />
                 </div>
               </>
