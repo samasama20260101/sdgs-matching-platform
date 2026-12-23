@@ -2,6 +2,7 @@
 import createIntlMiddleware from 'next-intl/middleware'
 import { NextRequest, NextResponse } from 'next/server'
 import { routing, stripLocalePrefix } from './i18n/routing'
+import { GOOGLE_RECEIVER_PATH } from './lib/domain/googleLogin'
 import { isStaticFilePath } from './lib/domain/staticFile'
 
 const handleI18nRouting = createIntlMiddleware(routing)
@@ -23,6 +24,9 @@ function isMaintenanceAllowedPath(pathname: string) {
         || pathname.startsWith('/api/health')
         || pathname.startsWith('/_next/')
         || pathname === '/favicon.ico'
+        // Google からの POST には、通り抜けと入口パスワードの Cookie が届かない(ほかのサイトからの POST のため)。
+        // ここは受け取って /auth/callback に送るだけで、その先の画面はどちらの Cookie も確かめる(#183)
+        || pathname === GOOGLE_RECEIVER_PATH
         || isStaticFilePath(pathname)
 }
 

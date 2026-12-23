@@ -73,6 +73,8 @@ content_path = "./supabase/templates/email-changed-notification.html"
 [auth.external.google]
 # 「Google で続ける」(2026-11-10)。GCP のプロジェクト samasama-app の OAuth クライアント samasama-app-staging。
 # 同意画面はテスト中で、入れるのはテストユーザーに足した人だけ。クライアント ID は秘密ではないので直接書く。
+# 自分のドメインの画面から入る方式(#183)では、画面の NEXT_PUBLIC_GOOGLE_CLIENT_ID をこの client_id と同じにする(違うと Supabase が断る)。
+# skip_nonce_check は false のままにする(使い回しのトークンを断るため)。
 # シークレットは手元の .env.workers-staging.local の GOOGLE_OAUTH_CLIENT_SECRET を環境変数で渡して push する
 enabled = true
 client_id = "493145134511-fkfmfdr4pcpjgota0o1550h7pbvaihkm.apps.googleusercontent.com"
