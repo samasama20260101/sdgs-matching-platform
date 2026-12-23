@@ -739,7 +739,7 @@ export default function AdminNewsPage() {
                                         <div className="flex flex-col gap-6 pt-4">
                                             <div className="flex items-center gap-2">
                                                 <span>材料を貼って押すと、タイトルと本文の下書きが入ります。</span>
-                                                <Tip label="AIの下書きについて">足りない所は [要確認] として残ります。AI が間違えることもあるので、公開する前に材料と見比べてください。個人名・連絡先は「掲載可」と書いた場合だけ使われます。</Tip>
+                                                <Tip label="AIの下書きについて">AI が材料から下書きを作ります。材料に足りない所は、下書きに [要確認] と入ります。AI が間違えることもあるので、公開する前に材料と見比べて確かめてください。個人名・連絡先は、材料に「掲載可」と書いた場合だけ下書きに使われます。</Tip>
                                             </div>
                                             {/* 話題: 外の記事を紹介するときの決まり(設計 §5・決定ログ 2026-10-24) */}
                                             {form.category === 'TOPIC' && (
