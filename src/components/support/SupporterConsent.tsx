@@ -38,7 +38,7 @@ export function SupporterConsentFields({ value, onChange, line }: FieldsProps & 
       <ul className="m-0 flex list-disc flex-col gap-2 pl-5 text-body leading-[1.7] text-ink-soft">
         {SUPPORTER_POINTS.map((k) => <li key={k}>{t(`points.${k}`)}</li>)}
       </ul>
-      <ButtonLink href="/terms" target="_blank" variant="quiet" className="self-start">{t('link')}</ButtonLink>
+      <ButtonLink href="/supporter-terms" target="_blank" variant="quiet" className="self-start">{t('link')}</ButtonLink>
       <SupporterConsentChecks value={value} onChange={onChange} />
     </FormSection>
   )
