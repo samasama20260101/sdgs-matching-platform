@@ -110,6 +110,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   await giveThanks(id, userId, sanitizeThanks(parsed.data.thanks))
 
   await postSystemMessage(id, userId, 'resolvedConfirmed')
-  after(() => summarizeResolvedCase(id).catch((e) => console.error('[api/cases/actions] knowledge:', e)))
+  after(() => summarizeResolvedCase(id).then(() => undefined).catch((e) => console.error('[api/cases/actions] knowledge:', e)))
   return NextResponse.json({ ok: true })
 }
