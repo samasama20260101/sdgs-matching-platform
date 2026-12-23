@@ -27,12 +27,17 @@ export const PII_PLACEHOLDERS: Record<PiiCategory, string> = {
 export type PiiSpan = { start: number; end: number; cat: PiiCategory }
 type Span = PiiSpan
 
+// SNS の ID。「LINE ID: tanaka_123」のほか、「LINEのIDは abc_123」「インスタのIDがabc」のように助詞が入る形も拾う(#229)。
+// 助詞のあとに英数字が続くだけの普通の文を消さないよう、数と単位(「IDが2023年に」「IDを100個」)と、サービスの名前(「IDはLINEの設定で」)は ID とみなさない
+const SNS_ID_VALUE = String.raw`(?![0-9]+(?:年|月|日|円|人|回|件|個|時|分|歳|万|千|か月|ヶ月|つ))(?!(?:LINE|SNS|Instagram|Twitter|TikTok|Facebook|Google|Yahoo|URL)(?![A-Za-z0-9_.-]))[A-Za-z0-9_.-]{3,}`
+const SNS_ID = String.raw`(?:LINE|ライン|Instagram|インスタ(?:グラム)?|Twitter|TikTok|X)\s*(?:の)?\s*(?:ID|ＩＤ|アイディー?)\s*(?:[:：=]|(?:は|が|も|を|って)[、,:]?)?\s*(?:「${SNS_ID_VALUE}」|${SNS_ID_VALUE})`
+
 // 配列順 = 重なったときの優先順
 const REGEX_RULES: { cat: PiiCategory; re: () => RegExp }[] = [
   { cat: 'url', re: () => /https?:\/\/[^\s　]+/g },
   { cat: 'email', re: () => /[A-Za-z0-9._%+-]+\s{0,2}@\s{0,2}[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g },
   // LINE ID: tanaka_123 / @handle 形式
-  { cat: 'sns', re: () => /(?:LINE|ライン|Instagram|インスタ(?:グラム)?|Twitter|TikTok|X)\s*(?:の)?\s*(?:ID|ＩＤ|アイディー?)\s*[:：]?\s*[A-Za-z0-9_.-]{3,}|@[A-Za-z0-9_.]{3,}/g },
+  { cat: 'sns', re: () => new RegExp(`${SNS_ID}|@[A-Za-z0-9_.]{3,}`, 'g') },
   { cat: 'postal', re: () => /〒\s*[0-9０-９]{3}[-−ー‐]?[0-9０-９]{4}|(?<![0-9-])[0-9]{3}[-−ー‐][0-9]{4}(?![0-9-])/g },
   // 数字の途中(「1000000円」の 000000 など)から拾わないよう、前後が数字でないことを条件にする
   { cat: 'phone', re: () => /(?<![0-9０-９])(?:\+81[-−ー‐\s]?|0|０)[0-9０-９]{1,4}[-−ー‐()（）.・\s]?[0-9０-９]{1,4}[-−ー‐()（）.・\s]?[0-9０-９]{3,4}(?![0-9０-９])/g },
