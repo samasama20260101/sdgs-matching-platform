@@ -48,7 +48,7 @@ type DirectoryEntry =
   | { id: string; name: string; prefectureName: string | null; website: string | null; corporateNumber: string | null; state: 'LINKABLE' | 'LINKED' | 'TAKEN' }
   | { id: string; state: 'GONE' }
 type Org = {
-  id: string; display_id: string; name: string; org_type: string; vetting_status: string; applied_at: string | null; application: Record<string, string>
+  id: string; display_id: string; name: string; org_type: string; vetting_status: string; vetting_note: string | null; applied_at: string | null; application: Record<string, string>
   contact_email: string | null; prefecture: string | null; population: number | null; photo_url: string | null
   issue_areas: string[] | null
   service_areas: { nationwide: boolean; regionNames: string[] } | null
@@ -68,7 +68,7 @@ function DirectoryEntryBox({ entry, approved, onUnlink, onLink }: { entry: Direc
   if (entry.state === 'GONE') {
     return (
       <Inset title="掲載台帳の行">
-        <Lead>見つかりません(消えたか、民間の団体の行ではありません)。</Lead>
+        <Lead>選んだ行が掲載台帳に見つかりません。行が消えたか、民間の団体ではない行です。</Lead>
         <Button variant="outline" className="self-start" onClick={onUnlink}>選んだ行を外す</Button>
       </Inset>
     )
@@ -78,7 +78,7 @@ function DirectoryEntryBox({ entry, approved, onUnlink, onLink }: { entry: Direc
       : approved ? 'まだ結んでいません' : '承認すると結びます'
   return (
     <Inset title="掲載台帳の行">
-      <Lead>申し込みで選んだ、前もって載せていた団体です。面談で、この団体の方かを確かめてください。</Lead>
+      <Lead>申し込んだ方が、前もって載せていた団体の中から選んだ団体です。面談で、申し込んだ方がこの団体の方かを確かめてください。</Lead>
       <Details rows={[
         ['団体', entry.name],
         ['地域', entry.prefectureName],
@@ -88,7 +88,7 @@ function DirectoryEntryBox({ entry, approved, onUnlink, onLink }: { entry: Direc
       ]} />
       {entry.state !== 'LINKED' && (
         <>
-          <span className="text-note leading-[1.8] text-mist">承認すると、行の名前と活動地域をこの申し込みの内容に合わせ、相談に合う支援団体の提案に出なくなります(出典・電話・住所・相談の受け方は残します)。</span>
+          <span className="text-note leading-[1.8] text-mist">承認すると、掲載台帳のこの行の名前と活動地域が、申し込みの内容に変わります。出典・電話・住所・相談の受け方は残ります。この行は、相談者への提案には出なくなります。承認した団体は、自分で相談を見て申し出られるようになります。</span>
           <div className="flex flex-wrap gap-2">
             {approved && entry.state === 'LINKABLE' && <Button variant="outline" onClick={onLink}>掲載台帳の行と結ぶ</Button>}
             <Button variant="quiet" onClick={onUnlink}>選んだ行を外す</Button>
@@ -106,7 +106,8 @@ function issueAreaText(keys: readonly string[], label: (subject: AreaSubject, go
 }
 
 function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: () => Promise<void>; onNotice: (message: string | null) => void; focused: boolean }) {
-  const [note, setNote] = useState('')
+  // 前に書いたメモから始める(空から始めると、状態を変えたときに空の文で上書きしてしまう)
+  const [note, setNote] = useState(org.vetting_note ?? '')
   const [error, setError] = useState<string | null>(null)
   const set = async (body: Record<string, unknown>) => {
     setError(null)
@@ -142,6 +143,11 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
       {org.vetting_status === 'APPLIED' && <Button variant="outline" onClick={() => void set({ vettingStatus: 'INTERVIEW', note })}>面談の調整中にする</Button>}
       {org.vetting_status !== 'REJECTED' && org.vetting_status !== 'APPROVED' && <Button variant="danger" onClick={() => void set({ vettingStatus: 'REJECTED', note })}>見送る</Button>}
       {org.vetting_status === 'APPROVED' && <Button variant="danger" onClick={() => void set({ vettingStatus: 'SUSPENDED', note })}>停止する</Button>}
+      <span className="text-note leading-[1.8] text-mist">
+        {org.vetting_status === 'APPROVED'
+          ? '停止すると、公開の一覧から外れ、この団体として支援できなくなります。「停止」の一覧から、もう一度承認すると戻せます。'
+          : org.vetting_status === 'APPLIED' || org.vetting_status === 'INTERVIEW' ? '見送ると、公開の一覧に載りません。あとから承認することもできます。' : '承認すると、公開の一覧に載り、支援できるようになります。'}
+      </span>
     </div>
   ) : (
     <>
@@ -158,7 +164,7 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
       title={org.name}
       facts={<><Chip>{ORG_KIND_JA[orgKind(org.org_type)]}</Chip><span>{purpose}</span><span>{org.display_id}</span></>}
       error={error}
-      side={<><TextArea label="面談のメモ" value={note} onChange={(e) => setNote(e.target.value)} />{actions}</>}
+      side={<><TextArea label="面談のメモ" value={note} onChange={(e) => setNote(e.target.value)} />{note !== (org.vetting_note ?? '') && <Button variant="outline" onClick={() => void set({ note })}>メモを保存する</Button>}{actions}</>}
     >
       <Details rows={[
         ['連絡先', org.contact_email],
@@ -217,7 +223,7 @@ export default function VettingPage() {
     <AdminShell
       title="審査"
       fresh={data}
-      tip="申し込みが届いたら面談をして、承認すると公開の一覧に載ります。承認した支援団体は、機微な相談と18歳未満の相談も受けられます。会社・地域として相談するために登録した団体は審査せず、「審査が不要な団体」に入ります。"
+      tip="申し込みが届いたら面談をして、承認すると公開の一覧に載ります。承認した支援団体は、機微な相談と18歳未満の相談も受けられます(中身が見えるのは、認証アプリでの確認を済ませたメンバーだけです)。会社・地域として相談するために登録した団体は審査せず、「審査が不要な団体」に入ります。"
     >
       <AdminTabs label="審査の状態" options={STATUSES.map(([key, text]) => ({ key, text, count: data?.counts?.[key] }))} value={status} onChange={setStatus} />
       {notice && <p role="status" className="m-0 rounded-tool bg-leaf-soft px-4 py-3 text-body text-leaf-ink">{notice}</p>}

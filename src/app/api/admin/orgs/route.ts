@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const [{ data, error }, ...countResults] = await Promise.all([
     supabaseAdmin
       .from('organizations')
-      .select('id, display_id, name, org_type, vetting_status, applied_at, approved_at, application, contact_email, region_country, prefecture, population, created_at, photo_path, issue_areas')
+      .select('id, display_id, name, org_type, vetting_status, vetting_note, applied_at, approved_at, application, contact_email, region_country, prefecture, population, created_at, photo_path, issue_areas')
       .eq('vetting_status', status)
       .neq('status', 'ARCHIVED')
       .order('created_at', { ascending: false })

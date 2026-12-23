@@ -32,7 +32,7 @@ export default function SummariesPage() {
               key={s.case_id}
               title={s.cases?.display_id ?? '—'}
               facts={<span>{jstDay(s.created_at)}</span>}
-              side={<Toggle checked={s.is_model_case} onChange={(v) => void toggle(s.case_id, v)} label="モデルケースにする" />}
+              side={<Toggle checked={s.is_model_case} onChange={(v) => void toggle(s.case_id, v)} label="モデルケースにする" description="運営のための印です。ほかの画面には出ません" />}
             >
               <Part label="内容" text={s.content} />
               <Part label="取った手立て" text={s.actions} />

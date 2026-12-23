@@ -618,7 +618,7 @@ export default function AdminNewsPage() {
     return (
         <AdminShell
             title="お知らせ"
-            tip="お知らせ一覧ページ(/news)に出す記事を書いて公開します。公開中の記事が新しい順に並びます。"
+            tip="お知らせ一覧ページに出す記事を書いて公開します。公開中の記事が新しい順に並びます。"
             // 編集中の主ボタンは「公開」「更新」なので、こちらは 2 番目に下げる
             tools={<Button variant={editing ? 'outline' : 'night'} onClick={startNew} disabled={busy || loading}>新しいお知らせを書く</Button>}
             canLeave={() => !isDirty || window.confirm(DISCARD_MESSAGE)}
@@ -676,7 +676,7 @@ export default function AdminNewsPage() {
                                                             {isSelected
                                                                 ? <span className="text-mist">編集中</span>
                                                                 : <Button variant="quiet" onClick={() => selectPost(post)} disabled={busy}>{openingId === post.id ? '開いています…' : '編集'}</Button>}
-                                                            <Button variant="danger" onClick={() => deletePost(post)} disabled={busy}>削除</Button>
+                                                            <Button variant="quiet" onClick={() => deletePost(post)} disabled={busy}>削除</Button>
                                                         </div>
                                                     </li>
                                                 )
@@ -739,7 +739,7 @@ export default function AdminNewsPage() {
                                         <div className="flex flex-col gap-6 pt-4">
                                             <div className="flex items-center gap-2">
                                                 <span>材料を貼って押すと、タイトルと本文の下書きが入ります。</span>
-                                                <Tip label="AIの下書きについて">材料にない事実は書かれず、足りない所は [要確認] として残ります。個人名・連絡先は「掲載可」と書いた場合だけ使われます。</Tip>
+                                                <Tip label="AIの下書きについて">足りない所は [要確認] として残ります。AI が間違えることもあるので、公開する前に材料と見比べてください。個人名・連絡先は「掲載可」と書いた場合だけ使われます。</Tip>
                                             </div>
                                             {/* 話題: 外の記事を紹介するときの決まり(設計 §5・決定ログ 2026-10-24) */}
                                             {form.category === 'TOPIC' && (
@@ -933,7 +933,7 @@ export default function AdminNewsPage() {
                             {/* 削除は、スマホの幅で固定の操作欄が高くなりすぎないよう、その下に置く */}
                             {selected && (
                                 <Button variant="danger" onClick={() => deletePost(selected)} disabled={busy} className="self-start">
-                                    {deleting ? '削除しています…' : 'この記事を削除…'}
+                                    {deleting ? '削除しています…' : 'この記事を削除する(元に戻せません)'}
                                 </Button>
                             )}
                         </section>

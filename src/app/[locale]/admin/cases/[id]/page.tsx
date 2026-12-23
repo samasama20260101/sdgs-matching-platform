@@ -101,11 +101,13 @@ function SensitivityPanel({ c, onDone }: { c: AdminCase; onDone: () => Promise<v
         {c.sensitiveReasons.length > 0 ? `(理由: ${c.sensitiveReasons.map((r) => REASON[r] ?? r).join('・')})` : ''}。
       </span>
       {unavailable && (
-        <Lead>届けたときに AI で分類できなかったので、念のため機微にしました。本文を読んで、命・暴力・性・虐待・依存・偏見を受けやすい病気にかかわらなければ外してください。毎日の処理で分類し直しても、機微は自動では外れません。</Lead>
+        <Lead>届けたときに AI で分類できなかったので、念のため機微にしました。本文を読んで、命・暴力・性・虐待・依存・偏見を受けやすい病気にかかわらなければ外してください。毎日自動で分類し直しますが、機微は自動では外れません。</Lead>
       )}
       <span className="text-note leading-[1.8] text-mist">
-        機微な相談は、面談済みの支援団体の、2つ目の確認を通った人にだけ中身が見え、個人の支え手には出ません。
-        {c.isMinor && '18歳未満の相談は、機微を外しても、見える人は変わりません。'}
+        機微な相談の中身が見えるのは、面談済みの支援団体のメンバーのうち、認証アプリでの確認を済ませた人だけです。個人の支え手には出ません。
+        {c.isMinor
+          ? '18歳未満の相談は、機微を外しても、見える人は変わりません。'
+          : `機微を外すと、面談済みの支援団体のメンバー全員が読めるようになります。${c.subjectType === 'PERSON' ? '' : '会社・地域の相談は、個人の支え手にも出ます。'}`}
       </span>
       <ErrorNote>{error}</ErrorNote>
       <Button variant="outline" disabled={busy} onClick={() => void set(!c.isSensitive)}>{c.isSensitive ? '機微を外す' : '機微として扱う'}</Button>
@@ -166,7 +168,7 @@ function Inner({ id }: { id: string }) {
             <Rows>
               {data.suggestions.map((s) => (
                 <Line key={s.rank} title={`${s.rank}. ${s.name}`}>
-                  <span>{s.method === 'AI' ? 'AI が選んだ' : '決まりで選んだ'}</span>
+                  <span>{s.method === 'AI' ? 'AI が選んだ' : 'あらかじめ決めた条件で選んだ'}</span>
                   {s.phone && <span>電話 {s.phone}</span>}
                   {s.reason && <span className="tracking-normal">{s.reason}</span>}
                 </Line>
@@ -175,7 +177,8 @@ function Inner({ id }: { id: string }) {
           )}
         </Section>
 
-        <Section title="運営から伝えてほしいと頼まれた団体">
+        <Section title="相談者が「運営から伝えてもらう」を選んだ団体">
+          {data.referrals.length > 0 && <Lead>この団体に、相談者の呼び名と相談の内容を伝えます。連絡先は伝えません。</Lead>}
           {data.referrals.length === 0 ? <Lead>ありません。</Lead> : (
             <Rows>
               {data.referrals.map((r, i) => (
@@ -195,7 +198,7 @@ function Inner({ id }: { id: string }) {
         <SensitivityPanel c={c} onDone={reload} />
         <Section title="相談の情報">
           <Details rows={[
-            ['だれの', `${SUBJECT[c.subjectType]}${c.subjectName ? `「${c.subjectName}」` : ''}`],
+            ['だれの相談か', `${SUBJECT[c.subjectType]}${c.subjectName ? `「${c.subjectName}」` : ''}`],
             ['分野', c.areas.join(' / ')],
             ['地域', [country, c.regionName, c.city].filter(Boolean).join(' ') || '—'],
             ['言語', (c.locale && LOCALE[c.locale]) ?? c.locale ?? '—'],
@@ -210,8 +213,8 @@ function Inner({ id }: { id: string }) {
             {c.indicatorsBy === 'AI'
               ? c.classification
                 ? `${c.classification.addenda > 0 ? `相談者の書き足し(${c.classification.addenda} 回目)を合わせて AI が選び直しました` : '届けたときに AI が選びました'}(${c.classification.model ?? 'モデル不明'}・${jst(c.classification.generatedAt)})。AI の判定: ${c.classification.urgent ? '緊急' : '緊急でない'}・${c.classification.sensitive ? '機微' : '機微でない'}。`
-                : '届けたときに AI で分類できませんでした。毎日の処理(JST 2:00)で分類し直します。'
-              : '相談者が選んだもの(困りごとを選ぶ段があった頃の相談)と、AI の候補です。'}
+                : '届けたときに AI で分類できませんでした。毎日午前2時に、自動で分類し直します。'
+              : '相談者が選んだもの(相談フォームに困りごとを選ぶ欄があった頃の相談)と、AI の候補です。'}
           </span>
           {c.indicators.length === 0 ? <Lead>ありません(分野は「SDGsの隣のお困りごと」)。</Lead> : (
             <Rows>
