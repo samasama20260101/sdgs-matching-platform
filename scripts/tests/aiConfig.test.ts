@@ -20,6 +20,19 @@ assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_MODEL_FAMILY
 // 綴りの誤り(記号・版を書いたもの)は既定の系統に戻す
 assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_MODEL_FAMILY: 'claude-haiku-5-5' })?.family, 'haiku')
 
+// 用途だけの系統: 提案は AI_ANTHROPIC_SUGGEST_MODEL_FAMILY。書かない・綴りの誤りなら全体の系統を使い、ほかの用途には効かない
+const suggestEnv = { ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_MODEL_FAMILY: 'haiku', AI_ANTHROPIC_SUGGEST_MODEL_FAMILY: 'sonnet' }
+assert.equal(resolveAiTarget(suggestEnv, 'suggest')?.family, 'sonnet')
+assert.equal(resolveAiTarget(suggestEnv, 'classify')?.family, 'haiku')
+assert.equal(resolveAiTarget(suggestEnv)?.family, 'haiku')
+assert.equal(resolveAiTarget({ ...suggestEnv, AI_ANTHROPIC_SUGGEST_MODEL_FAMILY: ' ' }, 'suggest')?.family, 'haiku')
+assert.equal(resolveAiTarget({ ...suggestEnv, AI_ANTHROPIC_SUGGEST_MODEL_FAMILY: 'claude-sonnet-5-6' }, 'suggest')?.family, 'haiku')
+// 考えない設定(none)は haiku だけに送る(ほかの系統は 400 になる)
+assert.equal(resolveAiTarget({ ...suggestEnv, AI_ANTHROPIC_EFFORT: 'none' }, 'suggest')?.thinkingDisabled, false)
+assert.equal(resolveAiTarget({ ...suggestEnv, AI_ANTHROPIC_EFFORT: 'none' }, 'classify')?.thinkingDisabled, true)
+// 設定ファイルは staging と production の両方に書く(named environment は vars を引き継がない)
+assert.equal(readFileSync('wrangler.jsonc', 'utf8').match(/"AI_ANTHROPIC_SUGGEST_MODEL_FAMILY": "sonnet"/g)?.length, 2)
+
 // 考える量: low〜max は effort に。none は考えない(thinking: disabled)。知らない値は送らない
 assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_EFFORT: 'Low' })?.effort, 'low')
 assert.equal(resolveAiTarget({ ANTHROPIC_API_KEY: 'k', AI_ANTHROPIC_EFFORT: 'xhigh' })?.effort, 'xhigh')
@@ -64,8 +77,9 @@ assert.deepEqual(chooseModel(listing, 'haiku'), { model: 'claude-haiku-5-5', fro
 assert.deepEqual(chooseModel(null, 'haiku'), { model: FALLBACK_MODELS.haiku, fromApi: false })
 assert.deepEqual(chooseModel([], 'haiku'), { model: FALLBACK_MODELS.haiku, fromApi: false })
 assert.equal(FALLBACK_MODELS.haiku, 'claude-haiku-5-5')
+assert.deepEqual(chooseModel(null, 'sonnet'), { model: FALLBACK_MODELS.sonnet, fromApi: false })
 // 既定の版を書いていない系統は、読めなければ使わない(黙ってほかの系統で呼ばない)
-assert.deepEqual(chooseModel(null, 'sonnet'), { model: null, fromApi: false })
+assert.deepEqual(chooseModel(null, 'opus'), { model: null, fromApi: false })
 
 // --- 応答の読み取り: text の部分だけをつなぐ。先頭に thinking が来ても読める
 const base = { model: 'claude-haiku-5-5', stop_details: null }
