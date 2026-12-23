@@ -58,7 +58,7 @@ v2.0(#72)を Staging で代表に使ってもらい、やりたいことが反�
 - Staging には手元の確認で作ったテスト用のデータがある: `[テスト] 住まいの支援NPO`(承認済み・活動地域は未登録)、CASE-00152〜00154、`v2test.*@example.com` の人たち
   - `v2test.new2`(相談 3 件)・`v2test.npo-staff`(上の団体の管理)・`v2test.person1`(団体は 2 つとも却下・停止で、支える顔なし)・`v2test.admin`(運営。2つ目の確認つき。TOTP の秘密は作った人の手元だけ)。個人の支え手のテスト用ユーザーはいない
   - `[テスト] 年齢確認 SUPPORT`・`[テスト] 年齢確認 CONSULT`(2026-11-09 の18歳の確認で作り、ARCHIVED にした。最後の管理者を消せない DB の決まりで消せない)と、その管理者の呼び名 `テスト17`・`テスト18`(Auth のアカウントは消した)
-- サイト全体の共有画像(`public/og-image.png`。「中文」とキャラクター入り)と favicon・ホーム画面の印は v1 のまま。作り直すかは代表の判断
+- サイト全体の共有画像(`public/og-image.png`)は 2026-12-23 に v2 の見た目で描き直した(#219。言語を日本語・English・Español に直し、キャラクターは外した)。favicon・ホーム画面の印は v1 のまま。作り直すかは代表の判断
 - 離任メンバーの後始末(10/30 の版)は未実施のまま: GitHub・Vercel・Supabase・Discord・Google Analytics のメンバーから外す、Supabase の秘密キー・`CRON_SECRET`・Gemini の鍵・Discord Webhook・Resend の鍵の作り直し。GitHub の admin の `samasama20200101` はだれが使っているか要確認
 - ローカルの Vercel CLI は `samasama-4963` で入っている。デプロイの状態は `gh api repos/samasama20260101/sdgs-matching-platform/commits/<sha>/status` で見る
 - **リポジトリの外にある資料**(前の担当者の PC の `~/samasama/` にあり、引き継ぐなら別に渡す): 配布物・相談フォーム改善提案・営業用テンプレート・説明ドキュメント「案件登録QA 作り直し(指標ベース)」https://claude.ai/code/artifact/69f7caf3-563d-4cff-b359-e5e2d30176a7

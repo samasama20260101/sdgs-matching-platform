@@ -146,7 +146,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 - Staging のスキーマを書き出す(Docker なし): `npx supabase db dump --remote=fzawgdmqewmwdqjsqjwt --schema public --dry-run > dump.sh` で手順を出し、`PATH=/opt/homebrew/opt/postgresql@17/bin:$PATH bash dump.sh > out.sql`(pg_dump は 17 以上。dump.sh には一時ロールのパスワードが入るので使ったら消す)。v1 の全体は `migrations/000_baseline_schema_20261105.sql`。
 - CI(`.github/workflows/ci.yml`)が PR と dev・main への push で、型チェック・単体テスト・翻訳キー・Workers 向けのビルドを通す。単体テストは `scripts/tests/*.test.ts` を全部拾う(足すときに package.json を直さなくてよい)。
 - Playwright はプロジェクトに入れていない。画面の撮影は `~/samasama/.qa-tools/` の道具を使う。
-- `docs/assets/` はファビコンと共有画像(`public/og-image.png` など)の元の SVG。`docs/email_templates/change_email.html` は Supabase の Authentication → Emails → Change Email Address に貼るメール本文(件名と注意点はファイル先頭のコメント)。
+- `docs/assets/` はファビコンの元の SVG。共有画像 `public/og-image.png` は `npx tsx scripts/og-image.mts` で描く(入口の題や対応する言語を変えたら描き直す)。v2 の Auth のメール(ログインのコード・アドレス変更のコード・変わったことの知らせ)は `ops/supabase-auth/staging/supabase/templates/`。`docs/email_templates/change_email.html` は v1(本番)だけのもので、v1.0.0 を出したら消す。 Supabase の Authentication → Emails → Change Email Address に貼るメール本文(件名と注意点はファイル先頭のコメント)。
 
 ## 4. ブランチとリリース
 

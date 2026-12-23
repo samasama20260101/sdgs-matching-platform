@@ -1,61 +1,67 @@
 'use client'
 
-// 運営の入口。運営はメールのコードで入ったあと、認証アプリのコード(2つ目の確認)を必ず通す。
-// 初めてのときはここで認証アプリを登録する(HANDOFF の申し送り 1: 管理者に MFA がない)。運営の画面は日本語だけ
-import { useEffect, useState } from 'react'
+// 運営の入口。運営はメールのコードで入ったあと、認証アプリのコード(2つ目の確認)を必ず通す(枠の AdminShell が出す)。
+// 初めてのときはそこで認証アプリを登録する(HANDOFF の申し送り 1: 管理者に MFA がない)。運営の画面は日本語だけ
 import { Link } from '@/i18n/navigation'
-import { apiFetch } from '@/lib/client/api'
-import { RequireMe } from '@/components/app/RequireMe'
-import { useSession } from '@/components/app/SessionProvider'
-import { Button, Card, Heading, Screen } from '@/components/app/ui'
-import { MfaGate } from '@/components/app/MfaGate'
-import { ADMIN_TOOLS as TOOLS } from '@/components/admin/AdminShell'
+import { ADMIN_TASKS, ADMIN_TOOLS, AdminShell, type AdminCounts } from '@/components/admin/AdminShell'
+import { cx, RowArrow, Rows, SectionLabel } from '@/components/app/ui'
 
-type Counts = { vetting: number; coordinators: number; indicators: number; inquiries: number }
-
-// 道具の札に、いま待っている件数を出す(画面の見直し 所見 14)
-function ToolCards() {
-  const [counts, setCounts] = useState<Counts | null>(null)
-  useEffect(() => { apiFetch<Counts>('/api/admin/counts').then(setCounts).catch(() => setCounts(null)) }, [])
+// 紺の面: いま待っている件数(画面の見直し 所見 14)
+function WaitingBand({ counts }: { counts: AdminCounts | null }) {
+  const total = counts ? ADMIN_TASKS.reduce((sum, t) => sum + counts[t.countKey], 0) : null
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {TOOLS.map((tool) => {
-        const n = tool.countKey && counts ? counts[tool.countKey] : 0
-        return (
-          <Link key={tool.href} href={tool.href} className="no-underline">
-            <Card tone="support" className="flex flex-col gap-1 p-4 text-ink">
-              <span className="flex items-center justify-between gap-2">
-                <span className="text-t15 font-bold">{tool.title}</span>
-                {n > 0 && <span className="rounded-full bg-coral px-2.5 py-0.5 text-t12 font-bold text-white">待ち {n}件</span>}
+    <section aria-label="待っている件数" className="bg-night text-white">
+      <div className="flex max-w-[1120px] flex-col gap-6 px-6 py-6 max-[22.5rem]:px-4 desk:flex-row desk:items-end desk:gap-16 desk:px-10 desk:py-8">
+        <p className="m-0 flex flex-col">
+          <span className="text-body text-on-night">運営の対応を待っているもの</span>
+          <span className="text-hero font-light leading-[1.3]">{total ?? '—'}<span className="ml-1 text-body">件</span></span>
+        </p>
+        <ul className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-2 p-0 desk:flex desk:gap-12">
+          {ADMIN_TASKS.map((t) => {
+            const n = counts ? counts[t.countKey] : null
+            return (
+              <li key={t.href}>
+                <Link href={t.href} className="flex min-h-[48px] flex-col text-white no-underline hover:underline">
+                  <span className="text-note text-on-night">{t.title}</span>
+                  <span className={cx('text-head leading-[1.4]', n === 0 && 'text-on-night')}>{n ?? '—'}<span className="ml-1 text-note">件</span></span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+function ToolRows({ label, tools }: { label: string; tools: readonly { href: string; title: string; note: string }[] }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <SectionLabel>{label}</SectionLabel>
+      <Rows label={label}>
+        {tools.map((t) => (
+          <li key={t.href}>
+            <Link href={t.href} className="flex min-h-[64px] items-center gap-4 py-2 text-ink no-underline hover:bg-kinari">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-body font-bold">{t.title}</span>
+                <span className="text-note text-mist">{t.note}</span>
               </span>
-              <span className="text-t12_5 text-mist">{tool.note}</span>
-            </Card>
-          </Link>
-        )
-      })}
-    </div>
+              <RowArrow />
+            </Link>
+          </li>
+        ))}
+      </Rows>
+    </section>
   )
 }
 
 export default function AdminHomePage() {
-  const { refresh, signOut } = useSession()
   return (
-    <RequireMe admin>
-      {(me) => (
-        <Screen tone="support">
-          <div className="flex flex-col gap-4 py-6">
-            <div className="flex items-center justify-between">
-              <Heading level={2}>明日もsamasama ／ 運営</Heading>
-              <Button tone="support" variant="outline" className="min-h-[40px] text-t13" onClick={() => void signOut()}>ログアウト</Button>
-            </div>
-            {!me.mfa.verified ? (
-              <MfaGate onVerified={refresh} purpose="admin" />
-            ) : (
-              <ToolCards />
-            )}
-          </div>
-        </Screen>
-      )}
-    </RequireMe>
+    <AdminShell title="運営のホーム" band={(counts) => <WaitingBand counts={counts} />}>
+      <div className="grid gap-8 desk:grid-cols-2 desk:gap-10">
+        <ToolRows label="対応するもの" tools={ADMIN_TASKS} />
+        <ToolRows label="見る・書く" tools={ADMIN_TOOLS} />
+      </div>
+    </AdminShell>
   )
 }
