@@ -26,8 +26,9 @@ function expectedHostnames(headers: Headers): string[] {
 export async function verifyTurnstile(input: { token: unknown; action: TurnstileAction; headers: Headers }, fetcher: typeof fetch = fetch): Promise<TurnstileOutcome> {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim()
   if (!secret) return 'disabled'
-  // 印がなくても Cloudflare に聞く。動いていれば「印がない」と返るので断り、Cloudflare ごと止まっているとき(画面でも印を取れない)は unavailable になる
+  // 印がなくても Cloudflare に聞く。動いていれば「印がない」と返るので missing、Cloudflare ごと止まっているとき(画面でも印を取れない)は unavailable になる
   const token = readTurnstileToken(input.token) ?? ''
+  const tokenGiven = typeof input.token === 'string' ? input.token.trim() !== '' : input.token !== null && input.token !== undefined
   const remoteip = clientIpFrom(input.headers)
   try {
     const res = await fetcher(SITEVERIFY_URL, {
@@ -37,7 +38,7 @@ export async function verifyTurnstile(input: { token: unknown; action: Turnstile
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
     const body = (await res.json().catch(() => null)) as { 'error-codes'?: unknown; action?: unknown; hostname?: unknown } | null
-    const outcome = judgeSiteverify({ status: res.status, body }, { action: input.action, hostnames: expectedHostnames(input.headers) })
+    const outcome = judgeSiteverify({ status: res.status, body }, { action: input.action, hostnames: expectedHostnames(input.headers), tokenGiven })
     // 設定の誤り(鍵・ホスト名)に気づけるように、理由だけを残す
     if (outcome !== 'passed') console.warn('[turnstile]', input.action, outcome, res.status, JSON.stringify({ codes: body?.['error-codes'], action: body?.action, hostname: body?.hostname }))
     return outcome

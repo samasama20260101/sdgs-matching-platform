@@ -2,10 +2,10 @@
 // Cloudflare には聞かない(答えは、公式の文書にある形をここで作って渡す)
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { contactAllowed, isCaptchaError, isRetryableWidgetError, judgeSiteverify, otherLoginMethods, readTurnstileToken, trialMayUseAi } from '../../src/lib/domain/turnstile'
+import { contactDecision, isCaptchaError, isRetryableWidgetError, judgeSiteverify, otherLoginMethods, readTurnstileToken, trialMayUseAi } from '../../src/lib/domain/turnstile'
 import { verifyTurnstile } from '../../src/lib/server/turnstile'
 
-const expected = { action: 'contact' as const, hostnames: ['app.samasama.site'] }
+const expected = { action: 'contact' as const, hostnames: ['app.samasama.site'], tokenGiven: true }
 const ok = { success: true, 'error-codes': [], action: 'contact', hostname: 'app.samasama.site' }
 const failed = (...codes: string[]) => ({ status: 200, body: { success: false, 'error-codes': codes } })
 
@@ -16,7 +16,9 @@ assert.equal(judgeSiteverify({ status: 200, body: { ...ok, action: 'trial' } }, 
 assert.equal(judgeSiteverify({ status: 200, body: { ...ok, action: undefined } }, expected), 'rejected')
 assert.equal(judgeSiteverify({ status: 200, body: { ...ok, hostname: 'example.com' } }, expected), 'rejected')
 assert.equal(judgeSiteverify({ status: 200, body: { ...ok, success: 'true' } }, expected), 'rejected')
-// 印がない・偽物・使用済み・形の壊れた送信は断る
+// 印がない人(部品が動かない端末)は、偽物と分ける。何か送ってきたのに確かめられない値だったときは、印がないとは扱わない
+assert.equal(judgeSiteverify(failed('missing-input-response'), { ...expected, tokenGiven: false }), 'missing')
+// 偽物・使用済み・形の壊れた送信は断る
 for (const code of ['missing-input-response', 'invalid-input-response', 'timeout-or-duplicate', 'bad-request']) {
   assert.equal(judgeSiteverify(failed(code), expected), 'rejected', code)
 }
@@ -30,9 +32,10 @@ assert.equal(judgeSiteverify({ status: 503, body: null }, expected), 'unavailabl
 assert.equal(judgeSiteverify({ status: 429, body: {} }, expected), 'unavailable')
 assert.equal(judgeSiteverify({ status: 200, body: null }, expected), 'unavailable')
 
-// --- 場所ごとの扱い: 聞けないとき、お問い合わせは通し、体験は AI を使わない
-assert.deepEqual((['passed', 'rejected', 'unavailable', 'disabled'] as const).map(contactAllowed), [true, false, true, true])
-assert.deepEqual((['passed', 'rejected', 'unavailable', 'disabled'] as const).map(trialMayUseAi), [true, false, false, true])
+// --- 場所ごとの扱い: 聞けないとき、お問い合わせは通し、体験は AI を使わない。印がないとき、お問い合わせは別枠で受ける
+const outcomes = ['passed', 'missing', 'rejected', 'unavailable', 'disabled'] as const
+assert.deepEqual(outcomes.map(contactDecision), ['accept', 'acceptUnchecked', 'refuse', 'accept', 'accept'])
+assert.deepEqual(outcomes.map(trialMayUseAi), [true, false, false, false, true])
 
 // --- 印の形
 assert.equal(readTurnstileToken(' abc '), 'abc')
@@ -95,7 +98,7 @@ async function main() {
     const outcome = await verifyTurnstile({ token: null, action: 'contact', headers }, fetcher)
     assert.equal(outcome, 'disabled')
     assert.equal(sent.length, 0)
-    assert.equal(contactAllowed(outcome) && trialMayUseAi(outcome), true)
+    assert.equal(contactDecision(outcome) === 'accept' && trialMayUseAi(outcome), true)
   }
 
   process.env.TURNSTILE_SECRET_KEY = 'test-secret'
@@ -108,8 +111,11 @@ async function main() {
   assert.equal(await run('tok', () => passing({ hostname: 'app.samasama.site' })), 'passed')
   assert.equal(await run('tok', () => passing({ hostname: 'evil.example' })), 'rejected')
 
-  // 印がないとき: Cloudflare が動いていれば断り、Cloudflare ごと止まっているときは「聞けない」にする(画面でも印を取れないため)
-  assert.equal(await run(undefined, () => Response.json({ success: false, 'error-codes': ['missing-input-response'] })), 'rejected')
+  // 印がないとき: Cloudflare が動いていれば missing、Cloudflare ごと止まっているときは「聞けない」にする(画面でも印を取れないため)
+  const noToken = () => Response.json({ success: false, 'error-codes': ['missing-input-response'] })
+  for (const none of [undefined, null, '', '  ']) assert.equal(await run(none, noToken), 'missing')
+  // 長すぎる値・文字でない値は確かめに出さないが、印がない人の別枠にも入れない
+  for (const bad of ['x'.repeat(2049), 1, {}]) assert.equal(await run(bad, noToken), 'rejected')
   assert.equal(await run(undefined, () => new Response('', { status: 503 })), 'unavailable')
   // 時間切れ・つながらない・JSON でない
   assert.equal(await run('tok', () => Promise.reject(new DOMException('timeout', 'TimeoutError'))), 'unavailable')

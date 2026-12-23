@@ -76,6 +76,9 @@ assert.equal(unmatched.length, 12)
 assert.equal(formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0001', category: 'アプリへの意見・要望', member: true }, ORIGIN),
   'お問い合わせが届きました INQ-0001\n種類: アプリへの意見・要望(ログインした人から)\nhttps://app.example/admin/inquiries')
 assert.ok(formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0002', category: '取材・メディア', member: false }, ORIGIN).includes('種類: 取材・メディア(ログインしていない人から)'))
+// ボットよけの印がないまま受けたときだけ、そう書く(#225)
+assert.ok(formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0004', category: 'その他', member: false, unchecked: true }, ORIGIN).includes('種類: その他(ログインしていない人から・ボットの確認なし)'))
+assert.ok(!formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0005', category: 'その他', member: false, unchecked: false }, ORIGIN).includes('ボット'))
 // 一覧にない種類(API は自由な文字で受ける)は、送られた文字を外へ出さない
 const unknownCategory = formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0003', category: '090-1234-5678 に電話して', member: false }, ORIGIN)
 assert.ok(unknownCategory.includes('種類: 一覧にない種類('))
