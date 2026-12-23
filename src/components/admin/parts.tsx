@@ -42,7 +42,7 @@ export function Details({ rows }: { rows: readonly (readonly [string, ReactNode]
 }
 
 export function AdminList({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col divide-y divide-line-strong border-y border-line-strong">{children}</div>
+  return <div className="flex flex-col -mt-6 divide-y divide-line-strong border-b border-line-strong">{children}</div>
 }
 
 // 1 件。facts: 題の下の短い事実 / side: 操作(パソコンの幅では右の段) / focused: 知らせのリンクから開いた件

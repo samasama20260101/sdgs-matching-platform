@@ -97,7 +97,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
       </SelectField>
       <DateRange value={period} onChange={(p, changed) => setPeriod(changed === 'startsOn' && p.startsOn ? { ...p, endsOn: endsFor(plan, p.startsOn) } : p)} />
       <label className="flex min-h-[44px] items-center gap-3 text-body font-bold"><input type="checkbox" className="h-5 w-5 shrink-0 accent-night" checked={signed} onChange={(e) => setSigned(e.target.checked)} />契約書を取り交わした</label>
-      <Button variant="night" disabled={busy || !signed || !validPeriod(period)} onClick={() => void act({ action: 'CONFIRM', plan, signed: true, ...period })}>契約を確認して、使えるようにする</Button>
+      <Button variant="night" disabled={busy || !signed || !validPeriod(period)} onClick={() => void act({ action: 'CONFIRM', plan, signed: true, ...period })}>契約を確認して、画面を使えるようにする</Button>
       {form === 'decline'
         ? <FormButtons onCancel={() => setForm(null)}><Button variant="danger" disabled={busy} onClick={() => void act({ action: 'DECLINE' })}>申し込みを見送る</Button></FormButtons>
         : <Button variant="quiet" className="self-start" onClick={() => setForm('decline')}>見送る</Button>}
@@ -123,7 +123,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
       {form === 'renew' && c.renewal && <PeriodForm initial={c.renewal} label="本契約で更新する" busy={busy} onCancel={() => setForm(null)} onSubmit={(p) => act({ action: 'RENEW', ...p })} />}
       {form === 'end' && (
         <Inset title="契約を終える">
-          <Lead>終了日が今日になり、コーディネーターの画面はすぐに使えなくなります。支援している相談は、最後まで続けられます。</Lead>
+          <Lead>終了日が今日になり、コーディネーターの画面はすぐに使えなくなります。まだ選ばれていない申し出は取り下げになります。いま支援している相談は、支える側の画面で最後まで続けられます。終えた契約は元に戻せません。もう一度使うときは、新しく申し込んでもらいます。</Lead>
           <FormButtons onCancel={() => setForm(null)}><Button variant="danger" disabled={busy} onClick={() => void act({ action: 'END' })}>契約を終える</Button></FormButtons>
         </Inset>
       )}
@@ -172,7 +172,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
                   <span className="flex flex-col text-note text-mist max-desk:row-start-2"><span>請求日 {day(i.billedOn)}</span><span className={cx(late && 'font-bold text-coral')}>支払期限 {day(i.dueOn)}{late && '(過ぎています)'}</span></span>
                   <span className="flex flex-wrap items-center justify-end gap-x-4 max-desk:row-span-2 max-desk:row-start-1 max-desk:flex-col max-desk:items-end">
                     {i.paidOn
-                      ? <><span className="text-leaf-ink">{day(i.paidOn)} 入金済み</span><Button variant="quiet" onClick={() => void run(`/api/admin/coordinators/invoices/${i.id}`, 'PATCH', { paidOn: null })}>取り消す</Button></>
+                      ? <><span className="text-leaf-ink">{day(i.paidOn)} 入金済み</span><Button variant="quiet" onClick={() => void run(`/api/admin/coordinators/invoices/${i.id}`, 'PATCH', { paidOn: null })}>入金の記録を取り消す</Button></>
                       : <Button variant="quiet" onClick={() => { setForm(null); setPaying({ id: i.id, on: today }) }}>入金を記録する</Button>}
                   </span>
                 </li>

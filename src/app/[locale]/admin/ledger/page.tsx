@@ -21,7 +21,7 @@ const TABS: readonly { key: Subject; text: string; count: number }[] = [
 export default function LedgerPage() {
   const [tab, setTab] = useState<Subject>('PERSON')
   return (
-    <AdminShell title="指標の台帳" tip="相談フォームの選択肢と、緊急・機微の印です。読むだけの画面です。機微の印は、運営に確かめてもらう前の案です。">
+    <AdminShell title="指標の台帳" tip="相談フォームの選択肢と、緊急・機微の印です。読むだけの画面です。機微の印は、まだ確定していない案です。直したい所があれば、開発の担当に伝えてください。">
       <AdminTabs label="相談の種類" options={TABS} value={tab} onChange={setTab} />
       <Rows className="border-t-0">
         {SETS[tab].map((o) => {

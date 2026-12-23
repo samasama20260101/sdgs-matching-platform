@@ -32,7 +32,7 @@ export default function IndicatorsPage() {
     await reload()
   }
   return (
-    <AdminShell title="指標の仕分け" fresh={cases} tip="相談を届けるときに AI が選んだ指標を、確かめて決めます。「相談者」とあるのは、困りごとを選ぶ段があった頃に相談者が選んだものです。確定した指標だけが、地図と社会貢献の記録に数えられます。">
+    <AdminShell title="指標の仕分け" fresh={cases} tip="相談を届けるときに AI が選んだ指標を、確かめて決めます。「相談者」とあるのは、相談フォームに困りごとを選ぶ欄があった頃に相談者が選んだものです。確定した指標だけが、地図と社会貢献の記録に数えられます。">
       {cases?.length === 0 && <Lead>確かめ待ちはありません。</Lead>}
       {cases && cases.length > 0 && (
         <AdminList>
