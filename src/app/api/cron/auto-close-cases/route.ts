@@ -1,4 +1,4 @@
-// 毎日の自動処理(JST 2:00。Cloudflare では Cron Triggers、Vercel では vercel.json)。v2.0:
+// 毎日の自動処理(JST 2:00。Cloudflare の Cron Triggers。wrangler.jsonc と worker/index.ts)。v2.0:
 // 1. 支え手の解決の報告から 14 日たった支援中の相談 → 解決。社会貢献の記録は手で確定したときと同じ関数で付ける
 //    (v1 の「自動で解決になった相談にはバッジが付かない」課題の手当て)
 // 2. 解決の報告がなく、最後の動きから 30 日たった支援中の相談 → 終了
