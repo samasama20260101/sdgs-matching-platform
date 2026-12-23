@@ -31,7 +31,7 @@ export default function LedgerPage() {
             <li key={o.id} className="flex items-baseline gap-4 py-2 text-body">
               <span className="w-14 shrink-0 text-note text-mist">{o.id}</span>
               <span className="min-w-0 flex-1">{o.text}</span>
-              <span className="flex w-[88px] shrink-0 justify-end gap-3">{urgent && <Chip color="coral">緊急</Chip>}{sensitive && <Chip>機微</Chip>}</span>
+              {sensitive && <span className="flex shrink-0 justify-end gap-3">{urgent && <Chip color="coral">緊急</Chip>}<Chip>機微</Chip></span>}
             </li>
           )
         })}

@@ -3,10 +3,15 @@
 // 運営｜分析
 import { useEffect, useState } from 'react'
 import { apiFetch } from '@/lib/client/api'
+import { INTAKE_INDICATORS } from '@/lib/constants/intakeIndicators'
+import { COMMUNITY_INTAKE_INDICATORS, COMPANY_INTAKE_INDICATORS } from '@/lib/constants/orgIntakeIndicators.generated'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { Lead, Rows, SectionLabel, Tip } from '@/components/app/ui'
 
 type Stats = { thisMonth: number; resolvedRate: number | null; unmatched: number; supporters: { organizations: number; individuals: number }; waitingByIndicator: [string, number][] }
+
+// 指標の名前。同じ番号でも、個人・会社・地域で文が違うものがある(件数は番号ごとなので、違う文は全部並べる)
+const indicatorText = (code: string) => [...new Set([INTAKE_INDICATORS, COMPANY_INTAKE_INDICATORS, COMMUNITY_INTAKE_INDICATORS].flatMap((list) => list.filter((o) => o.id === code).map((o) => o.text)))].join(' / ')
 
 function Figure({ label, value, unit }: { label: string; value: string | number; unit?: string }) {
   return (
@@ -37,13 +42,13 @@ export default function StatsPage() {
       )}
     >
       {s && (
-        <section className="flex max-w-[720px] flex-col gap-4">
+        <section className="flex max-w-[880px] flex-col gap-4">
           <div className="flex items-center gap-2"><SectionLabel>待っている相談の多い指標</SectionLabel><Tip label="使い道">営業と、つなぎ先を集める順番を決めるときに見ます。</Tip></div>
           {s.waitingByIndicator.length === 0 ? <Lead>ありません。</Lead> : (
             <Rows>
               {s.waitingByIndicator.map(([code, n]) => (
-                <li key={code} className="grid grid-cols-[minmax(0,1fr)_96px_48px] items-center gap-4 py-2 text-body">
-                  <span>{code}</span>
+                <li key={code} className="grid grid-cols-[minmax(0,1fr)_64px_40px] items-center gap-4 py-2 text-body desk:grid-cols-[minmax(0,1fr)_160px_48px]">
+                  <span className="flex gap-4"><span className="w-12 shrink-0 text-note leading-[1.8] text-mist">{code}</span><span>{indicatorText(code)}</span></span>
                   <span aria-hidden className="h-2 bg-kinari"><span className="block h-2 bg-dawn" style={{ width: `${(n / most) * 100}%` }} /></span>
                   <span className="text-right">{n}件</span>
                 </li>
