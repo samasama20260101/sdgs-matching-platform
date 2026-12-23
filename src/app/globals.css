@@ -56,9 +56,9 @@
 /* 文字の大きさ(引き続き考えることの 19、11/12 定例。役割の名前にしたのは #219)。画面は text-body のように、役割の名前で書く。
    note 補足 / body 本文とボタン / lead まとまりの名前と読ませる文 / head 題 / title 画面の題 / hero 入口の題。画面が使うのはこの 6 つだけ(単体テストが見る)。
    大きさは場所で変える(--size-*)。相談する側と公開の画面は、差を小さく、全体を大きくする(16・18・20px。2026-12-23 代表)。
-   支える側は、一覧や表を 1 画面で見比べるので小さくする(data-side="support"。support/layout.tsx と admin/layout.tsx が付ける)。
+   支える側と運営は、一覧や表を 1 画面で見比べるので小さくする(data-side="support"。support/layout.tsx と admin/layout.tsx が付ける)。
    「わたし」で「大きい」を選ぶと <html data-text-size="large"> になり、文字だけが 1.2 倍になる(余白・幅・ボタンの高さは変えない)。
-   inline にして、大きさと倍率は使う要素の側で読む。t12〜t24 の数字の名前は、運営の画面だけに残す */
+   inline にして、大きさと倍率は使う要素の側で読む */
 @theme inline {
   --text-note: calc(var(--size-note) * var(--text-scale, 1));
   --text-body: calc(var(--size-body) * var(--text-scale, 1));
@@ -66,19 +66,9 @@
   --text-head: calc(var(--size-head) * var(--text-scale, 1));
   --text-title: calc(var(--size-title) * var(--text-scale, 1));
   --text-hero: calc(var(--size-hero) * var(--text-scale, 1));
-  --text-t12: calc(12px * var(--text-scale, 1));
-  --text-t12_5: calc(12.5px * var(--text-scale, 1));
-  --text-t13: calc(13px * var(--text-scale, 1));
-  --text-t13_5: calc(13.5px * var(--text-scale, 1));
-  --text-t14: calc(14px * var(--text-scale, 1));
-  --text-t14_5: calc(14.5px * var(--text-scale, 1));
-  --text-t15: calc(15px * var(--text-scale, 1));
-  --text-t16: calc(16px * var(--text-scale, 1));
-  --text-t20: calc(20px * var(--text-scale, 1));
-  --text-t24: calc(24px * var(--text-scale, 1));
-  --text-t28: calc(28px * var(--text-scale, 1));
 }
 
+[data-side="consult"],
 :root {
   --size-note: 16px;
   --size-body: 18px;
@@ -89,7 +79,8 @@
   /* 区切りの線も、相談する側では濃くする(境界をはっきり見せる。2026-12-23 代表) */
   --color-line: #AFC0D0;
 }
-/* 吹き出し(Tip)は body の直下に出るので、支える側の画面が開いているかを <html> から見る */
+/* 運営の画面の中で、公開したときの見え方を出す所(お知らせのプレビュー)は data-side="consult" を付ける。
+   吹き出し(Tip)は body の直下に出るので、支える側の画面が開いているかを <html> から見る */
 :root:has([data-side="support"]) {
   --size-note: 12px;
   --size-body: 14px;

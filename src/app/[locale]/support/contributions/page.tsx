@@ -11,6 +11,7 @@ import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { ErrorNote, Facts, Lead, NightBand, RowArrow, Rows, SectionLabel, Tip } from '@/components/app/ui'
 import type { RecordSummary } from '@/lib/domain/score'
+import { formatNewsDate } from '@/lib/news/format'
 
 type Payload = { summary: RecordSummary; records: { kind: 'RESOLVED' | 'THANKS'; at: string; organization: string | null; indicators: string[] }[] }
 
@@ -70,7 +71,7 @@ function Contributions() {
             {data.records.map((r, i) => (
               <li key={i} className="flex flex-col gap-1 py-4">
                 <span className="text-body">{r.kind === 'THANKS' ? t('thanksArrived') : t('resolvedRecord', { count: r.indicators.length })}</span>
-                <Facts><span>{r.at.slice(0, 10)}</span><span>{r.organization ? t('asMemberOf', { name: r.organization }) : t('asIndividual')}</span></Facts>
+                <Facts><span>{formatNewsDate(r.at, locale)}</span><span>{r.organization ? t('asMemberOf', { name: r.organization }) : t('asIndividual')}</span></Facts>
               </li>
             ))}
           </Rows>
