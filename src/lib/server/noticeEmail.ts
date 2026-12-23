@@ -19,12 +19,29 @@ const FOOTER: Record<string, string> = {
   es: 'Para dejar de recibir estos correos, desactiva el correo en Yo → Avisos dentro de la app.',
 }
 
-export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: string): { subject: string; text: string } {
+// 支援団体の連絡先のメール(部署の代表アドレスなど、#229)に送るときの文。アプリを使っていない職員が読むこともあるので、
+// 何のサービスかと、メンバーに伝えてほしいことを書く。「わたし」の設定では止まらないので、止め方は団体のページの連絡先を消すこと
+const CONTACT_BODY: Record<string, string> = {
+  ja: '「明日もsamasama」は、困りごとの相談を支援団体などにつなぐサービスです。\n支援団体に、新しいお知らせがあります。このサービスを使っているメンバーの方に、このメールをお伝えください。お知らせは、次のページにログインして確かめられます。',
+  en: 'samasama is a service that connects people seeking help with support organizations.\nYour support organization has a new notice. Please pass this email on to the members who use the service. They can sign in on this page to check it.',
+  es: 'samasama es un servicio que conecta a quienes piden ayuda con organizaciones de apoyo.\nTu organización de apoyo tiene un aviso nuevo. Pasa este correo a los miembros que usan el servicio. Pueden entrar en esta página para verlo.',
+}
+const CONTACT_FOOTER: Record<string, string> = {
+  ja: 'このメールは、支援団体の連絡先に登録されたアドレスに送っています。止めたいときは、「明日もsamasama」で支援団体の管理者になっている方に、次のページで連絡先のメールアドレスを消すよう伝えてください。',
+  en: 'This email is sent to the address registered as the contact of the support organization. To stop these emails, ask a manager of the support organization on samasama to delete the contact email on this page.',
+  es: 'Este correo se envía a la dirección registrada como contacto de la organización de apoyo. Para dejar de recibirlo, pide a una persona responsable de la organización en samasama que borre el correo de contacto en esta página.',
+}
+
+// contactOf: 連絡先のメールに送るときの、その団体の番号
+function footerFor(l: string, origin: string, contactOf?: string): string {
+  return contactOf ? `${CONTACT_FOOTER[l]}\n${origin}${localePath(l, `/support/org/${contactOf}`)}` : FOOTER[l]
+}
+
+export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: string, contactOf?: string): { subject: string; text: string } {
   const l = locale in SUBJECT ? locale : 'ja'
   // 種類によって変えるのは開く先だけ(中身が分かる言葉を入れない)
   const path = kind === 'NEW_OFFER' || kind === 'RESOLVE_REPORTED' ? '/home' : kind === 'NEW_MESSAGE' ? '/talk' : '/support'
-  const prefix = l === 'ja' ? '' : `/${l}`
-  return { subject: SUBJECT[l], text: `${BODY[l]}\n\n${origin}${prefix}${path}\n\n${FOOTER[l]}\n` }
+  return { subject: SUBJECT[l], text: `${contactOf ? CONTACT_BODY[l] : BODY[l]}\n\n${origin}${localePath(l, path)}\n\n${footerFor(l, origin, contactOf)}\n` }
 }
 
 const localePath = (locale: string, path: string) => (locale === 'ja' ? path : `/${locale}${path}`)
@@ -47,10 +64,10 @@ const NUDGE: Record<string, { subject: string; body: (name: string, displayId: s
   },
 }
 
-export function buildNudgeEmail(locale: string, nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }, origin: string): { subject: string; text: string } {
+export function buildNudgeEmail(locale: string, nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }, origin: string, toContact = false): { subject: string; text: string } {
   const l = locale in NUDGE ? locale : 'ja'
   const url = `${origin}${localePath(l, `/support/cases/${nudge.caseId}?face=org:${nudge.organizationId}`)}`
-  return { subject: NUDGE[l].subject, text: `${NUDGE[l].body(nudge.coordinatorName, nudge.displayId)}\n\n${url}\n\n${FOOTER[l]}\n` }
+  return { subject: NUDGE[l].subject, text: `${NUDGE[l].body(nudge.coordinatorName, nudge.displayId)}\n\n${url}\n\n${footerFor(l, origin, toContact ? nudge.organizationId : undefined)}\n` }
 }
 
 // ---------------------------------------------------------------------------

@@ -48,6 +48,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (access.caseRow.status !== 'MATCHED') return NextResponse.json({ error: 'いまはメッセージを送れません', code: 'NOT_MATCHED' }, { status: 409 })
     const messageId = await postUserMessage(access, auth.appUser.id, parsed.data.content)
     const sender = auth.appUser.id
+    // 1 通ごとの知らせなので、団体の連絡先のメールには送らない(organizationContact.ts)
     after(async () => {
       const to = access.role === 'CONSULTEE' ? await chosenSupporterUserIds(id) : await consulteeUserIds(id)
       await notifyUsers(to.filter((u) => u !== sender), 'NEW_MESSAGE').catch(() => undefined)

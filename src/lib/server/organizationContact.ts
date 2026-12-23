@@ -1,0 +1,55 @@
+import 'server-only'
+
+// メンバーへの知らせを、支援団体の連絡先のメール(organizations.contact_email)にも送る(#229)。
+//   - 送るのは、いま支えられる団体だけ(運営が承認した団体と契約中のコーディネーター。止めた・閉じた団体と、相談のためだけの団体には送らない)
+//   - 止め方は、団体のページで連絡先のメールを消すこと(個人の「メール」の設定は見ない)
+//   - やりとりの 1 通ごとの知らせ(NEW_MESSAGE)は送らない。まとめて送る仕組みがなく、部署のアドレスに何通も届いてしまう
+import { supabaseAdmin } from '@/lib/supabase/server'
+import { consulteeOrganizationId, contactAddress } from '@/lib/domain/organizationContact'
+import { buildNoticeEmail, buildNudgeEmail } from './noticeEmail'
+import { consulteeUserIds, notifyNudged, notifyUsers, openMailer, type Mail, type NoticeKind } from './notifyUser'
+import { organizationsAbleToSupport } from './offerStanding'
+
+type ContactNoticeKind = Exclude<NoticeKind, 'NEW_MESSAGE'>
+
+async function sendToContact(organizationId: string | null, alreadySent: readonly string[], build: (locale: string, origin: string, organizationId: string) => Mail): Promise<void> {
+  if (!organizationId) return
+  const mailer = await openMailer()
+  if (!mailer) return
+  const { data: org, error } = await supabaseAdmin.from('organizations').select('contact_email').eq('id', organizationId).maybeSingle()
+  if (error) throw error
+  const to = contactAddress((org?.contact_email as string | null | undefined) ?? null, alreadySent)
+  if (!to || !(await organizationsAbleToSupport([organizationId])).has(organizationId)) return
+  // 団体は言語の設定を持たないので、管理の人(いちばん前からいる人)の言語で書く
+  const { data: owner } = await supabaseAdmin
+    .from('organization_memberships')
+    .select('users!organization_memberships_user_id_fkey(locale)')
+    .eq('organization_id', organizationId).eq('status', 'ACTIVE').eq('role', 'OWNER')
+    .order('joined_at', { ascending: true }).limit(1).maybeSingle()
+  const locale = (owner?.users as unknown as { locale?: string } | null)?.locale ?? 'ja'
+  await mailer.send(to, build(locale, mailer.origin, organizationId))
+}
+
+// メンバーへの知らせが失敗しても、連絡先には送る
+async function withContact(members: Promise<string[]>, organizationId: string | null, build: (locale: string, origin: string, organizationId: string) => Mail): Promise<void> {
+  const sent = await members.catch((e) => { console.error('[notify] members', e); return [] as string[] })
+  await sendToContact(organizationId, sent, build)
+}
+
+export function notifyWithContact(userIds: string[], organizationId: string | null, kind: ContactNoticeKind): Promise<void> {
+  return withContact(notifyUsers(userIds, kind), organizationId, (locale, origin, org) => buildNoticeEmail(locale, kind, origin, org))
+}
+
+// 相談する側への知らせ(申し出・解決の報告)。団体の相談と、引き継ぐ前の代理の相談では、その団体の連絡先にも送る
+export async function notifyConsultees(caseId: string, kind: ContactNoticeKind): Promise<void> {
+  const [userIds, { data: c, error }] = await Promise.all([
+    consulteeUserIds(caseId),
+    supabaseAdmin.from('cases').select('owner_user_id, subject_organization_id, proxy_organization_id').eq('id', caseId).maybeSingle(),
+  ])
+  if (error) console.error('[notify] case', error)
+  await notifyWithContact(userIds, c ? consulteeOrganizationId(c) : null, kind)
+}
+
+export function notifyNudgedWithContact(userIds: string[], nudge: Parameters<typeof notifyNudged>[1]): Promise<void> {
+  return withContact(notifyNudged(userIds, nudge), nudge.organizationId, (locale, origin) => buildNudgeEmail(locale, nudge, origin, true))
+}

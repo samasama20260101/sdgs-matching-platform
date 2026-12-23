@@ -1,0 +1,34 @@
+// 団体の連絡先のメールへの知らせ(#229)。実行: npm run test:units
+import assert from 'node:assert/strict'
+import { consulteeOrganizationId, contactAddress } from '../../src/lib/domain/organizationContact'
+import { buildNoticeEmail, buildNudgeEmail } from '../../src/lib/server/noticeEmail'
+
+// 相談する側の団体: 会社・地域の相談と、本人が引き継ぐ前の代理の相談だけ
+assert.equal(consulteeOrganizationId({ owner_user_id: 'u-1', subject_organization_id: 'o-1', proxy_organization_id: null }), 'o-1')
+assert.equal(consulteeOrganizationId({ owner_user_id: null, subject_organization_id: null, proxy_organization_id: 'o-2' }), 'o-2')
+assert.equal(consulteeOrganizationId({ owner_user_id: 'u-1', subject_organization_id: null, proxy_organization_id: 'o-2' }), null)
+assert.equal(consulteeOrganizationId({ owner_user_id: 'u-1', subject_organization_id: null, proxy_organization_id: null }), null)
+
+// 同じアドレスには 2 通送らない(大文字と小文字の違いは同じとみなす)
+assert.equal(contactAddress('Office@example.org', ['staff@example.org']), 'Office@example.org')
+assert.equal(contactAddress(' Office@example.org ', ['office@example.org']), null)
+for (const empty of [null, '', '  ']) assert.equal(contactAddress(empty, []), null)
+
+// 連絡先への文: 件名は同じ。止め方は団体のページで、「わたし」の設定は案内しない
+const ORIGIN = 'https://app.example'
+const STOP = { ja: '「わたし」', en: 'Me →', es: 'Yo →' }
+for (const locale of ['ja', 'en', 'es'] as const) {
+  const prefix = locale === 'ja' ? '' : `/${locale}`
+  const member = buildNoticeEmail(locale, 'CHOSEN', ORIGIN)
+  const contact = buildNoticeEmail(locale, 'CHOSEN', ORIGIN, 'o-9')
+  assert.equal(contact.subject, member.subject)
+  assert.ok(member.text.includes(STOP[locale]))
+  const nudge = { caseId: 'c-1', displayId: 'CASE-00012', coordinatorName: 'テスト支援センター', organizationId: 'o-9' }
+  for (const mail of [contact, buildNudgeEmail(locale, nudge, ORIGIN, true)]) {
+    assert.ok(!mail.text.includes(STOP[locale]), mail.text)
+    assert.ok(mail.text.includes(`${ORIGIN}${prefix}/support/org/o-9`), mail.text)
+  }
+  assert.ok(buildNudgeEmail(locale, nudge, ORIGIN).text.includes(STOP[locale]))
+  assert.ok(contact.text.includes(`${ORIGIN}${prefix}/support\n`))
+}
+console.log('organizationContact: ok')

@@ -7,7 +7,7 @@ import { requireFace } from '@/lib/server/supportAuth'
 import { loadSupportCase } from '@/lib/server/supportCases'
 import { OFFER_MESSAGE_MAX } from '@/lib/domain/offers'
 import { postSystemMessage } from '@/lib/server/systemMessages'
-import { consulteeUserIds, notifyUsers } from '@/lib/server/notifyUser'
+import { notifyConsultees } from '@/lib/server/organizationContact'
 
 const postSchema = z.object({
   face: z.string(),
@@ -47,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (loaded.mine && ['WITHDRAWN', 'DECLINED'].includes(loaded.mine.status)) {
     const { error } = await supabaseAdmin.from('offers').update(row).eq('id', loaded.mine.id)
     if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
-    after(async () => notifyUsers(await consulteeUserIds(id), 'NEW_OFFER').catch(() => undefined))
+    after(() => notifyConsultees(id, 'NEW_OFFER').catch((e) => console.error('[api/support/offer] notify', e)))
     return NextResponse.json({ id: loaded.mine.id })
   }
   const { data, error } = await supabaseAdmin.from('offers').insert(row).select('id').single()
@@ -56,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     console.error('[api/support/offer]', error)
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   }
-  after(async () => notifyUsers(await consulteeUserIds(id), 'NEW_OFFER').catch(() => undefined))
+  after(() => notifyConsultees(id, 'NEW_OFFER').catch((e) => console.error('[api/support/offer] notify', e)))
   return NextResponse.json({ id: data.id })
 }
 

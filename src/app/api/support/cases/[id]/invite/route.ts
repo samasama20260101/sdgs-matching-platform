@@ -7,7 +7,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { requireFace } from '@/lib/server/supportAuth'
 import { loadSupportCase } from '@/lib/server/supportCases'
 import { MAX_SUPPORTERS_PER_CASE, OFFER_MESSAGE_MAX } from '@/lib/domain/offers'
-import { notifyUsers } from '@/lib/server/notifyUser'
+import { notifyWithContact } from '@/lib/server/organizationContact'
 import { isListedSupporter } from '@/lib/domain/publicSupporter'
 
 const schema = z.object({
@@ -51,7 +51,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   after(async () => {
     const { data: owners } = await supabaseAdmin.from('organization_memberships').select('user_id').eq('organization_id', target.id).eq('status', 'ACTIVE').eq('role', 'OWNER')
-    await notifyUsers((owners ?? []).map((m) => m.user_id as string), 'INVITED').catch(() => undefined)
+    await notifyWithContact((owners ?? []).map((m) => m.user_id as string), target.id as string, 'INVITED').catch((e) => console.error('[api/support/invite] notify', e))
   })
   return NextResponse.json({ id: data.id })
 }

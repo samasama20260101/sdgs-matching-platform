@@ -54,7 +54,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // 申し込みの中身(application)は画面に返さない。写真は公開のアドレスにして返す(#178)
   const { application, photo_path: photoPath, ...shown } = org
   return NextResponse.json({
-    organization: { ...shown, supporter: isSupporterPurpose(application), photoUrl: photoUrlOf(photoPath as string | null) },
+    // 連絡先のメールは、直せる管理の人にだけ返す(メンバーの画面には出さない)
+    organization: { ...shown, contact_email: role === 'OWNER' ? shown.contact_email : null, supporter: isSupporterPurpose(application), photoUrl: photoUrlOf(photoPath as string | null) },
     areas: { country, ...effectiveServiceAreas((areasRes.data ?? []) as ServiceAreaRow[], org.prefecture as string | null) },
     myRole: role,
     members: (members ?? []).map((m) => {
