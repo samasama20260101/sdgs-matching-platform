@@ -48,7 +48,7 @@ type DirectoryEntry =
   | { id: string; name: string; prefectureName: string | null; website: string | null; corporateNumber: string | null; state: 'LINKABLE' | 'LINKED' | 'TAKEN' }
   | { id: string; state: 'GONE' }
 type Org = {
-  id: string; display_id: string; name: string; org_type: string; vetting_status: string; applied_at: string | null; application: Record<string, string>
+  id: string; display_id: string; name: string; org_type: string; vetting_status: string; vetting_note: string | null; applied_at: string | null; application: Record<string, string>
   contact_email: string | null; prefecture: string | null; population: number | null; photo_url: string | null
   issue_areas: string[] | null
   service_areas: { nationwide: boolean; regionNames: string[] } | null
@@ -106,7 +106,8 @@ function issueAreaText(keys: readonly string[], label: (subject: AreaSubject, go
 }
 
 function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: () => Promise<void>; onNotice: (message: string | null) => void; focused: boolean }) {
-  const [note, setNote] = useState('')
+  // 前に書いたメモから始める(空から始めると、状態を変えたときに空の文で上書きしてしまう)
+  const [note, setNote] = useState(org.vetting_note ?? '')
   const [error, setError] = useState<string | null>(null)
   const set = async (body: Record<string, unknown>) => {
     setError(null)
@@ -163,7 +164,7 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
       title={org.name}
       facts={<><Chip>{ORG_KIND_JA[orgKind(org.org_type)]}</Chip><span>{purpose}</span><span>{org.display_id}</span></>}
       error={error}
-      side={<><TextArea label="面談のメモ" value={note} onChange={(e) => setNote(e.target.value)} />{actions}</>}
+      side={<><TextArea label="面談のメモ" value={note} onChange={(e) => setNote(e.target.value)} />{note !== (org.vetting_note ?? '') && <Button variant="outline" onClick={() => void set({ note })}>メモを保存する</Button>}{actions}</>}
     >
       <Details rows={[
         ['連絡先', org.contact_email],
