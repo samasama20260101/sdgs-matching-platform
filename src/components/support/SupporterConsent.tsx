@@ -47,6 +47,7 @@ export function SupporterConsentFields({ value, onChange, line }: FieldsProps & 
 // 規約が変わったあと、支える側を初めて開いたとき。同意するまで支える側の画面は使えない(相談する側はそのまま使える)
 export function SupporterConsentPanel() {
   const t = useTranslations('support.terms')
+  const tConsent = useTranslations('app.consent')
   const { refresh, setMode } = useSession()
   const router = useRouter()
   const [choice, setChoice] = useState(NO_SUPPORTER_CONSENT)
@@ -73,7 +74,10 @@ export function SupporterConsentPanel() {
         <SupporterConsentFields value={choice} onChange={setChoice} />
         <ErrorNote>{error}</ErrorNote>
         <Button tone="support" variant="night" disabled={!supporterConsentDone(choice) || busy} onClick={() => void submit()}>{t('continue')}</Button>
-        <Button tone="support" variant="quiet" className="self-start text-left" onClick={() => { setMode('consult'); router.push('/home') }}>{t('later')}</Button>
+        <div className="flex flex-col items-start">
+          <Button tone="support" variant="quiet" className="text-left" onClick={() => { setMode('consult'); router.push('/home') }}>{t('later')}</Button>
+          <ButtonLink href="/me/withdraw" variant="quiet" className="text-left">{tConsent('withdraw')}</ButtonLink>
+        </div>
       </div>
     </Screen>
   )

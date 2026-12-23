@@ -6,12 +6,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
+import { takeSuccessors } from '@/lib/client/lineLogin'
 import { useRouter } from '@/i18n/navigation'
 import { useSession } from '@/components/app/SessionProvider'
 import { Button, Lead, Screen, Spinner } from '@/components/app/ui'
 
 export default function LineReauthPage() {
   const t = useTranslations('app.me')
+  const tWithdraw = useTranslations('app.withdraw')
   const router = useRouter()
   const { state, signOut, refresh } = useSession()
   const [failure, setFailure] = useState<string | null>(null)
@@ -32,7 +34,7 @@ export default function LineReauthPage() {
       router.replace('/start')
       return
     }
-    void apiFetch<{ action: 'unlink' | 'withdraw' }>('/api/me/line/complete', { method: 'POST', json: { code, state: stateParam } })
+    void apiFetch<{ action: 'unlink' | 'withdraw' }>('/api/me/line/complete', { method: 'POST', json: { code, state: stateParam, successors: takeSuccessors() } })
       .then(async (res) => {
         if (res.action === 'withdraw') {
           await signOut()
@@ -46,10 +48,10 @@ export default function LineReauthPage() {
       .catch((e: unknown) => {
         const code = e instanceof ApiError ? e.code : undefined
         setFailure(code === 'LINE_MISMATCH' ? t('lineMismatch')
-          : code === 'LAST_OWNER' ? t('withdrawLastOwner')
+          : code === 'LAST_OWNER' ? tWithdraw('needSuccessor')
             : t('lineFailed'))
       })
-  }, [state.status, router, signOut, refresh, t])
+  }, [state.status, router, signOut, refresh, t, tWithdraw])
 
   return (
     <Screen>
