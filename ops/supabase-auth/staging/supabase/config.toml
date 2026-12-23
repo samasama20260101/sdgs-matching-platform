@@ -27,7 +27,7 @@ enable_manual_linking = true
 # 逆の順にすると、だれもログインできなくなる。止めるときは false に戻して push する。
 # 秘密の鍵は手元の .env.workers-staging.local の TURNSTILE_SECRET_KEY を環境変数で渡す(Worker の Secret と同じ値)
 # true にしたあとは、ほかの項目だけを直す push でも必ず渡す(欠けると鍵が壊れ、だれもメールと SMS でログインできない)
-enabled = false
+enabled = true
 provider = "turnstile"
 secret = "env(TURNSTILE_SECRET_KEY)"
 

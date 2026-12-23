@@ -47,7 +47,7 @@ function CompaniesAbroad() {
       <Lead>{t('lead')}</Lead>
       <div className="flex flex-col items-start gap-2">
         <ButtonAnchor href={FOREIGN_LAW_URL} variant="quiet" className="text-left">{t('law')}</ButtonAnchor>
-        <ButtonLink href="/privacy" variant="quiet" className="text-left">{t('measures')}</ButtonLink>
+        <ButtonLink href="/privacy#article-6" variant="quiet" className="text-left">{t('measures')}</ButtonLink>
       </div>
       <details className="group border-t border-line">
         <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-body font-bold [&::-webkit-details-marker]:hidden">
