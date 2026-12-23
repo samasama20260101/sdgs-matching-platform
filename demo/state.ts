@@ -4,6 +4,7 @@ import { ADDENDUM_MAX_CHARS, ADDENDUM_MAX_COUNT } from '@/lib/domain/caseAddenda
 import { inScope, scopeCounts, type CoordinatorScope } from '@/lib/domain/coordinator'
 import { blockColumns, blockPrefectures, columnTotals, heatmap, JP_BLOCKS, periodStart, prefectureColumns, STATS_PERIODS, summarize, toCsv, csvRows, type StatsPeriod } from '@/lib/domain/coordinatorStats'
 import { shortTitle } from '@/lib/domain/intake'
+import { orgKind } from '@/lib/domain/orgKind'
 import { AREA_SUBJECTS, type AreaSubject } from '@/lib/domain/supportAreas'
 import type { LastMessage } from '@/lib/domain/talk'
 import type { MeOrganizationFace, MePerson, MeResponse } from '@/lib/client/meTypes'
@@ -11,9 +12,10 @@ import type { ConsulteeCaseView } from '@/lib/server/consulteeView'
 import type { CoordinatorCaseDetail, NudgedCase, SuggestedOrg } from '@/lib/server/coordinator'
 import type { CoordinatorSettings } from '@/lib/server/coordinatorSettings'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
+import { handleAdmin, initialAdmin, type AdminState } from './admin'
 import { hoursAgo, ME, MY_ORG_ID, myCase, myCases, offerOf, ORGS, photoUrl, poolCases, PREFECTURES, regionNameOf, statsCases, supportedCase, uuid, type PoolCase } from './data'
 
-export const SCENES = ['entry', 'first', 'consult', 'support', 'coordinator', 'terms'] as const
+export const SCENES = ['entry', 'first', 'consult', 'support', 'coordinator', 'terms', 'admin'] as const
 export type Scene = (typeof SCENES)[number]
 
 type Side = 'CONSULTEE' | 'SUPPORTER'
@@ -45,6 +47,8 @@ export type DemoState = {
   morningMail: boolean
   contact: Contact
   org: { bio: string; email: string; issueAreas: string[]; nationwide: boolean; regionCodes: string[]; invites: { id: string; email: string; role: string }[] }
+  // 運営の画面の見本(運営の場面だけが持つ)
+  admin: AdminState | null
   seq: number
 }
 
@@ -62,7 +66,7 @@ export function initialState(scene: Scene): DemoState {
     consented: scene !== 'terms',
     translate: false,
     translated: [],
-    person: { id: ME, displayId: 'S-1', role: 'PERSON', displayName: '花子', age: 35, isMinor: false, country: 'JP', regionCode: 'JP-40', municipalityCode: null, municipalityName: null, locale: 'ja' },
+    person: { id: ME, displayId: 'S-1', role: scene === 'admin' ? 'ADMIN' : 'PERSON', displayName: scene === 'admin' ? '運営' : '花子', age: 35, isMinor: false, country: 'JP', regionCode: 'JP-40', municipalityCode: null, municipalityName: null, locale: 'ja' },
     organizations: scene === 'support' ? [face('見本若者支援センター', {}), face('見本商店街の会', { organizationId: uuid(901), orgType: 'COMMUNITY', vettingStatus: 'NOT_APPLIED', supporter: false, canSupport: false, canApplySupporter: true })] : scene === 'coordinator' ? [face('見本地域つながりセンター', { orgType: 'INTERMEDIARY', isCoordinator: true })] : [],
     individual: null,
     mailOn: true,
@@ -96,6 +100,7 @@ export function initialState(scene: Scene): DemoState {
     morningMail: true,
     contact: { department: '若者支援係', name: '見本 花子', email: 'sample@example.com' },
     org: { bio: '働くこと・学ぶことに迷う若い人の相談を受けています。', email: 'sample@example.com', issueAreas: ['PERSON:4', 'PERSON:8', 'COMMUNITY:4'], nationwide: false, regionCodes: ['JP-40', 'JP-43'], invites: [] },
+    admin: scene === 'admin' ? initialAdmin() : null,
     seq: 100,
   }
 }
@@ -213,8 +218,23 @@ export function handleApi(s: DemoState, method: string, url: URL, body: Body): D
   if (p === '/api/public/geo') return ok({ country: 'JP' })
   if (p === '/api/public/trial/classify') return ok({ title: null, ids: [], source: 'none' })
   if (p === '/api/public/supporters') return ok({ supporters: ORGS.map((o) => ({ id: o.id, organization_name: o.name })) })
+  // お知らせの「見え方を確認」で出す団体の札
+  if ((m = at(/^\/api\/public\/supporters\/([^/]+)$/))) {
+    const o = ORGS.find((x) => x.id === m?.[1])
+    if (!o) return missing
+    return ok({
+      supporter: {
+        id: o.id, display_name: o.name, organization_name: o.name, photo_url: o.photo ? photoUrl(o.id) : null, supporter_type: orgKind(o.orgType), bio: o.bio, social_links: [], created_at: hoursAgo(o.joined * 24), resolved_count: o.resolved,
+        service_area_nationwide: o.nationwide, service_areas: o.regions.map((code) => ({ region_code: code, name_local: regionNameOf(code)?.local ?? code, name_en: regionNameOf(code)?.en ?? code })),
+      },
+      badges: o.thanks > 0 ? { grateful_partner: o.thanks } : {},
+    })
+  }
   if (p.startsWith('/api/public/invites/')) return ok({ organizationName: '見本地域つながりセンター' })
   if (p === '/api/contact') return ok({ display_id: 'Q-1' })
+
+  // ---- 運営 ----
+  if (p.startsWith('/api/admin/')) return s.admin ? handleAdmin(s.admin, method, p.slice('/api/admin'.length), q, body) : { status: 403, body: { error: 'Forbidden' } }
 
   // ---- わたし ----
   if (p === '/api/me' && method === 'GET') return s.signedIn ? ok(me(s)) : { status: 401, body: { error: 'ログインが必要です' } }

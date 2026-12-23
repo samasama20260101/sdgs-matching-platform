@@ -1,12 +1,13 @@
 // 見本版(#219)でブラウザに最初に読み込ませるもの。アプリより先に動き、/api/* と Supabase への通信を見本の答えに差し替える。
 // 右下の「見本メニュー」で、見る立場を切り替える。ここから外へは何も送らない
 import { SESSION_KEY } from './config'
+import { ADMIN_CASE_ID } from './admin'
 import { ME, uuid } from './data'
 import { handleApi, initialState, SCENES, type DemoState, type Scene } from './state'
 
 const STATE_KEY = 'samasama-demo.state'
 const SEEN_KEY = 'samasama-demo.seen'
-const START: Record<Scene, string> = { entry: '/', first: '/home', consult: '/home', support: '/support', coordinator: '/support/coordinator', terms: '/home' }
+const START: Record<Scene, string> = { entry: '/', first: '/home', consult: '/home', support: '/support', coordinator: '/support/coordinator', terms: '/home', admin: '/admin' }
 const MENU: { scene: Scene; title: string; note: string }[] = [
   { scene: 'entry', title: '最初の画面', note: 'ログインする前。相談を書いて届けるところまで' },
   { scene: 'first', title: '相談する人(はじめて)', note: 'まだ相談がないときのホーム' },
@@ -21,6 +22,13 @@ const TERMS_MENU: { scene: Scene; to?: string; title: string; note: string }[] =
   { scene: 'consult', to: '/me', title: '訳を止める設定', note: '「わたし」の画面で、いつでも止められる' },
   { scene: 'support', to: '/me/withdraw', title: '退会', note: '次の管理者を選ぶ。ほかにメンバーがいない団体は閉じる' },
   { scene: 'entry', to: '/trial', title: '体験ページの注意', note: '書かないでほしい情報の例' },
+]
+// 運営の画面(#219)。ふだんの立場とは別に並べる
+const ADMIN_MENU: { scene: Scene; to: string; title: string; note: string }[] = [
+  { scene: 'admin', to: '/admin', title: '運営のホーム', note: '待っている件数と、道具の一覧' },
+  { scene: 'admin', to: '/admin/vetting', title: '審査', note: '支援団体の申し込みを見て、承認する' },
+  { scene: 'admin', to: '/admin/coordinators', title: 'コーディネーターの契約', note: '契約の確認、請求と入金、団体への連絡' },
+  { scene: 'admin', to: `/admin/cases/${ADMIN_CASE_ID}`, title: '相談 1 件', note: '運営だけが読める、相談の中身' },
 ]
 const isScene = (v: string | null): v is Scene => SCENES.some((s) => s === v)
 
@@ -147,14 +155,16 @@ function mountMenu() {
     if (m.scene === state.scene && seen) b.setAttribute('aria-current', 'true')
     return b
   })
-  const termsItems = TERMS_MENU.map((m) => el('button', { type: 'button', className: 'item', onclick: () => go(m.scene, m.to) }, el('b', {}, m.title), el('span', {}, m.note)))
+  const linkItem = (m: { scene: Scene; to?: string; title: string; note: string }) => el('button', { type: 'button', className: 'item', onclick: () => go(m.scene, m.to) }, el('b', {}, m.title), el('span', {}, m.note))
   const toggle = el('button', { type: 'button', className: 'open' }, '見本メニュー')
   const panel = el('section', { className: 'panel' },
     el('h2', {}, 'どの立場で見ますか'),
     el('p', {}, '見た目を確かめるための見本版です。人・団体・相談はすべて架空で、入力した内容はどこにも送られません。申し出やメッセージを送ると、20 秒ほどで見本の返事が届きます。立場は、あとから右下の「見本メニュー」で切り替えられます。'),
     ...items,
     el('h2', {}, '規約の改定で変わる画面(案)'),
-    ...termsItems,
+    ...TERMS_MENU.map(linkItem),
+    el('h2', {}, '運営の画面'),
+    ...ADMIN_MENU.map(linkItem),
     el('div', { className: 'foot' },
       el('button', { type: 'button', onclick: () => go(state.scene) }, 'この立場を最初からやり直す'),
       el('button', { type: 'button', onclick: () => show(false) }, '閉じる')))

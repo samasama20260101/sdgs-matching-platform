@@ -1,7 +1,7 @@
 // 見本版(#219)の Worker の入口。OpenNext が作ったアプリを包み、次の 3 つだけを足す。
 //   1. 画面の先頭で demo/client.ts を読み込ませる(ブラウザの通信を見本に差し替える)
 //   2. サーバーで描く画面(支援団体・お知らせ)が読む DB の答えを、見本のデータで返す
-//   3. /api/* と運営の画面を閉じる。検索に載せず、この Worker のほかとは通信させない(CSP。アナリティクスも止まる)
+//   3. /api/* を閉じる。検索に載せず、この Worker のほかとは通信させない(CSP。アナリティクスも止まる)
 // この Worker は秘密の値も DB・メール・AI の接続も持たない(wrangler.demo.jsonc)
 // @ts-expect-error -- `.open-next/worker.js` は `opennextjs-cloudflare build` が作る(型はない)
 import handler from '../.open-next/worker.js'
@@ -73,8 +73,6 @@ const demoWorker = {
       to.searchParams.set('demo_login', '1')
       return Response.redirect(to.toString(), 302)
     }
-    // 運営の画面は見本のデータを持たない
-    if (/^\/(?:(?:ja|en|es)\/)?admin(?:\/|$)/.test(url.pathname)) return Response.redirect(`${url.origin}/`, 302)
     // ブラウザの言語が英語でも、見本版は日本語で開く(言語は画面の地球儀のボタンで替えられる)
     const headers = new Headers(request.headers)
     headers.set('accept-language', 'ja')
