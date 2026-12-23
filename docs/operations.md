@@ -337,16 +337,74 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    npx tsx scripts/import-directory-entries.mts <directory_entries.jsonl> [--apply]
    ```
 7. 埋め込みを作る(§5.4、`--env production`)。ドライランの「作り直す」が 0 行になるまで
-8. v2 を出す(main へのマージと DNS は #191)。画面を確かめてからメンテナンスモードを外す
+8. v2 を出す(§5.6 の当日の 3 から)。画面を確かめてからメンテナンスモードを外す
 
 戻し方:
 - 手順 4 の途中で止まった・v2 を出す前に取りやめる: Supabase の画面でその日のバックアップに戻す(v1 の関数・制約も v2 が置き換えているので、SQL で 1 つずつ戻さない)。手順 2 で見た、バックアップのあとに増えた行は失われる
 - v2 を出したあと: 戻すと v2 で入った相談が消えるので、戻さずに直す
 - 切り替えから 1 か月たって問題がなければ `drop table public.v1_users_role_backup;`
 
+### 5.6 切り替え当日の通しの手順(#191)
+
+DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.3。ここは、それらを当日にどの順でつなぐかを書く。
+**本番に触る手順(前日までの 6 と、当日の全部)は、内容と時刻を見せて、直前に明示の OK をもらってから始める。**
+
+考え方:
+- 本番の Worker は、秘密の値 `MAINTENANCE_MODE=true` を入れたまま先に出しておく。Worker の Secret は入れる・消すとすぐに変わるので、公開はこの値を消すだけになる(デプロイし直さない)
+- `CRON_SECRET` を入れるまで、毎日の処理は動かない(`worker/index.ts`)。DB を移す前に毎日の処理が古い DB に触るのを、これで止める
+- 本番のルート(`app.samasama.site/*`)は `wrangler.jsonc` にあるが、DNS が Vercel 向きのあいだは通らない
+
+#### 前日までに済ませること
+
+1. GitHub の Environment `production` の変数: `NEXT_PUBLIC_SUPABASE_URL`・`NEXT_PUBLIC_SUPABASE_ANON_KEY`(本番の公開キー)・`NEXT_PUBLIC_TURNSTILE_SITE_KEY`(本番用の部品)。`NEXT_PUBLIC_LINE_LOGIN_ENABLED` は本番の LINE のチャネルができたら `true`。`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` は #183 とブランドの確認が済んだら `true`。どちらも、間に合わなければ入れない(ボタンが出ないだけで、メールのコードで入れる)
+2. Worker の Secret(`npx wrangler secret put <名前> --env production`): `SUPABASE_SERVICE_ROLE_KEY`・`ANTHROPIC_API_KEY`・`DISCORD_OPS_WEBHOOK_URL`・`DISCORD_OPS_APPLICATION_WEBHOOK_URL`・`MAINTENANCE_MODE`(`true`)・`MAINTENANCE_BYPASS_TOKEN`(長い乱数)。LINE を使うなら `LINE_LOGIN_CHANNEL_SECRET`(ID は `wrangler.jsonc` の production の vars)。**`CRON_SECRET` と `TURNSTILE_SECRET_KEY` はまだ入れない。`DEV_PASSWORD` は入れない**
+3. Vercel の Production の環境変数に `MAINTENANCE_BYPASS_TOKEN` があるかを見る(`MAINTENANCE_MODE` は当日に入れる)
+4. `migrations/` の `v2_01` から最後の番号までを、本番と同じ形の作り物のデータに手元で通しで流す(§5.5)
+5. 規約 3 冊を確定させる(§4.1)
+6. 試しに本番の Worker を出す: リポジトリの変数 `CF_PRODUCTION_DEPLOY` を `true` にし、Actions の「Cloudflare デプロイ」を `production` で手で動かす。`https://samasama-app-production.samasama.workers.dev/api/health` が `maintenance: true` を返し、ほかの画面がメンテナンスの案内になるのを見る。見たら `CF_PRODUCTION_DEPLOY` を `false` に戻す(当日より前に main を動かしても出ないように)。ルートの作成で権限のエラーが出たら、`CLOUDFLARE_API_TOKEN` に samasama.site の Workers Routes の Edit を足す
+
+#### 当日の順番
+
+| | すること | 済んだと言える状態 |
+|---|---|---|
+| 1 | v1 を止める: Vercel の Production に `MAINTENANCE_MODE=true` を入れて再デプロイ | `https://app.samasama.site/api/health` が `maintenance: true` |
+| 2 | DB を移す: §5.5 の手順 1〜7(件数 → 写し → `v2_01` から最後まで → 確かめ → 掲載台帳 → 埋め込み) | §5.5 の確かめの件数が合う |
+| 3 | コーディネーターの本契約の年額を DB に入れる(§5.3.1) | `coordinator_plans` の `ANNUAL` に値がある |
+| 4 | Auth を v2 にする: `config diff` で変わる項目を見てから `config push --workdir ops/supabase-auth/production`(captcha は `false` のまま)。LINE を使うなら `line-provider.mjs` を本番の値で流す | もう一度 `config diff` をして、書いた項目の差がない。**文面の中身は diff に出ない**ので、6 で届いたメールを目で見る |
+| 5 | `CF_PRODUCTION_DEPLOY` を `true` にし、dev → main の PR をマージする(代表か岡本さんが GitHub の画面で) | Actions の production のデプロイが成功。Vercel も main を拾って出し直すが、`MAINTENANCE_MODE` のままなので表には出ない |
+| 6 | DNS を替える前に確かめる: `https://samasama-app-production.samasama.workers.dev/api/maintenance-bypass?token=<値>&redirect=/` を開き、下の「確かめること」の 1〜5 を見る | 全部通る |
+| 7 | DNS を替える: Cloudflare の samasama.site の `app` を、同じレコードのまま `AAAA` `100::`(プロキシ済み)に書き換える(消して作り直さない。消すと、その間に引いた人が 30 分ほど開けなくなる)。前の値(CNAME の向き先・TTL)は控えておく | `curl -sI https://app.samasama.site/` の `server` が `cloudflare` |
+| 8 | `app.samasama.site` で「確かめること」を全部見る(通り抜けの Cookie はアドレスごとなので、開き直す) | 全部通る |
+| 9 | ボットよけ: ログインの送信に `captcha_token` が入っているのを見てから、`TURNSTILE_SECRET_KEY` を Worker に入れ、`config.toml` の `[auth.captcha]` を `true` にして push する(§2.3) | メールのコードがふつうに届く。印のない送信は断られる |
+| 10 | 毎日の処理を動かす: `CRON_SECRET` を Worker に入れる | 翌朝、Workers Logs に `[cron] … status=200` |
+| 11 | 公開する: `npx wrangler secret delete MAINTENANCE_MODE --env production` | Cookie のないブラウザで入口が開き、`/api/health` が `maintenance: false` |
+
+**確かめること**
+1. 入口・規約 3 冊・お知らせ・体験ページが、3 言語で開く。セキュリティヘッダー 4 つがある
+2. メールのコードでログインでき、6 けたのコードと新しい文面が届く。LINE(使うなら)で入れる
+3. 前からの利用者のアカウントで入ると、同意の画面が出て、同意すると相談の一覧が前と同じに見える
+4. 運営のアカウントで入り、認証アプリを登録して、相談と審査の画面が開く
+5. 確認用のアカウントで相談を 1 件届け、別の確認用のアカウントで申し出て、選び、やりとりを 1 通ずつ送る。運営への知らせが Discord に届く。終わったら、相談を取り下げ、2 つのアカウントを退会して消す
+6. 電話番号の確認の SMS が届く(1 通だけ)
+
+#### うまくいかないとき
+
+| いつ | 戻し方 |
+|---|---|
+| 1〜4 の途中 | §5.5 の「戻し方」(その日のバックアップに戻す)→ Auth を v1 の値に戻す(4 の前の `config diff` の結果を控えておく)→ Vercel の `MAINTENANCE_MODE` を外す |
+| 5〜8 | メンテナンスのまま直す。DNS だけ戻しても、DB が v2 なので v1 の画面は動かない。その日のうちに直らなければ、上の行と同じに全部戻し、main は `git revert` の PR で v1 に戻す(DNS は控えた CNAME に書き戻す) |
+| 11 のあと | 戻すと v2 で入った相談が消えるので、戻さずに直す。急ぐときは `MAINTENANCE_MODE` を入れ直して止める |
+
+#### 公開のあと
+- 翌朝: 毎日の処理のログ(JST 2:00 と 8:00)、運営への知らせ、Workers Logs のエラーを見る
+- 1 週間: Vercel はメンテナンスのまま残し、問題がなければ止める。`workers_dev` を `false` にし、`additional_redirect_urls` から workers.dev を外す
+- この文書の §2(環境の表)・§6(メンテナンスのかけ方)・§9 を、Workers だけの形に直す
+
 ## 6. メンテナンスモード
 
 本番 DB の作業中に、利用者の書き込みを止めるために使う。ログアウトはさせない。
+
+**Workers では**、`npx wrangler secret put MAINTENANCE_MODE --env production`(値は `true`)で止まり、`npx wrangler secret delete MAINTENANCE_MODE --env production` で戻る。デプロイし直さなくてよい(2026-12-23 に Staging で試し、どちらも 5 秒以内に変わった)。下は v1(Vercel)の手順。
 
 有効にする:
 1. Vercel の Production 環境変数に `MAINTENANCE_MODE=true` を入れて再デプロイ
@@ -394,8 +452,8 @@ Supabase Realtime の直接購読は使わない(機微な情報が多く、設�
 
 ## 9. 定期処理と監視
 
-- cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`、毎日 JST 8:00 に `/api/cron/coordinator-mail`(コーディネーターの朝のメール、#212)。Vercel は `vercel.json`、Workers は `wrangler.jsonc` と `worker/index.ts` の `CRON_ROUTES` の両方に書く。cron は本番デプロイでしか動かない。結果は Vercel のログで見る。
-- `CRON_SECRET` を変えるときは、Vercel で値を **Edit で上書き**(削除して追加はしない)→ 本番を再デプロイ → Settings → Cron Jobs の Run で 200 を確かめる。
+- cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`、毎日 JST 8:00 に `/api/cron/coordinator-mail`(コーディネーターの朝のメール、#212)。`wrangler.jsonc` の `triggers.crons` と `worker/index.ts` の `CRON_ROUTES` の両方に書く。Vercel では動かさない(2026-12-23 に `vercel.json` から外した。切り替えのあとに 2 か所で動いて、朝のメールが 2 通届くのを防ぐ)。切り替えまでの本番(v1)は、main の `vercel.json` で動いている。結果は Workers Logs の `[cron]` の行で見る。
+- `CRON_SECRET` を変えるときは `npx wrangler secret put CRON_SECRET --env <環境>`(デプロイし直さなくてよい)。次の日のログで `status=200` を確かめる。`CRON_SECRET` がないと、その環境の毎日の処理は動かない。
 - `/api/health` は `{ ok, maintenance, timestamp }` を返す(メンテナンス中も動く)。
 
 ## 10. AI アシスタント(Codex・Claude)に頼むとき

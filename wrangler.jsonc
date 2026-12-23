@@ -50,8 +50,14 @@
     },
     "production": {
       "name": "samasama-app-production",
+      // 本番のアドレス(#191)。app の DNS が Vercel 向きの CNAME(DNS only)のあいだは、ルートがあっても通らない。
+      // CNAME が残るホスト名にはカスタムドメインを付けられないので、ルートで受けて、当日に DNS だけを替える(docs/operations.md §5.6)
+      "routes": [{ "pattern": "app.samasama.site/*", "zone_name": "samasama.site" }],
+      // DNS を替える前の確かめに使う(routes を書くと既定で止まるので、明示する)。切り替えが済んだら false にする
+      "workers_dev": true,
       "vars": {
         "APP_ENV": "production",
+        "APP_ORIGIN": "https://app.samasama.site",
         // staging と同じ値にそろえる
         "NOTIFY_FROM_EMAIL": "明日もsamasama <no-reply@samasama.site>",
         "AI_ANTHROPIC_MODEL_FAMILY": "haiku",
