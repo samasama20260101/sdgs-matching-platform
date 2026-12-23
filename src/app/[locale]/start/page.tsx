@@ -2,6 +2,7 @@
 
 // はじめる(盤 11): 1 ／ 2 ログイン(LINE・Google・メールに届くコード。パスワードは作らない。メールが使えなくなった人は確認済みの電話番号の SMS、#155)
 //                    LINE は日本からの接続・日本語の画面・前に LINE で入った端末だけに出す(#181、src/lib/domain/lineLogin.ts)
+//                    コードを送る前に、ボットよけの印(Turnstile、#225)を取って Supabase Auth に渡す。確かめるのも断るのも Supabase
 //                    2 ／ 2 呼び名・年齢・国と地域・言語(名前・電話・住所・性別・生年月日は聞かない)
 import { Suspense, useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -21,6 +22,8 @@ import { normalizePhone } from '@/lib/domain/accountEmail'
 import { isLineOnly, LINE_PROVIDER } from '@/lib/domain/lineLogin'
 import { useOfferLineLogin } from '@/lib/client/lineLogin'
 import { LineLoginButton } from '@/components/app/LineLoginButton'
+import { isCaptchaError } from '@/lib/domain/turnstile'
+import { Turnstile, TurnstileTrouble, useTurnstile } from '@/components/app/Turnstile'
 
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true'
 const RESEND_SECONDS = 60
@@ -38,6 +41,8 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
+  const [captchaFailed, setCaptchaFailed] = useState(false)
+  const { turnstileRef, getToken } = useTurnstile()
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -58,11 +63,17 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
     }
     setBusy(true)
     setError(null)
+    setCaptchaFailed(false)
+    const captchaToken = (await getToken()) ?? undefined
     const { error: otpError } = await supabase.auth.signInWithOtp({
       email: address,
-      options: { shouldCreateUser: true, emailRedirectTo: callbackUrl() },
+      options: { shouldCreateUser: true, emailRedirectTo: callbackUrl(), captchaToken },
     })
     setBusy(false)
+    if (isCaptchaError(otpError)) {
+      setCaptchaFailed(true)
+      return
+    }
     if (otpError) {
       setError(otpError.status === 429 ? t('tooMany') : t('sendFailed'))
       return
@@ -131,7 +142,10 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
       {!sentTo ? (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void sendCode() }}>
           <TextField label={t('email')} type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <Button type="submit" variant="night" disabled={busy}>{t('sendCode')}</Button>
+          <div className="flex flex-col">
+            <Turnstile ref={turnstileRef} action="login" />
+            <Button type="submit" variant="night" disabled={busy}>{t('sendCode')}</Button>
+          </div>
           {onLostEmail && <Button variant="quiet" className="self-start" onClick={onLostEmail}>{t('lostEmail')}</Button>}
         </form>
       ) : (
@@ -149,15 +163,19 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
           />
           <Button type="submit" variant="night" disabled={busy}>{t('verify')}</Button>
           {/* ログインのメールはコードだけでリンクを載せない(ops/supabase-auth の login-code.html)ので、リンクの案内は出さない */}
-          <div className="flex flex-wrap gap-x-6">
-            <Button variant="quiet" disabled={cooldown > 0 || busy} onClick={() => void sendCode()}>
-              {cooldown > 0 ? t('resendIn', { seconds: cooldown }) : t('resend')}
-            </Button>
-            <Button variant="quiet" onClick={() => { setSentTo(null); setCode(''); setError(null) }}>{t('changeEmail')}</Button>
+          <div className="flex flex-col">
+            <Turnstile ref={turnstileRef} action="login" />
+            <div className="flex flex-wrap gap-x-6">
+              <Button variant="quiet" disabled={cooldown > 0 || busy} onClick={() => void sendCode()}>
+                {cooldown > 0 ? t('resendIn', { seconds: cooldown }) : t('resend')}
+              </Button>
+              <Button variant="quiet" onClick={() => { setSentTo(null); setCode(''); setError(null); setCaptchaFailed(false) }}>{t('changeEmail')}</Button>
+            </div>
           </div>
         </form>
       )}
       <ErrorNote>{error}</ErrorNote>
+      {captchaFailed && <TurnstileTrouble kind="login" google={GOOGLE_ENABLED && social} line={offerLine && social} busy={busy} onRetry={() => void sendCode()} />}
     </div>
   )
 }
@@ -172,6 +190,8 @@ function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVe
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
+  const [captchaFailed, setCaptchaFailed] = useState(false)
+  const { turnstileRef, getToken } = useTurnstile()
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -186,8 +206,14 @@ function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVe
     }
     setBusy(true)
     setError(null)
-    const { error: otpError } = await supabase.auth.signInWithOtp({ phone: number, options: { shouldCreateUser: false } })
+    setCaptchaFailed(false)
+    const captchaToken = (await getToken()) ?? undefined
+    const { error: otpError } = await supabase.auth.signInWithOtp({ phone: number, options: { shouldCreateUser: false, captchaToken } })
     setBusy(false)
+    if (isCaptchaError(otpError)) {
+      setCaptchaFailed(true)
+      return
+    }
     if (otpError) {
       // 登録のない番号と送れなかったときを分けない(どの番号が登録済みかを外から確かめられないように)
       setError(otpError.status === 429 ? t('tooMany') : t('phoneSendFailed'))
@@ -221,7 +247,10 @@ function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVe
       {!sentTo ? (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void send(normalizePhone(phone)) }}>
           <TextField label={t('phone')} hint={t('phoneHint')} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <Button type="submit" variant="night" disabled={busy}>{t('sendSms')}</Button>
+          <div className="flex flex-col">
+            <Turnstile ref={turnstileRef} action="login" />
+            <Button type="submit" variant="night" disabled={busy}>{t('sendSms')}</Button>
+          </div>
         </form>
       ) : (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void verify() }}>
@@ -237,12 +266,17 @@ function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVe
             className="max-w-[220px]"
           />
           <Button type="submit" variant="night" disabled={busy}>{t('verify')}</Button>
-          <Button variant="quiet" className="self-start" disabled={cooldown > 0 || busy} onClick={() => void send(sentTo)}>
-            {cooldown > 0 ? t('resendIn', { seconds: cooldown }) : t('resend')}
-          </Button>
+          <div className="flex flex-col">
+            <Turnstile ref={turnstileRef} action="login" />
+            <Button variant="quiet" className="self-start" disabled={cooldown > 0 || busy} onClick={() => void send(sentTo)}>
+              {cooldown > 0 ? t('resendIn', { seconds: cooldown }) : t('resend')}
+            </Button>
+          </div>
         </form>
       )}
       <ErrorNote>{error}</ErrorNote>
+      {/* Google・LINE は勧めない(この入口の人が続けると、前とは別のアカウントができることがある) */}
+      {captchaFailed && <TurnstileTrouble kind="login" busy={busy} onRetry={() => void send(sentTo ?? normalizePhone(phone))} />}
       <Button variant="quiet" className="self-start" onClick={onBack}>{t('backToEmail')}</Button>
     </div>
   )
