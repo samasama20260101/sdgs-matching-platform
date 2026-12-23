@@ -2,6 +2,7 @@
 
 // はじめる(盤 11): 1 ／ 2 ログイン(LINE・Google・メールに届くコード。パスワードは作らない。メールが使えなくなった人は確認済みの電話番号の SMS、#155)
 //                    LINE は日本からの接続・日本語の画面・前に LINE で入った端末だけに出す(#181、src/lib/domain/lineLogin.ts)
+//                    Google は、クライアント ID があれば公式のボタンで自分のドメインの画面から入る(#183、src/lib/domain/googleLogin.ts)。なければ Supabase の画面を通る
 //                    コードを送る前に、ボットよけの印(Turnstile、#225)を取って Supabase Auth に渡す。確かめるのも断るのも Supabase
 //                    2 ／ 2 呼び名・年齢・国と地域・言語(名前・電話・住所・性別・生年月日は聞かない)
 import { Suspense, useEffect, useState } from 'react'
@@ -21,12 +22,15 @@ import { safeNext } from '@/lib/domain/safeNext'
 import { normalizePhone } from '@/lib/domain/accountEmail'
 import { isLineOnly, LINE_PROVIDER } from '@/lib/domain/lineLogin'
 import { useOfferLineLogin } from '@/lib/client/lineLogin'
+import { offersGoogle } from '@/lib/domain/googleLogin'
+import { setGoogleTried, useGoogleLoginMode } from '@/lib/client/googleLogin'
+import { GoogleLogin } from '@/components/app/GoogleLogin'
 import { LineLoginButton } from '@/components/app/LineLoginButton'
 import { isCaptchaError } from '@/lib/domain/turnstile'
 import { Turnstile, TurnstileTrouble, useTurnstile } from '@/components/app/Turnstile'
 
-const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true'
 const RESEND_SECONDS = 60
+const LINK_LINE_PATH = '/me?line=link'
 
 
 
@@ -35,6 +39,8 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
   const locale = useLocale()
   // メールで入り直してから LINE をつなぐ人には、LINE の入口を出さない(また別のアカウントができる)
   const offerLine = useOfferLineLogin() && !linkLineAfter
+  const googleMode = useGoogleLoginMode()
+  const offerGoogle = offersGoogle(googleMode)
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
@@ -118,7 +124,7 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
     if (oauthError) setError(t('sendFailed'))
   }
 
-  const social = (GOOGLE_ENABLED || offerLine) && !sentTo
+  const social = (offerGoogle || offerLine) && !sentTo
 
   return (
     <div className="flex flex-col gap-4">
@@ -131,14 +137,15 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
       {social && (
         <>
           {offerLine && <LineLoginButton onClick={() => void line()}>{t('line')}</LineLoginButton>}
-          {GOOGLE_ENABLED && (
-            <Button variant="outline" onClick={() => void google()}>{t('google')}</Button>
-          )}
+          {/* LINE をつなぐために入り直した人は、メールのコードで入ったときと同じ「わたし」の LINE の欄に着く */}
+          {googleMode === 'gis' && <GoogleLogin next={linkLineAfter ? LINK_LINE_PATH : next} onRedirect={() => void google()} />}
+          {googleMode === 'oauth' && <Button variant="outline" onClick={() => void google()}>{t('google')}</Button>}
           <div className="flex items-center gap-4 text-note text-mist" aria-hidden>
             <span className="h-px flex-1 bg-line" />{t('or')}<span className="h-px flex-1 bg-line" />
           </div>
         </>
       )}
+      {googleMode === 'embedded' && !sentTo && <p className="m-0 rounded-tool bg-kinari p-4 text-body leading-[1.7] text-ink">{t('googleEmbedded')}</p>}
       {!sentTo ? (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void sendCode() }}>
           <TextField label={t('email')} type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -175,7 +182,7 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
         </form>
       )}
       <ErrorNote>{error}</ErrorNote>
-      {captchaFailed && <TurnstileTrouble kind="login" google={GOOGLE_ENABLED && social} line={offerLine && social} busy={busy} onRetry={() => void sendCode()} />}
+      {captchaFailed && <TurnstileTrouble kind="login" google={offerGoogle && social} line={offerLine && social} busy={busy} onRetry={() => void sendCode()} />}
     </div>
   )
 }
@@ -382,7 +389,9 @@ function StartInner() {
   const [linkLineAfter, setLinkLineAfter] = useState(false)
 
   useEffect(() => {
-    if (state.status === 'ready') router.replace(state.me.person.role === 'ADMIN' ? '/admin' : afterLogin ?? next)
+    if (state.status !== 'ready') return
+    setGoogleTried(false)
+    router.replace(state.me.person.role === 'ADMIN' ? '/admin' : afterLogin ?? next)
   }, [state, router, next, afterLogin])
 
   return (
@@ -393,7 +402,7 @@ function StartInner() {
         {state.status === 'loading' || state.status === 'ready' ? (
           <Spinner />
         ) : state.status === 'needsOnboarding' ? (
-          <ProfileStep onDone={() => router.replace(afterLogin ?? next)} onRestartWithEmail={() => { setLinkLineAfter(true); setAfterLogin('/me?line=link') }} />
+          <ProfileStep onDone={() => router.replace(afterLogin ?? next)} onRestartWithEmail={() => { setLinkLineAfter(true); setAfterLogin(LINK_LINE_PATH) }} />
         ) : phoneMode ? (
           <PhoneLogin onBack={() => { setPhoneMode(false); setAfterLogin(null) }} onBeforeVerify={() => setAfterLogin('/me?email=change')} />
         ) : (
