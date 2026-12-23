@@ -254,7 +254,7 @@ function directoryEntry(a: AdminState, o: AdminOrg) {
 }
 const orgList = (a: AdminState, status: VettingStatus) => ({
   organizations: a.orgs.filter((o) => o.status === status).sort((x, y) => y.appliedAt.localeCompare(x.appliedAt)).map((o) => ({
-    id: o.id, display_id: o.displayId, name: o.name, org_type: o.orgType, vetting_status: o.status, applied_at: o.appliedAt, approved_at: o.approvedAt, application: o.application, contact_email: o.contactEmail,
+    id: o.id, display_id: o.displayId, name: o.name, org_type: o.orgType, vetting_status: o.status, vetting_note: o.note || null, applied_at: o.appliedAt, approved_at: o.approvedAt, application: o.application, contact_email: o.contactEmail,
     region_country: 'JP', prefecture: o.prefecture, population: o.population, created_at: o.appliedAt, issue_areas: o.issueAreas, photo_url: o.photo ? photoUrl(o.id) : null, directory_entry: directoryEntry(a, o),
     service_areas: o.areas ? { nationwide: o.areas.nationwide, regionNames: o.areas.regionCodes.map((c) => regionNameOf(c)?.local ?? c) } : null,
   })),
