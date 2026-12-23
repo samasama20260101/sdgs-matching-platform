@@ -4,6 +4,7 @@
 // 2. 解決の報告がなく、最後の動きから 30 日たった支援中の相談 → 終了
 // 2.5. 契約が終わった団体の、まだ選ばれていない申し出を取り下げる(#212)。相談を「申し出待ち」に戻すので、3 より先に行う
 // 3. 24 時間申し出のない受付中の相談 → コーディネーターの一覧に回す印(escalated_at)を付け、運営に件数と番号を知らせる
+// 3.5. 退会のときに消せなかった Auth のアカウント(メールアドレス)と Storage のファイルを消し直す(#224)
 // 4. 届けたときに AI で分類できなかった相談を分類し直す(緊急・機微は上げる方向だけ。機微を外すのは運営)。
 //    規約が変わったあと、まだ同意し直していない人の相談は AI に送らない(4 と 5。同意したあとの回で拾う)。
 //    AI に断られた相談は断りの記録(ai_sdg_suggestion の kind REFUSED、#198)があるので拾わない(毎日呼んでも断られやすい)
@@ -24,6 +25,7 @@ import { withCurrentConsent } from '@/lib/server/consents'
 import { pruneRateLimitHits } from '@/lib/server/rateLimit'
 import { summarizeMissedCases } from '@/lib/server/caseKnowledge'
 import { withdrawOffersOfEndedContracts } from '@/lib/server/offerStanding'
+import { retryWithdrawalLeftovers } from '@/lib/server/withdraw'
 
 // 1 回の実行で扱う件数の上限と、同時に進める件数。残りは次の日に回る(相談が積もっても 1 回が長くなりすぎない)
 const CRON_BATCH_MAX = 200
@@ -125,6 +127,9 @@ export async function GET(request: Request) {
   }
   if (escalated.length > 0) await notifyOps({ kind: 'UNMATCHED', cases: escalated }).catch(() => undefined)
 
+  // 3.5. 退会で消し残したものを消し直す
+  const erased = await retryWithdrawalLeftovers().catch((e: unknown) => { console.error('[cron] withdrawal leftovers:', e); return { accounts: 0, files: 0 } })
+
   // 4. 分類が抜けた相談を拾い直す(届けたときに AI が使えなかった・時間切れ・打ち切り・壊れた応答だったもの。断られたものは記録があるので拾わない)。
   //    届いて 10 分より前・7 日以内の受付中の相談を、1 回に 10 件まで
   let classified = 0
@@ -176,6 +181,6 @@ export async function GET(request: Request) {
   // 7. 抜けた解決の要約を作る
   const summarized = await summarizeMissedCases(new Date()).catch((e: unknown) => { console.error('[cron] summaries:', e); return 0 })
 
-  console.log(`[cron] resolved=${resolved} closed=${closed} withdrawn=${withdrawn} escalated=${escalated.length} classified=${classified} suggested=${suggested} summarized=${summarized}`)
-  return NextResponse.json({ resolved, closed, withdrawn, escalated: escalated.length, classified, suggested, summarized })
+  console.log(`[cron] resolved=${resolved} closed=${closed} withdrawn=${withdrawn} escalated=${escalated.length} erasedAccounts=${erased.accounts} erasedFiles=${erased.files} classified=${classified} suggested=${suggested} summarized=${summarized}`)
+  return NextResponse.json({ resolved, closed, withdrawn, escalated: escalated.length, erased, classified, suggested, summarized })
 }

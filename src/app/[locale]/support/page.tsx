@@ -39,6 +39,7 @@ function Home() {
   const locale = useLocale()
   const tCard = useTranslations('support.card')
   const tCoordinator = useTranslations('support.coordinator')
+  const tRow = useTranslations('app.talkRow')
   const titleOf = useSupportCaseTitle()
   const waitingText = useWaitingText()
   const { options, current, choose } = useFace()
@@ -88,7 +89,7 @@ function Home() {
     const who = c.lastMessage.senderName
     return {
       key: c.id, href, headline: c.lastMessage.preview,
-      details: <><span>{[who, shortTime(c.lastMessage.at, locale)].filter(Boolean).join(' ・ ')}</span><span>{titleOf(c)}</span></>,
+      details: <><span>{[who ?? tRow('formerUser'), shortTime(c.lastMessage.at, locale)].join(' ・ ')}</span><span>{titleOf(c)}</span></>,
       action: who ? t('replyTo', { name: who }) : t('reply'),
     }
   })
@@ -156,7 +157,7 @@ function Home() {
           <SectionLabel>{t('involved')}</SectionLabel>
           <Rows>
             {others.map((c) => (
-              <TalkRow key={c.id} href={supportCaseHref(c, face)} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="SUPPORTER" resolved={c.status === 'RESOLVED'} />
+              <TalkRow key={c.id} href={supportCaseHref(c, face)} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="SUPPORTER" resolved={c.status === 'RESOLVED'} titleOnly={c.consulteeWithdrawn} />
             ))}
           </Rows>
         </section>

@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   const caseIds = [...new Set((proposed ?? []).map((p) => p.case_id as string))].slice(0, 50)
   if (caseIds.length === 0) return NextResponse.json({ cases: [] })
   const [{ data: cases }, { data: confirmed }] = await Promise.all([
-    supabaseAdmin.from('cases').select('id, display_id, title, status, subject_type, description_free').in('id', caseIds),
+    supabaseAdmin.from('cases').select('id, display_id, title, status, subject_type, description_free, consultee_withdrawn_at').in('id', caseIds),
     supabaseAdmin.from('case_indicators').select('case_id, indicator_code, source').in('case_id', caseIds).eq('status', 'CONFIRMED'),
   ])
   // 本文の書き出しを返すので、並べた相談を残す
@@ -38,11 +38,11 @@ export async function GET(request: Request) {
     cases: (cases ?? []).map((c) => ({
       id: c.id,
       displayId: c.display_id,
-      title: c.title,
+      title: c.consultee_withdrawn_at ? '相談者が退会した相談' : c.title,
       status: c.status,
       subjectType: c.subject_type,
       // 相談の時点の AI の要約は作らなくなった(#134)ので、本文の書き出しを出す
-      summary: (c.description_free as string).slice(0, 200),
+      summary: c.consultee_withdrawn_at ? '相談者が退会したので、題と本文は消しました。' : (c.description_free as string).slice(0, 200),
       proposed: (proposed ?? []).filter((p) => p.case_id === c.id).map((p) => ({ code: p.indicator_code, text: text(c.subject_type as string, p.indicator_code as string), source: p.source, confidence: p.confidence, reason: p.reason })),
       confirmed: (confirmed ?? []).filter((p) => p.case_id === c.id).map((p) => ({ code: p.indicator_code, text: text(c.subject_type as string, p.indicator_code as string) })),
     })),

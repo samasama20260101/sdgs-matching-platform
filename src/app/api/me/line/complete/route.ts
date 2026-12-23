@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { canUnlinkLine, lineIdentityOf, verifyLineReauthState } from '@/lib/domain/lineLogin'
 import { deauthorizeLineUser, exchangeLineCode, lineConfig, reauthRedirectUri, reauthSigningKey } from '@/lib/server/lineAuth'
-import { finishWithdraw, startWithdraw } from '@/lib/server/withdraw'
+import { finishWithdraw, startWithdraw, successorsSchema } from '@/lib/server/withdraw'
 import { supabaseAdmin } from '@/lib/supabase/server'
 
 function fail(status: number, code: string, error: string) {
@@ -31,8 +31,11 @@ async function unlinkIdentity(userToken: string, identityId: string): Promise<bo
 export async function POST(request: Request) {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: true })
   if ('response' in auth) return auth.response
-  const body = (await request.json().catch(() => null)) as { code?: unknown; state?: unknown } | null
+  const body = (await request.json().catch(() => null)) as { code?: unknown; state?: unknown; successors?: unknown } | null
   if (typeof body?.code !== 'string' || !body.code || typeof body.state !== 'string') return fail(400, 'INVALID', '入力を確かめてください')
+  // 退会の画面で選んだ次の管理の人(団体の id → 所属の id)
+  const successors = successorsSchema.safeParse(body.successors)
+  if (!successors.success) return fail(400, 'INVALID', '入力を確かめてください')
 
   const config = lineConfig()
   if (!config) return fail(404, 'LINE_DISABLED', 'LINE は使えません')
@@ -62,13 +65,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, action: 'unlink', revoked: revoked !== 'failed' })
   }
 
-  const started = await startWithdraw(auth.appUser.id)
+  const started = await startWithdraw(auth.appUser.id, successors.data)
   if (!started.ok) {
-    if (started.code === 'LAST_OWNER') return fail(409, 'LAST_OWNER', '管理の人になっている支援団体や会社・地域の管理を、別の人に替えてから退会してください')
+    if (started.code === 'LAST_OWNER') return fail(409, 'LAST_OWNER', '次の管理者を選んでから退会してください')
     if (started.code === 'FAILED') return fail(400, started.detail ?? 'FAILED', '退会できませんでした')
     return fail(500, 'SERVER', 'サーバーエラーが発生しました')
   }
   const revoked = await deauthorizeLineUser(config, exchanged.accessToken)
-  await finishWithdraw(auth.appUser.id, auth.authUser.id, { line: revoked })
+  await finishWithdraw(auth.appUser.id, auth.authUser.id, { line: revoked }, started)
   return NextResponse.json({ ok: true, action: 'withdraw', revoked: revoked !== 'failed' })
 }

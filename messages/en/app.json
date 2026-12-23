@@ -92,7 +92,8 @@
     "updatedLead": "We changed them to match the new app. The main changes are about information sent to companies abroad, message translation, and what is deleted when you leave. Please read and agree before you continue.",
     "continue": "Agree and continue",
     "agreeNote": "You cannot use this app unless you agree to all three: the Terms of Use, the Privacy Policy, and sending information to companies abroad.",
-    "signOut": "Sign out without agreeing"
+    "signOut": "Sign out without agreeing",
+    "withdraw": "Go to the page to leave samasama without agreeing"
   },
   "guardian": {
     "title": "If you are under 16",
@@ -263,12 +264,6 @@
     "emailNote": "Only tells you that an offer or message has arrived",
     "loadFailed": "Couldn't load",
     "withdraw": "Delete my account",
-    "withdrawTipLabel": "Before you delete your account",
-    "withdrawTip": "Requests that are open or in progress will be cancelled. If you have supported others, all your contribution records will be deleted too.",
-    "withdrawConfirm": "This can't be undone. Do you really want to delete your account?",
-    "withdrawYes": "Delete my account",
-    "withdrawLastOwner": "You manage a support organization or a requesting company or community. Please make someone else a manager first.",
-    "withdrawFailed": "We couldn't delete your account. Please contact us through the contact form.",
     "loginMethods": "Sign-in methods",
     "loginMethodsTipLabel": "If you can't sign in",
     "loginMethodsTip": "You can change your email with “Change email”. If you can no longer sign in with your old address and you have verified your phone number, use “Can't use your email?” on the sign-in screen. Members of support organizations can contact the samasama team; we will check with your organization's manager and change it for you.",
@@ -322,6 +317,31 @@
     "translateNote": "When this is on, pressing “See translation” sends messages, with contact details hidden, to an AI company (Anthropic, United States). Messages you write are also sent when the other person presses “See translation”. When it is off, your messages are not sent and you cannot see translations.",
     "translateFailed": "We could not change this. Please try again."
   },
+  "withdraw": {
+    "title": "Leave the service",
+    "lead": "This cannot be undone.",
+    "gone": "What is deleted",
+    "gone1": "Your nickname, age, area and login information",
+    "gone2": "Requests you made as an individual, and their messages",
+    "gone3": "Your supporter registration and contribution records",
+    "stays": "What stays",
+    "stays1": "Summaries of resolved requests (without showing whose they were)",
+    "stays2": "Messages you sent as a supporter on other people’s requests (shown as from “Former user”)",
+    "stays3": "Requests made as a company or community (if it has other members)",
+    "openCases": "{count, plural, one {# request is} other {# requests are}} still in progress. If you leave, they are withdrawn, and supporters are told only that the person left.",
+    "successorTitle": "Next manager of {name}",
+    "successorLead": "You are the only manager. Please choose who takes over. We will let them know after you leave.",
+    "closeTitle": "{name} will be closed",
+    "closeSupport": "It has no other members, so its registration closes when you leave. It will no longer appear in the list of organizations, and it will be removed from requests in progress.",
+    "closeConsult": "It has no other members, so its registration closes when you leave. Requests made as {name} and their messages are also deleted.",
+    "confirm": "I understand this cannot be undone",
+    "submit": "Leave the service",
+    "needSuccessor": "Choose the next manager to continue",
+    "needConfirm": "Check the box above to continue",
+    "back": "Go back to “Me”",
+    "failed": "We could not complete this. Please contact us from the contact form.",
+    "loadFailed": "We could not load this. Please try again."
+  },
   "contact": {
     "title": "Contact us",
     "lead": "Let the samasama team know if you have questions, if your request isn't moving, if you have trouble with a supporter, or if you have feedback on the app.",
@@ -374,8 +394,7 @@
   },
   "talkRow": {
     "you": "You",
-    "consultee": "Requester",
-    "supporter": "Supporter",
+    "formerUser": "Former user",
     "noMessages": "No messages yet",
     "yourTurn": "New reply",
     "resolved": "Solved"

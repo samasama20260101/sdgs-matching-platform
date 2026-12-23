@@ -15,7 +15,7 @@ import { logAdminCaseView } from '@/lib/server/caseViewLog'
 
 const patchSchema = z.object({ sensitive: z.boolean() })
 
-const CASE_COLUMNS = 'id, display_id, title, status, subject_type, subject_organization_id, proxy_organization_id, description_free, intake_qna, urgency, is_minor, is_sensitive, sensitive_reasons, region_country, region_code, municipality_code, locale, entry_channel, entry_code, created_at, escalated_at, supporter_resolved_at, resolved_at, ai_sdg_suggestion'
+const CASE_COLUMNS = 'id, display_id, title, status, subject_type, subject_organization_id, proxy_organization_id, description_free, intake_qna, urgency, is_minor, is_sensitive, sensitive_reasons, region_country, region_code, municipality_code, locale, entry_channel, entry_code, created_at, escalated_at, supporter_resolved_at, resolved_at, ai_sdg_suggestion, consultee_withdrawn_at'
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -69,6 +69,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     case: {
       id: c.id,
       displayId: c.display_id,
+      // 相談者が退会した相談は、題・本文・地域などを消してある(#224)
+      consulteeWithdrawnAt: c.consultee_withdrawn_at,
       title: c.title,
       status: c.status,
       subjectType: subject,
@@ -101,7 +103,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     offers: offerRows.map((o) => ({
       id: o.id,
       kind: o.supporter_kind,
-      name: o.supporter_kind === 'ORGANIZATION' ? orgName.get(o.supporter_organization_id as string) ?? '—' : personName.get(o.supporter_user_id as string) ?? '—',
+      name: o.supporter_kind === 'ORGANIZATION' ? orgName.get(o.supporter_organization_id as string) ?? '—' : personName.get(o.supporter_user_id as string) ?? '退会した人',
       status: o.status,
       acceptedOrder: o.accepted_order,
       createdAt: o.created_at,

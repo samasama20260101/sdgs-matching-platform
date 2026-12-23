@@ -1,4 +1,4 @@
-// 知らせのメールの文面(純粋関数)。相談の中身・相手の名前・団体の名前を入れない(連絡先のメールには、宛先の団体自身の名前だけを入れる)。件名は言語ごとに1つだけ
+// 知らせのメールの文面(純粋関数)。相談の中身・相手の名前・団体の名前を入れない(例外: 連絡先のメールと、次の管理者へのメールには、宛先の団体自身の名前だけを入れる)。件名は言語ごとに1つだけ
 import type { NoticeKind } from './notifyUser'
 
 const SUBJECT: Record<string, string> = {
@@ -58,6 +58,30 @@ export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: strin
 }
 
 const localePath = (locale: string, path: string) => (locale === 'ja' ? path : `/${locale}${path}`)
+
+// ---------------------------------------------------------------------------
+// ただ 1 人の管理者が退会し、次の管理者に選ばれた人へ(#224)。役割が変わる知らせなので、メールをオフにしていても送る。
+// 選ばれたことを聞いていない人もいるので、本人が入っている団体の名前と、管理者ができることを書く。退会した人の名前は書かない
+// ---------------------------------------------------------------------------
+const NEW_OWNER: Record<string, { body: (name: string) => string; footer: string }> = {
+  ja: {
+    body: (name) => `「${name}」の管理者が「明日もsamasama」を退会したため、あなたが次の管理者になりました。\n管理者は、次のページで、メンバーを招いたり、登録の内容を直したりできます。ログインして、登録の内容を確かめてください。`,
+    footer: 'このお知らせは、メールのお知らせをオフにしている方にもお送りしています。',
+  },
+  en: {
+    body: (name) => `The person who managed ${name} has left samasama, so you are now its manager.\nOn the page below, managers can invite members and update the registered details. Please sign in and check that the details are correct.`,
+    footer: 'We send this notice even if you have turned off email notifications.',
+  },
+  es: {
+    body: (name) => `La persona que administraba ${name} se dio de baja de samasama, así que ahora la administras tú.\nEn la página siguiente puedes invitar a miembros y actualizar los datos registrados. Entra y comprueba que los datos sean correctos.`,
+    footer: 'Enviamos este aviso aunque hayas desactivado los avisos por correo.',
+  },
+}
+
+export function buildNewOwnerEmail(locale: string, organization: { id: string; name: string }, origin: string): { subject: string; text: string } {
+  const l = locale in NEW_OWNER ? locale : 'ja'
+  return { subject: SUBJECT[l], text: `${NEW_OWNER[l].body(organization.name)}\n\n${origin}${localePath(l, `/support/org/${organization.id}`)}\n\n${NEW_OWNER[l].footer}\n` }
+}
 
 // ---------------------------------------------------------------------------
 // コーディネーターからの声かけ(#212)。支援団体のメンバー宛てなので、相談の番号とコーディネーターの団体名は書く。相談の内容は書かない

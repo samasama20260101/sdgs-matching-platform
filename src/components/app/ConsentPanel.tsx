@@ -119,7 +119,10 @@ export function ConsentPanel() {
         <ConsentFields value={choice} onChange={setChoice} />
         <ErrorNote>{error}</ErrorNote>
         <Button variant="night" disabled={!choice.agreed || busy} onClick={() => void submit()}>{t('continue')}</Button>
-        <Button variant="quiet" className="self-start" onClick={() => void signOut()}>{t('signOut')}</Button>
+        <div className="flex flex-col items-start">
+          <Button variant="quiet" onClick={() => void signOut()}>{t('signOut')}</Button>
+          <ButtonLink href="/me/withdraw" variant="quiet" className="text-left">{t('withdraw')}</ButtonLink>
+        </div>
       </div>
     </Screen>
   )
