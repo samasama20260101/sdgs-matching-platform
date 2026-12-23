@@ -172,7 +172,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
           </FormSection>
           <FormSection className="gap-2">
             <SupporterConsentChecks value={consent} onChange={setConsent} />
-            <ButtonLink href="/terms" target="_blank" variant="quiet" className="self-start">{t('apply.termsLink')}</ButtonLink>
+            <ButtonLink href="/supporter-terms" target="_blank" variant="quiet" className="self-start">{t('apply.termsLink')}</ButtonLink>
           </FormSection>
           <ErrorNote>{error}</ErrorNote>
           <Button tone="support" variant="night" disabled={busy} onClick={() => void submit()}>{t('apply.submit')}</Button>

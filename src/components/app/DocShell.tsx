@@ -1,4 +1,4 @@
-// 長い文の公開ページ(お知らせ・ストーリー・利用規約・プライバシーポリシー)の枠と、本文の部品。
+// 長い文の公開ページ(お知らせ・ストーリー・規約 3 冊)の枠と、本文の部品。
 // v2 のヘッダーとフッターで挟み、見出しと本文の文字はトークンの色と書体だけを使う。サーバーでもブラウザでも使える
 import type { ReactNode } from 'react'
 import { AppHeader } from '@/components/app/AppShell'
@@ -39,21 +39,12 @@ const PROSE = [
   '[&_a]:text-night [&_a]:underline [&_a]:underline-offset-4',
 ].join(' ')
 
-export function DocSection({ title, children }: { title: ReactNode; children: ReactNode }) {
+export function DocSection({ id, title, children }: { id?: string; title: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 border-t border-line pt-8">
+    <section id={id} className="flex flex-col gap-4 border-t border-line pt-8">
       <Heading level={2}>{title}</Heading>
       <div className={PROSE}>{children}</div>
     </section>
-  )
-}
-
-export function DocSubSection({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2 pt-2">
-      <span className="text-lead font-bold leading-[1.6]">{label}</span>
-      {children}
-    </div>
   )
 }
 

@@ -198,6 +198,25 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
   - 中身を見るとき: `git show <タグ>:<ファイル>` または `git switch --detach <タグ>`
 - 本番に反映したら確かめること: `/`・`/trial`・`/api/health` が 200、セキュリティヘッダー 4 つ、変えた画面のブラウザ確認、翌朝の cron。
 
+### 4.1 規約 3 冊の文と版(#190)
+
+| 文書 | 画面 | 文の置き場所 |
+|---|---|---|
+| 利用規約 | `/terms` | `src/content/legal/terms.ts` |
+| 支え手向け利用規約 | `/supporter-terms` | `src/content/legal/supporterTerms.ts` |
+| プライバシーポリシー | `/privacy` | `src/content/legal/privacy.ts` |
+
+文は Word の 1 段落を 1 つの文字列のまま置く。「1　」(半角の数字と全角の空白)で始まると項、「・」で始まる行は箇条書きになり、表は `columns` と `rows` で書く(読み取りは `src/lib/domain/legalText.ts`)。ほかの 2 冊の名前と条の番号・お問い合わせフォーム・URL は、画面で自動でリンクになる。日本語だけを置く。
+
+2026-12-23 の時点では、読み合わせの前の案を載せていて、版は `2027-01-04-draft`。**確定の日にやること:**
+
+1. `src/content/legal/` の文を直す。項を足す・消すときは番号を振り直し、3 冊の中でその項を指している所(「第6条4項」など)も直す。施行日が変わるときは、3 つのファイルの `dates`・`closing` と、次の版の日付も直す
+2. `src/lib/validation/person.ts` の `CURRENT_*_VERSION` を 3 つとも `2027-01-04` にする(`-draft` を外す)。Staging で案に同意した人にも、もう一度同意の画面が出る
+3. 確定した Word(変更履歴をすべて反映した形)の本文と、データの文を、空白を除いて突き合わせ、差が 0 になるのを確かめる
+4. 文に合わせて、同意の画面の要点(`messages/<言語>/app.json` の `consent`・`support.json` の `terms`)と、Google アナリティクスを使う画面の一覧(`src/lib/domain/analytics.ts`。ポリシー第8条の表と同じにする)を確かめる
+5. `npm run test:units` を通す(番号の続き・リンク先の条・作業用の書き込みの残り・版と施行日の一致は `scripts/tests/legalText.test.ts` が見る)
+6. Staging で 3 つの画面を目で見て、今までのアカウントで入ると同意の画面が出て、同意すると先へ進めるのを確かめる
+
 ## 5. DB の扱い
 
 ### 5.1 変更の進め方
