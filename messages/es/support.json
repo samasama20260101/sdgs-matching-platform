@@ -536,7 +536,7 @@
       "nudge": "Avisar a esta organización",
       "nudgedAt": "Avisada {date}",
       "recruit": "Invitar a registrarse",
-      "recruitedAt": "Contacto con esta organización pedido al equipo {date}",
+      "recruitedAt": "Contacto pedido al equipo ({date})",
       "call": "Llamar",
       "site": "Ver el sitio",
       "more": "Ver más",
