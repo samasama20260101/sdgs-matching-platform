@@ -301,6 +301,8 @@
     "ctaConsult": "Empezar una consulta",
     "ctaSupportTitle": "Si tú o tu organización de apoyo queréis ayudar",
     "ctaSupport": "Registrarse para apoyar",
-    "retry": "Probar otra vez"
+    "retry": "Probar otra vez",
+    "sensitiveTitle": "En esta prueba, no escribas sobre enfermedades, discapacidad o delitos sufridos",
+    "sensitiveBody": "Tampoco escribas sobre tratamientos o medicinas, antecedentes penales, raza o religión. Son datos que requieren un cuidado especial. Para probar, usa una historia inventada o el texto de ejemplo. En una consulta real, después de registrarte, sí puedes escribirlo."
   }
 }

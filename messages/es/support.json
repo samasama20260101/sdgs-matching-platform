@@ -28,7 +28,8 @@
     "read": "Leer esta consulta",
     "offersShort": "Ofrecimientos: {count}",
     "unitDays": "{value, plural, one {día} other {días}}",
-    "unitHours": "h"
+    "unitHours": "h",
+    "consulteeWithdrawn": "Quien hizo la consulta se dio de baja"
   },
   "home": {
     "noFace": "Cuando empieces a apoyar, aquí aparecerán consultas para ti. Puedes registrarte como persona o como organización de apoyo.",

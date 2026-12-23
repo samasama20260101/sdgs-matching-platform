@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     count(supabaseAdmin.from('cases').select('id', { count: 'exact', head: true }).eq('status', 'RESOLVED')),
     count(supabaseAdmin.from('cases').select('id', { count: 'exact', head: true }).in('status', ['RESOLVED', 'CLOSED', 'CANCELLED'])),
     count(supabaseAdmin.from('cases').select('id', { count: 'exact', head: true }).eq('status', 'OPEN').not('escalated_at', 'is', null)),
-    count(supabaseAdmin.from('organizations').select('id', { count: 'exact', head: true }).eq('vetting_status', 'APPROVED')),
+    count(supabaseAdmin.from('organizations').select('id', { count: 'exact', head: true }).eq('vetting_status', 'APPROVED').eq('status', 'ACTIVE')),
     count(supabaseAdmin.from('supporter_profiles').select('user_id', { count: 'exact', head: true }).eq('status', 'ACTIVE')),
   ])
   // 申し出が少ない指標: 受付中の相談の指標ごとの件数

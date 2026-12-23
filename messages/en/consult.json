@@ -301,6 +301,8 @@
     "ctaConsult": "Start a consultation",
     "ctaSupportTitle": "If you or your support organization want to help",
     "ctaSupport": "Register as a supporter",
-    "retry": "Try again"
+    "retry": "Try again",
+    "sensitiveTitle": "In this trial, please do not write about illness, disability or being a victim of crime",
+    "sensitiveBody": "Please also leave out medical treatment or medicine, criminal records, race and religion. All of these are information that needs special care. To try this out, use a made-up story or the sample text. You can write about them in a real request after you register."
   }
 }

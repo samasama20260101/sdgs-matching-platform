@@ -6,20 +6,21 @@
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { ApiError, apiFetch } from '@/lib/client/api'
+import { useGoogleLoginMode } from '@/lib/client/googleLogin'
 import { useOfferLineLogin } from '@/lib/client/lineLogin'
 import { AppFrame } from '@/components/app/AppShell'
 import { useSession } from '@/components/app/SessionProvider'
 import { Button, Card, ErrorNote, Heading, Lead, SelectField, TextArea, TextField } from '@/components/app/ui'
+import { offersGoogle } from '@/lib/domain/googleLogin'
 import { CONTACT_CATEGORIES } from '@/lib/domain/contactCategories'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { Turnstile, TurnstileTrouble, useTurnstile } from '@/components/app/Turnstile'
 
-const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true'
 const MESSAGE_MAX = 1000
 
 // LINE を出すかは接続元の国を聞くことがあるので、確認ができなかったときだけ調べる
 function ContactTrouble({ busy, onRetry }: { busy: boolean; onRetry: () => void }) {
-  return <TurnstileTrouble kind="contact" google={GOOGLE_ENABLED} line={useOfferLineLogin()} busy={busy} onRetry={onRetry} />
+  return <TurnstileTrouble kind="contact" google={offersGoogle(useGoogleLoginMode())} line={useOfferLineLogin()} busy={busy} onRetry={onRetry} />
 }
 
 export default function ContactPage() {

@@ -35,6 +35,7 @@ function WriteLinks({ onNight = false }: { onNight?: boolean }) {
 function Home({ name, regionCode, supporters, news }: { name: string; regionCode: string | null; supporters: EmptyStateSupporter[]; news: EmptyStateNews[] }) {
   const t = useTranslations('app.home')
   const tOffers = useTranslations('consult.offers')
+  const tRow = useTranslations('app.talkRow')
   const titleOf = useMyCaseTitle()
   const [items, setItems] = useState<MyCaseItem[] | null>(null)
   useEffect(() => {
@@ -51,7 +52,7 @@ function Home({ name, regionCode, supporters, news }: { name: string; regionCode
       const who = sender && c.lastMessage?.individual ? tOffers('individualShort', { name: sender }) : sender
       return {
         key: c.id, href: `/cases/${c.id}`, headline: titleOf(c),
-        details: <><span>{who ? `${who}: ` : ''}{c.lastMessage?.preview}</span>{c.pendingOffers > 0 && <span>{t('newOffers', { count: c.pendingOffers })}</span>}</>,
+        details: <><span>{who ?? tRow('formerUser')}: {c.lastMessage?.preview}</span>{c.pendingOffers > 0 && <span>{t('newOffers', { count: c.pendingOffers })}</span>}</>,
         action: who ? t('replyTo', { name: who }) : t('reply'),
       }
     }),

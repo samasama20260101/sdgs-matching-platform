@@ -28,7 +28,8 @@
     "read": "Read this request",
     "offersShort": "Offers: {count}",
     "unitDays": "{value, plural, one {day} other {days}}",
-    "unitHours": "h"
+    "unitHours": "h",
+    "consulteeWithdrawn": "The requester has left samasama"
   },
   "home": {
     "noFace": "Once you become a supporter, matching requests appear here. You can register as an individual or as a support organization.",

@@ -64,7 +64,7 @@
 | デプロイ | `.github/workflows/deploy-cloudflare.yml`。dev への push で Staging、main への push で本番。リポジトリの変数 `CF_STAGING_DEPLOY` / `CF_PRODUCTION_DEPLOY` が `true` のときだけ動く(本番は切り替えの日まで止めておく) |
 | 秘密の値 | Worker の Secret(`npx wrangler secret put <名前> --env staging`)。GitHub には `CLOUDFLARE_API_TOKEN` と `DISCORD_DEPLOY_WEBHOOK_URL` だけ |
 | `CLOUDFLARE_API_TOKEN` | 岡本さんのユーザーの API トークン「samasama GitHub Actions deploy (sdgs-matching-platform)」(2026-11-05、テンプレート Edit Cloudflare Workers、samasama のアカウントだけ、期限なし)。アカウントの API トークンは Super Administrator しか作れないため。岡本さんが抜けるときは、代表がアカウントの API トークンを作って入れ替える |
-| 公開してよい値 | GitHub の Environment「staging」「production」の変数 `NEXT_PUBLIC_SUPABASE_URL`・`NEXT_PUBLIC_SUPABASE_ANON_KEY`・`NEXT_PUBLIC_TURNSTILE_SITE_KEY`(ビルド時に焼き込まれる) |
+| 公開してよい値 | GitHub の Environment「staging」「production」の変数 `NEXT_PUBLIC_SUPABASE_URL`・`NEXT_PUBLIC_SUPABASE_ANON_KEY`・`NEXT_PUBLIC_TURNSTILE_SITE_KEY`・`NEXT_PUBLIC_GOOGLE_CLIENT_ID`(ビルド時に焼き込まれる) |
 
 手元で Workers のとおりに動かす: `.dev.vars` に Staging の値を入れて `npm run build:cf && npx wrangler dev --env staging`(cron は `--test-scheduled` を付けて `/__scheduled?cron=0+17+*+*+*`)。
 
@@ -94,6 +94,7 @@
 | `APP_ORIGIN` | 知らせのメールに書くアプリの URL(既定 https://app.samasama.site) |
 | `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2つ目の確認を外す(既定は要る) |
 | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `true` で「Google で続ける」を出す(Supabase に Google の設定が要る)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-11-10 から `true`、本番は未設定)。Google の設定は `ops/supabase-auth/staging` |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google の OAuth クライアントの ID(#183。公開してよい値)。入れると、Google の公式のボタンで自分のドメインの画面からログインし、Google の画面に Supabase のドメインが出ない。なければ今までの方式(Supabase の画面を通る)のまま。上のスイッチが `true` のときだけ使う。Workers では GitHub の Environment の変数で渡す。**Google の側の登録が先**(§2.4) |
 | `NEXT_PUBLIC_LINE_LOGIN_ENABLED` | `true` で「LINEでログイン」を出す(#181)。出すのは日本からの接続・日本語の画面・前に LINE で入った端末だけ(`src/lib/domain/lineLogin.ts`)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-12-08 から `true`、本番は規約の改定と一緒)。その環境の Supabase に `custom:line`(`ops/supabase-auth/line-provider.mjs`)と `enable_manual_linking` が要る |
 | `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` | 退会と「LINE を外す」のときに LINE に入り直してもらい、権限を取り消すためのチャネル(LINE ログイン開発ガイドラインの必須事項)。ID は `wrangler.jsonc` の vars、シークレットは Worker の Secret。Supabase の `custom:line` と同じチャネルを使う。チャネルは環境ごとに分ける(Staging は「明日もsamasama 開発用」2013064961。コールバック URL は Staging の Supabase の `/auth/v1/callback` とアプリの `/auth/line`)。どちらかがなければ LINE は使わない扱い |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | ボットよけ(Cloudflare Turnstile、#225)の画面の鍵。公開してよい値で、ビルドのときに焼き込まれる。Workers では GitHub の Environment の変数で渡す。なければ画面は何もしない(スクリプトも読まない)。入れる順番は §2.3 |
@@ -132,6 +133,51 @@
 - ログインの確かめで使う管理 API の `generateLink` → `verifyOtp` は CAPTCHA の対象外なので、入れたあともそのまま使える。画面から `signInWithOtp` を呼ぶ自動の試験は、機械と見なされて止まることがある。
 - 公式の試験用の鍵(`1x…AA`)は、答えに `action` がなくホスト名が `example.com` になるので、このアプリのサーバーの確かめは通らない(#225 の決まりで action とホスト名も見るため)。
 - 断った・聞けなかった記録は Workers Logs の `[turnstile]` の行(印と IP は残さない)。
+
+### 2.4 Google でログイン(自分のドメインの画面、#183)
+
+流れ: `/start` の公式のボタン(Google Identity Services)→ 同じ窓で Google のアカウントを選ぶ → Google が ID トークンを `/api/auth/google` に POST → `/auth/callback?via=google#…` → `supabase.auth.signInWithIdToken` → `/start` → 元の画面。決まりは `src/lib/domain/googleLogin.ts`、部品は `src/components/app/GoogleLogin.tsx`。
+
+- 別の窓(popup)でなく同じ窓で行き来する形(`ux_mode: redirect`)にしている。iOS では redirect が必須(公式の対応ブラウザの表)で、ポップアップを止める端末でも動く。そのため、生成元だけでなく**リダイレクト URI の登録も要る**
+- 部品が出せない端末では今までの方式のボタンを出す。押しても進まない・戻ってきたときは、今までの方式のボタンとメールを案内する。**今までの方式のリダイレクト URI(`https://<ref>.supabase.co/auth/v1/callback`)は消さない**
+- アプリの中のブラウザ(LINE・Instagram など)は Google がログインを断るので、ボタンを出さずメールを案内する
+- Auth の CAPTCHA(§2.3)は掛からない(Supabase Auth の `isIgnoreCaptchaRoute` が `grant_type=id_token` を外している。2026-12-23 に公開のソースで確認)
+
+**Google の側に登録する値**(1 文字でも違うと Google の画面でエラーになる。末尾に `/` を付けない)
+
+| 環境 | 承認済みの JavaScript 生成元 | 承認済みのリダイレクト URI(今あるものに足す) |
+|---|---|---|
+| Staging(Workers) | `https://samasama-app-staging.samasama.workers.dev` | `https://samasama-app-staging.samasama.workers.dev/api/auth/google` |
+| 手元(Staging のクライアントに足す) | `http://localhost` と `http://localhost:3000` | `http://localhost:3000/api/auth/google` |
+| 本番(本番用のプロジェクトのクライアント) | `https://app.samasama.site` | `https://app.samasama.site/api/auth/google` と `https://vxcoivgulfkpblqrawif.supabase.co/auth/v1/callback` |
+
+Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今までの方式のまま動く)。
+
+**Staging で始める順番**
+
+1. https://console.cloud.google.com/auth/clients を開き、上のプロジェクトの選択で `samasama-app` を選ぶ
+2. OAuth 2.0 クライアントの一覧から `samasama-app-staging` を開き、「承認済みの JavaScript 生成元」(Authorized JavaScript origins)と「承認済みのリダイレクト URI」(Authorized redirect URIs)の「URI を追加」で、表の Staging と手元の行を足して「保存」を押す。今ある値は消さない。承認済みドメインが足りないと出たら、「ブランディング」(Branding)の「承認済みドメイン」(Authorized domains)に `samasama.workers.dev` を足してから、もう一度保存する
+3. GitHub の Environment `staging` の変数 `NEXT_PUBLIC_GOOGLE_CLIENT_ID` に、`ops/supabase-auth/staging` の `[auth.external.google]` の `client_id` と同じ値を入れ、デプロイし直す(違うクライアントの ID を入れると、Supabase が断る)
+4. 確かめる: Google の画面のアドレスとアプリの名前の所に `supabase.co` が出ない。新しいアカウントで同意とはじめの質問に進む。前から使っているアカウントで同じアカウントに入る。書きかけの相談が、戻ったあとに残っている。ログアウトして別のアカウントを選べる。iPhone の Safari・Android の Chrome・パソコンで同じに動く。LINE の中で開くとメールの案内が出る。入口パスワードを入れたあとに、もう一度聞かれずに戻る
+
+**本番**: 1〜5・7〜9 を公開の前に、6(ブランドの確認)を公開のあとに行う。ブランドの確認が済んでいなくても、4 で「本番環境」にすれば、だれでも Google でログインできる(使うのは基本の 3 つの情報だけなので、人数の上限と「確認されていないアプリ」の画面は付かない。[対象と公開](https://support.google.com/cloud/answer/15549945))。済むまでは、Google の画面にアプリの名前とロゴの代わりにドメインが出る([ブランドの確認](https://support.google.com/cloud/answer/15549049)。2026-12-23 に確認)。**プライバシーポリシーの第8条に Google のログインの部品の行を足してから始める**(ログインの画面を開くだけで、Google に IP アドレスなどが届くため)
+
+1. https://console.cloud.google.com/projectcreate で本番用のプロジェクトを作る(Staging の `samasama-app` と分ける)
+2. https://search.google.com/search-console で `samasama.site` をドメインとして追加し、出てきた TXT の値を Cloudflare の DNS に足して所有を確かめる。1 と同じ Google アカウントで行う
+3. https://console.cloud.google.com/auth/branding (ブランディング)に次を入れて「保存」
+   - アプリ名: `明日もsamasama` / ユーザー サポートメール: 運営のアドレス / ロゴ: 正方形(120px、1MB まで)
+   - 承認済みドメイン: `samasama.site` と `vxcoivgulfkpblqrawif.supabase.co`
+   - ホームページ・プライバシー ポリシー・利用規約: `https://app.samasama.site/`・`https://app.samasama.site/privacy`・`https://app.samasama.site/terms`。**ホームページがサービスの説明になっていて(ログインの画面だけでは不可)、同じプライバシーポリシーへのリンクがあることが、確認の条件**なので、6 は v2 を公開したあと(§5.6)に出す
+4. https://console.cloud.google.com/auth/audience (対象)で、ユーザーの種類が「外部」なのを見て、「アプリを公開」を押す(公開ステータスが「本番環境」になる)
+5. データアクセス(Data Access)は足さない。使うのは最初から入っている `openid`・`email`・`profile` だけ
+6. ブランディングに戻り、「ブランディングを確認」(Verify Branding)を押す。ふつうは数分で終わる。「問題を修正」(Need to fix issues)になったら「問題を表示」(View issues)で直して出し直す。自動で決まらないと追加の審査になり、日数がかかる。**通ったら 7 日のうちに「ブランディングを公開」(Publish branding)を押す**(押さないと名前とロゴが出ず、確認のやり直しになる)
+7. https://console.cloud.google.com/auth/clients で「クライアントを作成」→「ウェブ アプリケーション」を選び、名前を `samasama-app-production` にして、表の本番の 2 列を入れて作る。クライアント ID とシークレットを控える(シークレットはリポジトリに書かない)
+8. `ops/supabase-auth/production` の `config.toml` に、Staging と同じ形の `[auth.external.google]`(`skip_nonce_check = false`)を本番のクライアント ID で足し、シークレットを環境変数で渡して push する
+9. GitHub の Environment `production` の変数に `NEXT_PUBLIC_GOOGLE_CLIENT_ID` と `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED`(`true`)を入れてデプロイし、Staging の 4 と同じことを確かめる
+
+**止めるとき**: `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を消してデプロイし直すと今までの方式に、`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` を消すと Google の入口なしに戻る。
+
+公式の文書: [設定](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)・[対応ブラウザ](https://developers.google.com/identity/gsi/web/guides/supported-browsers)・[部品の仕様](https://developers.google.com/identity/gsi/web/reference/js-reference)・[ブランドの確認](https://support.google.com/cloud/answer/15549049)・[Supabase](https://supabase.com/docs/guides/auth/social-login/auth-google)
 
 ## 3. ローカル開発
 
@@ -241,6 +287,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 | `organization_memberships` | 個人と団体の所属(v2 は OWNER / MEMBER。ADMIN は v2_13 でなくした。v1 は 1 人 1 団体) |
 | `supporter_service_areas` | 団体の活動地域(全国と個別地域は混ぜられない) |
 | `cases` | 相談(選んだ選択肢・災害の情報・写真は `intake_qna`、AI の結果は `ai_sdg_suggestion`) |
+| `pending_file_deletions` | 退会で消すと決まり、まだ Storage に残っているファイルの控え(#224)。消せたら行が消えるので、ふだんは空。行が残り続けていたら、毎日の処理のログ `[withdraw] file delete` を見る |
 | `offers` | 申し出(承認順 `accepted_order`) |
 | `messages` | チャット(`__SYSTEM__` で始まるものはシステムメッセージ) |
 | `case_internal_notes` | 団体内の内部メモ |
@@ -297,7 +344,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 確かめてあること(2026-12-15):
 - 本番の表の形は `000_baseline_schema_20261105.sql` と同じ(違いは `users.member_approved_at`・`users.parent_supporter_id` の 2 列が本番に無いことだけ。移行の SQL も v2 のコードも使わない)
 - 本番と同じ形の作り物のデータに `v2_01`〜`v2_24` を手元の Postgres 17 で通しで流し、24 本で 1 秒、エラーなし。出来上がりの形は Staging と同じ。もう 1 回流しても同じ結果
-- **`v2_25` 以降(今は `v2_27` まで)を入れた通しの予行はまだ。** 切り替えの日までに、`v2_01` から最後の番号までを同じやり方で流して確かめる
+- 2026-12-23 に、本番と同じ形の作り物のデータへ `v2_01`〜`v2_28` を手元の Postgres 17 で通しで流した。28 本で 2 秒、エラーなし。役割・相談・申し出・団体の件数は移行の前後で合い、もう 1 回流しても表・関数・トリガーの形は同じ。手元に pgvector がないので、`v2_18` と `v2_23` のベクトルの型と索引だけは仮のものに置き換えた(この 2 本は Staging で本物を流してある)。退会(`v2_28`)は、作り物のデータで、消えるもの・残るものを確かめた。番号が増えたら、流し直して確かめる
 - 掲載台帳の取り込み(17,872 行)と埋め込み(1,788 行)は Staging で流してあり、合わせて数分。DB は 80 MB ほど増える
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
@@ -324,7 +371,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_27` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない)
+4. `migrations/v2_01`〜`v2_28` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない)
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
@@ -356,7 +403,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 
 #### 前日までに済ませること
 
-1. GitHub の Environment `production` の変数: `NEXT_PUBLIC_SUPABASE_URL`・`NEXT_PUBLIC_SUPABASE_ANON_KEY`(本番の公開キー)・`NEXT_PUBLIC_TURNSTILE_SITE_KEY`(本番用の部品)。`NEXT_PUBLIC_LINE_LOGIN_ENABLED` は本番の LINE のチャネルができたら `true`。`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` は #183 とブランドの確認が済んだら `true`。どちらも、間に合わなければ入れない(ボタンが出ないだけで、メールのコードで入れる)
+1. GitHub の Environment `production` の変数: `NEXT_PUBLIC_SUPABASE_URL`・`NEXT_PUBLIC_SUPABASE_ANON_KEY`(本番の公開キー)・`NEXT_PUBLIC_TURNSTILE_SITE_KEY`(本番用の部品)。`NEXT_PUBLIC_LINE_LOGIN_ENABLED` は本番の LINE のチャネルができたら `true`。`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED`(`true`)と `NEXT_PUBLIC_GOOGLE_CLIENT_ID` は、本番用のクライアントを作り、ポリシーを直したら入れる(§2.4。ブランドの確認は待たなくてよい)。どちらも、間に合わなければ入れない(ボタンが出ないだけで、メールのコードで入れる)
 2. Worker の Secret(`npx wrangler secret put <名前> --env production`): `SUPABASE_SERVICE_ROLE_KEY`・`ANTHROPIC_API_KEY`・`DISCORD_OPS_WEBHOOK_URL`・`DISCORD_OPS_APPLICATION_WEBHOOK_URL`・`MAINTENANCE_MODE`(`true`)・`MAINTENANCE_BYPASS_TOKEN`(長い乱数)。LINE を使うなら `LINE_LOGIN_CHANNEL_SECRET`(ID は `wrangler.jsonc` の production の vars)。**`CRON_SECRET` と `TURNSTILE_SECRET_KEY` はまだ入れない。`DEV_PASSWORD` は入れない**
 3. Vercel の Production の環境変数に `MAINTENANCE_BYPASS_TOKEN` があるかを見る(`MAINTENANCE_MODE` は当日に入れる)
 4. `migrations/` の `v2_01` から最後の番号までを、本番と同じ形の作り物のデータに手元で通しで流す(§5.5)

@@ -48,6 +48,8 @@ export type OpsEvent =
       regionName: string | null
     }
   | { kind: 'UNMATCHED'; cases: OpsCaseRef[] }
+  // 代理で登録した支援団体が閉じ、申し出を選べる人がいなくなった相談(#224)。本人にはまだ引き継がれていない
+  | { kind: 'PROXY_ORG_CLOSED'; cases: OpsCaseRef[] }
   // コーディネーターの契約の申し込み(#212)。契約の種類・窓口の名前とメールは載せない(運営の画面で見る)
   | { kind: 'COORDINATOR_APPLICATION'; organizationDisplayId: string; name: string; orgType: CoordinatorOrgType; regionName: string | null }
   // コーディネーターが、登録していない団体への連絡を運営に頼んだ(#212)。団体に伝えてよいのは分野と都道府県だけ
@@ -110,6 +112,13 @@ function countryLabel(country: string | null): string | null {
   }
 }
 
+// 相談の番号とリンクを並べる
+function caseLines(cases: readonly OpsCaseRef[], origin: string): string[] {
+  const shown = cases.slice(0, UNMATCHED_LIST_MAX)
+  const rest = cases.length - shown.length
+  return [...shown.map((c) => `${c.displayId} ${adminCaseUrl(origin, c.caseId)}`), ...(rest > 0 ? [`ほか ${rest} 件`] : [])]
+}
+
 export function formatOpsEvent(event: OpsEvent, origin: string): string {
   switch (event.kind) {
     case 'NEW_CASE': {
@@ -153,15 +162,10 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
         adminVettingUrl(origin, event.organizationDisplayId),
       ].join('\n')
     }
-    case 'UNMATCHED': {
-      const shown = event.cases.slice(0, UNMATCHED_LIST_MAX)
-      const rest = event.cases.length - shown.length
-      return [
-        `24時間申し出のない相談が ${event.cases.length} 件あります`,
-        ...shown.map((c) => `${c.displayId} ${adminCaseUrl(origin, c.caseId)}`),
-        ...(rest > 0 ? [`ほか ${rest} 件`] : []),
-      ].join('\n')
-    }
+    case 'UNMATCHED':
+      return [`24時間申し出のない相談が ${event.cases.length} 件あります`, ...caseLines(event.cases, origin)].join('\n')
+    case 'PROXY_ORG_CLOSED':
+      return [`申し出を選べる人がいない相談が ${event.cases.length} 件あります。代理で登録した支援団体が閉じたためです。相談の画面で内容を見て、どう進めるかを決めてください`, ...caseLines(event.cases, origin)].join('\n')
     case 'COORDINATOR_APPLICATION':
       return [
         `コーディネーターの申し込みが届きました ${event.organizationDisplayId}`,

@@ -18,6 +18,7 @@ type Message = {
   mine: boolean
   side: 'CONSULTEE' | 'SUPPORTER'
   senderLabel: string
+  senderWithdrawn: boolean
   originalLanguage: string | null
   translation: string | null
   createdAt: string
@@ -34,6 +35,7 @@ function systemKey(key: string, tone: 'consult' | 'support'): string {
 // onReplyDue: こちらが返す番かどうかを画面に伝える(やりとりが開いていて、最後の言葉が相手のもの)
 export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: string; tone?: 'consult' | 'support'; onReplyDue?: (due: boolean) => void }) {
   const t = useTranslations('consult.thread')
+  const tRow = useTranslations('app.talkRow')
   const locale = useLocale()
   const [messages, setMessages] = useState<Message[] | null>(null)
   const [open, setOpen] = useState(false)
@@ -159,7 +161,7 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
           </li>
         ) : (
           <li key={m.id} className={cx('flex max-w-[85%] flex-col gap-1', m.mine ? 'self-end items-end' : 'self-start')}>
-            {!m.mine && <span className="text-note text-mist">{m.senderLabel}</span>}
+            {!m.mine && <span className="text-note text-mist">{[m.senderLabel, m.senderWithdrawn && tRow('formerUser')].filter(Boolean).join(' ')}</span>}
             <span className={cx('whitespace-pre-wrap break-words rounded-tool px-4 py-2 text-body leading-[1.7]', m.mine ? 'bg-heat-1' : 'border border-line bg-paper')}>
               {translated && m.translation && !m.mine ? m.translation : m.content}
             </span>

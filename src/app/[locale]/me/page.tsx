@@ -6,12 +6,13 @@ import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link, useRouter } from '@/i18n/navigation'
 import { isAppLocale, localeLabels, withLocalePath } from '@/i18n/routing'
-import { apiFetch, ApiError } from '@/lib/client/api'
+import { apiFetch } from '@/lib/client/api'
 import { countryName } from '@/lib/constants/countries'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
 import { Button, cx, ErrorNote, Facts, Heading, RowArrow, Rows, SectionLabel, Segmented, Tip, Toggle } from '@/components/app/ui'
+import { ButtonLink } from '@/components/app/ButtonLink'
 import { LineIcon } from '@/components/app/LineIcon'
 import { useTextSize } from '@/lib/client/textSize'
 import { TEXT_SIZES } from '@/lib/domain/textSize'
@@ -41,7 +42,7 @@ function SettingSection({ title, tip, children }: { title: string; tip?: ReactNo
 // 設定の 1 行。左に項目の名前、右に今の値か操作
 function SettingRow({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <li className="flex min-h-[56px] items-center justify-between gap-4 py-2 text-body">
+    <li className="flex min-h-[56px] flex-wrap items-center justify-between gap-4 py-2 text-body">
       <span className="flex items-center gap-2">{label}</span>
       {children}
     </li>
@@ -329,86 +330,6 @@ function TranslateRow({ on, onChanged }: { on: boolean; onChanged: () => Promise
   )
 }
 
-// LINE がつながっている人は、LINE に入り直して権限を取り消してから退会する(#181、LINE ログイン開発ガイドラインの必須事項)。
-// LINE に入れない人だけは、取り消さずに退会できる(LINE のアプリの「連動アプリ」から外せると案内する)
-function Withdraw({ lineLinked }: { lineLinked: boolean }) {
-  const t = useTranslations('app.me')
-  const { signOut } = useSession()
-  const router = useRouter()
-  const [confirming, setConfirming] = useState(false)
-  const [noLine, setNoLine] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const errorText = (e: unknown) => (e instanceof ApiError && e.code === 'LAST_OWNER' ? t('withdrawLastOwner') : t('withdrawFailed'))
-  const withdraw = async (skipLine = false) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await apiFetch('/api/me/withdraw', { method: 'POST', json: skipLine ? { confirm: true, skipLine: true } : { confirm: true } })
-      await signOut()
-      router.replace('/')
-    } catch (e) {
-      setError(errorText(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const withdrawWithLine = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      await startLineReauth('withdraw')
-    } catch (e) {
-      setBusy(false)
-      setError(errorText(e))
-    }
-  }
-  const tip = <Tip kind="warn" label={t('withdrawTipLabel')}>{t('withdrawTip')}</Tip>
-  if (!confirming) {
-    return (
-      <>
-        <div className="flex items-center gap-4">
-          <Button variant="danger" onClick={() => setConfirming(true)}>{t('withdraw')}</Button>
-          {tip}
-        </div>
-        <ErrorNote>{error}</ErrorNote>
-      </>
-    )
-  }
-  return (
-    <div className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
-      <div className="flex items-center gap-2"><SectionLabel>{t('withdraw')}</SectionLabel>{tip}</div>
-      {lineLinked ? (
-        <>
-          <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
-          <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('withdrawLineNote')}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="danger" disabled={busy} onClick={() => void withdrawWithLine()} className="flex-auto">{t('withdrawWithLine')}</Button>
-            <Button variant="outline" className="flex-auto" onClick={() => { setConfirming(false); setNoLine(false) }}>{t('cancel')}</Button>
-          </div>
-          {noLine ? (
-            <div className="flex flex-col gap-4 border-t border-line pt-4">
-              <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('withdrawNoLineBody')}</p>
-              <Button variant="danger" disabled={busy} onClick={() => void withdraw(true)}>{t('withdrawNoLineYes')}</Button>
-            </div>
-          ) : (
-            <Button variant="quiet" className="self-start" onClick={() => setNoLine(true)}>{t('withdrawNoLine')}</Button>
-          )}
-        </>
-      ) : (
-        <>
-          <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
-          <div className="flex gap-2">
-            <Button variant="danger" disabled={busy} onClick={() => void withdraw()} className="flex-1">{t('withdrawYes')}</Button>
-            <Button variant="outline" onClick={() => setConfirming(false)}>{t('cancel')}</Button>
-          </div>
-        </>
-      )}
-      <ErrorNote>{error}</ErrorNote>
-    </div>
-  )
-}
-
 // 2つ目の確認は支え手の団体のメンバーが機微な相談を見るためのもの。相談のための団体だけの人には出さない(#131)
 const isSupporterMember = (organizations: MeOrganizationFace[]) => organizations.some((o) => o.supporter)
 
@@ -459,7 +380,7 @@ export default function MePage() {
           <section className="flex flex-col items-start gap-4">
             <SectionLabel>{t('account')}</SectionLabel>
             <Button variant="outline" onClick={() => { void signOut().then(() => router.replace('/')) }}>{t('signOut')}</Button>
-            <Withdraw lineLinked={me.loginMethods.includes(LINE_PROVIDER)} />
+            <ButtonLink href="/me/withdraw" variant="quiet">{t('withdraw')}</ButtonLink>
           </section>
         </AppFrame>
       )}

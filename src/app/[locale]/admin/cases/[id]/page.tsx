@@ -14,6 +14,7 @@ import { Button, Chip, ErrorNote, Facts, Heading, Lead, Rows, SectionLabel, Spin
 type AdminCase = {
   id: string
   displayId: string
+  consulteeWithdrawnAt: string | null
   title: string
   status: string
   subjectType: 'PERSON' | 'COMPANY' | 'COMMUNITY' | 'NATION'
@@ -121,12 +122,14 @@ function Inner({ id }: { id: string }) {
   if (error) return <Lead>{error instanceof ApiError && error.status === 404 ? '相談が見つかりません。' : '読み込めませんでした。'}</Lead>
   if (!data) return <Spinner />
   const c = data.case
+  // 相談者が退会した相談は、中身を消してあるので、中身に付く説明と操作を出さない(#224)
+  const gone = c.consulteeWithdrawnAt
   const country = c.country && c.country !== 'JP' ? new Intl.DisplayNames(['ja'], { type: 'region' }).of(c.country) ?? c.country : null
   return (
     <div className="grid gap-8 desk:grid-cols-[minmax(0,1fr)_340px] desk:gap-10">
       <div className="flex min-w-0 flex-col gap-8">
         <div className="flex flex-col gap-2">
-          <Heading level={2} sentence>{c.title}</Heading>
+          <Heading level={2} sentence>{gone ? '相談者が退会した相談' : c.title}</Heading>
           <Facts>
             <span>{c.displayId}</span>
             <span>{jst(c.createdAt)} に届いた</span>
@@ -137,7 +140,12 @@ function Inner({ id }: { id: string }) {
           </Facts>
         </div>
 
-        <Section title="書いた内容">
+        {gone && (
+          <Section title="書いた内容">
+            <Lead>{jst(gone)} に相談者が退会したので、題・本文・やりとり・地域と、申し出の言葉を消しました。</Lead>
+          </Section>
+        )}
+        {!gone && <Section title="書いた内容">
           <p className="m-0 max-w-[720px] whitespace-pre-wrap text-lead leading-[1.8]">{c.description}</p>
           <Details rows={[['いつから', c.since], ['どうしたいか', c.wish]]} />
           {/* 提案が 0 件だったときに相談者が書き足したもの(#193)。古い順 */}
@@ -147,7 +155,7 @@ function Inner({ id }: { id: string }) {
               <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{a.body}</p>
             </div>
           ))}
-        </Section>
+        </Section>}
 
         <Section title={`申し出 ${data.offers.length}件`}>
           {data.offers.length === 0 ? <Lead>まだありません。</Lead> : (
@@ -163,7 +171,7 @@ function Inner({ id }: { id: string }) {
           )}
         </Section>
 
-        <Section title="相談者に提案した支援団体">
+        {!gone && <Section title="相談者に提案した支援団体">
           {data.suggestions.length === 0 ? <Lead>まだありません(届けた直後に作ります。合う団体がないときも出ません)。</Lead> : (
             <Rows>
               {data.suggestions.map((s) => (
@@ -175,10 +183,10 @@ function Inner({ id }: { id: string }) {
               ))}
             </Rows>
           )}
-        </Section>
+        </Section>}
 
         <Section title="相談者が「運営から伝えてもらう」を選んだ団体">
-          {data.referrals.length > 0 && <Lead>運営からこの団体に連絡し、相談者の呼び名と相談の内容を伝えてください。相談者の連絡先は伝えないでください。</Lead>}
+          {data.referrals.length > 0 && !gone && <Lead>運営からこの団体に連絡し、相談者の呼び名と相談の内容を伝えてください。相談者の連絡先は伝えないでください。</Lead>}
           {data.referrals.length === 0 ? <Lead>ありません。</Lead> : (
             <Rows>
               {data.referrals.map((r, i) => (
@@ -195,7 +203,7 @@ function Inner({ id }: { id: string }) {
       </div>
 
       <div className="flex min-w-0 flex-col gap-8">
-        <SensitivityPanel c={c} onDone={reload} />
+        {!gone && <SensitivityPanel c={c} onDone={reload} />}
         <Section title="相談の情報">
           <Details rows={[
             ['だれの相談か', `${SUBJECT[c.subjectType]}${c.subjectName ? `「${c.subjectName}」` : ''}`],
@@ -209,13 +217,13 @@ function Inner({ id }: { id: string }) {
           ]} />
         </Section>
         <Section title="指標(分類)">
-          <span className="text-note leading-[1.8] text-mist">
+          {!gone && <span className="text-note leading-[1.8] text-mist">
             {c.indicatorsBy === 'AI'
               ? c.classification
                 ? `${c.classification.addenda > 0 ? `相談者の書き足し(${c.classification.addenda} 回目)を合わせて AI が選び直しました` : '相談が届いたときに AI が選びました'}(${c.classification.model ?? 'モデル不明'}・${jst(c.classification.generatedAt)})。AI の判定: ${c.classification.urgent ? '緊急' : '緊急でない'}・${c.classification.sensitive ? '機微' : '機微でない'}。`
                 : '相談が届いたときに AI で分類できませんでした。毎日午前2時に、自動で分類し直します。'
               : '相談者が選んだもの(相談フォームに困りごとを選ぶ欄があった頃の相談)と、AI の候補です。'}
-          </span>
+          </span>}
           {c.indicators.length === 0 ? <Lead>ありません(分野は「SDGsの隣のお困りごと」)。</Lead> : (
             <Rows>
               {c.indicators.map((i) => (

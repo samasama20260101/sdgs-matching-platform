@@ -30,6 +30,7 @@ type Detail = {
 type CaseMember = {
   userId: string
   displayName: string
+  withdrawn: boolean
   isMe: boolean
   active: boolean
   canChange: boolean
@@ -65,6 +66,7 @@ function OfferForm({ caseId, face, onDone }: { caseId: string; face: string; onD
 // 団体の中で、この相談を受け持つメンバー(#118、11/11 代表の検討キャンバス 5)。管理の人と受け持つ本人が替えられる
 function MemberSection({ caseId, face, member, onDone }: { caseId: string; face: string; member: CaseMember; onDone: () => Promise<void> }) {
   const t = useTranslations('support.case')
+  const tRow = useTranslations('app.talkRow')
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -90,7 +92,7 @@ function MemberSection({ caseId, face, member, onDone }: { caseId: string; face:
         <SectionLabel>{t('member')}</SectionLabel>
         <Tip label={t('memberTipLabel')}>{t('memberTip')}</Tip>
       </div>
-      <span className="text-body">{member.displayName}{member.isMe ? ` ${t('memberMe')}` : ''}</span>
+      <span className="text-body">{member.withdrawn ? tRow('formerUser') : member.displayName}{member.isMe ? ` ${t('memberMe')}` : ''}</span>
       {!member.active && <Lead>{t('memberLeft')}</Lead>}
       {member.canChange && member.candidates.length > 0 && (
         <div className="flex items-end gap-4">
@@ -190,6 +192,14 @@ function Inner({ id }: { id: string }) {
   if (!data && loadMessage) return <Lead>{loadMessage}</Lead>
   if (!data) return <Spinner />
   if (data.locked) return <Lead>{t('lockedBody')}</Lead>
+  if (data.case.consulteeWithdrawn) {
+    return (
+      <>
+        <Link href="/support" className="-ml-1 inline-flex min-h-[44px] items-center gap-1 self-start text-body text-night no-underline"><LineIcon name="back" size={20} />{tConsult('home')}</Link>
+        <Heading>{titleOf(data.case)}</Heading>
+      </>
+    )
+  }
   const c = data.case
   const mine = data.myOffer
   const accepted = mine?.status === 'ACCEPTED'
