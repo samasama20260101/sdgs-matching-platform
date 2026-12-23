@@ -1,4 +1,4 @@
-// 知らせのメールの文面(純粋関数)。相談の中身・相手の名前・団体の名前を入れない。件名は言語ごとに1つだけ
+// 知らせのメールの文面(純粋関数)。相談の中身・相手の名前・団体の名前を入れない(例外: 連絡先のメールと、次の管理者へのメールには、宛先の団体自身の名前だけを入れる)。件名は言語ごとに1つだけ
 import type { NoticeKind } from './notifyUser'
 
 const SUBJECT: Record<string, string> = {
@@ -19,38 +19,68 @@ const FOOTER: Record<string, string> = {
   es: 'Para dejar de recibir estos correos, desactiva el correo en Yo → Avisos dentro de la app.',
 }
 
-export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: string): { subject: string; text: string } {
+// 支援団体の連絡先のメール(部署の代表アドレスなど、#229)に送るときの文。アプリを使っていない職員が読むこともあるので、
+// 何のサービスかと、どの団体あてか(宛先の団体自身の名前)、メンバーに伝えてほしいことを書く。
+// 「わたし」の設定では止まらないので、止め方は団体のページの連絡先を消すこと。管理者が分からない人のために、お問い合わせも書く
+export type ContactOf = { id: string; name: string }
+const CONTACT_BODY: Record<string, (name: string) => string> = {
+  ja: (name) => `「明日もsamasama」は、困りごとの相談を支援団体などにつなぐサービスです。\n登録されている「${name}」に、新しいお知らせがあります。「${name}」でこのサービスを使っている方に、このメールを転送するなどしてお伝えください。お知らせは、次のページにログインして確かめられます。`,
+  en: (name) => `samasama is a service that puts people who need help in touch with support organizations and others.\nThere is a new notice for ${name}, which is registered with samasama. Please forward this email to the people at ${name} who use the service. They can sign in on this page to check it.`,
+  es: (name) => `samasama es un servicio para quienes piden ayuda: los pone en contacto con organizaciones de apoyo y otras entidades.\nHay un aviso nuevo para ${name}, que está registrada en samasama. Por favor, reenvíe este correo a las personas de ${name} que usan el servicio. Pueden entrar en esta página para verlo.`,
+}
+const CONTACT_FOOTER: Record<string, { stop: (name: string) => string; ask: string }> = {
+  ja: {
+    stop: (name) => `このメールは、「${name}」の連絡先として登録されたアドレスに送っています。止めたいときは、「明日もsamasama」で「${name}」の管理者になっている方に、次のページで連絡先のメールアドレスを消すよう伝えてください。`,
+    ask: '管理者が分からないときは、お問い合わせのページから運営にご連絡ください。',
+  },
+  en: {
+    stop: (name) => `This email is sent to the address registered as the contact for ${name}. To stop these emails, ask the person who manages ${name} on samasama to delete this email address on the page below.`,
+    ask: 'If you do not know who that is, please contact the team running samasama on this page.',
+  },
+  es: {
+    stop: (name) => `Este correo se envía a la dirección registrada como contacto de ${name}. Para dejar de recibirlo, pida a la persona que administra ${name} en samasama que borre esta dirección de correo en la página siguiente.`,
+    ask: 'Si no sabe quién es esa persona, escriba al equipo de samasama desde esta página.',
+  },
+}
+
+// contactOf: 連絡先のメールに送るときの、その団体
+function footerFor(l: string, origin: string, contactOf?: ContactOf): string {
+  if (!contactOf) return FOOTER[l]
+  const { stop, ask } = CONTACT_FOOTER[l]
+  return `${stop(contactOf.name)}\n${origin}${localePath(l, `/support/org/${contactOf.id}`)}\n\n${ask}\n${origin}${localePath(l, '/contact')}`
+}
+
+export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: string, contactOf?: ContactOf): { subject: string; text: string } {
   const l = locale in SUBJECT ? locale : 'ja'
   // 種類によって変えるのは開く先だけ(中身が分かる言葉を入れない)
   const path = kind === 'NEW_OFFER' || kind === 'RESOLVE_REPORTED' ? '/home' : kind === 'NEW_MESSAGE' ? '/talk' : '/support'
-  const prefix = l === 'ja' ? '' : `/${l}`
-  return { subject: SUBJECT[l], text: `${BODY[l]}\n\n${origin}${prefix}${path}\n\n${FOOTER[l]}\n` }
+  return { subject: SUBJECT[l], text: `${contactOf ? CONTACT_BODY[l](contactOf.name) : BODY[l]}\n\n${origin}${localePath(l, path)}\n\n${footerFor(l, origin, contactOf)}\n` }
 }
 
 const localePath = (locale: string, path: string) => (locale === 'ja' ? path : `/${locale}${path}`)
 
 // ---------------------------------------------------------------------------
 // ただ 1 人の管理者が退会し、次の管理者に選ばれた人へ(#224)。役割が変わる知らせなので、メールをオフにしていても送る。
-// 退会した人の名前も、団体の名前も書かない
+// 選ばれたことを聞いていない人もいるので、本人が入っている団体の名前と、管理者ができることを書く。退会した人の名前は書かない
 // ---------------------------------------------------------------------------
-const NEW_OWNER: Record<string, { body: string; footer: string }> = {
+const NEW_OWNER: Record<string, { body: (name: string) => string; footer: string }> = {
   ja: {
-    body: 'あなたが所属する支援団体か会社・地域の管理者が退会し、あなたが次の管理者になりました。アプリを開いて確かめてください。',
-    footer: 'このお知らせは、メールをオフにしている方にもお送りしています。',
+    body: (name) => `「${name}」の管理者が「明日もsamasama」を退会したため、あなたが次の管理者になりました。\n管理者は、次のページで、メンバーを招いたり、登録の内容を直したりできます。ログインして、登録の内容を確かめてください。`,
+    footer: 'このお知らせは、メールのお知らせをオフにしている方にもお送りしています。',
   },
   en: {
-    body: 'The manager of a support organization, company or community you belong to has left samasama, and you are now its manager. Please open the app to check it.',
-    footer: 'We send this notice even if you have turned email off.',
+    body: (name) => `The person who managed ${name} has left samasama, so you are now its manager.\nOn the page below, managers can invite members and update the registered details. Please sign in and check that the details are correct.`,
+    footer: 'We send this notice even if you have turned off email notifications.',
   },
   es: {
-    body: 'La persona que administraba una organización de apoyo, empresa o comunidad de la que formas parte se dio de baja, y ahora la administras tú. Abre la app para verlo.',
-    footer: 'Enviamos este aviso aunque tengas el correo desactivado.',
+    body: (name) => `La persona que administraba ${name} se dio de baja de samasama, así que ahora la administras tú.\nEn la página siguiente puedes invitar a miembros y actualizar los datos registrados. Entra y comprueba que los datos sean correctos.`,
+    footer: 'Enviamos este aviso aunque hayas desactivado los avisos por correo.',
   },
 }
 
-export function buildNewOwnerEmail(locale: string, origin: string): { subject: string; text: string } {
+export function buildNewOwnerEmail(locale: string, organization: { id: string; name: string }, origin: string): { subject: string; text: string } {
   const l = locale in NEW_OWNER ? locale : 'ja'
-  return { subject: SUBJECT[l], text: `${NEW_OWNER[l].body}\n\n${origin}${localePath(l, '/home')}\n\n${NEW_OWNER[l].footer}\n` }
+  return { subject: SUBJECT[l], text: `${NEW_OWNER[l].body(organization.name)}\n\n${origin}${localePath(l, `/support/org/${organization.id}`)}\n\n${NEW_OWNER[l].footer}\n` }
 }
 
 // ---------------------------------------------------------------------------
@@ -71,10 +101,10 @@ const NUDGE: Record<string, { subject: string; body: (name: string, displayId: s
   },
 }
 
-export function buildNudgeEmail(locale: string, nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }, origin: string): { subject: string; text: string } {
+export function buildNudgeEmail(locale: string, nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }, origin: string, contactOf?: ContactOf): { subject: string; text: string } {
   const l = locale in NUDGE ? locale : 'ja'
   const url = `${origin}${localePath(l, `/support/cases/${nudge.caseId}?face=org:${nudge.organizationId}`)}`
-  return { subject: NUDGE[l].subject, text: `${NUDGE[l].body(nudge.coordinatorName, nudge.displayId)}\n\n${url}\n\n${FOOTER[l]}\n` }
+  return { subject: NUDGE[l].subject, text: `${NUDGE[l].body(nudge.coordinatorName, nudge.displayId)}\n\n${url}\n\n${footerFor(l, origin, contactOf)}\n` }
 }
 
 // ---------------------------------------------------------------------------

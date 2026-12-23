@@ -2,12 +2,7 @@
 // 書式は4規則だけ: 空行=段落 / 行頭「## 」=小見出し / 文中の http(s) URL は自動リンク / URL を1行だけで置くと OGP カード
 // React 要素で組み立てるので dangerouslySetInnerHTML は使わない。
 import React from 'react'
-import { parseNewsBody } from '@/lib/news/bodyBlocks'
-
-// URL は ASCII だけ(日本語の文が URL の直後に続いても巻き込まない)。末尾の句読点・閉じ括弧は URL に含めない
-const URL_SOURCE = "https?:\\/\\/[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+,;=%]+"
-const TRAILING_PUNCTUATION = /[.,;:!?)\]'"]+$/
-const URL_ONLY_LINE = new RegExp(`^${URL_SOURCE}$`)
+import { cardUrlOf, parseNewsBody, TRAILING_PUNCTUATION, URL_SOURCE } from '@/lib/news/bodyBlocks'
 
 function linkify(text: string, keyPrefix: string): React.ReactNode[] {
   const pattern = new RegExp(URL_SOURCE, 'g')
@@ -48,9 +43,8 @@ export function NewsBodyView({ body, renderLinkCard }: { body: string; renderLin
             </h2>
           )
         }
-        if (block.lines.length === 1 && URL_ONLY_LINE.test(block.lines[0])) {
-          return renderLinkCard(block.lines[0].replace(TRAILING_PUNCTUATION, ''), blockIndex)
-        }
+        const cardUrl = cardUrlOf(block)
+        if (cardUrl) return renderLinkCard(cardUrl, blockIndex)
         return (
           <p key={blockIndex} className="m-0">
             {block.lines.map((line, lineIndex) => (

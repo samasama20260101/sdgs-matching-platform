@@ -10,7 +10,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { mapInBatches } from '@/lib/concurrency'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { organizationsToSettle, type OrganizationToLeave, type Successors, type WithdrawOrganization } from '@/lib/domain/withdraw'
-import { notifyNewOwners } from '@/lib/server/notifyUser'
+import { notifyNewOwner } from '@/lib/server/notifyUser'
 import { notifyOps } from '@/lib/server/opsNotify'
 import type { OpsCaseRef } from '@/lib/server/opsNotifyFormat'
 
@@ -62,7 +62,7 @@ export async function withdrawPreview(appUserId: string): Promise<WithdrawPrevie
 }
 
 // 退会したあとに知らせる相手: 次の管理の人と、申し出を選べる人がいなくなった代理の相談(運営)
-type WithdrawFollowUp = { newOwnerUserIds: string[]; orphanedCases: OpsCaseRef[] }
+type WithdrawFollowUp = { newOwners: { membershipIds: string[]; userIds: string[] }; orphanedCases: OpsCaseRef[] }
 export type WithdrawStart = ({ ok: true } & WithdrawFollowUp) | { ok: false; code: 'LAST_OWNER' | 'FAILED' | 'SERVER'; detail?: string }
 
 export async function startWithdraw(appUserId: string, successors: Successors): Promise<WithdrawStart> {
@@ -74,7 +74,7 @@ export async function startWithdraw(appUserId: string, successors: Successors): 
   const result = data as { ok?: boolean; error?: string; new_owner_user_ids?: string[]; orphaned_cases?: OpsCaseRef[] }
   if (result.error === 'LAST_OWNER') return { ok: false, code: 'LAST_OWNER' }
   if (!result.ok) return { ok: false, code: 'FAILED', detail: result.error }
-  return { ok: true, newOwnerUserIds: result.new_owner_user_ids ?? [], orphanedCases: result.orphaned_cases ?? [] }
+  return { ok: true, newOwners: { membershipIds: Object.values(successors), userIds: result.new_owner_user_ids ?? [] }, orphanedCases: result.orphaned_cases ?? [] }
 }
 
 // 記録を残し、メールを Auth から消す(users の行は伏せた形で残る。相談の相手の画面で「退会した人」と出る)
@@ -91,11 +91,20 @@ export async function finishWithdraw(appUserId: string, authUserId: string, meta
   after(async () => {
     const results = await Promise.allSettled([
       removePendingFiles(),
-      notifyNewOwners(followUp.newOwnerUserIds),
+      tellNewOwners(followUp.newOwners),
       followUp.orphanedCases.length > 0 ? notifyOps({ kind: 'PROXY_ORG_CLOSED', cases: followUp.orphanedCases }) : undefined,
     ])
     for (const r of results) if (r.status === 'rejected') console.error('[withdraw] follow-up:', r.reason)
   })
+}
+
+// 次の管理の人に知らせる。membershipIds は画面から届いた値なので、DB が実際に引き継いだ人(userIds)のものだけに絞る
+// (絞らないと、関係のない団体の管理の人に「管理者になりました」と送らせることができる)
+async function tellNewOwners({ membershipIds, userIds }: WithdrawFollowUp['newOwners']): Promise<void> {
+  if (membershipIds.length === 0 || userIds.length === 0) return
+  const { data, error } = await supabaseAdmin.from('organization_memberships').select('user_id, organizations!inner(id, name)').in('id', membershipIds).in('user_id', userIds).eq('role', 'OWNER').eq('status', 'ACTIVE')
+  if (error) throw error
+  for (const m of data ?? []) await notifyNewOwner(m.user_id as string, m.organizations as unknown as { id: string; name: string })
 }
 
 // Auth のアカウントを消し、消せたら印を付ける。もう無いとき(前の回で消えたが印を付けられなかった)は、消せたとみなす

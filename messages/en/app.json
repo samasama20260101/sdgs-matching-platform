@@ -93,7 +93,7 @@
     "continue": "Agree and continue",
     "agreeNote": "You cannot use this app unless you agree to all three: the Terms of Use, the Privacy Policy, and sending information to companies abroad.",
     "signOut": "Sign out without agreeing",
-    "withdraw": "Leave the service without agreeing"
+    "withdraw": "Go to the page to leave samasama without agreeing"
   },
   "guardian": {
     "title": "If you are under 16",
@@ -139,7 +139,7 @@
     "changeEmail": "Use a different email",
     "profileTitle": "Just tell us a nickname and where you live",
     "profileTipLabel": "What we ask and what we don't",
-    "profileTip": "We don't ask for your name, phone number, address, gender or date of birth. As a rule, you and your supporters keep in touch inside this app. Your area is used to find support organizations that fit and public help desks in your city and prefecture. Your age goes up by one each year from today.",
+    "profileTip": "We don't ask for your name, phone number, address, gender or date of birth. As a rule, you and your supporters keep in touch inside this app. Your area is used to find support organizations that fit and public help desks in your city and prefecture. The age you enter goes up by one automatically every year, counting from the day you enter it.",
     "agreeRequired": "You need to agree to continue",
     "saveFailed": "We couldn't save this. Please try again.",
     "finish": "Start",
@@ -163,6 +163,14 @@
     "returningEmailUserRestart": "Sign in again with email",
     "returningEmailUserCancel": "Close"
   },
+  "turnstile": {
+    "slow": "We're running a quick check before sending. Please wait a moment.",
+    "interactive": "Please tap the box below once. We're checking that this isn't being sent automatically by a machine.",
+    "loginFailed": "We couldn't complete the check we run before sending, so the code wasn't sent. Please try again or reload the page. {methods, select, both {If it still doesn't work, sign in with LINE or Google, or contact us.} line {If it still doesn't work, sign in with LINE, or contact us.} google {If it still doesn't work, sign in with Google, or contact us.} other {If it still doesn't work, please contact us.}}",
+    "contactFailed": "We couldn't complete the check we run before sending, so your message wasn't sent. What you wrote is still on this page, so please try again. {methods, select, both {If it still doesn't work, copy your message first, then reload the page or sign in with LINE or Google. Either one erases what you wrote.} line {If it still doesn't work, copy your message first, then reload the page or sign in with LINE. Either one erases what you wrote.} google {If it still doesn't work, copy your message first, then reload the page or sign in with Google. Either one erases what you wrote.} other {If it still doesn't work, copy your message first, then reload the page. Reloading erases what you wrote.}}",
+    "retry": "Try again",
+    "toContact": "Contact us"
+  },
   "entry": {
     "fromShop": "You opened this page from a help point QR code",
     "title": "Leave what's troubling you<br></br>here with us",
@@ -185,6 +193,7 @@
     "supporters": "Support organizations",
     "contact": "Contact",
     "terms": "Terms of use",
+    "supporterTerms": "Terms for Supporters",
     "privacy": "Privacy policy",
     "company": "samasama, LLC",
     "namia": "Namia",
@@ -317,7 +326,7 @@
     "gone3": "Your supporter registration and contribution records",
     "stays": "What stays",
     "stays1": "Summaries of resolved requests (without showing whose they were)",
-    "stays2": "Messages you sent as a supporter on other people’s requests (shown as from “a former user”)",
+    "stays2": "Messages you sent as a supporter on other people’s requests (shown as from “Former user”)",
     "stays3": "Requests made as a company or community (if it has other members)",
     "openCases": "{count, plural, one {# request is} other {# requests are}} still in progress. If you leave, they are withdrawn, and supporters are told only that the person left.",
     "successorTitle": "Next manager of {name}",
@@ -357,6 +366,7 @@
     "loggedInNote": "We'll reply to the email address of the account you're signed in with.",
     "required": "Please fill in the required fields",
     "failed": "We couldn't send it. Please try again.",
+    "tooMany": "The sending limit has been reached, so your message can't be sent right now. Please try again later. To send it right away, copy your message first, then sign in. Signing in erases what you wrote.",
     "submit": "Send",
     "doneTitle": "Received",
     "doneBody": "The samasama team will read it and reply by email if needed.",
@@ -384,7 +394,7 @@
   },
   "talkRow": {
     "you": "You",
-    "formerUser": "A former user",
+    "formerUser": "Former user",
     "noMessages": "No messages yet",
     "yourTurn": "New reply",
     "resolved": "Solved"

@@ -73,12 +73,15 @@ assert.equal(unmatched.at(-1), 'ほか 2 件')
 assert.equal(unmatched.length, 12)
 // 代理で登録した団体が閉じた相談(#224): 件数・番号・リンクだけ
 assert.equal(formatOpsEvent({ kind: 'PROXY_ORG_CLOSED', cases: many.slice(0, 1) }, ORIGIN),
-  '代理で登録した支援団体が閉じた相談が 1 件あります(申し出を選べる人がいません)\nCASE-0 https://app.example/admin/cases/c0')
+  '申し出を選べる人がいない相談が 1 件あります。代理で登録した支援団体が閉じたためです。相談の画面で内容を見て、どう進めるかを決めてください\nCASE-0 https://app.example/admin/cases/c0')
 
 // お問い合わせ: 番号・一覧にある種類・ログインした人からか・運営の画面へのリンク。本文・名前・メールは載せない(#175)
 assert.equal(formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0001', category: 'アプリへの意見・要望', member: true }, ORIGIN),
   'お問い合わせが届きました INQ-0001\n種類: アプリへの意見・要望(ログインした人から)\nhttps://app.example/admin/inquiries')
 assert.ok(formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0002', category: '取材・メディア', member: false }, ORIGIN).includes('種類: 取材・メディア(ログインしていない人から)'))
+// ボットよけの印がないまま受けたときだけ、そう書く(#225)
+assert.ok(formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0004', category: 'その他', member: false, unchecked: true }, ORIGIN).includes('種類: その他(ログインしていない人から・ボットの確認なし)'))
+assert.ok(!formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0005', category: 'その他', member: false, unchecked: false }, ORIGIN).includes('ボット'))
 // 一覧にない種類(API は自由な文字で受ける)は、送られた文字を外へ出さない
 const unknownCategory = formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0003', category: '090-1234-5678 に電話して', member: false }, ORIGIN)
 assert.ok(unknownCategory.includes('種類: 一覧にない種類('))

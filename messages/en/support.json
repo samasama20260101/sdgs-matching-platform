@@ -29,7 +29,7 @@
     "offersShort": "Offers: {count}",
     "unitDays": "{value, plural, one {day} other {days}}",
     "unitHours": "h",
-    "consulteeWithdrawn": "The requester has left the service"
+    "consulteeWithdrawn": "The requester has left samasama"
   },
   "home": {
     "noFace": "Once you become a supporter, matching requests appear here. You can register as an individual or as a support organization.",
@@ -59,7 +59,7 @@
   "find": {
     "title": "Find requests",
     "tipLabel": "How to read the tags",
-    "tip": "Requests from across the country appear, with those matching your social issues (your skills, for individual supporters) and your area first, then the longest-waiting. The numbered tags are SDG goals, named for the kind of requester. Areas and indicators are chosen by AI from the request when it arrives, and the samasama team checks them later. Open a request to see it in detail. Requests are shown in the language they were written in. Only messages, once you have been chosen, can be translated.",
+    "tip": "Requests from across the country are listed. Those that best match your area and the social issues you work on (or your skills, if you are an individual supporter) come first. Among equal matches, the longest-waiting come first. The numbered tags show the SDG goal and the category of the request. Both are chosen by AI from the request, and the samasama team checks them later. Requests are shown in the language they were written in. Translation is available only for messages exchanged after the requester has chosen you.",
     "category": "Category",
     "all": "All",
     "involvement": "Involvement",
@@ -156,10 +156,10 @@
     },
     "realName": "Your name (real name)",
     "realNameTipLabel": "Where your real name is used",
-    "realNameTip": "When you make an offer, members of the company or community that made the request can see it. If you are chosen, the other supporters working with you can see it too. When you ask for help yourself, your nickname is used instead.",
+    "realNameTip": "When you offer to help with a request from a company or community, its members can see your real name. If you are chosen, the other supporters working with you can see it too. When you ask for help yourself, your nickname is used, not your real name.",
     "skills": "What you're good at (choose any)",
     "remote": "I can support remotely",
-    "remoteNote": "When on, requesters see “You can talk remotely” with your offer. It does not change which requests you see",
+    "remoteNote": "When on, requesters see “You can talk remotely” with your offer. The requests listed on your screen stay the same",
     "languages": "Languages you speak",
     "intro": "A few words (optional)",
     "individualLimit": "Individual supporters see only company and community requests. Requests from individuals, about life or violence, and from people under 18 are handled by organizations we have checked through an interview or a contract.",
@@ -203,7 +203,7 @@
     "orgType": "Type of organization",
     "contactEmail": "Organization contact email",
     "contactEmailTipLabel": "How the contact email is used",
-    "contactEmailTip": "For example a shared department address. Used only for notices such as new offers, never for signing in.",
+    "contactEmailTip": "For example a shared department address. Once you are approved, notices such as offers and invitations are also sent here. To stop them, delete the address on your support organization's page. This address is not used to sign in.",
     "application": {
       "staff": "How many people handle requests?",
       "safeguarding": "Do you have rules to protect children and vulnerable people? (describe if so)",
@@ -295,8 +295,9 @@
     "minor": "Are they under 18?",
     "yes": "Yes",
     "no": "No",
+    "country": "Country where they live",
     "words": "In their words (as you heard them)",
-    "consent": "The person agreed to registering this request here",
+    "consent": "I gave the person the explanation above on screen or on paper, and they agreed to having this request registered",
     "submit": "Register and show the handover code",
     "submitting": "Registering…",
     "required": "Please fill in the required fields",
@@ -311,7 +312,52 @@
     "print": "Print a sheet for the person",
     "openCase": "Open the proxy request",
     "needsConsent": "To see requests registered on behalf of someone, you need to agree to the Terms for Supporters",
-    "toConsent": "Read the key points and agree"
+    "toConsent": "Read the key points and agree",
+    "guardianTitle": "If the person is under 16",
+    "guardianBody": "Besides the person's own consent, get consent from a parent or guardian. If that is difficult, for example because the person would be in danger if their parent or guardian found out, you can register with the person's consent alone.",
+    "explainLabel": "Explain to the person",
+    "explainLead": "Before you register, show the person the explanation below or print it and give it to them, and get their consent.",
+    "explainPrint": "Print the explanation",
+    "consentRecord": "Keep a record of the consent, such as a signed paper, at your support organization. The team running samasama may ask you to submit it.",
+    "explain": {
+      "title": "Please read before your request is registered",
+      "lead": "A person from a support organization can register your request with samasama on your behalf. samasama is a service that puts people who are having difficulties in touch with support organizations and others who can help. Please read this and decide whether you want your request registered.",
+      "optional": {
+        "title": "You do not have to agree",
+        "body": "If you do not agree, your request will not be registered. If you change your mind later, tell the person who registered it and they will withdraw it. Once you have made the request your own with the handover code (explained below), you can withdraw it yourself."
+      },
+      "whoSees": {
+        "title": "Who reads your request",
+        "body": "These people read it.",
+        "org": "Members of the support organization registering it",
+        "team": "The team running samasama",
+        "others": "Members of other support organizations, local governments and others that our team has checked through an interview or a contract",
+        "shown": "Besides what is written in your request, they can see the title and category added by AI, your area (only the prefecture or state) and whether you are under 18. The team running samasama can also see your nickname (it does not have to be your real name) and your city or town.",
+        "limited": "Fewer people can read requests about matters such as danger to life or violence, and requests from people under 18: only the team running samasama, and those members above who use an extra security check when they sign in, so that nobody else can get into their account."
+      },
+      "untilHandover": {
+        "title": "From registration until you make it your own",
+        "body": "The person who registered it chooses supporters (support organizations, local governments and others who offer to help) and exchanges messages with them on your behalf. Other members of that organization also read the offers and messages."
+      },
+      "handover": {
+        "title": "You can make it your own request later",
+        "body": "Once it is registered, ask the person who registered it for the handover code. Sign up for samasama on a phone or computer and enter the code, and the request becomes yours. From then on, you choose supporters and exchange messages yourself. Members of the organization that registered it can no longer read the messages, unless you choose that organization as a supporter. The code can be used once, within {days} days of registration. If you do not use it, the person who registered it continues on your behalf."
+      },
+      "ai": {
+        "title": "We use AI",
+        "body": "We send your request to an AI service (Anthropic, a company in the United States) to sort it into a category and give it a title. Before sending, we hide what looks like contact details, such as phone numbers and email addresses. Names may not be hidden automatically. If you do not want your name written, tell the person helping you before they register it. What we send is not used to train the AI."
+      },
+      "abroad": {
+        "title": "We use services of companies abroad",
+        "body": "samasama runs on services from companies in the United States and Singapore. What is written in your request, including any health or family matters, may be passed to them. You can read what each company does, its safety measures, and the laws of each country on these pages. If you cannot open them yourself, ask the person helping you to show you.",
+        "privacy": "What each company does and its safety measures (Privacy Policy, Article 6)",
+        "law": "Personal data protection laws in the United States and Singapore (page of Japan’s Personal Information Protection Commission)"
+      },
+      "under16": {
+        "title": "If you are under 16",
+        "body": "Please talk to a parent or guardian and get their consent. If that is difficult, for example because it would be dangerous for you if they found out, tell the person helping you. Your request can sometimes still be registered with your consent alone."
+      }
+    }
   },
   "contrib": {
     "title": "My contributions",
@@ -372,9 +418,12 @@
     "profile": "About and contact",
     "bio": "Description",
     "contactEmail": "Support organization contact email",
-    "contactEmailHint": "Where the team sends notices. Not used to sign in",
+    "contactEmailHint": "Notices such as offers and invitations are also emailed here. To stop these emails, delete this address",
+    "contactEmailHintConsult": "Used when the team running samasama needs to contact you. Notices are not emailed here",
+    "contactEmailTipLabel": "How the contact email is used",
+    "contactEmailTip": "We email this address when a requester chooses your organization, when your organization is invited to support a request together with others, and when a coordinator asks your organization to look at a request. We also email it when a request your organization made, or registered on someone's behalf, gets an offer or is reported as resolved. We do not send an email for each new message, and the emails never include what a request says. Emails start once your organization is approved. If your organization is a coordinator, they are sent only while its contract is active. This address is not used to sign in.",
     "population": "People served",
-    "populationHint": "The samasama team uses it to understand your size. It is not shown on public pages",
+    "populationHint": "The samasama team uses it to understand the size of your organization, company or community. It is not shown on public pages",
     "save": "Save",
     "saved": "Saved",
     "saveFailed": "Could not save",
@@ -745,7 +794,7 @@
       "annualNote": "{amount} yen a year (tax not included). One-year contract, paid by bank transfer",
       "annualNoteNoFee": "One-year contract, paid by bank transfer. We will tell you the fee",
       "contact": "Contract contact",
-      "termsLink": "Read the terms",
+      "termsLink": "Read the Terms for Supporters",
       "submit": "Apply",
       "prefectureStaff": "Prefectural staff can register as individual supporters",
       "requiredName": "Enter the organization name",

@@ -29,17 +29,29 @@ async function emailBinding(): Promise<SendEmailBinding | null> {
   }
 }
 
-type Mail = { subject: string; text: string }
+export type Mail = { subject: string; text: string }
+
+// 送り口。差出人かバインディングがない環境では null。send は送れたかを返す
+export async function openMailer(): Promise<{ origin: string; send: (to: string, mail: Mail) => Promise<boolean> } | null> {
+  const from = senderForBinding(process.env.NOTIFY_FROM_EMAIL)
+  const binding = from ? await emailBinding() : null
+  if (!from || !binding) return null
+  return {
+    origin: process.env.APP_ORIGIN ?? 'https://app.samasama.site',
+    send: (to, mail) => binding.send({ from, to, subject: mail.subject, text: mail.text }).then(() => true).catch((e: unknown) => {
+      const code = (e as { code?: unknown })?.code
+      console.error('[notify] send failed', code ?? '', e instanceof Error ? e.message : e)
+      return false
+    }),
+  }
+}
 
 // optIn: 本人が「メール」をオンにしている人だけに送る(利用者への知らせ)。朝のメールは所属ごとの設定で決めるので、呼ぶ側で絞る。
-// 次の管理者への知らせは、設定にかかわらず送る
-async function sendMails(userIds: string[], optIn: boolean, build: (locale: string, origin: string, userId: string) => Mail | null): Promise<number> {
-  const from = senderForBinding(process.env.NOTIFY_FROM_EMAIL)
-  const origin = process.env.APP_ORIGIN ?? 'https://app.samasama.site'
+// 返すのは送れたアドレス(団体の連絡先に同じものを 2 通送らないために使う。organizationContact.ts)
+async function sendMails(userIds: string[], optIn: boolean, build: (locale: string, origin: string, userId: string) => Mail | null): Promise<string[]> {
   const ids = [...new Set(userIds.filter(Boolean))]
-  if (!from || ids.length === 0) return 0
-  const binding = await emailBinding()
-  if (!binding) return 0
+  const mailer = ids.length > 0 ? await openMailer() : null
+  if (!mailer) return []
   // 受け取る設定と、宛先の人を並べて読む
   const [{ data: prefs }, { data: users }] = await Promise.all([
     optIn ? supabaseAdmin.from('notification_prefs').select('user_id').in('user_id', ids).eq('email_enabled', true) : Promise.resolve({ data: ids.map((id) => ({ user_id: id })) }),
@@ -49,37 +61,32 @@ async function sendMails(userIds: string[], optIn: boolean, build: (locale: stri
   const targets = (users ?? []).filter((u) => enabled.has(u.id as string) && !u.withdrawn_at)
   // 1 人ずつ待つと、after() の 30 秒(Workers)に収まらないことがある。数人ずつ並べて送る
   const sent = await mapInBatches(targets, NOTIFY_CONCURRENCY, async (u) => {
-    const mail = build(u.locale as string, origin, u.id as string)
-    if (!mail) return false
+    const mail = build(u.locale as string, mailer.origin, u.id as string)
+    if (!mail) return null
     const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(u.auth_user_id as string)
     const to = authUser.user?.email
-    if (!to) return false
-    return binding.send({ from, to, subject: mail.subject, text: mail.text }).then(() => true).catch((e: unknown) => {
-      const code = (e as { code?: unknown })?.code
-      console.error('[notify] send failed', code ?? '', e instanceof Error ? e.message : e)
-      return false
-    })
+    return to && (await mailer.send(to, mail)) ? to : null
   })
-  return sent.filter(Boolean).length
+  return sent.filter((to): to is string => to !== null)
 }
 
-export async function notifyUsers(userIds: string[], kind: NoticeKind): Promise<void> {
-  await sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin))
+export async function notifyUsers(userIds: string[], kind: NoticeKind): Promise<string[]> {
+  return sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin))
 }
 
 // コーディネーターから声がかかった支援団体のメンバーへ(#212)。相談の番号とコーディネーターの団体名だけで、相談の内容は書かない
-export async function notifyNudged(userIds: string[], nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }): Promise<void> {
-  await sendMails(userIds, true, (locale, origin) => buildNudgeEmail(locale, nudge, origin))
+export async function notifyNudged(userIds: string[], nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }): Promise<string[]> {
+  return sendMails(userIds, true, (locale, origin) => buildNudgeEmail(locale, nudge, origin))
 }
 
-// ただ 1 人の管理者が退会し、次の管理者に選ばれた人へ(#224)。メールをオンにしていなくても送る
-export async function notifyNewOwners(userIds: string[]): Promise<void> {
-  await sendMails(userIds, false, (locale, origin) => buildNewOwnerEmail(locale, origin))
+// ただ 1 人の管理者が退会し、次の管理者に選ばれた人へ(#224)。役割が変わる知らせなので、メールをオンにしていなくても送る
+export async function notifyNewOwner(userId: string, organization: { id: string; name: string }): Promise<void> {
+  await sendMails([userId], false, (locale, origin) => buildNewOwnerEmail(locale, organization, origin))
 }
 
 // 朝のメール(#212)。件数だけを書く。受け取るかは所属ごとの設定(organization_memberships.coordinator_mail_enabled)
 export async function sendCoordinatorMorning(sections: Map<string, MorningSection[]>): Promise<number> {
-  return sendMails([...sections.keys()], false, (locale, origin, userId) => buildCoordinatorMorningEmail(locale, sections.get(userId) ?? [], origin))
+  return (await sendMails([...sections.keys()], false, (locale, origin, userId) => buildCoordinatorMorningEmail(locale, sections.get(userId) ?? [], origin))).length
 }
 
 // 相談する側(本人の相談の持ち主・会社と地域の相談の担当者)

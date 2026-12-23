@@ -5,6 +5,7 @@
 // 本番で届けたときにサービスの側でどう分類されて支援団体に届くかを、書いた文から作って見せる。
 // 呼ぶのは分類の API(/api/public/trial/classify)だけ。連絡先らしいところを伏せてから AI に渡し、何も保存しない(11/6 代表)。
 // 費用は API の回数の上限(DB)で抑え、上限を超えたとき・失敗したときは表示例を出す。
+// ボットよけの印(Turnstile、#225)を取って一緒に送る。取れなければ API が AI を使わず、表示例になる。
 // ほかの fetch や supabase の呼び出しは足さないこと(相談の保存・届け出はしない)
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -18,6 +19,7 @@ import { caseBodyForAi, caseTitle, DESCRIPTION_MAX, EXTRA_MAX, optionsFor, short
 import { detectPiiSpans, PII_PLACEHOLDERS, type PiiCategory, type PiiSpan } from '@/lib/pii'
 import { detectUrgency } from '@/lib/urgency'
 import { ButtonLink } from '@/components/app/ButtonLink'
+import { Turnstile, useTurnstile } from '@/components/app/Turnstile'
 
 // AI を使えなかったときの表示例に付ける大項目(例文の困りごと: 住まい・地域 / 差別・不平等)
 const MOCK_GOALS = [11, 10]
@@ -89,6 +91,7 @@ export default function TrialPage() {
   const [wish, setWish] = useState('')
   const [busy, setBusy] = useState(false)
   const ticket = useRef(0)
+  const { turnstileRef, getToken } = useTurnstile()
   // 「届けてみる」を押した時点の、AI に渡す文と分類(戻って直しても結果がずれないように固定する)
   const [result, setResult] = useState<Result | null>(null)
 
@@ -111,7 +114,8 @@ export default function TrialPage() {
     const mine = ++ticket.current
     let classified: Classified
     try {
-      const res = await fetch('/api/public/trial/classify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: body }) })
+      const turnstileToken = await getToken()
+      const res = await fetch('/api/public/trial/classify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: body, turnstileToken }) })
       if (!res.ok) throw new Error(String(res.status))
       classified = (await res.json()) as Classified
     } catch {
@@ -166,7 +170,10 @@ export default function TrialPage() {
             <TextField label={tWrite('since')} hint={tWrite('optional')} value={since} maxLength={EXTRA_MAX} onChange={(e) => setSince(e.target.value)} />
             <TextField label={tWrite('wish')} hint={tWrite('optional')} value={wish} maxLength={EXTRA_MAX} onChange={(e) => setWish(e.target.value)} />
             <div className="flex flex-col gap-2">
-              <Button variant="night" disabled={!ready || busy} onClick={() => void send()}>{!ready ? t('needsWords') : busy ? t('submitting') : t('submit')}</Button>
+              <div className="flex flex-col">
+                <Turnstile ref={turnstileRef} action="trial" />
+                <Button variant="night" disabled={!ready || busy} onClick={() => void send()}>{!ready ? t('needsWords') : busy ? t('submitting') : t('submit')}</Button>
+              </div>
               {busy && <p role="status" className="m-0 text-note text-mist">{t('submittingNote')}</p>}
             </div>
           </>

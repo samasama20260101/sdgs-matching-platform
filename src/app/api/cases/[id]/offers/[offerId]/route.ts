@@ -8,7 +8,7 @@ import { resolveCaseAccess } from '@/lib/server/caseAccess'
 import { caseBlockedResponse } from '@/lib/server/supportAuth'
 import { MAX_SUPPORTERS_PER_CASE } from '@/lib/domain/offers'
 import { postSystemMessage } from '@/lib/server/systemMessages'
-import { notifyUsers } from '@/lib/server/notifyUser'
+import { notifyWithContact } from '@/lib/server/organizationContact'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
 import { organizationsAbleToSupport } from '@/lib/server/offerStanding'
 
@@ -72,9 +72,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (accepted?.invited_by_offer_id) await postSystemMessage(id, auth.appUser.id, 'joined')
   after(async () => {
     const { data: o } = await supabaseAdmin.from('offers').select('created_by_user_id, supporter_user_id').eq('id', offerId).single()
-    // 団体の申し出は、受け持つメンバーに知らせる(#118)
+    // 団体の申し出は、受け持つメンバー(#118)と、団体の連絡先のメール(#229)に知らせる
     const to = o ? offerMemberUserId({ supporter_user_id: o.supporter_user_id as string | null, created_by_user_id: o.created_by_user_id as string | null }) : null
-    if (to) await notifyUsers([to], 'CHOSEN').catch(() => undefined)
+    await notifyWithContact(to ? [to] : [], offer.supporter_kind === 'ORGANIZATION' ? (offer.supporter_organization_id as string) : null, 'CHOSEN').catch((e) => console.error('[api/cases/offers] notify', e))
   })
   return NextResponse.json({ ok: true, acceptedOrder: r.accepted_order })
 }

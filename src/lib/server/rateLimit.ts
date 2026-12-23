@@ -1,5 +1,6 @@
 // 回数の上限(DB の hit_rate_limit で数える。v2_12)。IP や人の id はそのまま残さず、HMAC で伏せた値だけを送る。
-// 数えられなかったとき(DB の不調)は「上限を超えた」と同じに扱う(AI の費用を守る側に倒す)
+// 数えられなかったとき(DB の不調)は「上限を超えた」と同じに扱う(AI の費用を守る側に倒す)。
+// お問い合わせのように、数えられないことを理由に人を断りたくない所は whenUncountable に true を渡す
 import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/server'
 
@@ -12,7 +13,7 @@ async function keyHash(key: string): Promise<string> {
   return Array.from(new Uint8Array(signature), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-export async function allowedByRateLimit(limit: RateLimit, key: string): Promise<boolean> {
+export async function allowedByRateLimit(limit: RateLimit, key: string, whenUncountable = false): Promise<boolean> {
   try {
     const { data, error } = await supabaseAdmin.rpc('hit_rate_limit', {
       p_bucket: limit.bucket,
@@ -24,7 +25,7 @@ export async function allowedByRateLimit(limit: RateLimit, key: string): Promise
     return data === true
   } catch (error) {
     console.error('[rateLimit]', limit.bucket, error)
-    return false
+    return whenUncountable
   }
 }
 

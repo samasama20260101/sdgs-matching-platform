@@ -93,7 +93,7 @@
     "continue": "Aceptar y continuar",
     "agreeNote": "Para usar esta aplicación hay que aceptar las tres cosas: los Términos de uso, la Política de privacidad y el envío de datos a empresas en el extranjero.",
     "signOut": "Cerrar sesión sin aceptar",
-    "withdraw": "Darme de baja sin aceptar"
+    "withdraw": "Ir a la página para darme de baja sin aceptar"
   },
   "guardian": {
     "title": "Si tienes menos de 16 años",
@@ -121,7 +121,7 @@
     "loginTitleEmailOnly": "Continúa con tu correo electrónico",
     "codeTitle": "Escribe el código que te enviamos",
     "loginTipLabel": "Cómo funciona el acceso",
-    "loginTip": "No hay contraseña. La próxima vez entra de la misma forma. Tu correo se usa para entrar y para los avisos que actives en «Yo». Nunca se muestra a quienes apoyan. Si te registras con un correo que vayas a usar durante mucho tiempo, no tendrás que cambiarlo después. No hace falta que sea una dirección de tu empresa u organización.",
+    "loginTip": "No hay contraseña. La próxima vez entra de la misma forma. Tu correo se usa para entrar y para los avisos que actives en «Yo». Nunca se muestra a quienes ofrecen apoyo. Si te registras con un correo que vayas a usar durante mucho tiempo, no tendrás que cambiarlo después. No hace falta que sea una dirección de tu empresa u organización.",
     "google": "Continuar con Google",
     "or": "o",
     "email": "Correo electrónico",
@@ -139,7 +139,7 @@
     "changeEmail": "Usar otro correo",
     "profileTitle": "Solo dinos un apodo y dónde vives",
     "profileTipLabel": "Qué preguntamos y qué no",
-    "profileTip": "No pedimos tu nombre, teléfono, dirección, género ni fecha de nacimiento. Por regla general, el contacto con quienes apoyan se hace dentro de esta app. Tu zona sirve para buscar organizaciones de apoyo adecuadas y oficinas públicas de consulta de tu municipio y prefectura. Tu edad sube uno cada año a partir de hoy.",
+    "profileTip": "No pedimos tu nombre, teléfono, dirección, género ni fecha de nacimiento. Por regla general, el contacto con quienes ofrecen apoyo se hace dentro de esta app. Tu zona sirve para buscar organizaciones de apoyo adecuadas y oficinas públicas de consulta de tu municipio y prefectura. La edad que indiques aumentará un año automáticamente cada año, contando desde el día en que la indiques.",
     "agreeRequired": "Tienes que aceptar para continuar",
     "saveFailed": "No pudimos guardarlo. Inténtalo de nuevo.",
     "finish": "Empezar",
@@ -163,6 +163,14 @@
     "returningEmailUserRestart": "Volver a entrar con mi correo",
     "returningEmailUserCancel": "Cerrar"
   },
+  "turnstile": {
+    "slow": "Estamos haciendo una comprobación rápida antes de enviar. Espera un momento.",
+    "interactive": "Pulsa una vez el recuadro de abajo. Así comprobamos que no es un envío automático.",
+    "loginFailed": "No pudimos completar la comprobación previa al envío, así que no se envió el código. Inténtalo de nuevo o vuelve a cargar la página. {methods, select, both {Si sigue sin funcionar, entra con LINE o Google, o escríbenos desde Contacto.} line {Si sigue sin funcionar, entra con LINE, o escríbenos desde Contacto.} google {Si sigue sin funcionar, entra con Google, o escríbenos desde Contacto.} other {Si sigue sin funcionar, escríbenos desde Contacto.}}",
+    "contactFailed": "No pudimos completar la comprobación previa al envío y tu mensaje no se envió. Lo que escribiste sigue en esta página, así que inténtalo de nuevo. {methods, select, both {Si sigue sin funcionar, copia primero tu mensaje y después vuelve a cargar la página o entra con LINE o Google. En ambos casos se borra lo que escribiste.} line {Si sigue sin funcionar, copia primero tu mensaje y después vuelve a cargar la página o entra con LINE. En ambos casos se borra lo que escribiste.} google {Si sigue sin funcionar, copia primero tu mensaje y después vuelve a cargar la página o entra con Google. En ambos casos se borra lo que escribiste.} other {Si sigue sin funcionar, copia primero tu mensaje y después vuelve a cargar la página. Al hacerlo se borra lo que escribiste.}}",
+    "retry": "Intentar de nuevo",
+    "toContact": "Contacto"
+  },
   "entry": {
     "fromShop": "Has abierto esta página con el código QR de un punto de ayuda",
     "title": "Deja aquí<br></br>lo que te preocupa",
@@ -185,6 +193,7 @@
     "supporters": "Organizaciones de apoyo",
     "contact": "Contacto",
     "terms": "Condiciones de uso",
+    "supporterTerms": "Condiciones para personas de apoyo",
     "privacy": "Política de privacidad",
     "company": "samasama, LLC",
     "namia": "Namia",
@@ -317,7 +326,7 @@
     "gone3": "Tu registro como persona de apoyo y tus registros de contribución",
     "stays": "Qué se conserva",
     "stays1": "Los resúmenes de consultas resueltas (sin mostrar de quién eran)",
-    "stays2": "Los mensajes que enviaste como apoyo en consultas de otras personas (aparecen como «usuario dado de baja»)",
+    "stays2": "Los mensajes que enviaste como apoyo en consultas de otras personas (aparecen como «Persona que se dio de baja»)",
     "stays3": "Las consultas hechas como empresa o comunidad (si tiene otros miembros)",
     "openCases": "{count, plural, one {Hay # consulta} other {Hay # consultas}} en curso. Si te das de baja, se retiran, y a quien te apoya solo se le avisa de que la persona se dio de baja.",
     "successorTitle": "Quién administrará {name}",
@@ -357,6 +366,7 @@
     "loggedInNote": "Responderemos al correo de la cuenta con la que has entrado.",
     "required": "Completa los campos necesarios",
     "failed": "No pudimos enviarlo. Inténtalo de nuevo.",
+    "tooMany": "Se ha alcanzado el límite de envíos, así que ahora mismo no se puede enviar tu mensaje. Inténtalo más tarde. Si quieres enviarlo enseguida, copia primero tu mensaje y después entra en tu cuenta. Al entrar se borra lo que escribiste.",
     "submit": "Enviar",
     "doneTitle": "Recibido",
     "doneBody": "El equipo de samasama lo leerá y, si hace falta, te responderá por correo.",
@@ -384,7 +394,7 @@
   },
   "talkRow": {
     "you": "Tú",
-    "formerUser": "Usuario dado de baja",
+    "formerUser": "Persona que se dio de baja",
     "noMessages": "Aún no hay mensajes",
     "yourTurn": "Nueva respuesta",
     "resolved": "Resuelta"

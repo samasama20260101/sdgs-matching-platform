@@ -10,6 +10,7 @@ export function Footer() {
     { href: '/supporters', key: 'supporters' },
     { href: '/contact', key: 'contact' },
     { href: '/terms', key: 'terms' },
+    { href: '/supporter-terms', key: 'supporterTerms' },
     { href: '/privacy', key: 'privacy' },
   ] as const
   return (

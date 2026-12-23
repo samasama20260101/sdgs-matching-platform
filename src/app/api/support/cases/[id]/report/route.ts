@@ -6,7 +6,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { requireFace } from '@/lib/server/supportAuth'
 import { loadSupportCase } from '@/lib/server/supportCases'
 import { postSystemMessage } from '@/lib/server/systemMessages'
-import { consulteeUserIds, notifyUsers } from '@/lib/server/notifyUser'
+import { notifyConsultees } from '@/lib/server/organizationContact'
 
 const schema = z.object({ face: z.string() })
 
@@ -27,7 +27,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // すでに報告済みなら、知らせを重ねて出さない
   if (updated) {
     await postSystemMessage(id, auth.userId, 'resolveReported')
-    after(async () => notifyUsers(await consulteeUserIds(id), 'RESOLVE_REPORTED').catch(() => undefined))
+    after(() => notifyConsultees(id, 'RESOLVE_REPORTED').catch((e) => console.error('[api/support/report] notify', e)))
   }
   return NextResponse.json({ ok: true })
 }
