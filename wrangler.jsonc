@@ -28,6 +28,8 @@
         // AI(#198、2026-12-09 岡本さん・代表)。提供元は Anthropic だけで、鍵は Secret の ANTHROPIC_API_KEY(なければ AI を使わない)。
         // モデルは系統だけを書き、版は Models API からその系統の最新を選ぶ(読めないときだけ claude-haiku-5-5。src/lib/ai/config.ts)
         "AI_ANTHROPIC_MODEL_FAMILY": "haiku",
+        // 支援団体の提案を選ぶところだけの系統(#193、2026-12-23 岡本さん)。haiku より合わない提案が少ない。替えるときは同じ相談で測ってから
+        "AI_ANTHROPIC_SUGGEST_MODEL_FAMILY": "sonnet",
         // 考える量(low〜max、none は考えない)。12-09 の試験は low。low か none かは #198 の 6 の試験で待ち時間と精度を見て決める
         "AI_ANTHROPIC_EFFORT": "low",
         // 支援団体の提案の候補を相談の意味で引く埋め込み(#148、2026-11-19)。Cloudflare Workers AI の bge-m3(1024 次元、#198 の 5)を
@@ -53,6 +55,7 @@
         // staging と同じ値にそろえる
         "NOTIFY_FROM_EMAIL": "明日もsamasama <no-reply@samasama.site>",
         "AI_ANTHROPIC_MODEL_FAMILY": "haiku",
+        "AI_ANTHROPIC_SUGGEST_MODEL_FAMILY": "sonnet",
         "AI_ANTHROPIC_EFFORT": "low",
         "AI_EMBEDDING_MODEL": "@cf/baai/bge-m3"
       },

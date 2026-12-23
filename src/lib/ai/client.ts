@@ -24,7 +24,8 @@ const MODEL_LOOKUP_TIMEOUT_MS = 3_000
 const MODEL_TTL_MS = 60 * 60_000
 const FALLBACK_MODEL_TTL_MS = 5 * 60_000
 
-let modelCache: { family: string; model: string; expiresAt: number } | null = null
+// 系統ごとに持つ(提案だけ別の系統を使うので、1 つだけ持つと呼ぶたびに読み直す)
+const modelCache = new Map<string, { model: string; expiresAt: number }>()
 
 export type GenerateJsonOptions = {
   // 答えの JSON の形(output_config.format の json_schema)
@@ -33,7 +34,7 @@ export type GenerateJsonOptions = {
   maxTokens: number
   // 待つ時間の上限(ミリ秒)。モデルを選ぶ時間も含む。書いていなければ 45 秒
   timeoutMs?: number
-  // 考える量。書けば環境変数(AI_ANTHROPIC_EFFORT)より優先する。環境変数が none(考えない)のときは効かない
+  // 考える量。書けば環境変数(AI_ANTHROPIC_EFFORT)より優先する。環境変数が none(考えない)のときは、haiku では効かない
   effort?: AiEffort
 }
 
@@ -49,7 +50,7 @@ export function isAiConfigured(): boolean {
 }
 
 export async function generateJson(task: AiTask, prompt: AiPrompt, options: GenerateJsonOptions): Promise<GenerateJsonResult> {
-  const target = resolveAiTarget(process.env)
+  const target = resolveAiTarget(process.env, task)
   if (!target) return { ok: false, code: 'NOT_CONFIGURED' }
   const startedAt = Date.now()
   const deadline = startedAt + (options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
@@ -111,7 +112,8 @@ export async function generateJson(task: AiTask, prompt: AiPrompt, options: Gene
 // 系統の最新の版。Models API で選べたら 1 時間持つ。読めない・時間がないときは既定の版(config.ts の FALLBACK_MODELS)に落とす
 async function modelFor(client: Anthropic, target: AiTarget, deadline: number): Promise<string | null> {
   const now = Date.now()
-  if (modelCache && modelCache.family === target.family && modelCache.expiresAt > now) return modelCache.model
+  const cached = modelCache.get(target.family)
+  if (cached && cached.expiresAt > now) return cached.model
   const lookupTimeout = Math.min(MODEL_LOOKUP_TIMEOUT_MS, deadline - now)
   // 待ち時間が残っていなければ読まずに既定の版を使い、持たない(次の呼び出しで読む)
   if (lookupTimeout <= 0) return chooseModel(null, target.family).model
@@ -124,7 +126,7 @@ async function modelFor(client: Anthropic, target: AiTarget, deadline: number): 
   }
   const { model, fromApi } = chooseModel(listing, target.family)
   if (listing && !fromApi) console.error(`[ai] no active model in family "${target.family}"; using the fallback model`)
-  if (model) modelCache = { family: target.family, model, expiresAt: Date.now() + (fromApi ? MODEL_TTL_MS : FALLBACK_MODEL_TTL_MS) }
+  if (model) modelCache.set(target.family, { model, expiresAt: Date.now() + (fromApi ? MODEL_TTL_MS : FALLBACK_MODEL_TTL_MS) })
   return model
 }
 
