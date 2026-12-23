@@ -30,5 +30,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "worker", "demo/worker.ts", ".open-next", "cloudflare-env.d.ts"]
+  "exclude": ["node_modules", "worker", ".open-next", "cloudflare-env.d.ts"]
 }
