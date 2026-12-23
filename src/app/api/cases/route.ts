@@ -47,7 +47,7 @@ export async function GET(request: Request) {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
   if ('response' in auth) return auth.response
   try {
-    return NextResponse.json({ cases: await listMyCases(auth.appUser.id) })
+    return NextResponse.json({ cases: await listMyCases(auth) })
   } catch (e) {
     return serverError('list', e)
   }

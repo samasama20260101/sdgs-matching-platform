@@ -9,6 +9,7 @@ import { Link } from '@/i18n/navigation'
 import { apiFetch } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
+import { LockedCases } from '@/components/consult/LockedCases'
 import { MyCases, useMyCaseTitle, type MyCaseItem } from '@/components/consult/MyCases'
 import { cx, Heading, NightBand, spacingOf, Spinner } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
@@ -41,10 +42,11 @@ function Home({ name, regionCode, supporters, news }: { name: string; regionCode
   }, [])
   // いちばん上の中身 (あなたの番か、相談を書く入口か) が読み込みのあとに入れ替わらないよう、読めるまで待つ
   if (!items) return <Spinner />
+  const readable = items.filter((c) => c.locked === null)
   const turns: TurnItem[] = [
-    ...items.filter((c) => consulteeTurn(c) === 'OFFERS').map((c) => ({ key: c.id, href: `/cases/${c.id}`, headline: titleOf(c), details: c.subjectName, action: t('seeOffers', { count: c.pendingOffers }) })),
-    ...items.filter((c) => consulteeTurn(c) === 'RESOLVE').map((c) => ({ key: c.id, href: `/cases/${c.id}`, headline: titleOf(c), details: t('resolveAsked'), action: t('answerResolve') })),
-    ...items.filter((c) => consulteeTurn(c) === 'REPLY').map((c) => {
+    ...readable.filter((c) => consulteeTurn(c) === 'OFFERS').map((c) => ({ key: c.id, href: `/cases/${c.id}`, headline: titleOf(c), details: c.subjectName, action: t('seeOffers', { count: c.pendingOffers }) })),
+    ...readable.filter((c) => consulteeTurn(c) === 'RESOLVE').map((c) => ({ key: c.id, href: `/cases/${c.id}`, headline: titleOf(c), details: t('resolveAsked'), action: t('answerResolve') })),
+    ...readable.filter((c) => consulteeTurn(c) === 'REPLY').map((c) => {
       const sender = c.lastMessage?.senderName
       const who = sender && c.lastMessage?.individual ? tOffers('individualShort', { name: sender }) : sender
       return {
@@ -68,7 +70,8 @@ function Home({ name, regionCode, supporters, news }: { name: string; regionCode
           <WriteLinks onNight />
         </NightBand>
       )}
-      <MyCases items={items.filter((c) => consulteeTurn(c) === null)} />
+      <MyCases items={readable.filter((c) => consulteeTurn(c) === null)} />
+      <LockedCases items={items} />
       {items.length === 0 && (
         <>
           <HowItGoes />

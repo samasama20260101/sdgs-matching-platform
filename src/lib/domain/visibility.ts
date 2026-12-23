@@ -5,6 +5,7 @@
 //   - コーディネーターの契約が終わった団体は、支援中(選ばれていて、まだ解決・終了していない)の相談だけを開ける。終わった相談は開けない
 //   - 自分が持ち主・担当の相談と、自分の団体が相談した相談は、支える側には出さない(1アカウントでも相談の秘密を守る)
 //   - 関わっている(申し出中・選ばれた)相談は、受付が終わっていても見える
+// 代理登録の相談(本人が引き継ぐまで団体が相談する側として持つもの)は、下の proxyCaseAccess が同じ関門で決める(#229)
 
 export type CaseForVisibility = {
   status: 'OPEN' | 'MATCHED' | 'RESOLVED' | 'CLOSED' | 'CANCELLED'
@@ -49,11 +50,38 @@ export function supporterCaseAccess(
     return 'FULL'
   }
 
-  if (!face.membershipActive) return 'NONE'
-  if (!face.organizationApproved && !(face.keepsOngoing && options.supporting && c.status === 'MATCHED')) return 'NONE'
+  if (!organizationMayOpen(c, face, options.supporting === true)) return 'NONE'
   if (!options.involved && (c.visibility !== 'LISTED' || !ACTIVE_STATUSES.has(c.status))) return 'NONE'
-  if ((c.is_sensitive || c.is_minor) && options.requireMfaForSensitive && !face.mfaVerified) return 'LOCKED'
-  return 'FULL'
+  return needsSecondCheck(c, face, options.requireMfaForSensitive) ? 'LOCKED' : 'FULL'
+}
+
+type OrganizationSupporterFace = Extract<SupporterFace, { kind: 'ORGANIZATION' }>
+
+// 団体として相談を開ける立場か: 今いるメンバーで、団体が使える状態。契約が終わった団体は、受け持っている(ongoing)支援中の相談だけ
+function organizationMayOpen(c: Pick<CaseForVisibility, 'status'>, face: OrganizationSupporterFace, ongoing: boolean): boolean {
+  if (!face.membershipActive) return false
+  return face.organizationApproved || (face.keepsOngoing === true && ongoing && c.status === 'MATCHED')
+}
+
+function needsSecondCheck(c: Pick<CaseForVisibility, 'is_sensitive' | 'is_minor'>, face: OrganizationSupporterFace, requireMfaForSensitive: boolean): boolean {
+  return (c.is_sensitive || c.is_minor) && requireMfaForSensitive && !face.mfaVerified
+}
+
+// 代理登録の相談を、登録した団体のメンバーが開けるか(#229)。相談する側として扱うが、読むのは支える側の人なので、
+// 支える側と同じ関門(団体の状態・18歳以上・支え手向け利用規約への同意・機微と18歳未満の相談の2つ目の確認)を通す。
+//   NONE = 開けない / CONSENT = 支え手向け利用規約への同意がまだ / LOCKED = 2つ目の確認がまだ
+export type ProxyCaseAccess = 'NONE' | 'CONSENT' | 'LOCKED' | 'FULL'
+
+export function proxyCaseAccess(
+  c: Pick<CaseForVisibility, 'status' | 'is_sensitive' | 'is_minor'>,
+  // その団体の支える側の顔。なければ null(抜けた・団体が閉じた)
+  face: OrganizationSupporterFace | null,
+  // canSupportNow: 今の年齢で支える側として活動できる / supporterConsent: 今の版の支え手向け利用規約に同意している
+  options: { canSupportNow: boolean; supporterConsent: boolean; requireMfaForSensitive: boolean },
+): ProxyCaseAccess {
+  if (!face || !options.canSupportNow || !organizationMayOpen(c, face, true)) return 'NONE'
+  if (!options.supporterConsent) return 'CONSENT'
+  return needsSecondCheck(c, face, options.requireMfaForSensitive) ? 'LOCKED' : 'FULL'
 }
 
 // 申し出られない理由。null なら申し出られる(見えることに加えて、受付中・支援中で、まだ申し出ていない)

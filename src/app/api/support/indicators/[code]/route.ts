@@ -6,6 +6,7 @@
 import { NextResponse } from 'next/server'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
+import { supporterConsentResponse } from '@/lib/server/supportAuth'
 import { summarizeContributions, resolvedForIndicator, type ContributionRow } from '@/lib/domain/score'
 import { WORLD_COUNTS, WORLD_POPULATION } from '@/lib/constants/worldCounts.generated'
 
@@ -15,6 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
   const { code } = await params
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
   if ('response' in auth) return auth.response
+  if (!auth.consents.supporter) return supporterConsentResponse()
   if (!CODE.test(code)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const { data: links, error } = await supabaseAdmin.from('case_indicators').select('case_id').eq('indicator_code', code).eq('status', 'CONFIRMED').limit(10000)

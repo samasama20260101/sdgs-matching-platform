@@ -10,8 +10,10 @@ import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
 
 export type MyCaseItem = {
   id: string
-  // 保存してある題(日本語)。画面には言語に合わせた題を出す(caseTitle)
-  title: string
+  // まだ読めない代理の相談(#229)。題・本人の言葉・申し出・やりとりは入らない。一覧には出さず、LockedCases で案内する
+  locked: 'MFA' | 'CONSENT' | null
+  // 保存してある題(日本語)。画面には言語に合わせた題を出す(caseTitle)。locked のときは null
+  title: string | null
   firstIndicator: string | null
   // 本人の言葉の書き出し(40 字まで)
   ownWords: string | null
@@ -31,10 +33,10 @@ export type MyCaseItem = {
 export function useMyCaseTitle(): (item: MyCaseItem) => string {
   const locale = useLocale()
   const label = useIndicatorLabel()
-  return (c) => caseTitle({ locale, savedTitle: c.title, firstIndicatorLabel: c.firstIndicator ? label(c.subjectType, c.firstIndicator) : null, ownWords: c.ownWords })
+  return (c) => caseTitle({ locale, savedTitle: c.title ?? '', firstIndicatorLabel: c.firstIndicator ? label(c.subjectType, c.firstIndicator) : null, ownWords: c.ownWords })
 }
 
-// items には「あなたの番」に出した相談を入れない(同じ相談を 1 つの画面に 2 回出さない。#219)
+// items には「あなたの番」に出した相談と、まだ読めない代理の相談(locked)を入れない(同じ相談を 1 つの画面に 2 回出さない。#219)
 export function MyCases({ items }: { items: MyCaseItem[] }) {
   const t = useTranslations('app.home')
   const titleOf = useMyCaseTitle()

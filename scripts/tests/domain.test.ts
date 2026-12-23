@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { canSupportAtAge, currentAge, fullYearsBetween, isMinorAge, needsGuardianConsent, parseAgeInput, todayInTokyo } from '../../src/lib/domain/age'
 import { growthSince, summarizeContributions, resolvedForIndicator } from '../../src/lib/domain/score'
 import { deriveSensitivity, isSensitiveByReasons, normalizeReasons, raiseSensitivityWithAi, setSensitivityByAdmin } from '../../src/lib/domain/sensitivity'
-import { canOffer, offerBlock, supporterCaseAccess, type CaseForVisibility, type SupporterFace } from '../../src/lib/domain/visibility'
+import { canOffer, offerBlock, proxyCaseAccess, supporterCaseAccess, type CaseForVisibility, type SupporterFace } from '../../src/lib/domain/visibility'
 import { formatHandoverCode, HANDOVER_ALPHABET, normalizeHandoverInput } from '../../src/lib/domain/handover'
 
 // ---- 年齢: 登録日の年齢を基準日から1年ごとに進める
@@ -136,6 +136,27 @@ for (const status of ['OPEN', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const) asser
 assert.equal(supporterCaseAccess({ ...base, status: 'MATCHED', is_sensitive: true }, over, { ...opts, involved: true, supporting: true }), 'LOCKED')
 assert.equal(supporterCaseAccess({ ...base, status: 'MATCHED' }, { ...over, membershipActive: false }, { ...opts, involved: true, supporting: true }), 'NONE')
 assert.equal(supporterCaseAccess({ ...base, status: 'MATCHED' }, { ...org, organizationApproved: false }, { ...opts, involved: true, supporting: true }), 'NONE')
+// 代理登録の相談(#229): 登録した団体のメンバーも、支える側と同じ関門を通る
+const proxy = { status: 'OPEN' as const, is_sensitive: false, is_minor: false }
+const ready = { canSupportNow: true, supporterConsent: true, requireMfaForSensitive: true }
+assert.equal(proxyCaseAccess(proxy, org, ready), 'FULL')
+// 終わった相談も、団体が使える状態なら開ける(相談する側なので)
+for (const status of ['MATCHED', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const) assert.equal(proxyCaseAccess({ ...proxy, status }, org, ready), 'FULL')
+// 抜けた人・承認前や止めた団体・18歳未満の人は開けない。同意や2つ目の確認の案内も出さない
+assert.equal(proxyCaseAccess(proxy, null, ready), 'NONE')
+assert.equal(proxyCaseAccess(proxy, { ...org, membershipActive: false }, ready), 'NONE')
+assert.equal(proxyCaseAccess({ ...proxy, is_sensitive: true }, { ...org, organizationApproved: false }, { ...ready, supporterConsent: false }), 'NONE')
+assert.equal(proxyCaseAccess(proxy, org, { ...ready, canSupportNow: false }), 'NONE')
+// 契約が終わった団体は、支援中の相談だけ
+assert.equal(proxyCaseAccess({ ...proxy, status: 'MATCHED' }, over, ready), 'FULL')
+for (const status of ['OPEN', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const) assert.equal(proxyCaseAccess({ ...proxy, status }, over, ready), 'NONE')
+// 同意 → 2つ目の確認の順に案内する(支える側の画面と同じ)
+assert.equal(proxyCaseAccess(proxy, org, { ...ready, supporterConsent: false }), 'CONSENT')
+assert.equal(proxyCaseAccess({ ...proxy, is_sensitive: true }, org, { ...ready, supporterConsent: false }), 'CONSENT')
+assert.equal(proxyCaseAccess({ ...proxy, is_sensitive: true }, org, ready), 'LOCKED')
+assert.equal(proxyCaseAccess({ ...proxy, is_minor: true }, org, ready), 'LOCKED')
+assert.equal(proxyCaseAccess({ ...proxy, is_sensitive: true }, { ...org, mfaVerified: true }, ready), 'FULL')
+assert.equal(proxyCaseAccess({ ...proxy, is_sensitive: true }, org, { ...ready, requireMfaForSensitive: false }), 'FULL')
 // 自分の相談・自分の団体の相談は支える側に出さない
 assert.equal(supporterCaseAccess({ ...base, owner_user_id: 'staff' }, org, opts), 'NONE')
 assert.equal(supporterCaseAccess({ ...company, subject_organization_id: 'npo' }, org, opts), 'NONE')

@@ -308,7 +308,9 @@
     "codeTip": "Cuando la persona tenga un teléfono, podrá introducir este código para que la consulta sea suya. Hasta entonces, los ofrecimientos y mensajes llegan a las consultas en nombre de otros de tu organización de apoyo.",
     "handOnPaper": "Escribe este código en un papel y dáselo a la persona (válido hasta {date}). Si cierras esta pantalla, no se podrá volver a mostrar.",
     "print": "Imprimir una hoja para la persona",
-    "openCase": "Abrir la consulta"
+    "openCase": "Abrir la consulta",
+    "needsConsent": "Para ver las consultas registradas en nombre de otra persona, tienes que aceptar las Condiciones para personas de apoyo",
+    "toConsent": "Leer los puntos clave y aceptar"
   },
   "contrib": {
     "title": "Mis contribuciones",

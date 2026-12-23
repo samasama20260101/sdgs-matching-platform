@@ -3,11 +3,13 @@
 import { NextResponse } from 'next/server'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
+import { supporterConsentResponse } from '@/lib/server/supportAuth'
 import { summarizeContributions, type ContributionRow } from '@/lib/domain/score'
 
 export async function GET(request: Request) {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
   if ('response' in auth) return auth.response
+  if (!auth.consents.supporter) return supporterConsentResponse()
   const { data, error } = await supabaseAdmin
     .from('contributions')
     .select('kind, indicator_codes, case_id, organization_id, created_at')

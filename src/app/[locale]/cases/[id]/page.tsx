@@ -12,6 +12,8 @@ import { Link } from '@/i18n/navigation'
 import { THANKS_WORDS, type ThanksWord } from '@/lib/domain/offers'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
+import { ButtonLink } from '@/components/app/ButtonLink'
+import { SupporterConsentPanel } from '@/components/support/SupporterConsent'
 import { Button, Chip, chipOff, chipOn, cx, ErrorNote, Facts, Frame, Heading, Lamps, Lead, SectionLabel, Spinner, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Thread } from '@/components/thread/Thread'
@@ -141,14 +143,25 @@ function ThanksWords({ words, onChange }: { words: ThanksWord[]; onChange: (next
   )
 }
 
-function CaseInner({ id }: { id: string }) {
+// 代理の相談で、2つ目の確認がまだのとき(#229)。支える側の相談の画面と同じ案内を出す
+function NeedsSecondCheck() {
+  const t = useTranslations('support')
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Lead>{t('case.lockedBody')}</Lead>
+      <ButtonLink href="/me" variant="quiet" className="text-left">{t('find.lockedLink')}</ButtonLink>
+    </div>
+  )
+}
+
+type CaseLoad = { data: Payload | null; loadError: unknown; reload: () => Promise<void> }
+
+function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
   const t = useTranslations('consult.case')
   const tOffers = useTranslations('consult.offers')
   const locale = useLocale()
   const label = useIndicatorLabel()
   const params = useSearchParams()
-  const fetchCase = useCallback(() => apiFetch<Payload>(`/api/cases/${id}`), [id])
-  const { data, error: loadError, reload } = useLoad(fetchCase)
   const [error, setError] = useState<string | null>(null)
   const [cancelOpen, setCancelOpen] = useState(false)
   // 相手の書いた言葉で終わっている(こちらが返す番)。やりとりの枠を黄色にする
@@ -277,17 +290,29 @@ function CaseInner({ id }: { id: string }) {
   )
 }
 
+function CaseScreen({ id }: { id: string }) {
+  const fetchCase = useCallback(() => apiFetch<Payload>(`/api/cases/${id}`), [id])
+  const { data, error: loadError, reload } = useLoad(fetchCase)
+  const code = loadError instanceof ApiError ? loadError.code : undefined
+  // 代理の相談は、支える側と同じ関門を通る(#229)。同意がまだなら、支える側の画面と同じ同意の画面を出す
+  if (code === 'SUPPORTER_CONSENT_REQUIRED') return <SupporterConsentPanel />
+  return (
+    <AppFrame>
+      {code === 'MFA_REQUIRED' ? <NeedsSecondCheck /> : (
+        <Suspense fallback={<Spinner />}>
+          <CaseInner id={id} data={data} loadError={loadError} reload={reload} />
+        </Suspense>
+      )}
+    </AppFrame>
+  )
+}
+
 export default function CasePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   return (
     <RequireMe>
-      {() => (
-        <AppFrame>
-          <Suspense fallback={<Spinner />}>
-            <CaseInner id={id} />
-          </Suspense>
-        </AppFrame>
-      )}
+      {/* 支え手向け利用規約に同意したら、相談を読み直す */}
+      {(me) => <CaseScreen key={String(me.supporterConsentUpToDate)} id={id} />}
     </RequireMe>
   )
 }

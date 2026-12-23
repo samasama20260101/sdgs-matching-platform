@@ -6,6 +6,7 @@ import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { resolveCaseAccess } from '@/lib/server/caseAccess'
+import { caseBlockedResponse } from '@/lib/server/supportAuth'
 import { generateJson, isAiConfigured } from '@/lib/ai/client'
 import { TRANSLATE_SCHEMA, buildTranslatePrompt, parseTranslations } from '@/lib/ai/prompts/translate'
 import { fenceConsultation } from '@/lib/aiSafety'
@@ -29,7 +30,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const lang = parsed.data.lang
   if (!isAiConfigured()) return NextResponse.json({ error: '訳はいま使えません', code: 'NOT_CONFIGURED' }, { status: 503 })
 
-  const access = await resolveCaseAccess(auth.appUser.id, id, auth.aal).catch(() => null)
+  const access = await resolveCaseAccess(auth, id).catch(() => null)
+  if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
   if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const { data: me, error: meError } = await supabaseAdmin.from('users').select('translate_consent_at').eq('id', auth.appUser.id).single()

@@ -8,6 +8,7 @@ import { apiFetch } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { Frame, Heading, Spinner } from '@/components/app/ui'
+import { LockedCases } from '@/components/consult/LockedCases'
 import { useMyCaseTitle, type MyCaseItem } from '@/components/consult/MyCases'
 import { TalkRow } from '@/components/thread/TalkRow'
 import { consulteeTurn, sortTalks } from '@/lib/domain/talk'
@@ -33,8 +34,9 @@ export function TalkView({ interview }: { interview: EmptyStateNews | null }) {
       .catch(() => setItems([]))
   }, [])
   const isDue = (c: MyCaseItem) => consulteeTurn(c) !== null
-  const due = (items ?? []).filter(isDue)
-  const rest = (items ?? []).filter((c) => !isDue(c))
+  const readable = (items ?? []).filter((c) => c.locked === null)
+  const due = readable.filter(isDue)
+  const rest = readable.filter((c) => !isDue(c))
   return (
     <RequireMe>
       {() => (
@@ -45,6 +47,7 @@ export function TalkView({ interview }: { interview: EmptyStateNews | null }) {
           {/* こちらが返す番のものを黄色の枠に、ほかを次の枠に分ける(#219、2026-12-23 代表) */}
           {due.length > 0 && <Frame kind="turn" title={t('due', { count: due.length })} list><TalkList items={due} /></Frame>}
           {rest.length > 0 && <Frame title={due.length > 0 ? t('rest') : t('all')} list><TalkList items={rest} /></Frame>}
+          <LockedCases items={items ?? []} />
         </AppFrame>
       )}
     </RequireMe>
