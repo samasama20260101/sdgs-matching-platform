@@ -384,8 +384,7 @@
   },
   "talkRow": {
     "you": "Tú",
-    "consultee": "Quien consulta",
-    "supporter": "Apoyo",
+    "formerUser": "Usuario dado de baja",
     "noMessages": "Aún no hay mensajes",
     "yourTurn": "Nueva respuesta",
     "resolved": "Resuelta"

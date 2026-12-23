@@ -384,8 +384,7 @@
   },
   "talkRow": {
     "you": "You",
-    "consultee": "Requester",
-    "supporter": "Supporter",
+    "formerUser": "A former user",
     "noMessages": "No messages yet",
     "yourTurn": "New reply",
     "resolved": "Solved"

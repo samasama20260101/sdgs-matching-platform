@@ -71,6 +71,8 @@ function Fold({ title, children }: { title: string; children: ReactNode }) {
 
 function NudgedRow({ item, face }: { item: NudgedCase; face: string }) {
   const t = useTranslations('support.coordinator.list')
+  const tCard = useTranslations('support.card')
+  if (item.consulteeWithdrawn) return <li className="border-t border-line py-4 text-body leading-[1.6]">{tCard('consulteeWithdrawn')}</li>
   const body = (
     <>
       <span className="text-body leading-[1.6]">{item.locked ? t('locked') : item.title ?? item.displayId}</span>

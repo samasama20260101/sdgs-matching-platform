@@ -384,8 +384,7 @@
   },
   "talkRow": {
     "you": "あなた",
-    "consultee": "相談者",
-    "supporter": "支え手",
+    "formerUser": "退会した人",
     "noMessages": "まだやりとりはありません",
     "yourTurn": "返事が来ています",
     "resolved": "解決しました"
