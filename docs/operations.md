@@ -110,7 +110,7 @@
 | 守る所 | 確かめる場所 | Cloudflare に聞けないとき |
 |---|---|---|
 | ログインのコードの送信(メール・SMS) | Supabase Auth(`[auth.captcha]`)。アプリの API は通らない | Auth が断る。画面に「もう一度試す」と、ほかのログインの方法・お問い合わせを出す |
-| お問い合わせ(ログインしていない人) | `/api/contact`。同じ端末から 10 分に 5 回・全体で 1 日 200 回の上限も付く | 通す(回数の上限で守る) |
+| お問い合わせ(ログインしていない人) | `/api/contact`。同じ端末から 10 分に 5 回・全体で 1 日 200 回の上限も付く | 通す(回数の上限で守る)。印がない人(広告よけなどで部品が動かない端末)は、全体で 1 日 20 件の別枠と端末ごとの上限で受け、運営への知らせに「ボットの確認なし」と書く |
 | 体験ページの分類 | `/api/public/trial/classify` | AI を使わず表示例を出す |
 
 判定の決まりは `src/lib/domain/turnstile.ts`、画面の部品は `src/components/app/Turnstile.tsx`。ログインした人のお問い合わせと、相談を届けるときには出さない。
@@ -123,7 +123,7 @@
 2. サイトキーを GitHub の Environment(`staging` / `production`)の変数 `NEXT_PUBLIC_TURNSTILE_SITE_KEY` に入れ、デプロイし直す。Staging の DB を使うほかの画面(Vercel の Staging の環境変数、手元の `.env.local`)にも入れる。入れない画面は、4 のあとメールと SMS でログインできない
 3. 画面を開いてログインのコードを送り、`/auth/v1/otp` への送信に `gotrue_meta_security.captcha_token` が入っていることを、ブラウザの開発者ツールで見る。見えたら `npx wrangler secret put TURNSTILE_SECRET_KEY --env <環境>` を入れ、ログインしていない状態でお問い合わせと体験ページが動くのを見る
 4. Supabase Auth に入れる。Staging は `ops/supabase-auth/staging` の `[auth.captcha]` を `enabled = true` にし、`TURNSTILE_SECRET_KEY` とほかの `env()` をすべて環境変数で渡して push する(先に `config diff` で、変わるのが captcha だけなのを見る)
-5. 確かめる: メールと SMS のコードが届く。Google と LINE で入れる。`captcha_token` なしで `/auth/v1/otp` を直接たたくと `captcha_failed` で断られる。印なしで `/api/contact` をたたくと 403(`CAPTCHA_FAILED`)、`/api/public/trial/classify` は `source: none`
+5. 確かめる: メールと SMS のコードが届く。Google と LINE で入れる。`captcha_token` なしで `/auth/v1/otp` を直接たたくと `captcha_failed` で断られる。`/api/contact` は、でたらめな `turnstileToken` を付けると 403(`CAPTCHA_FAILED`)、`turnstileToken` なしだと受け付けて運営への知らせに「ボットの確認なし」が付く(1 日 20 件の別枠を超えると 403。本物の宛先に知らせが飛ぶので、試すのは 1 回だけにし、運営に先に伝える)。`/api/public/trial/classify` は、どちらでも `source: none`
 
 **本番の Auth に入れるのは v2.0 への切り替えの日、v2 の画面が本番で動いたあと。** v1 の画面は印を送らないので、先に入れると v1 のログインが止まる。
 
