@@ -6,8 +6,9 @@
 // モデルは系統(`AI_ANTHROPIC_MODEL_FAMILY`、既定 haiku)だけを持ち、版はコードにも設定にも書かない。
 //   呼ぶ前に Models API からその系統の最新を選ぶ(chooseModel。client.ts が isolate の中で一定時間持つ)。
 //   Models API が読めないときだけ FALLBACK_MODELS の版に落とす(版を書くのはここだけ)。
+// 系統は用途ごとに替えられる(TASK_FAMILY_ENV)。提案だけは `AI_ANTHROPIC_SUGGEST_MODEL_FAMILY`(#193)で、書かなければ上の系統を使う。
 // 考える量: `AI_ANTHROPIC_EFFORT`(low・medium・high・xhigh・max。none は考えない)。書かなければ送らず、モデルの既定に任せる。
-//   none(thinking: disabled)を受け付けるのは haiku で effort が high 以下のときだけ(Sonnet 5.5 以降は 400)。
+//   none(thinking: disabled)を受け付けるのは haiku で effort が high 以下のときだけ(Sonnet 5.5 以降は 400)なので、ほかの系統では送らない。
 // 埋め込み(#148)は Cloudflare Workers AI(#198 の 5)。モデルは resolveEmbeddingModel、入力と答えの形は src/lib/ai/embedding.ts。
 export type AiProvider = 'anthropic'
 // 記録と知らせに出す用途の名前
@@ -31,21 +32,28 @@ type Env = Record<string, string | undefined>
 
 export const DEFAULT_MODEL_FAMILY = 'haiku'
 // Models API が読めないときに使う版。系統ごとに 1 つ。書いていない系統は、読めなければ AI を使わない
-export const FALLBACK_MODELS: Readonly<Record<string, string>> = { haiku: 'claude-haiku-5-5' }
+export const FALLBACK_MODELS: Readonly<Record<string, string>> = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-6' }
+// 用途だけの系統を書く環境変数。ない用途は AI_ANTHROPIC_MODEL_FAMILY を使う
+const TASK_FAMILY_ENV: Readonly<Partial<Record<AiTask, string>>> = { suggest: 'AI_ANTHROPIC_SUGGEST_MODEL_FAMILY' }
 
 function clean(value: string | undefined): string {
   return (value ?? '').trim()
 }
 
-export function resolveAiTarget(env: Env): AiTarget | null {
+// 綴りの誤り(空白・記号)は null(呼ぶ側が次の決め方に落とす)
+function familyFrom(value: string | undefined): string | null {
+  const family = clean(value).toLowerCase()
+  return /^[a-z]+$/.test(family) ? family : null
+}
+
+export function resolveAiTarget(env: Env, task?: AiTask): AiTarget | null {
   const apiKey = clean(env.ANTHROPIC_API_KEY)
   if (!apiKey) return null
-  const familyRaw = clean(env.AI_ANTHROPIC_MODEL_FAMILY).toLowerCase()
-  // 綴りの誤り(空白・記号)は既定の系統に戻す
-  const family = /^[a-z]+$/.test(familyRaw) ? familyRaw : DEFAULT_MODEL_FAMILY
+  const taskEnv = task && TASK_FAMILY_ENV[task]
+  const family = (taskEnv && familyFrom(env[taskEnv])) || familyFrom(env.AI_ANTHROPIC_MODEL_FAMILY) || DEFAULT_MODEL_FAMILY
   const effortRaw = clean(env.AI_ANTHROPIC_EFFORT).toLowerCase()
   const effort = (AI_EFFORTS as readonly string[]).includes(effortRaw) ? (effortRaw as AiEffort) : null
-  return { provider: 'anthropic', apiKey, family, effort, thinkingDisabled: effortRaw === 'none' }
+  return { provider: 'anthropic', apiKey, family, effort, thinkingDisabled: effortRaw === 'none' && family === 'haiku' }
 }
 
 // Models API(GET /v1/models)の 1 件のうち、モデルを選ぶのに使うところ
