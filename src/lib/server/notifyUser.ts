@@ -7,7 +7,7 @@ import 'server-only'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { senderForBinding, type Mailbox } from '@/lib/domain/mailbox'
-import { buildNoticeEmail, buildNudgeEmail, buildCoordinatorMorningEmail, type MorningSection } from './noticeEmail'
+import { buildNewOwnerEmail, buildNoticeEmail, buildNudgeEmail, buildCoordinatorMorningEmail, type MorningSection } from './noticeEmail'
 import { mapInBatches } from '@/lib/concurrency'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
 
@@ -77,6 +77,11 @@ export async function notifyUsers(userIds: string[], kind: NoticeKind): Promise<
 // コーディネーターから声がかかった支援団体のメンバーへ(#212)。相談の番号とコーディネーターの団体名だけで、相談の内容は書かない
 export async function notifyNudged(userIds: string[], nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }): Promise<string[]> {
   return sendMails(userIds, true, (locale, origin) => buildNudgeEmail(locale, nudge, origin))
+}
+
+// ただ 1 人の管理者が退会し、次の管理者に選ばれた人へ(#224)。役割が変わる知らせなので、メールをオンにしていなくても送る
+export async function notifyNewOwner(userId: string, organization: { id: string; name: string }): Promise<void> {
+  await sendMails([userId], false, (locale, origin) => buildNewOwnerEmail(locale, organization, origin))
 }
 
 // 朝のメール(#212)。件数だけを書く。受け取るかは所属ごとの設定(organization_memberships.coordinator_mail_enabled)

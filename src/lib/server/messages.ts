@@ -14,7 +14,9 @@ export type ThreadMessage = {
   system: { key: string; params: Record<string, string> } | null
   mine: boolean
   side: 'CONSULTEE' | 'SUPPORTER'
+  // 団体の名前と、書いた人の名前。書いた人が退会していれば名前は入らず、画面が「退会した人」を足す
   senderLabel: string
+  senderWithdrawn: boolean
   originalLanguage: string | null
   translation: string | null
   createdAt: string
@@ -80,6 +82,8 @@ export async function listThread(access: CaseAccess, userId: string, lang: strin
       mine: r.sender_user_id === userId,
       side,
       senderLabel: label,
+      // 退会のときに withdraw_person が名前を消す(migrations/v2_28)
+      senderWithdrawn: r.message_type === 'USER' && r.sender_display_name_snapshot === null,
       originalLanguage: r.original_language,
       translation: translations.get(r.id) ?? null,
       createdAt: r.created_at,

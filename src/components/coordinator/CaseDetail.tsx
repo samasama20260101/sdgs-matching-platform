@@ -161,6 +161,7 @@ function RecruitDialog({ caseId, face, org, onClose, onInvite, onDone }: { caseI
 export function CaseDetail({ id, face, onAsked }: { id: string; face: FaceOption; onAsked?: () => Promise<void> }) {
   const t = useTranslations('support.coordinator')
   const tCase = useTranslations('support.case')
+  const tCard = useTranslations('support.card')
   const locale = useLocale()
   const query = `?face=${encodeURIComponent(face.key)}`
   const { data: detail, error } = useLoad(useCallback(() => apiFetch<CaseData>(`/api/support/cases/${id}${query}`), [id, query]))
@@ -172,6 +173,7 @@ export function CaseDetail({ id, face, onAsked }: { id: string; face: FaceOption
 
   if (!detail) return error ? <div className="p-6 desk:p-8"><Lead>{tCase('notFound')}</Lead></div> : <Spinner />
   if (detail.locked) return <div className="p-6 desk:p-8"><Lead>{tCase('lockedBody')}</Lead></div>
+  if (detail.case.consulteeWithdrawn) return <div className="p-6 desk:p-8"><Lead>{tCard('consulteeWithdrawn')}</Lead></div>
   const c = detail.case
   const open = c.status === 'OPEN'
   // 声をかける・登録をすすめるのは、まだ申し出がない相談だけ(API の askable と同じ)

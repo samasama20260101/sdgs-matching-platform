@@ -44,9 +44,11 @@ export function WaitingNumber({ wait, className }: { wait: WaitingLabel; classNa
   )
 }
 
-// 支える側に出す相談の題。日本語以外の画面では、相談した人が選んだ1つ目の選択肢の訳にする(相談した側と同じ決まり)
-export function useSupportCaseTitle(): (item: Pick<SupportCaseItem, 'title' | 'subjectType' | 'firstIndicator'>) => string {
+// 支える側に出す相談の題。日本語以外の画面では、相談した人が選んだ1つ目の選択肢の訳にする(相談した側と同じ決まり)。
+// 相談者が退会した相談は題が消えているので、そのことを題の代わりに出す
+export function useSupportCaseTitle(): (item: Pick<SupportCaseItem, 'title' | 'subjectType' | 'firstIndicator' | 'consulteeWithdrawn'>) => string {
   const locale = useLocale()
   const label = useIndicatorLabel()
-  return (c) => caseTitle({ locale, savedTitle: c.title ?? '', firstIndicatorLabel: c.firstIndicator ? label(c.subjectType, c.firstIndicator) : null, ownWords: null })
+  const t = useTranslations('support.card')
+  return (c) => c.consulteeWithdrawn ? t('consulteeWithdrawn') : caseTitle({ locale, savedTitle: c.title ?? '', firstIndicatorLabel: c.firstIndicator ? label(c.subjectType, c.firstIndicator) : null, ownWords: null })
 }

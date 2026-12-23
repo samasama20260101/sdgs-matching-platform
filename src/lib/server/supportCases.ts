@@ -108,6 +108,8 @@ function myOffer(offers: OfferRow[], rf: ResolvedFace): OfferRow | undefined {
 export type SupportCaseItem = {
   id: string
   locked: boolean
+  // 相談者が退会した相談(#224)。このとき title と、相談の中身が分かる欄は空にして渡す
+  consulteeWithdrawn: boolean
   title: string | null
   // 分類した1つ目の指標(届けるときに AI が選んだもの。v2 の初めの相談は本人が選んだもの)。日本語以外の画面で、題をその訳に替えるために使う(caseTitle)
   firstIndicator: string | null
@@ -167,30 +169,34 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
     const involved = Boolean(mine && ['PENDING', 'INVITED', 'ACCEPTED'].includes(mine.status))
     const access: Access = supporterCaseAccess(c, rf.face, { involved, supporting: mine?.status === 'ACCEPTED', requireMfaForSensitive: requireMfaForSensitive() })
     if (access === 'NONE') return []
-    const locked = access === 'LOCKED'
+    // 退会した人の相談は、中身がないので 2 つ目の確認を求めない。分かることは「退会した」だけにする
+    const gone = c.consultee_withdrawn_at !== null
+    const locked = access === 'LOCKED' && !gone
+    const hidden = locked || gone
     const block = offerBlock(c, rf.face, { alreadyOffered: Boolean(mine && mine.status !== 'WITHDRAWN' && mine.status !== 'DECLINED'), phoneVerified: rf.phoneVerified, requireMfaForSensitive: requireMfaForSensitive() })
     return [{
       id: c.id,
       locked,
-      title: locked ? null : c.title,
-      firstIndicator: locked ? null : c.intake_qna?.indicators?.[0] ?? null,
+      consulteeWithdrawn: gone,
+      title: hidden ? null : c.title,
+      firstIndicator: hidden ? null : c.intake_qna?.indicators?.[0] ?? null,
       status: c.status,
       subjectType: c.subject_type,
       // 2つ目の確認がまだ(LOCKED)なら、相談者の会社・地域の名前・地域・印・言語・申し出の数も出さない(セキュリティのレビュー 11/5)
-      subjectName: !locked && c.subject_organization_id ? orgName.get(c.subject_organization_id) ?? null : null,
+      subjectName: !hidden && c.subject_organization_id ? orgName.get(c.subject_organization_id) ?? null : null,
       // 同じ番号を本人と AI の両方が挙げた v2 の初めの相談は、1つにまとめる
-      indicators: locked ? [] : (indByCase.get(c.id) ?? []).filter((i, n, all) => all.findIndex((x) => x.indicator_code === i.indicator_code) === n).map((i) => ({ code: i.indicator_code, text: indicatorText(c.subject_type, i.indicator_code), source: i.source, status: i.status })),
-      areaGoals: locked || !isAreaSubject(c.subject_type) ? [] : caseAreaGoals(c.subject_type, (indByCase.get(c.id) ?? []).map((i) => i.indicator_code)),
-      urgent: !locked && c.urgency === 'High',
-      isMinor: !locked && c.is_minor,
-      isSensitive: !locked && c.is_sensitive,
-      regionCode: locked ? null : c.region_code,
-      regionName: !locked && c.region_code ? regionName.get(c.region_code) ?? null : null,
-      country: locked ? null : c.region_country,
-      language: locked ? '' : c.locale,
+      indicators: hidden ? [] : (indByCase.get(c.id) ?? []).filter((i, n, all) => all.findIndex((x) => x.indicator_code === i.indicator_code) === n).map((i) => ({ code: i.indicator_code, text: indicatorText(c.subject_type, i.indicator_code), source: i.source, status: i.status })),
+      areaGoals: hidden || !isAreaSubject(c.subject_type) ? [] : caseAreaGoals(c.subject_type, (indByCase.get(c.id) ?? []).map((i) => i.indicator_code)),
+      urgent: !hidden && c.urgency === 'High',
+      isMinor: !hidden && c.is_minor,
+      isSensitive: !hidden && c.is_sensitive,
+      regionCode: hidden ? null : c.region_code,
+      regionName: !hidden && c.region_code ? regionName.get(c.region_code) ?? null : null,
+      country: hidden ? null : c.region_country,
+      language: hidden ? '' : c.locale,
       waitingHours: Math.max(0, Math.floor((nowMs - new Date(c.created_at).getTime()) / 3_600_000)),
       createdAt: c.created_at,
-      offersCount: locked ? 0 : caseOffers.filter((o) => ['PENDING', 'ACCEPTED'].includes(o.status)).length,
+      offersCount: hidden ? 0 : caseOffers.filter((o) => ['PENDING', 'ACCEPTED'].includes(o.status)).length,
       myOfferStatus: mine?.status ?? null,
       canOffer: block === null,
       offerBlock: block,

@@ -28,7 +28,8 @@
     "read": "この相談を読む",
     "offersShort": "申し出 {count}件",
     "unitDays": "日",
-    "unitHours": "時間"
+    "unitHours": "時間",
+    "consulteeWithdrawn": "相談者が退会しました"
   },
   "home": {
     "noFace": "支える側になると、ここに合う相談が出ます。個人でも、支援団体としても登録できます。",

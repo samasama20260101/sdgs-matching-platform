@@ -16,13 +16,15 @@ async function caseMember(rf: ResolvedFace, userId: string, mine: OfferRow | nul
   const [role, { data: memberships }, { data: current }] = await Promise.all([
     myOrgRole(userId, organizationId),
     supabaseAdmin.from('organization_memberships').select('user_id, users!organization_memberships_user_id_fkey(display_name)').eq('organization_id', organizationId).eq('status', 'ACTIVE').order('joined_at', { ascending: true }),
-    supabaseAdmin.from('users').select('display_name').eq('id', mine.supporter_user_id).maybeSingle(),
+    supabaseAdmin.from('users').select('display_name, withdrawn_at').eq('id', mine.supporter_user_id).maybeSingle(),
   ])
   const active = (memberships ?? []).map((m) => ({ userId: m.user_id as string, displayName: (m.users as unknown as { display_name?: string } | null)?.display_name ?? '—' }))
   const canChange = role !== null && canChangeCaseMember({ userId, role }, mine.supporter_user_id)
   return {
     userId: mine.supporter_user_id,
     displayName: (current?.display_name as string | undefined) ?? '—',
+    // 退会した人(名前は画面の言語で「退会した人」と出す)
+    withdrawn: Boolean(current?.withdrawn_at),
     isMe: mine.supporter_user_id === userId,
     // 団体を抜けた人が受け持ったままなら、替えるよう出す
     active: active.some((m) => m.userId === mine.supporter_user_id),
@@ -41,6 +43,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (!loaded) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (!loaded.caseRow) return NextResponse.json({ case: loaded.item, locked: true })
     const c = loaded.caseRow
+    // 相談者が退会した相談は、退会したことだけを返す(#224)
+    if (loaded.item.consulteeWithdrawn) return NextResponse.json({ case: loaded.item, locked: false })
     const mine = loaded.mine
     // 書き足し(#193)は本文と同じく、本文を見られる人にだけ渡す(locked の相談には渡さない)
     const [addenda, member] = await Promise.all([loadAddenda(c.id), caseMember(auth.rf, auth.userId, mine)])

@@ -159,6 +159,7 @@ type CaseLoad = { data: Payload | null; loadError: unknown; reload: () => Promis
 function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
   const t = useTranslations('consult.case')
   const tOffers = useTranslations('consult.offers')
+  const tRow = useTranslations('app.talkRow')
   const locale = useLocale()
   const label = useIndicatorLabel()
   const params = useSearchParams()
@@ -233,7 +234,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
           <span className="flex flex-col gap-1"><span className="text-lead font-bold">{t('resolved')}</span>{c.thanked && <span className="text-body">{t('thanksSent')}</span>}</span>
         </p>
       )}
-      {c.status === 'RESOLVED' && !c.thanked && data.canDecide && chosen.length > 0 && <ThanksPanel caseId={c.id} onDone={reload} />}
+      {c.status === 'RESOLVED' && !c.thanked && data.canDecide && c.canThank && <ThanksPanel caseId={c.id} onDone={reload} />}
 
       {choosing && (
         <Frame kind="turn" title={tOffers('arrived', { count: waiting.length })} aside={<Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip>} list>
@@ -245,7 +246,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
       {chosen.length > 0 && (
         <Frame kind={replyDue && !choosing && !askingResolved ? 'turn' : 'plain'} title={c.status === 'RESOLVED' ? t('togetherDone') : t('together')}>
           <Facts className="text-body">
-            {chosen.map((o) => <span key={o.id} className="text-ink">{o.name}{o.acceptedOrder === 1 && <span className="ml-2 text-note text-mist">{tOffers('lead')}</span>}</span>)}
+            {chosen.map((o) => <span key={o.id} className="text-ink">{o.withdrawn ? tRow('formerUser') : o.name}{o.acceptedOrder === 1 && <span className="ml-2 text-note text-mist">{tOffers('lead')}</span>}</span>)}
           </Facts>
           {/* 相談の状態が変わったら(解決・取り消し)、やりとりを読み直して入力欄を閉じる */}
           <Thread key={c.status} caseId={c.id} onReplyDue={setReplyDue} />

@@ -17,6 +17,7 @@ export async function lastMessagesFor(caseIds: readonly string[]): Promise<Map<s
       at: m.created_at as string,
       preview: previewText(String(m.content ?? '')),
       side,
+      // 団体の名前で出すものは、書いたメンバーが退会しても団体の名前のまま。名前がなければ退会した人
       senderName: side === 'SUPPORTER'
         ? (m.sender_organization_name_snapshot as string | null) ?? (m.sender_display_name_snapshot as string | null)
         : (m.sender_display_name_snapshot as string | null),

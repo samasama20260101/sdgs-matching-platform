@@ -190,7 +190,8 @@ export async function coordinatorList(rf: ResolvedFace, team: Assignment, scope:
 // ---------------------------------------------------------------------------
 export type NudgedState = 'waiting' | 'offered' | 'supporting' | 'resolved' | 'closed'
 // title が null = 2 つ目の確認がまだ(locked)か、もう見えない相談(番号と状態だけを出す)
-export type NudgedCase = { id: string; displayId: string; title: string | null; locked: boolean; state: NudgedState; byNudged: boolean; nudgedAt: string }
+// consulteeWithdrawn = 相談者が退会した相談(#224)。画面は「相談者が退会しました」とだけ出す
+export type NudgedCase = { id: string; displayId: string; title: string | null; locked: boolean; consulteeWithdrawn: boolean; state: NudgedState; byNudged: boolean; nudgedAt: string }
 
 const NUDGED_LIMIT = 50
 
@@ -202,11 +203,11 @@ export async function nudgedCases(rf: ResolvedFace, organizationId: string): Pro
   const ids = [...new Set((nudges ?? []).map((n) => n.case_id as string))].slice(0, NUDGED_LIMIT)
   if (ids.length === 0) return []
   const [{ data: cases, error: cError }, { data: offers, error: oError }] = await Promise.all([
-    supabaseAdmin.from('cases').select('id, display_id, title, status, visibility, subject_type, subject_organization_id, owner_user_id, assignee_user_id, is_sensitive, is_minor').in('id', ids),
+    supabaseAdmin.from('cases').select('id, display_id, title, status, visibility, subject_type, subject_organization_id, owner_user_id, assignee_user_id, is_sensitive, is_minor, consultee_withdrawn_at').in('id', ids),
     supabaseAdmin.from('offers').select('case_id, supporter_organization_id, status').in('case_id', ids).in('status', ACTIVE_OFFER),
   ])
   if (cError ?? oError) throw cError ?? oError
-  const byId = new Map(((cases ?? []) as (CaseForVisibility & { id: string; display_id: string; title: string })[]).map((c) => [c.id, c]))
+  const byId = new Map(((cases ?? []) as (CaseForVisibility & { id: string; display_id: string; title: string; consultee_withdrawn_at: string | null })[]).map((c) => [c.id, c]))
   return ids.flatMap((id) => {
     const c = byId.get(id)
     // 自分の相談・自分の団体の相談は、支える側には行ごと出さない(visibility.ts)
@@ -220,6 +221,7 @@ export async function nudgedCases(rf: ResolvedFace, organizationId: string): Pro
       id, state,
       displayId: c.display_id,
       locked: access === 'LOCKED',
+      consulteeWithdrawn: c.consultee_withdrawn_at !== null,
       title: access === 'FULL' ? c.title : null,
       byNudged: caseOffers.some((o) => o.supporter_organization_id !== null && targets.has(o.supporter_organization_id as string)),
       nudgedAt: (nudges ?? []).find((n) => n.case_id === id)?.created_at as string,

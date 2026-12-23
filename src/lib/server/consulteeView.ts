@@ -11,7 +11,9 @@ export type ConsulteeOffer = {
   id: string
   status: OfferRow['status']
   kind: OfferRow['supporter_kind']
+  // 退会した個人の支え手は withdrawn で、name は空(画面の言語で「退会した人」と出す)
   name: string
+  withdrawn: boolean
   // 支援団体の写真の公開のアドレス(#178)。個人の支え手と写真のない団体は null
   photoUrl: string | null
   orgType: string | null
@@ -50,6 +52,8 @@ export type ConsulteeCaseView = {
   maxSupporters: number
   consentedReferralIds: string[]
   thanked: boolean
+  // ありがとうを贈る相手がいるか。選んだ支え手の受け持つ人が、みんな退会していれば false
+  canThank: boolean
 }
 
 export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView> {
@@ -77,6 +81,11 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
   ])
   if (gErr) throw gErr
   if (pErr) throw pErr
+  const { data: gone, error: wErr } = offers.length > 0
+    ? await supabaseAdmin.from('users').select('id').in('id', [...new Set(offers.map((o) => o.supporter_user_id))]).not('withdrawn_at', 'is', null)
+    : { data: [], error: null }
+  if (wErr) throw wErr
+  const goneIds = new Set((gone ?? []).map((u) => u.id as string))
   const orgById = new Map((orgs ?? []).map((o) => [o.id as string, o]))
   const profileById = new Map((profiles ?? []).map((p) => [p.user_id as string, p]))
 
@@ -94,7 +103,8 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
       id: o.id,
       status: o.status,
       kind: o.supporter_kind,
-      name: nameOf(o),
+      name: o.supporter_kind === 'INDIVIDUAL' && goneIds.has(o.supporter_user_id) ? '' : nameOf(o),
+      withdrawn: o.supporter_kind === 'INDIVIDUAL' && goneIds.has(o.supporter_user_id),
       photoUrl: o.supporter_kind === 'ORGANIZATION' ? photoUrlOf(org?.photo_path as string | null | undefined) : null,
       orgType: (org?.org_type as string | undefined) ?? null,
       approved: org?.vetting_status === 'APPROVED',
@@ -134,5 +144,6 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
     maxSupporters: MAX_SUPPORTERS_PER_CASE,
     consentedReferralIds: (referrals ?? []).map((r) => r.directory_entry_id as string),
     thanked: (thanksCount ?? 0) > 0,
+    canThank: offers.some((o) => o.status === 'ACCEPTED' && !goneIds.has(o.supporter_user_id)),
   }
 }
