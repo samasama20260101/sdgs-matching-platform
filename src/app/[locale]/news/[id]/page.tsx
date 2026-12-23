@@ -78,12 +78,12 @@ export default async function NewsArticlePage({ params }: PageProps) {
           </Facts>
         </div>
 
-        {post.body && <NewsBody body={post.body} />}
+        {post.body && <NewsBody body={post.body} postId={post.id} />}
 
         {post.external_url && (
           <div className="flex flex-col gap-4">
             {/* 飛び先の OGP カード(画像・タイトル)を先に見せて、ボタンで外へ出る */}
-            <LinkPreviewCard url={post.external_url} />
+            <LinkPreviewCard url={post.external_url} postId={post.id} />
             <div className="flex flex-col gap-2">
               <ButtonAnchor href={post.external_url} target="_blank" rel="noopener noreferrer">
                 {t('external')}<LineIcon name="external" size={20} className="shrink-0" />
