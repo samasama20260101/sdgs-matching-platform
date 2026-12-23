@@ -11,6 +11,7 @@ Codex / ClaudeCode がこのプロジェクトで作業するときに必ず読�
 | お知らせ欄の設計・決定ログ | `docs/news_section_design.md` |
 | 今の状況・次の担当者への申し送り | `HANDOFF.md` |
 | v2.0 で何をどう作るか(決まり・データ・未決) | `docs/v2_design.md` |
+| 画面の見た目の決まり(色・文字・余白・部品の選び方) | `docs/ui_rules.md` |
 
 ---
 
@@ -59,7 +60,8 @@ Codex / ClaudeCode がこのプロジェクトで作業するときに必ず読�
 - **支援団体の申し出の `offers.supporter_user_id` は「受け持つメンバー」**(#118)。管理の人と本人が替えられ、知らせ(選ばれた・新しいやりとり)とありがとうの宛先になる(`src/lib/domain/caseMember.ts` の `offerMemberUserId`)。申し出た人は `created_by_user_id` に残る。相談とやりとりは受け持つメンバーに限らず、支援団体の今いるメンバー全員が読める。
 - 解決したときの社会貢献の記録は DB の `record_case_resolution` だけで付ける(手で確定・14 日の自動・運営が指標を直したとき、すべて同じ関数)。
 - 画面の横スクロール化は、右端が切れて見えるとユーザーに却下されたことがある。
-- **文字の大きさは `text-t13` のような名前で書く**(`globals.css` の `--text-t*`。`text-[13px]` と書かない)。名前の値は「わたし」で選ぶ文字の大きさの倍率を掛けてあり、px で書くとその文字だけ大きくならない。単体テスト(`scripts/tests/textSize.test.ts`)が px の指定を見つけると落ちる。足りない大きさは `globals.css` に足す。
+- **文字の大きさは役割の名前で書く**(`text-body` など 6 つ。`globals.css` の `--size-*` と `--text-*`。`text-[13px]` と書かない)。同じ名前でも相談する側と支える側で大きさが変わり、「わたし」で選ぶ倍率も掛かる。運営の画面だけは `text-t13` のような数字の名前を使う。単体テスト(`scripts/tests/textSize.test.ts`)が、px の指定と、運営の画面のほかでの数字の名前を見つけると落ちる。
+- **支援団体の種類を出すときは `src/lib/domain/orgKind.ts` の 6 つにそろえる**(コーポレートサイトの申し込みと同じ。2026-12-23 代表)。DB の `org_type` は 11 種のままで、画面に英字の値を出さない。コーディネーターになれる種類は `coordinatorKind` で決める(申し込みの選択肢に中間支援団体がないため、NPO/NGO・公的機関・その他も中間支援団体として受ける)。
 - 作業の前後に `npm run lint -- --max-warnings 0`・`npx tsc --noEmit`・`npm run test:units`・`npm run check:i18n`・`npm run build` を通す。PR では CI(`.github/workflows/ci.yml`)が同じものと Workers 向けのビルド(`npm run build:cf`)を通す。画面で読み込むデータは `src/lib/client/useLoad.ts`、端末に覚える値は `src/lib/client/storedValue.ts` を使う(副作用の中で同期的に状態を変える書き方は lint が止める)。
 - **v2.0 の作業中(#72)。Staging の DB は 2026-11-05 から v2 の形**(`migrations/v2_*.sql`)。dev の v1 の画面と部品は消した(v1 は main と archive のタグにある)。本番(main)は v1 の DB のまま。
 - **相談者の会社・地域(相談のための団体、`application.purpose = CONSULT`)は支え手ではない**(#131、2026-11-17 代表了承)。審査は `NOT_APPLIED`(並べない)で、支える側の顔・相談への権限・招く団体・公開の一覧・コーディネーターに出さない。判定は `isSupporterPurpose`・`isListedSupporter`(`src/lib/domain/publicSupporter.ts`)と `src/lib/domain/orgVetting.ts` だけ。支えるときは管理の人が支援団体の申し込みをする(`/api/orgs/[id]/supporter-application`)。DB も `organizations_vetting_matches_purpose` で同じ決まりを持つ。登録の `application` に `purpose` を入れさせない(`newApplication`)。

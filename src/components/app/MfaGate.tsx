@@ -74,15 +74,15 @@ export function MfaGate({ onVerified, purpose }: { onVerified: () => Promise<voi
 
   if (loading) return <Spinner />
   return (
-    <Card tone="support" className="flex flex-col gap-4 p-5">
+    <Card tone="support" className="flex flex-col gap-4 p-6">
       <Heading level={2}>{t('title')}</Heading>
       {enrollment ? (
         <>
           <Lead>{purpose === 'admin' ? t('enrollLeadAdmin') : t('enrollLeadMember')}</Lead>
           {/* QR は Supabase Auth が返す SVG の data URL */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={enrollment.qr} alt={t('qrAlt')} className="h-48 w-48 self-center rounded-tool border border-line bg-white p-2" />
-          <p className="m-0 break-all text-t12 text-mist">{t('secret')}: <span className="font-mono">{enrollment.secret}</span></p>
+          <img src={enrollment.qr} alt={t('qrAlt')} className="h-48 w-48 self-center bg-white p-2" />
+          <p className="m-0 break-all text-note text-mist">{t('secret')}: <span className="font-mono">{enrollment.secret}</span></p>
         </>
       ) : (
         <Lead>{t('verifyLead')}</Lead>

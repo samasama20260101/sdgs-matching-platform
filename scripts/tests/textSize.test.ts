@@ -40,3 +40,19 @@ function walk(dir: string): string[] {
 const offenders = walk(join(process.cwd(), 'src')).filter((f) => /text-\[\d+(\.\d+)?px\]/.test(readFileSync(f, 'utf8')))
 assert.deepEqual(offenders, [], `text-[Npx] を使っている: ${offenders.join(', ')}`)
 console.log('textSize (px の文字の大きさなし): ok')
+
+// 相談する側と支える側の画面は、文字の大きさを役割の名前 6 つで書く(docs/ui_rules.md、#219)。数字の名前(text-t13)は運営の画面だけに残す
+const extra = walk(join(process.cwd(), 'src'))
+  .filter((f) => !/[\\/](admin|api)[\\/]/.test(f))
+  .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\btext-t\d+(?:_\d+)?\b/g)].map((m) => `${f}: ${m[0]}`))
+assert.deepEqual(extra, [], `役割の名前でない文字の大きさ: ${extra.join(', ')}`)
+console.log('textSize (役割の名前だけ): ok')
+
+// 相談する側と公開の画面は 16px を下回らず、差は入口の題を除いて 1.25 倍まで(2026-12-23 代表)
+const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8')
+const root = /:root \{([^}]*--size-note[^}]*)\}/.exec(css)?.[1] ?? ''
+const size = (name: string) => Number(new RegExp(`--size-${name}: (\\d+)px`).exec(root)?.[1])
+const reading = ['note', 'body', 'lead', 'head', 'title'].map(size)
+assert.ok(reading.every((n) => n >= 16), `16px より小さい: ${reading.join(', ')}`)
+assert.ok(Math.max(...reading) / Math.min(...reading) <= 1.25, `大きさの差が大きい: ${reading.join(', ')}`)
+console.log('textSize (相談する側の大きさ): ok')

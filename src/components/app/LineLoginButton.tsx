@@ -14,7 +14,7 @@ import { cx } from '@/components/app/ui'
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & { size?: 'md' | 'sm'; busy?: boolean }
 
 export function LineLoginButton({ className, children, size = 'md', busy = false, onClick, ...rest }: Props) {
-  const height = size === 'sm' ? 'h-10 text-t13' : 'h-12 text-t15'
+  const height = size === 'sm' ? 'h-10 text-body' : 'h-12 text-lead'
   const textPad = size === 'sm' ? 'px-8' : 'px-10'
   return (
     <button
@@ -22,14 +22,14 @@ export function LineLoginButton({ className, children, size = 'md', busy = false
       {...rest}
       aria-disabled={busy || undefined}
       onClick={(e: MouseEvent<HTMLButtonElement>) => { if (!busy) onClick?.(e) }}
-      className={cx('group relative inline-flex items-stretch overflow-hidden rounded-[16px] bg-line-green font-bold text-white', busy ? 'cursor-wait' : 'cursor-pointer', height, className)}
+      className={cx('group relative inline-flex items-stretch overflow-hidden rounded-tool bg-line-green font-bold text-white', busy ? 'cursor-wait' : 'cursor-pointer', height, className)}
     >
       <span aria-hidden className="pointer-events-none absolute inset-0 bg-black opacity-0 transition-opacity group-hover:opacity-10 group-active:opacity-30" />
       {/* eslint-disable-next-line @next/next/no-img-element -- 公式の画像をそのまま出す(next/image の最適化で作り直さない) */}
       <img src="/brand/line/line-icon-88.png" alt="" aria-hidden className="relative aspect-square h-full w-auto shrink-0" />
       <span aria-hidden className="relative w-px shrink-0 bg-black/[0.08]" />
       <span className="relative flex flex-1 items-center justify-center whitespace-nowrap">
-        <span className={cx('btn-track', textPad)}>{children}</span>
+        <span className={textPad}>{children}</span>
       </span>
     </button>
   )

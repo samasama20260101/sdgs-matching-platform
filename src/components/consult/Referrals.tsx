@@ -9,9 +9,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
-import { Button, Card, Chip, ErrorNote, SectionLabel, TextArea, Tip } from '@/components/app/ui'
+import { Button, ErrorNote, Facts, Frame, Lead, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { telHref } from '@/lib/domain/tel'
+import { ButtonAnchor } from '@/components/app/ButtonLink'
 
 type Suggestion = {
   id: string
@@ -95,11 +96,10 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
   }
 
   if (!data) return null
-  const action = 'inline-flex min-h-[44px] items-center gap-1.5 text-t13 font-bold text-night no-underline'
   const sourcesOf = (entries: { id: string; attribution: string | null; sourceUrl: string }[]) => [...new Map(entries.map((e) => [e.attribution ?? e.sourceUrl, e])).values()]
   // 出典は札ごとに出さず、一覧の下に1回だけまとめる(PDL1.0・CC BY の表記の義務は一覧の単位で満たす)
   const sourceLine = (entries: { id: string; attribution: string | null; sourceUrl: string }[]) => (
-    <p className="m-0 px-1 text-t11 leading-[1.6] text-mist">
+    <p className="m-0 text-note leading-[1.6] text-mist">
       {sourcesOf(entries).map((e, i) => (
         <span key={e.id}>
           {i > 0 && ' ／ '}
@@ -111,65 +111,52 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
     </p>
   )
 
-  const header = (
-    <div className="flex items-center justify-between px-1">
-      <span className="text-t15 font-bold">{t('title')}</span>
-      <Tip label={t('tipLabel')}>{t('tip')}</Tip>
-    </div>
-  )
+  const tip = <Tip label={t('tipLabel')}>{t('tip')}</Tip>
 
   if (data.pending) {
     if (polls >= POLL_MAX) return null
     return (
-      <section className="flex flex-col gap-2">
-        {header}
-        <Card className="px-3.5 py-3"><span className="text-t13 text-mist">{t('pending')}</span></Card>
-      </section>
+      <Frame title={t('title')} aside={tip}>
+        <p className="m-0 text-body text-mist">{t('pending')}</p>
+      </Frame>
     )
   }
 
-  // 札は名前・理由・相談の手段と、できること(電話する・サイトを見る・運営から伝えてもらう)だけにする
+  // 1 件は名前・理由・相談の手段と、できること(電話する・サイトを見る・運営から伝えてもらう)だけにする
   const render = (e: Suggestion, reason: string | null) => {
     const tel = telHref(e.phone)
     return (
-      <Card key={e.id} className="flex flex-col gap-1.5 px-3.5 pb-1 pt-3">
-        <span className="flex items-start justify-between gap-2">
-          <span className="text-t14_5 font-bold leading-[1.5]">{e.name}</span>
-          <Chip className="shrink-0 whitespace-nowrap">{e.kind === 'ORGANIZATION' ? t('organization') : t('public')}</Chip>
+      <li key={e.id} className="flex flex-col gap-2 pb-2 pt-4">
+        <span className="flex flex-col gap-1">
+          <span className="text-lead font-bold leading-[1.6]">{e.name}</span>
+          <Facts>
+            <span>{e.kind === 'ORGANIZATION' ? t('organization') : t('public')}</span>
+            {e.area && <span>{e.area.kind === 'NATIONWIDE' ? t('area.nationwide') : e.area.name ? t('area.prefecture', { name: e.area.name }) : t('area.otherPrefecture')}</span>}
+            {e.channels.slice(0, 3).map((ch) => <span key={ch}>{t(`channels.${ch}`)}</span>)}
+          </Facts>
         </span>
-        {reason && <span className="text-t13 leading-[1.6] text-ink-soft">{reason}</span>}
-        {(e.area || e.channels.length > 0) && (
-          <span className="flex flex-wrap gap-1">
-            {e.area && (
-              <Chip color="dawn">
-                {e.area.kind === 'NATIONWIDE' ? t('area.nationwide') : e.area.name ? t('area.prefecture', { name: e.area.name }) : t('area.otherPrefecture')}
-              </Chip>
-            )}
-            {e.channels.slice(0, 3).map((ch) => <Chip key={ch} color="outline">{t(`channels.${ch}`)}</Chip>)}
-          </span>
-        )}
-        {e.hours && <span className="text-t12_5 text-mist">{e.hours}</span>}
-        <span className="flex flex-wrap items-center gap-x-4">
-          {tel && <a href={tel} className={action}><LineIcon name="phone" size={18} />{t('call')}</a>}
-          {e.website && <a href={e.website} target="_blank" rel="noopener noreferrer" className={action}><LineIcon name="external" size={18} />{t('website')}</a>}
+        {reason && <span className="text-body leading-[1.8]">{reason}</span>}
+        {e.hours && <span className="text-note text-mist">{e.hours}</span>}
+        <span className="flex flex-wrap items-center gap-x-6">
+          {tel && <ButtonAnchor href={tel} variant="quiet">{t('call')}</ButtonAnchor>}
+          {e.website && <ButtonAnchor href={e.website} target="_blank" rel="noopener noreferrer" variant="quiet">{t('website')}</ButtonAnchor>}
           {canDecide && e.canShare && (
             agreed.has(e.id)
-              ? <span className="inline-flex min-h-[44px] items-center text-t12_5 font-bold text-leaf">{t('agreed')}</span>
-              : <button type="button" disabled={busyId === e.id} onClick={() => void consent(e.id)} className={`${action} disabled:text-mist`}>{t('okToShare')}</button>
+              ? <span className="inline-flex min-h-[44px] items-center gap-1 text-body text-leaf-ink"><LineIcon name="check" size={16} />{t('agreed')}</span>
+              : <Button variant="quiet" disabled={busyId === e.id} onClick={() => void consent(e.id)}>{t('okToShare')}</Button>
           )}
         </span>
-      </Card>
+      </li>
     )
   }
 
   if (data.suggestions.length === 0) {
     const canAdd = data.addendum?.allowed === true
     return (
-      <section className="flex flex-col gap-2">
-        {header}
+      <Frame title={t('title')} aside={tip}>
         {writing && canAdd ? (
           // 盤 K2: 札がその場で開く。追記だけで、届けたあとは直せない
-          <Card className="flex flex-col gap-2.5 border-[1.5px] border-night p-4">
+          <div className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
             <TextArea
               label={t('add.label')}
               compact
@@ -178,43 +165,40 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
               placeholder={t('add.placeholder')}
               onChange={(ev) => setText(ev.target.value)}
             />
-            <span className="text-t12 leading-[1.6] text-mist">{t('add.note')}</span>
+            <span className="text-note leading-[1.6] text-mist">{t('add.note')}</span>
             <ErrorNote>{sendError}</ErrorNote>
-            <div className="flex gap-2">
-              <Button variant="lamp" disabled={sending || text.trim().length === 0} onClick={() => void sendAddendum()} className="flex-1">{t('add.submit')}</Button>
+            <div className="flex gap-4">
+              <Button disabled={sending || text.trim().length === 0} onClick={() => void sendAddendum()} className="flex-1">{t('add.submit')}</Button>
               <Button variant="outline" disabled={sending} onClick={() => { setWriting(false); setSendError(null) }}>{t('add.cancel')}</Button>
             </div>
-          </Card>
+          </div>
         ) : (
           // 盤 K1: 見つからなかったこと。書き足せる人にだけ、書き足す案内とボタンを出す
-          <Card className="flex flex-col gap-2.5 p-4">
-            <span className="text-t14_5 font-bold leading-[1.5]">{t('none.title')}</span>
+          <div className="flex flex-col items-start gap-4 rounded-tool bg-kinari p-4">
+            <span className="text-body font-bold leading-[1.6]">{t('none.title')}</span>
             {canAdd && (
               <>
-                <span className="text-t13 leading-[1.7] text-ink-soft">{t('none.hint')}</span>
-                <Button variant="outline" onClick={() => setWriting(true)} className="border-night text-night">
-                  <LineIcon name="pencil" size={18} />{t('none.add')}
-                </Button>
+                <Lead>{t('none.hint')}</Lead>
+                <Button onClick={() => setWriting(true)}>{t('none.add')}</Button>
               </>
             )}
-          </Card>
+          </div>
         )}
         {data.general && (
           <>
-            <div className="mt-1"><SectionLabel>{t('general.label')}</SectionLabel></div>
-            {render(data.general, t(`general.${data.general.descriptionKey}`))}
+            <div className="mt-4"><SectionLabel>{t('general.label')}</SectionLabel></div>
+            <Rows>{render(data.general, t(`general.${data.general.descriptionKey}`))}</Rows>
             {sourceLine([data.general])}
           </>
         )}
-      </section>
+      </Frame>
     )
   }
 
   return (
-    <section className="flex flex-col gap-2">
-      {header}
-      {data.suggestions.map((e) => render(e, e.reason))}
-      {sourceLine(data.suggestions)}
-    </section>
+    <Frame title={t('title')} aside={tip} list>
+      <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">{data.suggestions.map((e) => render(e, e.reason))}</ul>
+      <div className="py-4">{sourceLine(data.suggestions)}</div>
+    </Frame>
   )
 }

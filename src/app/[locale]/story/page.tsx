@@ -1,10 +1,11 @@
 // ストーリー(公開・日本語だけ)。運営チームの言葉は v1 のまま残し、仕組みの言葉だけ v2 にそろえる
 // (SOSユーザー → 相談する人、サポーター → 支え手。AI は支え手を選ばず、申し出は支え手から届く)
 import type { Metadata } from 'next'
-import { Link } from '@/i18n/navigation'
+import type { ReactNode } from 'react'
 import { DocProse, DocShell } from '@/components/app/DocShell'
 import { Mark } from '@/components/app/Mark'
-import { Card, Heading, Lead } from '@/components/app/ui'
+import { ButtonLink } from '@/components/app/ButtonLink'
+import { Heading, Lead, NightBand, Rows, SectionLabel } from '@/components/app/ui'
 
 export const metadata: Metadata = { title: 'ストーリー | 明日もsamasama' }
 
@@ -37,106 +38,106 @@ const GLOBAL = [
   { num: '3.3B', label: '最低賃金以下で就労', src: 'ILO, 2023' },
 ]
 
+// 話のまとまり。前のまとまりとは線で区切る
+function Part({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-6 border-t border-line pt-8 first:border-t-0 first:pt-0">
+      <Heading level={2}>{title}</Heading>
+      {children}
+    </section>
+  )
+}
+
+// 題と短い文の組を、線で区切って並べる。n: 左に細く出す番号
+function Points({ items }: { items: { n?: string; title: string; body: string }[] }) {
+  return (
+    <Rows className="border-b-0">
+      {items.map((item) => (
+        <li key={item.title} className="flex items-baseline gap-4 py-4">
+          {item.n && <span className="w-8 shrink-0 text-head font-light tabular-nums text-night">{item.n}</span>}
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-lead font-bold leading-[1.6]">{item.title}</span>
+            <p className="m-0 text-lead leading-[1.8]">{item.body}</p>
+          </div>
+        </li>
+      ))}
+    </Rows>
+  )
+}
+
 export default function StoryPage() {
   return (
     <DocShell jaOnly>
-      <section className="flex flex-col gap-4 rounded-soft bg-night px-5 py-8 text-white">
-        <h1 className="m-0 font-heading text-t28 font-bold leading-[1.6]">
-          ひとりで抱えないで。<br />誰かが、きっといる。
-        </h1>
-        <p className="m-0 text-t14 leading-[1.9] text-white/85">
+      <NightBand>
+        <Heading>ひとりで抱えないで。<br />誰かが、きっといる。</Heading>
+        <p className="m-0 text-body leading-[1.9] text-on-night [word-break:auto-phrase]">
           社会の隅で、声を上げられずにいる人たちがいる。<br />
           私たちはその声を、必要な人へ届けたかった。
         </p>
-      </section>
+      </NightBand>
 
-      <section className="flex flex-col gap-3">
-        <Heading level={2}>「助けて」が言えない社会に、<br />私たちは気づいた。</Heading>
-        <DocProse>
-          {WHY.map((p) => <p key={p}>{p}</p>)}
-        </DocProse>
-        <Card className="flex flex-col gap-2 bg-kinari-deep p-4">
-          <p className="m-0 font-heading text-t15 leading-[1.9] text-ink">
+      <div className="flex flex-col gap-8 pt-2">
+        <Part title={<>「助けて」が言えない社会に、<br />私たちは気づいた。</>}>
+          <DocProse>
+            {WHY.map((p) => <p key={p}>{p}</p>)}
+          </DocProse>
+          <p className="m-0 text-head leading-[1.8] text-night">
             支援を受けることは、恥でも弱さでもない。人は誰かに支えられながら生きている——それが当たり前の社会をつくりたい。
           </p>
-        </Card>
-        <Card className="flex flex-col gap-1.5 bg-lamp-faint p-4">
-          <span className="text-t15 font-bold text-ink">SDGsは、私たちの羅針盤。</span>
-          <p className="m-0 text-t13_5 leading-[1.85] text-ink-soft">
-            相談者はSDGsを知らなくていい。ただ「困っている」と言えばいい。私たちがその内容をSDGsの視点で分類し、合う支え手へつなぐ。SDGsは強要するものではなく、支援の精度を上げるための<strong className="text-ink">内側の地図</strong>です。
+          <div className="flex flex-col gap-2">
+            <SectionLabel>SDGsは、私たちの羅針盤。</SectionLabel>
+            <DocProse>
+              <p>相談者はSDGsを知らなくていい。ただ「困っている」と言えばいい。私たちがその内容をSDGsの視点で分類し、合う支え手へつなぐ。SDGsは強要するものではなく、支援の精度を上げるための<strong>内側の地図</strong>です。</p>
+            </DocProse>
+          </div>
+        </Part>
+
+        <Part title={<>涙は、悲しみだけのものじゃない。<br />その一滴に込めた意味。</>}>
+          <Mark size={96} />
+          <Points items={MARK_MEANINGS} />
+        </Part>
+
+        <Part title={<>テクノロジーは人をつなぐための<br />道具にすぎない。</>}>
+          <Points items={VALUES} />
+        </Part>
+
+        <section className="flex flex-col gap-6 border-t border-line pt-8">
+          <p className="m-0 text-lead leading-[1.9] [word-break:auto-phrase]">
+            ひとりで抱えきれない問題に向き合うとき、<br />
+            答えがわからないままでは、<br />
+            <strong>明日が来ることが困難だと思う人</strong>が<br />
+            きっといるとしたら。<br /><br />
+            情報がその答えならば、<br />
+            <strong>知りたいときに手が届く場所</strong>になければならない。<br /><br />
+            答えがあるならば、<br />
+            <strong>必要とする人のもとに伝わら</strong>なければならない。<br /><br />
+            今日も、明日も、変わらずその先も。<br /><br />
+            それでは、また明日も、<strong>samasama</strong>。
           </p>
-        </Card>
-      </section>
+          <span className="flex items-center gap-2 text-note text-mist"><Mark size={32} />明日もsamasama 開発チーム — 2026</span>
+        </section>
 
-      <section className="flex flex-col gap-3">
-        <Heading level={2}>涙は、悲しみだけのものじゃない。<br />その一滴に込めた意味。</Heading>
-        <div className="flex justify-center py-2"><Mark size={96} /></div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {MARK_MEANINGS.map((m) => (
-            <Card key={m.title} className="flex flex-col gap-1.5 p-4">
-              <span className="text-t14_5 font-bold text-ink">{m.title}</span>
-              <p className="m-0 text-t13 leading-[1.8] text-ink-soft">{m.body}</p>
-            </Card>
-          ))}
-        </div>
-      </section>
+        <Part title={<>SDGsが示す課題は、<br />今ここにある現実だ。</>}>
+          <p className="m-0 text-lead leading-[1.9]">だから私たちは、それを支援の指標にする。</p>
+          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-6">
+            {GLOBAL.map((s) => (
+              <div key={s.num} className="flex flex-col gap-1">
+                <dd className="m-0 text-title font-light leading-[1.4] tabular-nums text-night">{s.num}</dd>
+                <dt className="text-body">{s.label}</dt>
+                <span className="text-note text-mist">{s.src}</span>
+              </div>
+            ))}
+          </dl>
+        </Part>
 
-      <section className="flex flex-col gap-3">
-        <Heading level={2}>テクノロジーは人をつなぐための<br />道具にすぎない。</Heading>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {VALUES.map((v) => (
-            <Card key={v.n} className="flex flex-col gap-1.5 p-4">
-              <span className="flex items-baseline gap-2">
-                <span className="font-heading text-t13 font-bold text-mist">{v.n}</span>
-                <span className="text-t14_5 font-bold text-ink">{v.title}</span>
-              </span>
-              <p className="m-0 text-t13 leading-[1.8] text-ink-soft">{v.body}</p>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      <section className="flex flex-col items-center gap-4 rounded-soft bg-night px-5 py-8 text-center text-white">
-        <p className="m-0 font-heading text-t15 leading-[2.4] text-white/90">
-          ひとりで抱えきれない問題に向き合うとき、<br />
-          答えがわからないままでは、<br />
-          <strong className="text-lamp">明日が来ることが困難だと思う人</strong>が<br />
-          きっといるとしたら。<br /><br />
-          情報がその答えならば、<br />
-          <strong className="text-white">知りたいときに手が届く場所</strong>になければならない。<br /><br />
-          答えがあるならば、<br />
-          <strong className="text-white">必要とする人のもとに伝わら</strong>なければならない。<br /><br />
-          今日も、明日も、変わらずその先も。<br /><br />
-          それでは、また明日も、<strong className="text-lamp">samasama</strong>。
-        </p>
-        <Mark size={32} />
-        <span className="text-t11_5 text-white/60">明日もsamasama 開発チーム — 2026</span>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <Heading level={2}>SDGsが示す課題は、<br />今ここにある現実だ。</Heading>
-        <Lead>だから私たちは、それを支援の指標にする。</Lead>
-        <dl className="m-0 grid grid-cols-2 gap-2">
-          {GLOBAL.map((s) => (
-            <div key={s.num} className="flex flex-col gap-0.5 rounded-soft border border-line bg-paper p-4">
-              <dd className="m-0 font-heading text-t24 font-bold leading-none text-night">{s.num}</dd>
-              <dt className="mt-1.5 text-t12_5 font-bold text-ink">{s.label}</dt>
-              <span className="text-t11 text-mist">{s.src}</span>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className="flex flex-col gap-3 rounded-[16px] bg-kinari-deep p-4">
-        <Heading level={2}>一歩、踏み出してみませんか。</Heading>
-        <Lead>相談は無料です。本名を出さずに、呼び名で相談できます。書いた相談を見た支え手から申し出が届き、話す相手はあなたが選びます。</Lead>
-        <Link href="/consult/new" className="flex min-h-[52px] items-center justify-center rounded-[16px] bg-night px-4 text-t15 font-bold btn-track text-white no-underline">
-          無料で相談する
-        </Link>
-        <Link href="/supporters" className="flex min-h-[48px] items-center justify-center rounded-[16px] border-[1.5px] border-line-strong bg-paper px-4 text-t14 font-bold btn-track text-ink no-underline">
-          支援団体を見る
-        </Link>
-      </section>
+        <Part title="一歩、踏み出してみませんか。">
+          <Lead>相談は無料です。本名を出さずに、呼び名で相談できます。書いた相談を見た支え手から申し出が届き、話す相手はあなたが選びます。</Lead>
+          <div className="flex flex-col gap-4">
+            <ButtonLink href="/consult/new">無料で相談する</ButtonLink>
+            <ButtonLink href="/supporters" variant="outline">支援団体を見る</ButtonLink>
+          </div>
+        </Part>
+      </div>
     </DocShell>
   )
 }

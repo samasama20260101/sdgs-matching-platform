@@ -33,29 +33,29 @@ export function ServiceAreaPicker({ country, value, onChange, label }: { country
   const toggle = (code: string) => onChange({ ...value, regionCodes: value.regionCodes.includes(code) ? value.regionCodes.filter((c) => c !== code) : [...value.regionCodes, code] })
   const choice = (on: boolean, text: string, onClick: () => void) => (
     <button type="button" role="radio" aria-checked={on} onClick={onClick}
-      className={cx('min-h-[44px] flex-1 rounded-tool px-3 text-t13_5 font-bold', on ? choiceOn : choiceOff)}>
+      className={cx('min-h-[44px] flex-1 rounded-tool px-4 text-body font-bold', on ? choiceOn : choiceOff)}>
       {text}
     </button>
   )
   const needOne = value.nationwide === false && value.regionCodes.length === 0
   return (
-    <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label={label} className="flex gap-1.5">
+    <div className="flex flex-col gap-4">
+      <div role="radiogroup" aria-label={label} className="flex gap-2">
         {choice(value.nationwide === true, t('areasNationwide'), () => onChange({ ...value, nationwide: true }))}
         {choice(value.nationwide === false, t('areasPick'), () => onChange({ ...value, nationwide: false }))}
       </div>
       {value.nationwide === false && (
         <>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {(regions ?? []).map((r) => (
               <button key={r.code} type="button" aria-pressed={value.regionCodes.includes(r.code)} onClick={() => toggle(r.code)}
-                className={cx('min-h-[36px] rounded-full px-3 text-t12_5 font-bold', value.regionCodes.includes(r.code) ? chipOn : chipOff)}>
+                className={cx('min-h-[40px] rounded-tool px-4 text-body', value.regionCodes.includes(r.code) ? chipOn : chipOff)}>
                 {locale === 'ja' ? r.name_local : r.name_en}
               </button>
             ))}
             {!regions && <Spinner />}
           </div>
-          <span className={cx('text-t12_5', needOne ? 'text-coral' : 'text-mist')}>{needOne ? t('areasNeedOne') : t('areasPicked', { count: value.regionCodes.length })}</span>
+          <span className={cx('text-note', needOne ? 'text-coral' : 'text-mist')}>{needOne ? t('areasNeedOne') : t('areasPicked', { count: value.regionCodes.length })}</span>
         </>
       )}
     </div>

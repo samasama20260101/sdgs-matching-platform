@@ -3,9 +3,11 @@
     "label": "Language"
   },
   "supporterType": {
-    "NPO": "NPO",
-    "CORPORATE": "Company",
-    "GOVERNMENT": "Government / public agency",
+    "GOVERNMENT": "Government",
+    "PUBLIC": "Public institution",
+    "NPO": "NPO / NGO",
+    "LAWYER": "Lawyer",
+    "COMPANY": "Company",
     "OTHER": "Other"
   },
   "jaOnlyNotice": "This page is currently available in Japanese only.",

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Noto_Sans, Noto_Serif, Noto_Serif_JP, Zen_Maru_Gothic } from "next/font/google";
+import { Noto_Sans, Noto_Sans_JP, Noto_Serif, Noto_Serif_JP } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -23,10 +23,11 @@ const OG_LOCALES: Record<SupportedLocale, string> = {
 // 書体は言語ごとに Noto を切り替える(11/4 代表のコメント・盤 06)。読み込むのは表示中の言語の書体だけ:
 // 使わない書体のクラスを <html> に付けないので、ブラウザはその書体のファイルを取りに行かない。
 // 日本語は字の範囲ごとに分かれたファイル(unicode-range)で配られ、使う字の分だけ落ちる。
-const jaBody = Zen_Maru_Gothic({ weight: ["400", "500", "700"], subsets: ["latin"], variable: "--font-v2-body", display: "swap", preload: false });
-// 明朝はロゴの文字だけに使う(見出しは本文と同じ丸ゴシック、#171)
+// 太さは変えられる書体(variable)を 1 つだけ読む。使うのは 300(大きな数字)・400・600(#219)
+const jaBody = Noto_Sans_JP({ subsets: ["latin"], variable: "--font-v2-body", display: "swap", preload: false });
+// 明朝はロゴの文字だけに使う(見出しは本文と同じゴシック、#219)
 const jaLogo = Noto_Serif_JP({ weight: ["700"], subsets: ["latin"], variable: "--font-v2-logo", display: "swap", preload: false });
-const latinBody = Noto_Sans({ weight: ["400", "500", "700"], subsets: ["latin", "latin-ext"], variable: "--font-v2-body", display: "swap" });
+const latinBody = Noto_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-v2-body", display: "swap" });
 const latinLogo = Noto_Serif({ weight: ["700"], subsets: ["latin"], variable: "--font-v2-logo", display: "swap", preload: false });
 
 function fontClassesFor(locale: string) {

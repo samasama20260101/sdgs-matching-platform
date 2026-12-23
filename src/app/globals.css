@@ -1,24 +1,26 @@
 @import "tailwindcss";
 
 /* v2.0 の見た目(配色B「深い海」。ナミアの絵から取った色、11/12 定例で決定。#72)。色・角・書体は名前で持ち、画面は名前だけを使う。
-   配色を変えるときは、この塊だけを直せば全画面が変わる(引き続き考えることのキャンバス盤 F)。 */
+   使い方の決まり(紺の面は 1 画面に 1 つ・文字の大きさは 6 種類・余白・角)は docs/ui_rules.md(#219)。 */
 @theme {
   --color-night: #062F5E;       /* 夜: 主ボタンと見出しの面。白文字で 13.3:1 */
   --color-night-deep: #041F40;
   --color-night-soft: #14497F;
   --breakpoint-desk: 67.5rem;   /* 1080px。コーディネーターの画面を、パソコン向けの横並びにする幅(src/lib/client/useDesk.ts と同じ) */
-  --color-lamp: #30CCE4;        /* 水色: いま押すボタンとお知らせの面(ナミアの水色)。文字は墨で載せる(9.5:1)。夜の上の文字にも使える(6.9:1)。名前は 11 月までの「灯」のまま */
-  --color-lamp-soft: #C8F1F7;
+  --color-lamp: #30CCE4;        /* 水色: 紺の面の上の短い文字(6.9:1)と、件数の帯。ボタンには使わない(#219)。名前は 11 月までの「灯」のまま */
   --color-lamp-faint: #E6F8FB;
-  /* 灯(ロゴの灯の黄色、#171・2026-11-27 岡本さん): 選んだ・いまここ・進んだ・あなたの番だけに使う。
-     白の上では見えにくい(1.4:1)ので文字には使わず、紺の線や文字の下に塗る(墨の文字を載せて 14:1) */
+  /* 灯(ロゴの灯の黄色、#171・2026-11-27 岡本さん): 「あなたの番」に使う(#219)。支える側は紺の面の上の点と進み具合の帯、
+     相談する側は枠と帯(Frame の turn。2026-12-23 代表「注意喚起のしやすい色で境界を明示」)。
+     白の上では見えにくい(1.4:1)ので、文字の色には使わない。枠だけで伝えず、帯に墨の文字を載せる(13:1) */
   --color-tomoshibi: #FFD21F;
-  --color-tomoshibi-soft: #FFF3C2; /* 灯の淡: 大きな選択肢を選んだときの面(紺の枠と組む) */
-  --color-kinari: #F2F7FA;      /* 地: 相談する側の地(名前は 10 月案の「生成り」のまま) */
+  --color-kinari: #F2F7FA;      /* 地: 白い画面の中で一段下げる面(絞り込み・一覧の段・伝言)。名前は 10 月案の「生成り」のまま */
   --color-kinari-deep: #E4EDF3;
   --color-paper: #FFFFFF;
   --color-line: #D5E0EA;        /* 線: 区切りと枠 */
   --color-line-strong: #AFC0D0;
+  --color-field: #6B7F95;       /* 入力欄と、まとまりを囲む枠。白の上で 4.1:1(操作する所の枠は 3:1 以上。WCAG 1.4.11) */
+  --color-on-night: #C9D6E6;    /* 紺の面の上の補足の文字(9.0:1) */
+  --color-night-line: #3B5F88;  /* 紺の面の上の区切りと枠 */
   --color-ink: #081428;         /* 墨: 本文の文字 */
   --color-ink-soft: #2C3A4D;
   --color-mist: #4B5B6E;        /* 夜霧: 補足の文字(地の上で 6.4:1) */
@@ -40,22 +42,30 @@
   --color-heat-4: #14497F;
   --color-line-green: #06C755;  /* LINE の緑: 「LINEでログイン」のボタンだけに使う(LINE のボタンのガイドラインの色。白文字) */
 
-  --radius-soft: 20px;          /* 相談する側の丸い角(20〜24px) */
-  --radius-tool: 12px;          /* 支える側の小さめの角(10〜12px) */
+  --radius-tool: 8px;
 
-  --font-body: var(--font-v2-body), 'Hiragino Maru Gothic ProN', 'Hiragino Sans', system-ui, sans-serif;
-  /* 見出しも本文と同じ丸ゴシック(#171、2026-11-27 岡本さん)。明朝はロゴの文字(明日もsamasama)だけ */
-  --font-heading: var(--font-v2-body), 'Hiragino Maru Gothic ProN', 'Hiragino Sans', system-ui, sans-serif;
+  /* 太字は 600 の 1 種類。題と、押す所だけに使う(#219) */
+  --font-weight-bold: 600;
+
+  /* 見出しも本文も同じゴシック(#219。丸ゴシックは 11/27 の #171 から 12/22 まで)。明朝はロゴの文字(明日もsamasama)だけ */
+  --font-body: var(--font-v2-body), 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', system-ui, sans-serif;
+  --font-heading: var(--font-body);
   --font-logo: var(--font-v2-logo), 'Hiragino Mincho ProN', 'Noto Serif', serif;
 }
 
-/* 文字の大きさ(引き続き考えることの 19、11/12 定例)。画面は text-t13 のように、px の数字の名前で書く。
+/* 文字の大きさ(引き続き考えることの 19、11/12 定例。役割の名前にしたのは #219)。画面は text-body のように、役割の名前で書く。
+   note 補足 / body 本文とボタン / lead まとまりの名前と読ませる文 / head 題 / title 画面の題 / hero 入口の題。画面が使うのはこの 6 つだけ(単体テストが見る)。
+   大きさは場所で変える(--size-*)。相談する側と公開の画面は、差を小さく、全体を大きくする(16・18・20px。2026-12-23 代表)。
+   支える側は、一覧や表を 1 画面で見比べるので小さくする(data-side="support"。support/layout.tsx と admin/layout.tsx が付ける)。
    「わたし」で「大きい」を選ぶと <html data-text-size="large"> になり、文字だけが 1.2 倍になる(余白・幅・ボタンの高さは変えない)。
-   inline にして、倍率は使う要素の側で読む(<html> に置いた --text-scale が下の要素に受け継がれる) */
+   inline にして、大きさと倍率は使う要素の側で読む。t12〜t24 の数字の名前は、運営の画面だけに残す */
 @theme inline {
-  --text-t10_5: calc(10.5px * var(--text-scale, 1));
-  --text-t11: calc(11px * var(--text-scale, 1));
-  --text-t11_5: calc(11.5px * var(--text-scale, 1));
+  --text-note: calc(var(--size-note) * var(--text-scale, 1));
+  --text-body: calc(var(--size-body) * var(--text-scale, 1));
+  --text-lead: calc(var(--size-lead) * var(--text-scale, 1));
+  --text-head: calc(var(--size-head) * var(--text-scale, 1));
+  --text-title: calc(var(--size-title) * var(--text-scale, 1));
+  --text-hero: calc(var(--size-hero) * var(--text-scale, 1));
   --text-t12: calc(12px * var(--text-scale, 1));
   --text-t12_5: calc(12.5px * var(--text-scale, 1));
   --text-t13: calc(13px * var(--text-scale, 1));
@@ -64,12 +74,30 @@
   --text-t14_5: calc(14.5px * var(--text-scale, 1));
   --text-t15: calc(15px * var(--text-scale, 1));
   --text-t16: calc(16px * var(--text-scale, 1));
-  --text-t17: calc(17px * var(--text-scale, 1));
-  --text-t18: calc(18px * var(--text-scale, 1));
   --text-t20: calc(20px * var(--text-scale, 1));
   --text-t24: calc(24px * var(--text-scale, 1));
   --text-t28: calc(28px * var(--text-scale, 1));
-  --text-t32: calc(32px * var(--text-scale, 1));
+}
+
+:root {
+  --size-note: 16px;
+  --size-body: 18px;
+  --size-lead: 18px;
+  --size-head: 20px;
+  --size-title: 20px;
+  --size-hero: 28px;
+  /* 区切りの線も、相談する側では濃くする(境界をはっきり見せる。2026-12-23 代表) */
+  --color-line: #AFC0D0;
+}
+/* 吹き出し(Tip)は body の直下に出るので、支える側の画面が開いているかを <html> から見る */
+:root:has([data-side="support"]) {
+  --size-note: 12px;
+  --size-body: 14px;
+  --size-lead: 16px;
+  --size-head: 20px;
+  --size-title: 28px;
+  --size-hero: 40px;
+  --color-line: #D5E0EA;
 }
 
 :root {
@@ -93,17 +121,71 @@
   }
 
   body {
-    background-color: var(--color-kinari);
+    background-color: var(--color-paper);
     color: var(--color-ink);
   }
 }
 
-/* ボタンの字間: 日本語は 2割(11/12 代表の決定)。英語とスペイン語は語が長く、同じ幅だと小さなボタンが 4 行に折り返すので広げない */
-@utility btn-track {
-  letter-spacing: 0.02em;
+/* 日本語の画面のときだけ */
+@custom-variant lang-ja (&:lang(ja));
+
+/* 短い文字の字間。どちらを使うかは文字数で決める(src/lib/domain/labelSpacing.ts)。8 字まで 2 割(11/12 定例)、12 字まで 1 割 */
+@utility tracking-few {
   &:lang(ja) {
     letter-spacing: 0.2em;
   }
+}
+@utility tracking-some {
+  &:lang(ja) {
+    letter-spacing: 0.1em;
+  }
+}
+
+/* 画面の段組み(#219)。左右の余白と本文の段を 1 つの格子で持ち、紺の面だけを画面の端まで広げる。
+   app-frame: 画面の一番外。直下の物は本文の段に入る / app-page: main。直下の物を縦に並べる
+   app-bleed: 端まで塗る面。中身は本文の段にそろう / app-full: 端まで使う物(中身の余白は自分で持つ)
+   本文の段の幅は --frame-width で変える(既定は 1 列の 640px) */
+@utility app-frame {
+  --frame-pad: 24px;
+  display: grid;
+  grid-template-columns: minmax(var(--frame-pad), 1fr) minmax(0, var(--frame-width, 640px)) minmax(var(--frame-pad), 1fr);
+  align-content: start;
+  @media (width < 22.5rem) {
+    --frame-pad: 16px;
+  }
+  @media (width >= 67.5rem) {
+    --frame-pad: 32px;
+  }
+  :where(& > *) {
+    grid-column: 2;
+    min-width: 0;
+  }
+}
+@utility app-page {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+  align-content: start;
+  row-gap: 24px;
+  :where(& > *) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  & > :first-child:not(.app-bleed):not(.app-full) {
+    margin-top: 24px;
+  }
+}
+@utility app-bleed {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+  :where(& > *) {
+    grid-column: 2;
+    min-width: 0;
+  }
+}
+@utility app-full {
+  grid-column: 1 / -1;
 }
 
 /* ナミアのおなかの光ときらきら(src/components/app/NamiaGlow.tsx。コーポレートサイトと同じ動き) */

@@ -1,15 +1,6 @@
 // 公開の団体一覧で使う決まり。実行: npm run test:units
 import assert from 'node:assert/strict'
-import { isSupporterPurpose, publicSocialLinks, publicSupporterType, regionFirst } from '../../src/lib/domain/publicSupporter'
-
-// v1 の種別があればそれを、なければ v2 の org_type を写す
-assert.equal(publicSupporterType('CORPORATE', 'NPO'), 'CORPORATE')
-assert.equal(publicSupporterType(null, 'NGO'), 'NPO')
-assert.equal(publicSupporterType(null, 'COMPANY'), 'CORPORATE')
-assert.equal(publicSupporterType(null, 'MUNICIPALITY'), 'GOVERNMENT')
-assert.equal(publicSupporterType(null, 'PRO_BONO_LAWYER'), 'OTHER')
-assert.equal(publicSupporterType(null, null), 'OTHER')
-assert.equal(publicSupporterType('UNKNOWN', 'SCHOOL'), 'OTHER')
+import { isSupporterPurpose, publicSocialLinks, regionFirst } from '../../src/lib/domain/publicSupporter'
 
 // 相談のために登録した団体は、支え手として載せない
 assert.equal(isSupporterPurpose({ purpose: 'CONSULT' }), false)

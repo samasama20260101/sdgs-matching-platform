@@ -1,6 +1,7 @@
 'use client'
 
 // 相談のホーム(盤 13)・申し出を選ぶ(盤 14)・一緒に進める(盤 15)・解決の確定とありがとう。
+// 一番上に相談の題と進み具合を出し、相談者が次にすることを黄色の枠で囲む(#219、2026-12-23 代表の意見で紺の面をやめた)。
 // 画面は相談の「いま」を映す。決めるのは本人で、大きな行動は1画面に1つ(設計原則 1・2)
 import { Suspense, use, useCallback, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -11,14 +12,14 @@ import { Link } from '@/i18n/navigation'
 import { THANKS_WORDS, type ThanksWord } from '@/lib/domain/offers'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, Card, Chip, chipOff, chipOn, cx, ErrorNote, Heading, Lamps, Lead, SectionLabel, Spinner, Tip } from '@/components/app/ui'
+import { Button, Chip, chipOff, chipOn, cx, ErrorNote, Facts, Frame, Heading, Lamps, Lead, SectionLabel, Spinner, Tip } from '@/components/app/ui'
+import { LineIcon } from '@/components/app/LineIcon'
 import { Thread } from '@/components/thread/Thread'
 import { Referrals } from '@/components/consult/Referrals'
 import type { ConsulteeCaseView, ConsulteeOffer } from '@/lib/server/consulteeView'
 import { caseTitle } from '@/lib/domain/intake'
 import { addendumDate } from '@/lib/domain/caseAddenda'
 import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
-import { SupporterAvatar } from '@/components/supporters/SupporterAvatar'
 
 type Payload = { case: ConsulteeCaseView; canDecide: boolean }
 
@@ -27,10 +28,10 @@ function Steps({ c }: { c: ConsulteeCaseView }) {
   const pending = c.offers.some((o) => o.status === 'PENDING')
   const stage = c.status === 'RESOLVED' ? 4 : c.status === 'MATCHED' ? 3 : pending ? 2 : 1
   const labels = ['written', 'delivered', 'offers', 'together', 'resolved'] as const
-  // 済んだ段といまの段に灯がともる(#171)
-  return <Lamps count={labels.length} lit={stage + 1} current={stage} labels={labels.map((key) => t(`steps.${key}`))} label={t('stepsLabel')} />
+  return <Lamps strong count={labels.length} lit={stage + 1} current={stage} labels={labels.map((key) => t(`steps.${key}`))} label={t('stepsLabel')} />
 }
 
+// 届いた申し出の 1 件。写真のある団体は写真を大きく出し、ない団体は名前から始める(#219)
 function OfferCard({ offer, canChoose, full, onAct }: { offer: ConsulteeOffer; canChoose: boolean; full: boolean; onAct: (action: 'accept' | 'decline') => Promise<void> }) {
   const t = useTranslations('consult.offers')
   const [busy, setBusy] = useState(false)
@@ -38,39 +39,31 @@ function OfferCard({ offer, canChoose, full, onAct }: { offer: ConsulteeOffer; c
     setBusy(true)
     try { await onAct(a) } finally { setBusy(false) }
   }
-  const chosen = offer.status === 'ACCEPTED'
+  const individual = offer.kind === 'INDIVIDUAL'
+  const facts = [offer.approved && t('interviewed'), offer.phoneVerified && t('phoneVerified'), offer.remoteOk && t('remote')].filter(Boolean)
+  const who = individual ? t('individualShort', { name: offer.name }) : offer.name
   return (
-    <Card className={cx('flex flex-col gap-3 p-4', chosen && 'border-2 border-night')}>
-      <div className="flex items-center gap-3">
-        {offer.kind === 'ORGANIZATION' ? (
-          <SupporterAvatar name={offer.name} photoUrl={offer.photoUrl} size="md" tone="night" />
-        ) : (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-dawn-soft text-t16 font-bold text-dawn-ink" aria-hidden>
-            {offer.name.slice(0, 1)}
+    <article className="flex flex-col gap-4 py-6">
+      {/* eslint-disable-next-line @next/next/no-img-element -- Workers では next/image の最適化を使わない。写真は 512px の正方形 */}
+      {offer.photoUrl && <img src={offer.photoUrl} alt="" loading="lazy" decoding="async" className="aspect-video w-full rounded-tool bg-heat-1 object-cover" />}
+      <div className="flex flex-col gap-1">
+        <Heading level={2}>{individual ? t('individualName', { name: offer.name }) : offer.name}</Heading>
+        {facts.length > 0 && (
+          <span className="flex items-start gap-1 text-note text-leaf-ink">
+            <LineIcon name="check" size={16} className="mt-0.5 shrink-0" />
+            <span className="flex flex-wrap gap-x-4">{facts.map((f) => <span key={String(f)}>{f}</span>)}</span>
           </span>
         )}
-        <span className="flex flex-1 flex-col gap-1">
-          <span className="text-t15 font-bold">{offer.kind === 'INDIVIDUAL' ? t('individualName', { name: offer.name }) : offer.name}</span>
-          <span className="flex flex-wrap gap-1">
-            <Chip color={offer.kind === 'ORGANIZATION' ? 'steel' : 'dawn'}>{offer.kind === 'ORGANIZATION' ? t('organization') : t('individual')}</Chip>
-            {offer.approved && <Chip color="leaf">{t('interviewed')}</Chip>}
-            {offer.phoneVerified && <Chip color="leaf">{t('phoneVerified')}</Chip>}
-            {offer.remoteOk && <Chip>{t('remote')}</Chip>}
-            {chosen && offer.acceptedOrder === 1 && <Chip color="night">{t('lead')}</Chip>}
-          </span>
-        </span>
       </div>
-      {offer.invitedByName && <p className="m-0 text-t12_5 text-dawn-ink">{t('invitedBy', { name: offer.invitedByName })}</p>}
-      <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.75] text-ink-soft">{offer.message}</p>
-      {chosen ? (
-        <span className="text-t13 font-bold text-dawn">{offer.acceptedOrder === 1 ? t('chosenLead') : t('chosenTogether')}</span>
-      ) : canChoose ? (
-        <div className="flex gap-2">
-          <Button variant="lamp" disabled={busy || full} onClick={() => void act('accept')} className="flex-1">{offer.invitedByName ? t('agreeInvite') : t('choose')}</Button>
-          <Button variant="outline" disabled={busy} onClick={() => void act('decline')}>{t('pass')}</Button>
+      {offer.invitedByName && <p className="m-0 text-body text-ink-soft">{t('invitedBy', { name: offer.invitedByName })}</p>}
+      <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{offer.message}</p>
+      {canChoose && (
+        <div className="flex flex-col">
+          <Button disabled={busy || full} onClick={() => void act('accept')}>{offer.invitedByName ? t('agreeInvite', { name: who }) : t('choose', { name: who })}</Button>
+          <Button variant="quiet" disabled={busy} onClick={() => void act('decline')} className="self-center">{t('pass')}</Button>
         </div>
-      ) : null}
-    </Card>
+      )}
+    </article>
   )
 }
 
@@ -92,14 +85,15 @@ function ResolvePanel({ caseId, onDone }: { caseId: string; onDone: () => Promis
     }
   }
   return (
-    <Card className="flex flex-col gap-3 border-2 border-lamp p-4">
-      <span className="text-t16 font-bold">{t('title')}</span>
-      <SectionLabel>{t('thanks')}</SectionLabel>
+    <Frame kind="turn" title={t('title')}>
+      <Lead>{t('thanks')}</Lead>
       <ThanksWords words={words} onChange={setWords} />
       <ErrorNote>{error}</ErrorNote>
-      <Button variant="night" disabled={busy} onClick={() => void act('confirmResolved')}>{t('confirm')}</Button>
-      <Button variant="outline" disabled={busy} onClick={() => void act('notYet')}>{t('notYet')}</Button>
-    </Card>
+      <div className="flex flex-col">
+        <Button disabled={busy} onClick={() => void act('confirmResolved')}>{t('confirm')}</Button>
+        <Button variant="quiet" disabled={busy} onClick={() => void act('notYet')} className="self-center">{t('notYet')}</Button>
+      </div>
+    </Frame>
   )
 }
 
@@ -122,24 +116,23 @@ function ThanksPanel({ caseId, onDone }: { caseId: string; onDone: () => Promise
     }
   }
   return (
-    <Card className="flex flex-col gap-3 border-2 border-lamp p-4">
-      <span className="text-t16 font-bold">{t('thanksLaterTitle')}</span>
+    <Frame kind="done" title={t('thanksLaterTitle')}>
       <Lead>{t('thanksLaterLead')}</Lead>
       <ThanksWords words={words} onChange={setWords} />
       <ErrorNote>{error}</ErrorNote>
       <Button variant="night" disabled={busy || words.length === 0} onClick={() => void send()}>{t('thanksSend')}</Button>
-    </Card>
+    </Frame>
   )
 }
 
 function ThanksWords({ words, onChange }: { words: ThanksWord[]; onChange: (next: ThanksWord[]) => void }) {
   const tBadge = useTranslations('sdgs.badge')
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-2">
       {THANKS_WORDS.map((w) => {
         const on = words.includes(w)
         return (
-          <button key={w} type="button" aria-pressed={on} onClick={() => onChange(on ? words.filter((x) => x !== w) : [...words, w])} className={cx('min-h-[40px] rounded-full px-3 text-t13 font-bold', on ? chipOn : chipOff)}>
+          <button key={w} type="button" aria-pressed={on} onClick={() => onChange(on ? words.filter((x) => x !== w) : [...words, w])} className={cx('min-h-[44px] rounded-tool px-4 text-body', on ? chipOn : chipOff)}>
             {tBadge(w)}
           </button>
         )
@@ -158,6 +151,8 @@ function CaseInner({ id }: { id: string }) {
   const { data, error: loadError, reload } = useLoad(fetchCase)
   const [error, setError] = useState<string | null>(null)
   const [cancelOpen, setCancelOpen] = useState(false)
+  // 相手の書いた言葉で終わっている(こちらが返す番)。やりとりの枠を黄色にする
+  const [replyDue, setReplyDue] = useState(false)
   const loadMessage = loadError ? (loadError instanceof ApiError && loadError.status === 404 ? t('notFound') : t('loadFailed')) : null
 
   const actOnOffer = async (offerId: string, action: 'accept' | 'decline') => {
@@ -179,7 +174,7 @@ function CaseInner({ id }: { id: string }) {
     }
   }
 
-  if (!data && loadMessage) return <Card className="p-4"><Lead>{loadMessage}</Lead></Card>
+  if (!data && loadMessage) return <Lead>{loadMessage}</Lead>
   if (!data) return <Spinner />
   const c = data.case
   const open = c.status === 'OPEN' || c.status === 'MATCHED'
@@ -191,84 +186,91 @@ function CaseInner({ id }: { id: string }) {
   const chips = c.indicators.map((code, i) => label(c.subjectType, code) ?? c.indicatorTexts[i] ?? code)
   const title = caseTitle({ locale, savedTitle: c.title, firstIndicatorLabel: c.indicators[0] ? label(c.subjectType, c.indicators[0]) : null, ownWords: c.description })
 
+  const choosing = waiting.length > 0 && open
+  // 解決の報告に答える番。黄色の枠は 1 つの画面に 1 つなので、このときはやりとりの枠を黄色にしない
+  const askingResolved = c.status === 'MATCHED' && c.supporterResolvedAt !== null && data.canDecide
+
   return (
     <>
-      <div className="flex flex-col gap-1 px-1">
-        <span className="text-t12 text-mist">{c.subjectName ? t('subjectOrg', { name: c.subjectName }) : t('subjectMine')}</span>
-        <Heading level={2}>{title}</Heading>
+      <div className="flex flex-col gap-4">
+        <Link href="/home" className="-mb-2 -ml-1 inline-flex min-h-[44px] items-center gap-1 self-start text-body text-night no-underline"><LineIcon name="back" size={20} />{t('home')}</Link>
+        <div className="flex flex-col gap-1">
+          {c.subjectName && <span className="text-body text-mist">{t('subjectOrg', { name: c.subjectName })}</span>}
+          <Heading size={3} sentence>{title}</Heading>
+        </div>
+        <Steps c={c} />
       </div>
-      <Steps c={c} />
 
       {justSent && c.status === 'OPEN' && (
-        <Card className="flex flex-col gap-1 bg-lamp-faint p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-t15 font-bold">{t('delivered')}</span>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <SectionLabel>{t('delivered')}</SectionLabel>
             <Tip label={t('deliveredTipLabel')}>{c.isMinor ? t('deliveredTipMinor') : t('deliveredTip')}</Tip>
           </div>
           <Lead>{t('deliveredLead')}</Lead>
-        </Card>
+        </div>
       )}
 
       {/* いまの段階で次にすること(画面の見直し 所見 6) */}
       {c.status === 'OPEN' && waiting.length === 0 && !justSent && <Lead>{t('nextOpen')}</Lead>}
-      {c.status === 'MATCHED' && c.supporterResolvedAt && data.canDecide && <ResolvePanel caseId={c.id} onDone={reload} />}
-      {c.status === 'RESOLVED' && <Card className="bg-leaf-soft p-4"><span className="text-t15 font-bold text-leaf-ink">{t('resolved')}</span></Card>}
+      {askingResolved && <ResolvePanel caseId={c.id} onDone={reload} />}
+      {c.status === 'RESOLVED' && (
+        <p className="m-0 flex items-start gap-2 rounded-tool border-2 border-leaf bg-leaf-soft p-4 text-leaf-ink">
+          <LineIcon name="check" size={20} className="mt-1 shrink-0" />
+          <span className="flex flex-col gap-1"><span className="text-lead font-bold">{t('resolved')}</span>{c.thanked && <span className="text-body">{t('thanksSent')}</span>}</span>
+        </p>
+      )}
       {c.status === 'RESOLVED' && !c.thanked && data.canDecide && chosen.length > 0 && <ThanksPanel caseId={c.id} onDone={reload} />}
-      {c.status === 'RESOLVED' && c.thanked && <Lead>{t('thanksSent')}</Lead>}
 
-      {waiting.length > 0 && open && (
-        <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-t15 font-bold">{tOffers('arrived', { count: waiting.length })}</span>
-            <Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip>
-          </div>
-          <span className="px-1 text-t12_5 text-mist">{tOffers('upTo', { max: c.maxSupporters, count: c.acceptedCount })}</span>
+      {choosing && (
+        <Frame kind="turn" title={tOffers('arrived', { count: waiting.length })} aside={<Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip>} list>
+          <p className="m-0 py-4 text-note text-ink-soft">{tOffers('upTo', { max: c.maxSupporters, count: c.acceptedCount })}</p>
           {waiting.map((o) => <OfferCard key={o.id} offer={o} canChoose={data.canDecide} full={full} onAct={(a) => actOnOffer(o.id, a)} />)}
-        </section>
+        </Frame>
       )}
 
       {chosen.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <SectionLabel>{c.status === 'RESOLVED' ? t('togetherDone') : t('together')}</SectionLabel>
-          <div className="flex flex-wrap gap-1.5">
-            {chosen.map((o) => <Chip key={o.id} color={o.acceptedOrder === 1 ? 'night' : 'dawn'}>{o.name}{o.acceptedOrder === 1 ? ` ・ ${tOffers('lead')}` : ''}</Chip>)}
-          </div>
+        <Frame kind={replyDue && !choosing && !askingResolved ? 'turn' : 'plain'} title={c.status === 'RESOLVED' ? t('togetherDone') : t('together')}>
+          <Facts className="text-body">
+            {chosen.map((o) => <span key={o.id} className="text-ink">{o.name}{o.acceptedOrder === 1 && <span className="ml-2 text-note text-mist">{tOffers('lead')}</span>}</span>)}
+          </Facts>
           {/* 相談の状態が変わったら(解決・取り消し)、やりとりを読み直して入力欄を閉じる */}
-          <Thread key={c.status} caseId={c.id} />
-        </section>
+          <Thread key={c.status} caseId={c.id} onReplyDue={setReplyDue} />
+        </Frame>
       )}
 
       {c.status === 'OPEN' && <Referrals caseId={c.id} canDecide={data.canDecide} consented={c.consentedReferralIds} onAddendum={reload} />}
 
-      <Card className="flex flex-col gap-2 p-4">
-        <SectionLabel>{t('whatYouWrote')}</SectionLabel>
-        {chips.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">{chips.map((text) => <Chip key={text} color="lamp">{text}</Chip>)}</div>
-        )}
-        <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.75]">{c.description}</p>
-        {/* 届けたあとの書き足し(#193、盤 K3)。元の文の下に古い順で */}
-        {c.addenda.map((a) => (
-          <div key={a.id} className="flex flex-col gap-1 border-t border-line pt-2">
-            <span className="text-t12 font-bold text-mist">{t('addedOn', { date: addendumDate(a.createdAt, locale) })}</span>
-            <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.75]">{a.body}</p>
-          </div>
-        ))}
-      </Card>
-
-      {c.status === 'OPEN' && <Link href="/me" className="px-1 text-t13 text-night">{t('notifyMe')}</Link>}
-
-      {open && data.canDecide && (
-        cancelOpen ? (
-          <Card className="flex flex-col gap-2 p-4">
-            <Lead>{t('cancelConfirm')}</Lead>
-            <div className="flex gap-2">
-              <Button variant="danger" onClick={() => void cancel()} className="flex-1">{t('cancelYes')}</Button>
-              <Button variant="outline" onClick={() => setCancelOpen(false)}>{t('back')}</Button>
+      {/* 自分の文は、読み返したいときに開く */}
+      <details className="group rounded-tool border-2 border-line-strong">
+        <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 px-4 text-body font-bold [&::-webkit-details-marker]:hidden">
+          {t('whatYouWrote')}<LineIcon name="down" size={20} className="shrink-0 group-open:rotate-180" />
+        </summary>
+        <div className="flex flex-col gap-4 px-4 pb-4">
+          {chips.length > 0 && <Facts>{chips.map((text) => <Chip key={text}>{text}</Chip>)}</Facts>}
+          <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{c.description}</p>
+          {/* 届けたあとの書き足し(#193、盤 K3)。元の文の下に古い順で */}
+          {c.addenda.map((a) => (
+            <div key={a.id} className="flex flex-col gap-1 border-t border-line pt-4">
+              <span className="text-note text-mist">{t('addedOn', { date: addendumDate(a.createdAt, locale) })}</span>
+              <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{a.body}</p>
             </div>
-          </Card>
-        ) : (
-          <button type="button" onClick={() => setCancelOpen(true)} className="self-start min-h-[44px] px-1 text-t12_5 text-mist underline">{c.status === 'MATCHED' ? t('cancelMatched') : t('cancel')}</button>
-        )
+          ))}
+        </div>
+      </details>
+
+      <div className="flex flex-wrap items-center gap-x-6">
+        {c.status === 'OPEN' && <Link href="/me" className="inline-flex min-h-[44px] items-center text-body text-night underline underline-offset-4">{t('notifyMe')}</Link>}
+        {open && data.canDecide && !cancelOpen && <Button variant="quiet" onClick={() => setCancelOpen(true)}>{c.status === 'MATCHED' ? t('cancelMatched') : t('cancel')}</Button>}
+      </div>
+      {open && data.canDecide && cancelOpen && (
+        <Frame kind="alert" title={c.status === 'MATCHED' ? t('cancelMatched') : t('cancel')}>
+          <Lead>{t('cancelConfirm')}</Lead>
+          <div className="flex gap-4">
+            <Button variant="danger" onClick={() => void cancel()} className="flex-1">{t('cancelYes')}</Button>
+            <Button variant="outline" onClick={() => setCancelOpen(false)} className="flex-1">{t('back')}</Button>
+          </div>
+        </Frame>
       )}
       <ErrorNote>{error ?? loadMessage}</ErrorNote>
     </>

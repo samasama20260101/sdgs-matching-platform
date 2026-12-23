@@ -9,7 +9,7 @@ export default function PrivacyPage() {
   return (
     <DocShell jaOnly>
       <DocTitle title="プライバシーポリシー" note={`最終更新日：${UPDATED}`} />
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-8">
 
           <DocProse>
             <p>合同会社ｓａｍａｓａｍａ（以下「当社」）は、当社が提供するサービス「明日もsamasama」（以下「本サービス」）において、利用者の個人情報保護を重要な責務と考えています。以下のプライバシーポリシー（以下「本ポリシー」）は、当社がどのような情報をどのように収集・利用・管理するかを説明するものです。</p>
@@ -73,8 +73,8 @@ export default function PrivacyPage() {
           </DocSection>
 
           <DocSection title="第4条（個人情報の保護（SOSユーザー向け））">
-            <div className="rounded-tool bg-lamp-faint p-4">
-              <p className="mb-1.5 font-bold text-ink">重要：承認前は個人情報を渡しません</p>
+            <div className="flex flex-col gap-2 rounded-tool bg-kinari p-4">
+              <p className="font-bold">重要：承認前は個人情報を渡しません</p>
               <p>
                 SOSユーザーの氏名・連絡先等の個人情報は、当該ユーザーが明示的に「マッチングを承認」するまで、サポーターに一切開示されません。開示前には、相談内容の要約のみがサポーターに表示されます。
               </p>
@@ -178,7 +178,7 @@ export default function PrivacyPage() {
             </p>
           </DocSection>
 
-          <div className="flex flex-col gap-0.5 border-t border-line pt-4 text-t12_5 text-mist">
+          <div className="flex flex-col gap-1 border-t border-line pt-4 text-note text-mist">
             <span>制定日：2026年4月1日　／　最終更新日：{UPDATED}</span>
             <span>明日もsamasama 運営チーム</span>
           </div>

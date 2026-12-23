@@ -1,126 +1,215 @@
 'use client'
 
-// v2.0 の画面の部品(キャンバス盤 06 の見た目)。色・角・書体は globals.css のトークンの名前だけを使う。
-// 相談する側は生成りの地・丸い角、支える側と運営は白い地・小さめの角(tone で切り替える)。
-import { useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+// v2.0 の画面の部品。色・角・書体・文字の大きさは globals.css のトークンの名前だけを使う。
+// 見た目の決まり(紺の面は 1 画面に 1 つ・太字は題と押す所だけ・白い面と線で区切る)は docs/ui_rules.md(#219)
+import { Children, isValidElement, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslations } from 'next-intl'
+import { labelSpacing } from '@/lib/domain/labelSpacing'
 import { LineIcon } from './LineIcon'
 
+// 相談する側と支える側。#219 で見た目の差をなくしたので、今は形を変えない(呼び出し側の指定は残っている)
 export type Tone = 'consult' | 'support'
 
-// 選んだもの = 灯がともる(#171、2026-11-27 岡本さん)。どの画面の選ぶものも、この 4 つのどれかで書く。
-// 小さな札(ありがとうの言葉・地域・種類・顔の切り替え)は灯の黄色で塗り、大きな選択肢は淡い灯の面に紺の枠。
-// 紺で塗る見た目は「相談する / 支える」の切り替えとタブの段だけに残す(選んだものではなく、いる場所なので)
-export const chipOn = 'border border-night bg-tomoshibi text-ink'
-export const chipOff = 'border border-line bg-paper text-ink-soft'
-export const choiceOn = 'border-2 border-night bg-tomoshibi-soft text-ink'
-export const choiceOff = 'border-[1.5px] border-line-strong bg-paper text-ink-soft'
+// 選んだもの。小さな選択肢は紺で塗り、大きな選択肢は紺の枠と淡い面で示す(#219。黄色は選択に使わない)
+export const chipOn = 'border border-night bg-night text-white'
+export const chipOff = 'border border-field bg-paper text-ink'
+export const choiceOn = 'border border-night bg-kinari text-ink shadow-[inset_0_0_0_1px_var(--color-night)]'
+export const choiceOff = 'border border-field bg-paper text-ink'
 
 export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(' ')
 }
 
-// wide: 2 列で使う運営の編集画面(お知らせ)だけ。ほかの画面はスマホの幅に合わせた 560px
-export function Screen({ tone = 'consult', wide = false, children, className }: { tone?: Tone; wide?: boolean; children: ReactNode; className?: string }) {
+// 中の文字をつなげて、文字数で字間を決める(アイコンは数えない)。文章に近い長さなら広げない
+function textOf(node: ReactNode): string {
+  return Children.toArray(node).map((c) => (typeof c === 'string' || typeof c === 'number' ? String(c) : isValidElement<{ children?: ReactNode }>(c) ? textOf(c.props.children) : '')).join('')
+}
+export function spacingOf(children: ReactNode): string {
+  return labelSpacing(textOf(children))
+}
+
+// 画面の一番外。左右の余白と本文の段の幅を持つ(globals.css の app-frame)。
+// wide: 2 列で使う運営の編集画面(お知らせ)だけ。ほかの画面は 1 列の 640px
+export function Screen({ wide = false, children }: { tone?: Tone; wide?: boolean; children: ReactNode }) {
+  return <div className={cx('app-frame min-h-dvh bg-paper pb-28 text-body text-ink desk:pb-16', wide && '[--frame-width:72rem]')}>{children}</div>
+}
+
+// 紺の面。1 画面に 1 つだけ、いちばん先に見る物を入れる。中身は本文の段にそろう
+export function NightBand({ children, label, className }: { children: ReactNode; label?: string; className?: string }) {
   return (
-    <div className={cx('min-h-dvh text-ink', tone === 'consult' ? 'bg-kinari' : 'bg-steel-faint')}>
-      <div className={cx('mx-auto w-full px-4 pb-28', wide ? 'max-w-6xl' : 'max-w-[560px]', className)}>{children}</div>
-    </div>
+    <section aria-label={label} className="app-bleed bg-night text-white">
+      <div className={cx('flex flex-col gap-4 py-6 desk:py-8', className)}>{children}</div>
+    </section>
+  )
+}
+
+// まとまりを囲む枠。相談する側で、いま見ている所の境界をはっきりさせる(#219、2026-12-23 代表)。上の帯に名前、中に中身を入れる。
+// turn: 相談者が次にすること。黄色(1 画面に 1 つ) / plain: ほかのまとまり / done: 解決・済んだこと / alert: 取り消し
+type FrameKind = 'turn' | 'plain' | 'done' | 'alert'
+const FRAME_STYLES: Record<FrameKind, { box: string; bar: string }> = {
+  turn: { box: 'border-[3px] border-tomoshibi', bar: 'bg-tomoshibi text-ink' },
+  plain: { box: 'border-2 border-line-strong', bar: 'bg-kinari-deep text-ink' },
+  done: { box: 'border-2 border-leaf', bar: 'bg-leaf-soft text-leaf-ink' },
+  alert: { box: 'border-2 border-coral', bar: 'bg-coral-soft text-coral-ink' },
+}
+// list: 中身が行の並びのとき。1 行ずつ線で区切り、上下の余白は行が持つ
+export function Frame({ kind = 'plain', title, level = 2, aside, list = false, children }: { kind?: FrameKind; title: ReactNode; level?: 1 | 2; aside?: ReactNode; list?: boolean; children: ReactNode }) {
+  const Tag = level === 1 ? 'h1' : 'h2'
+  return (
+    <section className={cx('overflow-clip rounded-tool bg-paper', FRAME_STYLES[kind].box)}>
+      <div className={cx('flex min-h-[48px] items-center gap-2 px-4 py-2', FRAME_STYLES[kind].bar)}>
+        <Tag className={cx('m-0 text-lead font-bold leading-[1.5]', spacingOf(title))}>{title}</Tag>
+        {aside && <span className="ml-auto flex min-w-0 items-center">{aside}</span>}
+      </div>
+      <div className={cx('flex flex-col px-4', list ? 'divide-y divide-line' : 'gap-4 py-4')}>{children}</div>
+    </section>
   )
 }
 
 // 何段目かの帯(相談を書く・はじめる・体験)。読み上げには文字で伝え、帯は飾り
 export function StepBar({ label, step, total }: { label?: string; step: number; total: number }) {
   return (
-    <div className="flex flex-col gap-1">
-      {label && <span className="text-t12 font-bold text-mist">{label}</span>}
+    <div className="flex flex-col gap-2">
+      {label && <span className="text-note text-mist">{label}</span>}
       <Lamps count={total} lit={step} />
     </div>
   )
 }
 
-// 進み具合の灯。済んだ段といまの段に灯がともり、間を紺の線でつなぐ(#171)。labels を渡すと灯の下に名前を出す
-export function Lamps({ count, lit, labels, current, label }: { count: number; lit: number; labels?: string[]; current?: number; label?: string }) {
+// 進み具合の帯。済んだ段といまの段を塗る。紺の面の上(onNight)は灯の黄色、白い面の上は紺(黄色は白の上で見えにくい)。
+// labels を渡すと帯の下に名前を出す。strong: 相談の画面。帯を太くし、済んだ段を緑、いまの段を黄色で塗り分ける(いまの段は太い字でも示す)
+export function Lamps({ count, lit, labels, current, label, onNight = false, strong = false }: { count: number; lit: number; labels?: string[]; current?: number; label?: string; onNight?: boolean; strong?: boolean }) {
+  const bar = (i: number) => {
+    if (strong) return i === current ? 'h-2 rounded-[2px] bg-tomoshibi ring-1 ring-ink' : i < lit ? 'h-2 rounded-[2px] bg-leaf' : 'h-2 rounded-[2px] bg-line-strong'
+    return cx('h-1', i < lit ? (onNight ? 'bg-tomoshibi' : 'bg-night') : onNight ? 'bg-night-line' : 'bg-line')
+  }
   return (
-    <ol className="m-0 flex list-none p-0" aria-label={label} aria-hidden={labels ? undefined : true}>
+    <ol className="m-0 flex list-none gap-1 p-0" aria-label={label} aria-hidden={labels ? undefined : true}>
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} className="flex flex-1 flex-col items-center gap-1" aria-current={current === i ? 'step' : undefined}>
-          <span className="flex w-full items-center" aria-hidden>
-            <span className={cx('h-0.5 flex-1', i === 0 ? 'bg-transparent' : i < lit ? 'bg-night' : 'bg-line')} />
-            <span className={cx('h-3.5 w-3.5 shrink-0 rounded-full border-2', i < lit ? 'border-night bg-tomoshibi' : 'border-line-strong bg-paper')} />
-            <span className={cx('h-0.5 flex-1', i === count - 1 ? 'bg-transparent' : i < lit - 1 ? 'bg-night' : 'bg-line')} />
-          </span>
-          {labels && <span className={cx('text-t11', current === i ? 'font-bold text-ink' : 'text-mist')}>{labels[i]}</span>}
+        // 名前を出すときは、名前の長さに合わせて幅を分ける(等分だと、スペイン語の長い名前が隣に重なる)
+        <li key={i} className={cx('flex min-w-0 flex-col gap-2', labels ? 'flex-auto hyphens-auto' : 'flex-1')} aria-current={current === i ? 'step' : undefined}>
+          <span aria-hidden className={bar(i)} />
+          {labels && <span className={cx('text-note', spacingOf(labels[i]), current === i ? 'font-bold' : onNight ? 'text-on-night' : 'text-mist')}>{labels[i]}</span>}
         </li>
       ))}
     </ol>
   )
 }
 
-export function Heading({ children, level = 1, className }: { children: ReactNode; level?: 1 | 2 | 3; className?: string }) {
-  const size = level === 1 ? 'text-t24 leading-[1.5]' : level === 2 ? 'text-t18 leading-[1.5]' : 'text-t15 leading-[1.6]'
+// size: 見出しの段(level)と違う大きさで出すとき。段は読み上げの構造、大きさは見た目
+// sentence: 相談の題のように、人が書いた文を出すとき(字間を広げない)
+export function Heading({ children, level = 1, size = level, sentence = false, className }: { children: ReactNode; level?: 1 | 2 | 3; size?: 1 | 2 | 3; sentence?: boolean; className?: string }) {
+  const styles = { 1: 'text-title leading-[1.5]', 2: 'text-head leading-[1.6]', 3: 'text-lead leading-[1.6]' }
   const Tag = level === 1 ? 'h1' : level === 2 ? 'h2' : 'h3'
-  return <Tag className={cx('m-0 font-heading font-bold', size, className)}>{children}</Tag>
+  return <Tag className={cx('m-0 font-heading font-bold text-pretty', styles[size], !sentence && spacingOf(children), className)}>{children}</Tag>
 }
 
 export function Lead({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cx('m-0 text-t13_5 leading-[1.8] text-ink-soft', className)}>{children}</p>
+  return <p className={cx('m-0 text-body leading-[1.8] text-pretty text-ink-soft', className)}>{children}</p>
 }
 
+// 入力や選ぶ所のまとまりに付ける名前(TextField などの label と同じ見た目)
+export function FieldName({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cx('text-body font-bold', spacingOf(children), className)}>{children}</span>
+}
+
+// 画面の中のまとまりの名前
 export function SectionLabel({ children }: { children: ReactNode }) {
-  return <span className="block px-1 text-t12_5 font-bold text-mist">{children}</span>
+  return <span className={cx('block text-lead font-bold leading-[1.6] text-ink', spacingOf(children))}>{children}</span>
 }
 
-type ButtonVariant = 'night' | 'lamp' | 'outline' | 'quiet' | 'danger'
+// light・lightOutline は紺の面の上だけで使う。quiet は 2 番目の操作(文字だけのリンク)
+type ButtonVariant = 'night' | 'outline' | 'quiet' | 'danger' | 'light' | 'lightOutline'
+const BUTTON_BASE = 'inline-flex items-center justify-center gap-2 text-center text-body text-balance [word-break:auto-phrase] transition-colors disabled:cursor-not-allowed'
+const BUTTON_STYLES: Record<ButtonVariant, string> = {
+  night: 'min-h-[48px] rounded-tool py-2 bg-night px-4 desk:px-6 font-bold text-white hover:bg-night-soft disabled:bg-line disabled:text-mist',
+  outline: 'min-h-[48px] rounded-tool py-2 border border-field bg-paper px-4 desk:px-6 font-bold text-ink hover:bg-kinari disabled:text-mist',
+  quiet: 'min-h-[44px] text-night underline underline-offset-4 hover:text-night-soft disabled:text-mist',
+  danger: 'min-h-[48px] rounded-tool py-2 border border-coral bg-paper px-4 desk:px-6 font-bold text-coral hover:bg-coral-soft disabled:opacity-60',
+  light: 'min-h-[48px] rounded-tool py-2 bg-white px-4 desk:px-6 font-bold text-night hover:bg-kinari disabled:opacity-60',
+  lightOutline: 'min-h-[48px] rounded-tool py-2 border border-heat-3 px-4 desk:px-6 font-bold text-white hover:bg-night-soft disabled:opacity-60',
+}
+
+// リンク(<Link>・<a>)をボタンの見た目にするときの class
+export function buttonClass(variant: ButtonVariant = 'night', className?: string): string {
+  return cx(BUTTON_BASE, BUTTON_STYLES[variant], variant !== 'quiet' && 'no-underline', className)
+}
 
 export function Button({
   variant = 'night',
-  tone = 'consult',
+  tone,
   className,
   children,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; tone?: Tone }) {
-  const radius = tone === 'consult' ? 'rounded-[16px]' : 'rounded-tool'
-  const styles: Record<ButtonVariant, string> = {
-    night: 'bg-night text-white hover:bg-night-deep disabled:bg-[#D6DFEB] disabled:text-mist',
-    lamp: 'bg-lamp text-ink hover:brightness-95 disabled:bg-line disabled:text-mist',
-    outline: 'border-[1.5px] border-line-strong bg-paper text-ink hover:bg-kinari-deep disabled:text-mist',
-    quiet: 'bg-transparent text-night underline-offset-4 hover:underline disabled:text-mist',
-    danger: 'border-[1.5px] border-coral text-coral bg-paper hover:bg-coral-soft disabled:opacity-60',
-  }
+  void tone
   return (
-    <button
-      type="button"
-      {...rest}
-      className={cx('inline-flex min-h-[48px] items-center justify-center gap-2 px-4 text-t15 font-bold btn-track transition-colors disabled:cursor-not-allowed', radius, styles[variant], className)}
-    >
+    <button type="button" {...rest} className={buttonClass(variant, cx(spacingOf(children), className))}>
       {children}
     </button>
   )
 }
 
-export function Card({ tone = 'consult', className, children }: { tone?: Tone; className?: string; children: ReactNode }) {
-  return (
-    <div className={cx('border border-line bg-paper', tone === 'consult' ? 'rounded-soft' : 'rounded-tool', className)}>
-      {children}
-    </div>
-  )
+// 枠で囲む面。入力のまとまりや、本文と別の知らせに使う。一覧の 1 件ずつには使わず、Rows で線を引いて並べる
+export function Card({ className, children }: { tone?: Tone; className?: string; children: ReactNode }) {
+  return <div className={cx('rounded-tool border border-line bg-paper', className)}>{children}</div>
 }
 
+// 一覧。1 件ごとに線を引いて並べる(<li> を入れる)
+export function Rows({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
+  return <ul aria-label={label} className={cx('m-0 flex list-none flex-col divide-y divide-line border-y border-line p-0', className)}>{children}</ul>
+}
+
+// 押すと開く行の右の印
+export function RowArrow({ className }: { className?: string }) {
+  return <LineIcon name="right" size={20} className={cx('shrink-0', className)} />
+}
+
+// 題の下に並べる短い事実(社会課題・地域・印)。面で塗らず、文字と間隔だけで分ける
+export function Facts({ children, onNight = false, className }: { children: ReactNode; onNight?: boolean; className?: string }) {
+  return <span className={cx('flex flex-wrap items-center gap-x-4 gap-y-1 tracking-some', onNight ? 'text-body text-on-night' : 'text-note text-mist', className)}>{children}</span>
+}
+
+// 事実の 1 つ。色は意味のあるときだけ(緊急・解決・済んだこと)。Facts の中に並べる
 export function Chip({ children, color = 'steel', className }: { children: ReactNode; color?: 'steel' | 'lamp' | 'tomoshibi' | 'dawn' | 'leaf' | 'coral' | 'night' | 'outline'; className?: string }) {
   const styles = {
-    steel: 'bg-steel text-ink-soft',
-    // あなたの番(返事が来ている)の札。灯の黄色に墨の文字(#171)
-    tomoshibi: 'bg-tomoshibi text-ink',
-    lamp: 'bg-lamp-soft text-ink',
-    dawn: 'bg-dawn-soft text-dawn-ink',
-    leaf: 'bg-leaf-soft text-leaf-ink',
-    coral: 'bg-coral-soft text-coral',
-    night: 'bg-night text-white',
-    outline: 'border-[1.5px] border-dashed border-mist-light text-ink-soft',
+    steel: 'text-mist',
+    outline: 'text-mist',
+    lamp: 'text-ink',
+    dawn: 'text-ink',
+    night: 'font-bold text-night',
+    // こちらが返す番。黄色は白の上で見えにくいので、点だけに使う(紺の輪で囲む)
+    tomoshibi: "gap-2 font-bold text-ink before:h-2 before:w-2 before:rounded-full before:bg-tomoshibi before:ring-[1.5px] before:ring-night before:content-['']",
+    leaf: 'text-leaf-ink',
+    coral: 'font-bold text-coral',
   }
-  return <span className={cx('inline-flex items-center rounded-full px-2.5 py-0.5 text-t11_5 font-bold', styles[color], className)}>{children}</span>
+  return <span className={cx('inline-flex items-center text-note', styles[color], spacingOf(children) && 'tracking-some', className)}>{children}</span>
+}
+
+// 2〜3 個から 1 つを選ぶ切り替え。いる場所の切り替え(tablist)と、値を選ぶもの(radiogroup)で読み上げの役を変える
+export function Segmented<T extends string>({ label, options, value, onChange, onNight = false, role = 'radiogroup', className }: { label: string; options: readonly { key: T; text: string }[]; value: T; onChange: (v: T) => void; onNight?: boolean; role?: 'radiogroup' | 'tablist'; className?: string }) {
+  const tab = role === 'tablist'
+  return (
+    <div role={role} aria-label={label} className={cx('inline-flex rounded-tool border p-px', onNight ? 'border-night-line' : 'border-line', className)}>
+      {options.map((o) => {
+        const on = o.key === value
+        return (
+          <button
+            key={o.key}
+            type="button"
+            role={tab ? 'tab' : 'radio'}
+            aria-selected={tab ? on : undefined}
+            aria-checked={tab ? undefined : on}
+            onClick={() => onChange(o.key)}
+            className={cx('min-h-[40px] whitespace-nowrap rounded-[6px] px-4 text-body', spacingOf(o.text), on && 'font-bold', onNight ? (on ? 'bg-white text-ink' : 'text-white') : on ? 'bg-night text-white' : 'text-ink-soft')}
+          >
+            {o.text}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 // 説明文は常に出さず、i(仕組み)と !(注意)の裏に置く(盤 46 の決まり)。
@@ -196,12 +285,12 @@ export function Tip({ kind = 'info', label, children }: { kind?: 'info' | 'warn'
         onPointerEnter={(e) => e.pointerType === 'mouse' && setHovered(true)}
         onPointerLeave={(e) => e.pointerType === 'mouse' && setHovered(false)}
         className={cx(
-          // 見た目は 22px の丸、押せる範囲は 44px
-          "relative inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full before:absolute before:-inset-[11px] before:content-['']",
-          kind === 'warn' ? 'text-coral' : 'text-night',
+          // 見た目は 20px の丸、押せる範囲は 44px
+          "relative inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full before:absolute before:-inset-3 before:content-['']",
+          kind === 'warn' ? 'text-coral' : 'text-mist',
         )}
       >
-        <LineIcon name={kind === 'warn' ? 'warn' : 'info'} size={22} />
+        <LineIcon name={kind === 'warn' ? 'warn' : 'info'} size={20} />
       </button>
       {open && typeof document !== 'undefined' && createPortal(
         <span
@@ -209,9 +298,9 @@ export function Tip({ kind = 'info', label, children }: { kind?: 'info' | 'warn'
           id={id}
           role="tooltip"
           onClick={(e) => e.stopPropagation()}
-          className="group fixed left-0 top-0 z-50 block w-max max-w-[min(280px,calc(100vw-32px))] rounded-[10px] bg-night px-3.5 py-2.5 text-left text-t12_5 font-normal leading-[1.7] text-white shadow-[0_8px_24px_rgba(15,39,65,0.22)]"
+          className="group fixed left-0 top-0 z-50 block w-max max-w-[min(280px,calc(100vw-32px))] rounded-tool bg-ink px-4 py-3 text-left text-note font-normal leading-[1.8] text-white shadow-[0_8px_24px_rgba(15,39,65,0.22)]"
         >
-          <span aria-hidden className="absolute left-[calc(var(--tip-arrow)-5px)] -top-[5px] h-2.5 w-2.5 rotate-45 rounded-[2px] bg-night group-data-[side=top]:-bottom-[5px] group-data-[side=top]:top-auto" />
+          <span aria-hidden className="absolute left-[calc(var(--tip-arrow)-5px)] -top-[5px] h-2.5 w-2.5 rotate-45 rounded-[2px] bg-ink group-data-[side=top]:-bottom-[5px] group-data-[side=top]:top-auto" />
           <span className="relative block">{children}</span>
         </span>,
         document.body,
@@ -223,15 +312,15 @@ export function Tip({ kind = 'info', label, children }: { kind?: 'info' | 'warn'
 export function TextField({ label, hint, error, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode; error?: string | null }) {
   const id = useId()
   return (
-    <label htmlFor={id} className={cx('flex flex-col gap-1.5', className)}>
-      <span className="text-t13 font-bold">{label}{hint && <span className="ml-1 text-t11_5 font-normal text-mist">{hint}</span>}</span>
+    <label htmlFor={id} className={cx('flex flex-col gap-2', className)}>
+      <span className={cx('text-body font-bold', spacingOf(label))}>{label}{hint && <span className="ml-2 text-note font-normal tracking-normal text-mist">{hint}</span>}</span>
       <input
         id={id}
         {...rest}
         aria-invalid={error ? true : undefined}
-        className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16 text-ink outline-none focus:border-night"
+        className="min-h-[48px] rounded-tool border border-field bg-paper px-4 text-lead text-ink outline-none focus:border-night focus:shadow-[inset_0_0_0_1px_var(--color-night)]"
       />
-      {error && <span className="text-t12_5 text-coral">{error}</span>}
+      {error && <span className="text-note text-coral">{error}</span>}
     </label>
   )
 }
@@ -240,15 +329,15 @@ export function TextField({ label, hint, error, className, ...rest }: InputHTMLA
 export function TextArea({ label, error, compact = false, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: ReactNode; error?: string | null; compact?: boolean }) {
   const id = useId()
   return (
-    <label htmlFor={id} className="flex flex-col gap-1.5">
-      <span className="text-t13 font-bold">{label}</span>
+    <label htmlFor={id} className="flex flex-col gap-2">
+      <span className={cx('text-body font-bold', spacingOf(label))}>{label}</span>
       <textarea
         id={id}
         {...rest}
         aria-invalid={error ? true : undefined}
-        className={cx(compact ? 'min-h-[88px]' : 'min-h-[160px]', 'rounded-tool border-[1.5px] border-line-strong bg-paper p-3 text-t16 leading-[1.7] text-ink outline-none focus:border-night')}
+        className={cx(compact ? 'min-h-[88px]' : 'min-h-[160px]', 'rounded-tool border border-field bg-paper p-4 text-lead leading-[1.8] text-ink outline-none focus:border-night focus:shadow-[inset_0_0_0_1px_var(--color-night)]')}
       />
-      {error && <span className="text-t12_5 text-coral">{error}</span>}
+      {error && <span className="text-note text-coral">{error}</span>}
     </label>
   )
 }
@@ -263,13 +352,12 @@ export function Toggle({ checked, onChange, label, description, disabled }: { ch
       onClick={() => onChange(!checked)}
       className="flex min-h-[52px] w-full items-center justify-between gap-3 text-left disabled:opacity-60"
     >
-      <span className="flex flex-col gap-0.5">
-        <span className="text-t14 font-bold">{label}</span>
-        {description && <span className="text-t12 text-mist">{description}</span>}
+      <span className="flex flex-col">
+        <span className="text-body">{label}</span>
+        {description && <span className="text-note text-mist">{description}</span>}
       </span>
-      {/* オンにすると、つまみに灯がともる(#171) */}
-      <span className={cx('relative h-[28px] w-[48px] shrink-0 rounded-full transition-colors', checked ? 'bg-night' : 'bg-[#BCC9D9]')}>
-        <span className={cx('absolute top-[4px] h-[20px] w-[20px] rounded-full transition-all', checked ? 'left-[24px] bg-tomoshibi' : 'left-[4px] bg-white')} />
+      <span className={cx('relative h-[28px] w-[48px] shrink-0 rounded-full transition-colors', checked ? 'bg-night' : 'bg-line-strong')}>
+        <span className={cx('absolute top-[4px] h-[20px] w-[20px] rounded-full bg-white transition-all', checked ? 'left-[24px]' : 'left-[4px]')} />
       </span>
     </button>
   )
@@ -277,13 +365,13 @@ export function Toggle({ checked, onChange, label, description, disabled }: { ch
 
 export function ErrorNote({ children }: { children: ReactNode }) {
   if (!children) return null
-  return <p role="alert" className="m-0 rounded-tool bg-coral-soft px-3 py-2 text-t13 text-coral-ink">{children}</p>
+  return <p role="alert" className="m-0 rounded-tool bg-coral-soft px-4 py-3 text-body text-coral-ink">{children}</p>
 }
 
 export function Spinner() {
   const t = useTranslations('app.common')
   return (
-    <div role="status" className="flex items-center justify-center py-16 text-t13 text-mist">
+    <div role="status" className="flex items-center justify-center py-16 text-body text-mist">
       {/* ロゴのしずくの中で、灯がゆっくり明るくなる(#171) */}
       <svg viewBox="0 0 24 24" width="20" height="20" className="mr-2 shrink-0" aria-hidden="true" focusable="false">
         <path d="M12 2.6c-.4 0-.7.2-.9.5C8.7 6.5 5.2 11.2 5.2 14.6c0 4 3 6.9 6.8 6.9s6.8-2.9 6.8-6.9c0-3.4-3.5-8.1-5.9-11.5-.2-.3-.5-.5-.9-.5Z" fill="none" stroke="var(--color-night)" strokeWidth="2" strokeLinejoin="round" />
@@ -291,5 +379,18 @@ export function Spinner() {
       </svg>
       {t('loading')}
     </div>
+  )
+}
+
+// 選ぶ欄(<select>)。ラベルを上に出す。hideLabel は、欄の中身だけで意味が分かる絞り込みに使う(読み上げには残す)
+export function SelectField({ label, hint, hideLabel = false, onNight = false, className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; hint?: ReactNode; hideLabel?: boolean; onNight?: boolean }) {
+  return (
+    <label className={cx('flex min-w-0 flex-col gap-2', className)}>
+      <span className={hideLabel ? 'sr-only' : cx('text-body font-bold', spacingOf(label))}>{label}{hint && <span className="ml-2 text-note font-normal tracking-normal text-mist">{hint}</span>}</span>
+      <span className="relative flex">
+        <select {...rest} className={cx('min-h-[48px] w-full appearance-none rounded-tool border pl-4 pr-10 text-lead disabled:text-mist', onNight ? 'border-night-line bg-night text-white' : 'border-field bg-paper text-ink')}>{children}</select>
+        <LineIcon name="down" size={20} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+      </span>
+    </label>
   )
 }

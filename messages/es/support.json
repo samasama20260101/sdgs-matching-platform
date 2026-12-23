@@ -15,7 +15,6 @@
     "language": "Original: {lang}",
     "waitingHours": "Llegó hace {value} h",
     "waitingDays": "{value, plural, one {Llegó hace # día} other {Llegó hace # días}}",
-    "offers": "Ofrecimientos de apoyo: {count}",
     "mine": {
       "PENDING": "Ofrecido",
       "INVITED": "Te han invitado",
@@ -25,7 +24,11 @@
     },
     "matchBoth": "Coincide con tus temas y tu zona",
     "matchArea": "Coincide con tus temas",
-    "matchRegion": "En tu zona"
+    "matchRegion": "En tu zona",
+    "read": "Leer esta consulta",
+    "offersShort": "Ofrecimientos: {count}",
+    "unitDays": "{value, plural, one {día} other {días}}",
+    "unitHours": "h"
   },
   "home": {
     "noFace": "Cuando empieces a apoyar, aquí aparecerán consultas para ti. Puedes registrarte como persona o como organización de apoyo.",
@@ -47,8 +50,10 @@
     "proxy": "Registrar una consulta en nombre de otra persona",
     "proxyAfterInterview": "Disponible después de la entrevista",
     "orgPage": "Página de la organización",
-    "yourTurn": "Tu turno ({count})",
-    "invitedToCase": "El apoyo principal te invitó"
+    "yourTurn": "{count, plural, one {# consulta espera tu respuesta} other {# consultas esperan tu respuesta}}",
+    "invitedToCase": "El apoyo principal te invitó",
+    "replyTo": "Responder a {name}",
+    "reply": "Escribir una respuesta"
   },
   "find": {
     "title": "Buscar consultas",
@@ -62,20 +67,25 @@
     "everything": "Todas",
     "locked": "Consultas que requieren la segunda verificación: {count}. Para leerlas, introduce el código de tu app de autenticación en «Segunda verificación», en la página «Yo». Si es la primera vez, configura antes la app. Se pide un código cada vez que inicias sesión.",
     "loadFailed": "No se pudo cargar",
-    "count": "{count} consultas · primero las que llevan más tiempo esperando",
+    "count": "{count, plural, one {# consulta coincide} other {# consultas coinciden}}",
     "subject": "De quién es la solicitud",
     "subjectAll": "Todas",
     "subjectPERSON": "De personas",
     "subjectCOMPANY": "De empresas",
     "subjectCOMMUNITY": "De comunidades",
-    "categoryNeedsSubject": "Los nombres de las áreas cambian según el tipo de quien consulta; elige primero \"De quién es la solicitud\"",
     "filters": "Filtros",
     "loadMore": "Ver más",
     "loadingMore": "Cargando…",
     "localOnly": "Solo consultas de mi zona",
-    "localOnlyNote": "Si está desactivado, aparecen consultas de todo el país",
     "localShort": "Solo mi zona",
-    "nationwide": "Todo el país"
+    "nationwide": "Todo el país",
+    "columnRegion": "Zona",
+    "columnWaiting": "Esperando",
+    "columnOffers": "Ofrecimientos",
+    "offersCount": "{count}",
+    "lockedShort": "{count, plural, one {Hay # consulta más visible} other {Hay # consultas más visibles}} tras verificar con una app de autenticación",
+    "lockedLink": "Verificar en «Yo» con una app de autenticación",
+    "lockedTipLabel": "Sobre la verificación"
   },
   "case": {
     "person": "Consulta de una persona",
@@ -278,19 +288,6 @@
     "issueAreas": "Temas sociales en los que trabajan (los que quieras)",
     "issueAreasTip": "Las consultas que coinciden con los temas que elijas aparecen arriba en Buscar consultas. Puedes solicitar sin elegir ninguno y cambiarlos después en la página de tu organización. Los nombres de las áreas cambian según el tipo de quien consulta."
   },
-  "orgType": {
-    "NPO": "Entidad sin ánimo de lucro",
-    "NGO": "ONG",
-    "COMPANY": "Empresa",
-    "MUNICIPALITY": "Gobierno local",
-    "COMMUNITY": "Grupo comunitario",
-    "SCHOOL": "Escuela",
-    "INTERMEDIARY": "Organización de apoyo intermedio",
-    "PRO_BONO_LAWYER": "Abogado/a pro bono",
-    "OTHER_PUBLIC": "Otro organismo público",
-    "NATIONAL_AGENCY": "Organismo nacional",
-    "OTHER": "Otro"
-  },
   "vetting": {
     "NOT_APPLIED": "Sin solicitud como organización de apoyo",
     "APPLIED": "Solicitada",
@@ -473,9 +470,9 @@
     "wholeOrg": "Toda la organización",
     "nationwide": "Todo el país",
     "home": {
-      "card": "Coordinación",
-      "waiting": "Consultas sin ofrecimiento: {count}",
-      "nudged": "Consultas que un coordinador te pide ver: {count}",
+      "card": "Abrir la página de coordinación",
+      "waiting": "Ver las consultas sin ofrecimiento en la página de coordinación: {count}",
+      "nudged": "Consultas que un coordinador te pide ver",
       "nudgedNote": "Los coordinadores conectan las consultas sin ofrecimiento con organizaciones de apoyo.",
       "nudgedFrom": "De {name}",
       "underContract": "Contrato de coordinación vigente",
@@ -507,7 +504,6 @@
       "none": "Ahora no hay consultas aquí.",
       "more": "Ver más",
       "nudged": "Consultas que compartiste: {count}",
-      "locked": "Consulta que requiere la segunda verificación",
       "state": {
         "waiting": "Esperando ofrecimiento",
         "offered": "Con ofrecimiento",
@@ -518,11 +514,13 @@
       "byNudged": "De una organización que avisaste",
       "invited": "Organizaciones que solicitaron con tu invitación: {count}",
       "invitedApproved": "Registrada",
-      "invitedPending": "Entrevista pendiente"
+      "invitedPending": "Entrevista pendiente",
+      "selected": "Consulta seleccionada",
+      "cases": "Consultas",
+      "lockedCount": "Consultas visibles tras verificar con una app de autenticación: {count}"
     },
     "case": {
       "back": "Coordinación",
-      "offers": "Ofrecimientos de apoyo: {count}",
       "suggested": "Organizaciones sugeridas a la persona",
       "suggestedNote": "La IA las eligió cuando llegó la consulta. La persona también las ve.",
       "kind": {
@@ -533,20 +531,18 @@
       "noneTitle": "Aquí es donde brilla la coordinación",
       "noneBody": "La IA no encontró ninguna organización adecuada. Si ves alguna en la lista de abajo, o conoces una, avísale.",
       "registered": "Organizaciones de apoyo registradas",
-      "registeredNote": "Primero las que mejor encajan con esta consulta",
+      "registeredNote": "Primero las que mejor encajan",
       "registeredNone": "Aún no hay organizaciones de apoyo registradas.",
       "nudge": "Avisar a esta organización",
-      "nudgedAt": "Avisada ({date})",
+      "nudgedAt": "Avisada {date}",
       "recruit": "Invitar a registrarse",
-      "recruitedAt": "Pedimos al equipo que los contacte ({date})",
+      "recruitedAt": "Contacto pedido al equipo ({date})",
       "call": "Llamar",
       "site": "Ver el sitio",
       "more": "Ver más",
       "inviteTitle": "Invitar a una organización no registrada",
-      "inviteBody": "Puedes enviar un enlace de registro a las organizaciones que conozcas. Es gratis para ellas.",
       "inviteMake": "Crear enlace de invitación",
-      "ownTitle": "Apoyar con tu organización",
-      "ownOffer": "Ofrecer apoyo",
+      "ownOffer": "Ofrecer apoyo desde tu organización",
       "notOpen": "Esta consulta ya no acepta ofrecimientos.",
       "nudgeTitle": "Avisar a {name}",
       "nudgeBody": "Verán en su página que les avisaste. Los miembros que reciben avisos por correo recibirán también solo el número de la consulta.",
@@ -562,7 +558,13 @@
       "recruitOps": "Pedirlo al equipo de samasama",
       "recruitOpsNote": "Contactaremos con ellos y les invitaremos a registrarse. Solo compartimos el tema social y la prefectura.",
       "recruitOpsDo": "Pedirlo al equipo",
-      "hasOffer": "Esta consulta ya tiene un ofrecimiento, así que no puedes avisar a otras organizaciones."
+      "hasOffer": "Esta consulta ya tiene un ofrecimiento, así que no puedes avisar a otras organizaciones.",
+      "at": "Llegó",
+      "offersLabel": "Ofrecimientos",
+      "nudgesLabel": "Avisadas",
+      "unitOffers": "",
+      "unitNudges": "",
+      "suggestedTip": "Sobre las organizaciones que sugirió la aplicación"
     },
     "invite": {
       "title": "Enlace de invitación",
@@ -594,7 +596,7 @@
         "mine": "Tu zona"
       },
       "fromTo": "Consultas recibidas del {from} al {to}",
-      "csv": "Descargar CSV (número y porcentaje)",
+      "csv": "Descargar CSV del {from} al {to}",
       "csvFailed": "No se pudo descargar. Inténtalo de nuevo.",
       "summary": {
         "total": "Recibidas",
@@ -650,7 +652,10 @@
         "chugoku": "Chugoku",
         "shikoku": "Shikoku",
         "kyushu": "Kyushu-Okinawa"
-      }
+      },
+      "allFew": "{count, plural, one {# tema social más tiene} other {# temas sociales más tienen}} menos de 5 consultas en todas las zonas",
+      "showAll": "Mostrar todos",
+      "showLess": "Ocultar los temas con menos de 5 en todas las zonas"
     },
     "settings": {
       "teams": "Equipos y asignaciones",

@@ -3,12 +3,12 @@ import type { Metadata } from 'next'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
-import { Link } from '@/i18n/navigation'
 import { DocShell } from '@/components/app/DocShell'
-import { Heading } from '@/components/app/ui'
+import { LineIcon } from '@/components/app/LineIcon'
+import { ButtonLink, ButtonAnchor } from '@/components/app/ButtonLink'
+import { Facts, Heading } from '@/components/app/ui'
 import { NewsBody } from '@/components/news/NewsBody'
 import { LinkPreviewCard } from '@/components/news/LinkPreviewCard'
-import { NewsCategoryChip } from '@/components/news/NewsCategoryChip'
 import { isUuid } from '@/lib/api/validation'
 import { formatNewsDate } from '@/lib/news/format'
 import { getPublishedNewsById } from '@/lib/news/queries'
@@ -68,32 +68,29 @@ export default async function NewsArticlePage({ params }: PageProps) {
 
   return (
     <DocShell jaOnly>
-      <Link href="/news" className="flex min-h-[40px] items-center self-start text-t13 text-night">{t('backToList')}</Link>
-      <article className="flex flex-col gap-5">
-        <div className="flex flex-col gap-2 px-1">
-          <span className="flex flex-wrap items-center gap-2 text-t12 text-mist">
-            <time dateTime={post.published_at}>{formatNewsDate(post.published_at, locale)}</time>
-            <NewsCategoryChip category={post.category} label={t(`category.${post.category}`)} />
-          </span>
+      <article className="flex flex-col gap-8">
+        <div className="flex flex-col gap-2">
+          <ButtonLink href="/news" variant="quiet" className="self-start">{t('backToList')}</ButtonLink>
           <Heading className="wrap-anywhere">{post.title}</Heading>
+          <Facts>
+            <time dateTime={post.published_at}>{formatNewsDate(post.published_at, locale)}</time>
+            <span>{t(`category.${post.category}`)}</span>
+          </Facts>
         </div>
 
         {post.body && <NewsBody body={post.body} />}
 
         {post.external_url && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             {/* 飛び先の OGP カード(画像・タイトル)を先に見せて、ボタンで外へ出る */}
             <LinkPreviewCard url={post.external_url} />
-            <a
-              href={post.external_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-[52px] items-center justify-center gap-2 rounded-[16px] bg-night px-4 text-t15 font-bold btn-track text-white no-underline"
-            >
-              {t('external')} <span aria-hidden="true">↗</span>
-            </a>
-            {/* 飛び先のドメインを添えて、どこへ行くのか分かるようにする(見知らぬサイトへ突然飛ばさない) */}
-            <span className="px-1 text-t12 text-mist">{t('externalHost', { host: hostnameOf(post.external_url) })}</span>
+            <div className="flex flex-col gap-2">
+              <ButtonAnchor href={post.external_url} target="_blank" rel="noopener noreferrer">
+                {t('external')}<LineIcon name="external" size={20} className="shrink-0" />
+              </ButtonAnchor>
+              {/* 飛び先のドメインを添えて、どこへ行くのか分かるようにする(見知らぬサイトへ突然飛ばさない) */}
+              <span className="wrap-anywhere text-note text-mist">{t('externalHost', { host: hostnameOf(post.external_url) })}</span>
+            </div>
           </div>
         )}
       </article>

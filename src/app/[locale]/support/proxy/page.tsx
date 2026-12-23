@@ -6,10 +6,10 @@ import { Suspense, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
-import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, Card, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, TextArea, TextField, Tip } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 function Inner() {
   const t = useTranslations('support.proxy')
@@ -47,46 +47,49 @@ function Inner() {
           <AppFrame tone="support">
             {pendingOrg ? (
               // 審査中の団体の顔で直接開いたときも、入力する前に使えないことを伝える
-              <Card tone="support" className="flex flex-col gap-3 p-5">
-                <Heading level={2}>{t('title')}</Heading>
+              <>
+                <Heading>{t('title')}</Heading>
                 <Lead>{t('notApproved')}</Lead>
-                <Link href="/support" className="text-t14 font-bold text-night">{t('backHome')}</Link>
-              </Card>
+                <ButtonLink href="/support" variant="quiet" className="justify-self-start">{t('backHome')}</ButtonLink>
+              </>
             ) : done ? (
-              <Card tone="support" className="flex flex-col gap-3 p-5">
-                <span className="text-t16 font-bold">{t('doneTitle', { name })}</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-t13 font-bold">{t('code')}</span>
-                  <Tip label={t('codeTipLabel')}>{t('codeTip')}</Tip>
+              // この画面は印刷して本人に渡す。紺の面は印刷で地の色が消えて白い文字が読めなくなるので、コードは白い面に大きく出す
+              <>
+                <Heading size={2}>{t('doneTitle', { name })}</Heading>
+                <section className="flex flex-col gap-4 border-y border-line py-6">
+                  <div className="flex items-center gap-2">
+                    <SectionLabel>{t('code')}</SectionLabel>
+                    <Tip label={t('codeTipLabel')}>{t('codeTip')}</Tip>
+                  </div>
+                  <span className="font-mono text-title tracking-[0.2em]">{done.code}</span>
+                  <Lead>{t('handOnPaper', { date: done.expiresAt.slice(0, 10) })}</Lead>
+                </section>
+                <div className="flex flex-col items-start gap-4">
+                  <Button tone="support" variant="night" onClick={() => window.print()}>{t('print')}</Button>
+                  <ButtonLink href={`/cases/${done.id}`} variant="quiet">{t('openCase')}</ButtonLink>
                 </div>
-                <span className="font-mono text-t32 font-bold tracking-[0.2em]">{done.code}</span>
-                <Lead>{t('handOnPaper', { date: done.expiresAt.slice(0, 10) })}</Lead>
-                <Button tone="support" variant="outline" onClick={() => window.print()}>{t('print')}</Button>
-                <Link href={`/cases/${done.id}`} className="text-t14 font-bold text-night">{t('openCase')}</Link>
-              </Card>
+              </>
             ) : (
               <>
-                <div className="flex items-start justify-between gap-3">
-                  <Heading level={2}>{t('title')}</Heading>
+                <div className="flex items-center gap-2">
+                  <Heading>{t('title')}</Heading>
                   <Tip kind="warn" label={t('tipLabel')}>{t('tip')}</Tip>
                 </div>
-                <Card tone="support" className="flex flex-col gap-4 p-4">
-                  <TextField label={t('name')} hint={t('nameHint')} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-t13 font-bold">{t('minor')}</span>
-                    <div className="flex gap-2">
-                      {[true, false].map((v) => (
-                        <button key={String(v)} type="button" aria-pressed={minor === v} onClick={() => setMinor(v)} className={cx('min-h-[44px] flex-1 rounded-tool text-t14 font-bold', minor === v ? choiceOn : choiceOff)}>
-                          {v ? t('yes') : t('no')}
-                        </button>
-                      ))}
-                    </div>
+                <TextField label={t('name')} hint={t('nameHint')} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
+                <div className="flex flex-col gap-2">
+                  <FieldName>{t('minor')}</FieldName>
+                  <div className="flex gap-4">
+                    {[true, false].map((v) => (
+                      <button key={String(v)} type="button" aria-pressed={minor === v} onClick={() => setMinor(v)} className={cx('min-h-[48px] flex-1 rounded-tool text-body font-bold', minor === v ? choiceOn : choiceOff)}>
+                        {v ? t('yes') : t('no')}
+                      </button>
+                    ))}
                   </div>
-                </Card>
+                </div>
                 <TextArea label={t('words')} value={words} maxLength={2000} onChange={(e) => setWords(e.target.value)} />
-                <label className="flex min-h-[52px] items-center gap-3 rounded-tool border-[1.5px] border-line-strong bg-paper px-3">
-                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="h-5 w-5 accent-night" />
-                  <span className="text-t13_5 font-bold">{t('consent')}</span>
+                <label className="flex min-h-[56px] items-center gap-4 border-t border-line pt-6">
+                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="h-5 w-5 shrink-0 accent-night" />
+                  <span className="text-body">{t('consent')}</span>
                 </label>
                 <ErrorNote>{error}</ErrorNote>
                 <Button tone="support" variant="night" disabled={busy || !consent} onClick={() => void submit()}>{busy ? t('submitting') : t('submit')}</Button>

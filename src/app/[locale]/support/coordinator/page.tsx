@@ -3,22 +3,27 @@
 // コーディネーターの画面「相談」(#212): 24 時間たっても支え手からの申し出がない相談を、担当に合う順に出す。
 // 下に、声をかけた相談のその後と、招待から申し込んだ団体を畳んで置く。
 // パソコンの幅では、一覧の右に選んだ相談の中身とつなぎ先を並べ、画面を移らずに続けて声をかけられるようにする
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useDesk } from '@/lib/client/useDesk'
 import { useLoad } from '@/lib/client/useLoad'
 import { Link } from '@/i18n/navigation'
-import { Button, Card, Chip, cx, ErrorNote, Lead, SectionLabel, Spinner } from '@/components/app/ui'
+import { LineIcon } from '@/components/app/LineIcon'
+import { Button, Chip, cx, ErrorNote, Facts, Lead, SelectField, Spinner } from '@/components/app/ui'
 import { CaseDetail } from '@/components/coordinator/CaseDetail'
-import { coordinatorHref, CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
-import { GoalChip, SelectField } from '@/components/coordinator/parts'
-import { regionText, useSupportCaseTitle, WaitingText } from '@/components/support/caseText'
+import { CoordinatorBar, coordinatorHref, CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
+import { CaseFacts } from '@/components/support/CaseRow'
+import { regionText, useSupportCaseTitle, WaitingNumber } from '@/components/support/caseText'
 import type { FaceOption } from '@/components/support/useFace'
 import { waitingLabel } from '@/lib/domain/schedule'
 import type { CoordinatorScope, ScopeCounts } from '@/lib/domain/coordinator'
 import type { CoordinatorCaseItem, NudgedCase } from '@/lib/server/coordinator'
 import type { InvitedOrg } from '@/lib/server/coordinatorInvites'
+import { ButtonLink } from '@/components/app/ButtonLink'
+
+// 一覧の段の左右の余白。スマホでは画面の余白、パソコンでは段の中の余白になる
+const PAD = 'px-6 max-[22.5rem]:px-4'
 
 type Payload = {
   teams: { id: string; name: string | null }[]
@@ -32,73 +37,34 @@ type Payload = {
   nudged: NudgedCase[]
 }
 
-function CaseRowBody({ item }: { item: CoordinatorCaseItem }) {
+function CaseRowBody({ item, selected }: { item: CoordinatorCaseItem; selected: boolean }) {
   const t = useTranslations('support.coordinator')
-  const tCard = useTranslations('support.card')
   const locale = useLocale()
   const titleOf = useSupportCaseTitle()
-  if (item.locked) {
-    return (
-      <>
-        <span className="text-t14 font-bold text-mist">{t('list.locked')}</span>
-        <span className="text-t12 text-mist">{tCard('lockedNote')}</span>
-      </>
-    )
-  }
   const m = item.match
   return (
     <>
-      <span className="text-t14_5 font-bold leading-[1.5]">{titleOf(item)}</span>
-      <span className="flex flex-wrap gap-1">
-        {item.areaGoals.map((g) => <GoalChip key={g} subject={item.subjectType} goal={g} />)}
-        {item.urgent && <Chip color="coral">{tCard('urgent')}</Chip>}
-        {item.isMinor && <Chip color="lamp">{tCard('minor')}</Chip>}
-        {item.subjectType !== 'PERSON' && <Chip>{item.subjectType === 'COMPANY' ? tCard('company') : tCard('community')}</Chip>}
-        {item.regionCode && <Chip>{regionText(item, locale)}</Chip>}
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className={cx('text-body leading-[1.6] text-pretty', selected ? 'font-bold' : 'max-desk:font-bold')}>{titleOf(item)}</span>
+        <Facts>
+          <CaseFacts item={item} />
+          {item.regionCode && <span>{regionText(item, locale)}</span>}
+          {item.nudges > 0 && <span>{t('list.nudges', { count: item.nudges })}</span>}
+        </Facts>
+        {m && (m.area || m.region) && <span className="text-note text-leaf-ink">{m.area && m.region ? t('list.match.both') : m.area ? t('list.match.area') : t('list.match.region')}</span>}
       </span>
-      {m && (m.area || m.region) && <span className="text-t12 font-bold text-leaf-ink">{m.area && m.region ? t('list.match.both') : m.area ? t('list.match.area') : t('list.match.region')}</span>}
-      <span className="flex items-center justify-between text-t12">
-        <WaitingText wait={waitingLabel(item.waitingHours)} />
-        {item.nudges > 0 && <span className="text-mist">{t('list.nudges', { count: item.nudges })}</span>}
-      </span>
+      <WaitingNumber wait={waitingLabel(item.waitingHours)} className="min-w-12 text-right" />
     </>
   )
 }
 
-function CaseRowCard({ item, face }: { item: CoordinatorCaseItem; face: string }) {
-  if (item.locked) return <Card tone="support" className="flex flex-col gap-1 p-3.5"><CaseRowBody item={item} /></Card>
+function Fold({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Link href={coordinatorHref(`/cases/${item.id}`, face)} className="no-underline">
-      <Card tone="support" className="flex flex-col gap-2 p-3.5 text-ink"><CaseRowBody item={item} /></Card>
-    </Link>
-  )
-}
-
-// パソコンの一覧。押すと右の中身が替わる
-function CaseRows({ items, selected, onPick }: { items: CoordinatorCaseItem[]; selected: string | null; onPick: (id: string) => void }) {
-  return (
-    <ul className="m-0 flex list-none flex-col overflow-hidden rounded-tool border border-line bg-paper p-0">
-      {items.map((c) => (
-        <li key={c.id} className="border-t border-line first:border-t-0">
-          {c.locked ? <span className="flex flex-col gap-1 p-3.5"><CaseRowBody item={c} /></span> : (
-            <button type="button" aria-current={c.id === selected ? 'true' : undefined} onClick={() => onPick(c.id)}
-              className={cx('flex w-full flex-col gap-2 p-3.5 text-left text-ink', c.id === selected ? 'bg-tomoshibi-soft shadow-[inset_0_0_0_2px_var(--color-night)]' : 'hover:bg-steel-faint')}>
-              <CaseRowBody item={c} />
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function Fold({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <details className="group rounded-tool border border-line bg-paper px-3.5">
-      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-2 text-t14 font-bold">
-        {title}<span aria-hidden className="text-mist group-open:rotate-180">⌄</span>
+    <details className="group border-b border-line">
+      <summary className={cx('flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-body [&::-webkit-details-marker]:hidden', PAD)}>
+        {title}<LineIcon name="down" size={20} className="shrink-0 group-open:rotate-180" />
       </summary>
-      <ul className="m-0 flex list-none flex-col p-0 pb-2">{children}</ul>
+      <ul className={cx('m-0 flex list-none flex-col p-0 pb-2', PAD)}>{children}</ul>
     </details>
   )
 }
@@ -107,14 +73,14 @@ function NudgedRow({ item, face }: { item: NudgedCase; face: string }) {
   const t = useTranslations('support.coordinator.list')
   const body = (
     <>
-      <span className="text-t13_5 font-bold leading-[1.5]">{item.locked ? t('locked') : item.title ?? item.displayId}</span>
-      <span className="flex flex-wrap items-center gap-2">
-        <Chip color={item.state === 'waiting' ? 'outline' : item.state === 'closed' ? 'steel' : 'leaf'}>{t(`state.${item.state}`)}</Chip>
-        {item.byNudged && <span className="text-t12 text-ink-soft">{t('byNudged')}</span>}
-      </span>
+      <span className="text-body leading-[1.6]">{item.locked ? t('locked') : item.title ?? item.displayId}</span>
+      <Facts>
+        <Chip color={item.state === 'waiting' || item.state === 'closed' ? 'steel' : 'leaf'}>{t(`state.${item.state}`)}</Chip>
+        {item.byNudged && <span>{t('byNudged')}</span>}
+      </Facts>
     </>
   )
-  const className = 'flex flex-col gap-1.5 border-t border-line py-3 text-ink no-underline'
+  const className = 'flex flex-col gap-1 border-t border-line py-4 text-ink no-underline'
   // 受付が続いている相談だけ開ける(支援中・終わった相談の中身は、支えている団体だけが読める)
   const open = item.title !== null && (item.state === 'waiting' || item.state === 'offered')
   return <li>{open ? <Link href={coordinatorHref(`/cases/${item.id}`, face)} className={className}>{body}</Link> : <span className={className}>{body}</span>}</li>
@@ -123,6 +89,7 @@ function NudgedRow({ item, face }: { item: NudgedCase; face: string }) {
 function CaseList({ face }: { face: FaceOption }) {
   const t = useTranslations('support.coordinator')
   const tCase = useTranslations('support.case')
+  const tFind = useTranslations('support.find')
   const desk = useDesk()
   const [picked, setPicked] = useState<string | null>(null)
   const [team, setTeam] = useState<string | null>(null)
@@ -139,7 +106,7 @@ function CaseList({ face }: { face: FaceOption }) {
   const [extra, setExtra] = useState<{ of: string; cases: CoordinatorCaseItem[]; hasMore: boolean; nextOffset: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [moreFailed, setMoreFailed] = useState(false)
-  if (!data) return error ? <ErrorNote>{t('loadFailed')}</ErrorNote> : <Spinner />
+  if (!data) return <><CoordinatorBar tab="cases" face={face} />{error ? <div className={cx('py-6', PAD)}><ErrorNote>{t('loadFailed')}</ErrorNote></div> : <Spinner />}</>
   const added = extra?.of === query(0) ? extra : null
   const tail = added ?? data
   const more = async () => {
@@ -159,31 +126,50 @@ function CaseList({ face }: { face: FaceOption }) {
   const shown = [...data.cases, ...(added?.cases ?? [])]
   // パソコンでは、選んだ相談(まだ選んでいないか、一覧から消えたら先頭)を右に出す
   const open = shown.filter((c) => !c.locked)
+  const locked = shown.length - open.length
   const selected = desk ? open.find((c) => c.id === picked) ?? open[0] ?? null : null
+  const rowClass = cx('flex w-full items-start gap-4 border-b border-line py-4 text-left text-ink no-underline', PAD)
   return (
     <>
-      <div className="flex flex-col gap-3 desk:flex-row desk:items-end desk:gap-4">
-        <div className={cx('grid gap-2 desk:w-[480px]', data.teams.length > 1 && 'grid-cols-2')}>
-          {data.teams.length > 1 && (
-            <SelectField label={t('list.team')} value={data.teamId} onChange={(e) => { setTeam(e.target.value); setScope('mine') }}>
-              {data.teams.map((x) => <option key={x.id} value={x.id}>{x.name ?? t('wholeOrg')}</option>)}
-            </SelectField>
-          )}
-          <SelectField label={t('list.scopeLabel')} value={scope} onChange={(e) => setScope(scopes.find((s) => s === e.target.value) ?? 'mine')}>
-            {scopes.map((s) => <option key={s} value={s}>{t(`list.scope.${s}`, { count: data.counts[s] })}</option>)}
+      <CoordinatorBar tab="cases" face={face} tools={data.teams.length > 1 && (
+        <label className="flex w-full items-center gap-4 text-body text-mist desk:w-auto">
+          {t('list.team')}
+          <SelectField hideLabel label={t('list.team')} value={data.teamId} onChange={(e) => { setTeam(e.target.value); setScope('mine') }} className="flex-1">
+            {data.teams.map((x) => <option key={x.id} value={x.id}>{x.name ?? t('wholeOrg')}</option>)}
           </SelectField>
-        </div>
-        <div className="desk:pb-3.5"><SectionLabel>{t('list.lead')}</SectionLabel></div>
-      </div>
-      {error !== null && <ErrorNote>{t('loadFailed')}</ErrorNote>}
-      {shown.length === 0 && <p className="m-0 px-1 text-t13 text-mist">{t('list.none')}</p>}
-      <div className={cx('flex flex-col gap-3', shown.length > 0 && 'desk:grid desk:grid-cols-[minmax(300px,1fr)_minmax(0,2.6fr)] desk:items-start desk:gap-4')}>
-        <div className="flex min-w-0 flex-col gap-3">
-          {desk
-            ? shown.length > 0 && <CaseRows items={shown} selected={selected?.id ?? null} onPick={setPicked} />
-            : shown.map((c) => <CaseRowCard key={c.id} item={c} face={face.key} />)}
-          {tail.hasMore && <Button tone="support" variant="outline" disabled={busy} onClick={() => void more()}>{t('list.more')}</Button>}
-          {moreFailed && <ErrorNote>{t('loadFailed')}</ErrorNote>}
+        </label>
+      )} />
+      <div className="grid grid-cols-1 desk:min-h-[calc(100dvh-121px)] desk:grid-cols-[344px_minmax(0,1fr)]">
+        <section aria-label={t('list.cases')} className="flex min-w-0 flex-col desk:border-r desk:border-line desk:bg-kinari">
+          <div className={cx('flex flex-col gap-2 border-b border-line pb-4 pt-6 max-desk:bg-kinari', PAD)}>
+            <SelectField hideLabel label={t('list.scopeLabel')} value={scope} onChange={(e) => setScope(scopes.find((s) => s === e.target.value) ?? 'mine')}>
+              {scopes.map((s) => <option key={s} value={s}>{t(`list.scope.${s}`, { count: data.counts[s] })}</option>)}
+            </SelectField>
+            <span className="text-note text-mist">{t('list.lead')}</span>
+          </div>
+          {error !== null && <div className={cx('py-4', PAD)}><ErrorNote>{t('loadFailed')}</ErrorNote></div>}
+          {shown.length === 0 && <p className={cx('m-0 border-b border-line py-6 text-body text-mist', PAD)}>{t('list.none')}</p>}
+          <ul className="m-0 flex list-none flex-col p-0">
+            {open.map((c) => (
+              <li key={c.id}>
+                {desk ? (
+                  <button type="button" aria-current={c.id === selected?.id ? 'true' : undefined} onClick={() => setPicked(c.id)} className={cx(rowClass, c.id === selected?.id ? 'bg-paper' : 'hover:bg-kinari-deep')}>
+                    <CaseRowBody item={c} selected={c.id === selected?.id} />
+                  </button>
+                ) : (
+                  <Link href={coordinatorHref(`/cases/${c.id}`, face.key)} className={rowClass}><CaseRowBody item={c} selected={false} /></Link>
+                )}
+              </li>
+            ))}
+          </ul>
+          {tail.hasMore && <div className={cx('border-b border-line py-4', PAD)}><Button variant="outline" disabled={busy} onClick={() => void more()} className="w-full">{t('list.more')}</Button></div>}
+          {moreFailed && <div className={cx('py-4', PAD)}><ErrorNote>{t('loadFailed')}</ErrorNote></div>}
+          {locked > 0 && (
+            <div className={cx('flex flex-col items-start border-b border-line pb-2 pt-4', PAD)}>
+              <span className="text-body">{t('list.lockedCount', { count: locked })}</span>
+              <ButtonLink href="/me" variant="quiet">{tFind('lockedLink')}</ButtonLink>
+            </div>
+          )}
           {data.nudged.length > 0 && (
             <Fold title={t('list.nudged', { count: data.nudged.length })}>
               {data.nudged.map((n) => <NudgedRow key={n.id} item={n} face={face.key} />)}
@@ -192,21 +178,21 @@ function CaseList({ face }: { face: FaceOption }) {
           {invited && invited.organizations.length > 0 && (
             <Fold title={t('list.invited', { count: invited.organizations.length })}>
               {invited.organizations.map((o) => (
-                <li key={`${o.name}${o.at}`} className="flex items-center justify-between gap-2 border-t border-line py-3">
-                  <span className="text-t13_5 font-bold">{o.name}</span>
-                  {o.state && <Chip color={o.state === 'APPROVED' ? 'leaf' : 'outline'}>{o.state === 'APPROVED' ? t('list.invitedApproved') : t('list.invitedPending')}</Chip>}
+                <li key={`${o.name}${o.at}`} className="flex items-baseline justify-between gap-4 border-t border-line py-4">
+                  <span className="text-body">{o.name}</span>
+                  {o.state && <Chip color={o.state === 'APPROVED' ? 'leaf' : 'steel'} className="shrink-0">{o.state === 'APPROVED' ? t('list.invitedApproved') : t('list.invitedPending')}</Chip>}
                 </li>
               ))}
             </Fold>
           )}
-        </div>
-        {/* 一覧を下まで送っても、中身が見えたままにする。下のタブに隠れない高さで中を送り、送り切ったらページが動く */}
+        </section>
+        {/* 一覧を下まで送っても、中身が見えたままにする */}
         {desk && shown.length > 0 && (
-          <div key={selected?.id ?? 'locked'} className="sticky top-3 max-h-[calc(100dvh-88px)] min-w-0 overflow-y-auto rounded-tool">
+          <section aria-label={t('list.selected')} key={selected?.id ?? 'locked'} className="sticky top-0 max-h-dvh min-w-0 self-start overflow-y-auto">
             {selected
               ? <CaseDetail id={selected.id} face={face} onAsked={reload} />
-              : <Card tone="support" className="p-4"><Lead>{tCase('lockedBody')}</Lead></Card>}
-          </div>
+              : <div className="p-8"><Lead>{tCase('lockedBody')}</Lead></div>}
+          </section>
         )}
       </div>
     </>
@@ -214,5 +200,5 @@ function CaseList({ face }: { face: FaceOption }) {
 }
 
 export default function CoordinatorCasesPage() {
-  return <CoordinatorPage tab="cases">{(face) => <CaseList face={face} />}</CoordinatorPage>
+  return <CoordinatorPage full>{(face) => <CaseList face={face} />}</CoordinatorPage>
 }

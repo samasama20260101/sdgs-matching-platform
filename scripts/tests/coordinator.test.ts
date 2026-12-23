@@ -1,9 +1,14 @@
 // コーディネーターの契約・担当・並び(#212)。実行: npm run test:units
 import assert from 'node:assert/strict'
 import {
-  assignmentMatch, contractEndsOn, inScope, isAssigned, isContractActive, isContractOver, mailCounts, normalizeAssignment, rankAssigned, scopeCounts, supportStanding, upcomingStart,
+  assignmentMatch, contractEndsOn, coordinatorKind, inScope, isAssigned, isContractActive, isContractOver, mailCounts, normalizeAssignment, rankAssigned, scopeCounts, supportStanding, upcomingStart,
   type AssignableCase, type Assignment,
 } from '../../src/lib/domain/coordinator'
+
+// 申し込みの選択肢に中間支援団体がないので、NPO/NGO・公的機関・その他で登録した団体は中間支援団体として申し込める。会社・弁護士・相談する側の地域の団体は申し込めない
+assert.equal(coordinatorKind('MUNICIPALITY'), 'MUNICIPALITY')
+assert.deepEqual(['INTERMEDIARY', 'NPO', 'NGO', 'OTHER_PUBLIC', 'OTHER'].map(coordinatorKind), Array(5).fill('INTERMEDIARY'))
+assert.deepEqual(['COMPANY', 'PRO_BONO_LAWYER', 'COMMUNITY', 'SCHOOL', null].map(coordinatorKind), Array(5).fill(null))
 
 // 契約: 開始日と終了日の当日は使え、前の日と次の日は使えない
 const active = { status: 'ACTIVE', startsOn: '2027-01-08', endsOn: '2027-07-07' }

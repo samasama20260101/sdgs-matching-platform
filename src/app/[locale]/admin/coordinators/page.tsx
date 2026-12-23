@@ -7,9 +7,8 @@ import { useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { AdminShell } from '@/components/admin/AdminShell'
-import { Button, Card, Chip, cx, ErrorNote, Lead, SectionLabel, TextField } from '@/components/app/ui'
-import { SelectField } from '@/components/coordinator/parts'
-import { CONTRACT_PLANS, contractEndsOn, type ContractPlan } from '@/lib/domain/coordinator'
+import { Button, Card, Chip, cx, ErrorNote, Lead, SectionLabel, SelectField, TextField } from '@/components/app/ui'
+import { CONTRACT_PLANS, contractEndsOn, COORDINATOR_KIND_JA, type ContractPlan, type CoordinatorOrgType } from '@/lib/domain/coordinator'
 import { parseAreaKey } from '@/lib/domain/supportAreas'
 import type { ContractView } from '@/lib/server/coordinatorSettings'
 
@@ -18,7 +17,7 @@ type Contract = ContractView & {
   requestedAt: string | null
   state: State
   renewal: { startsOn: string; endsOn: string } | null
-  organization: { id: string; displayId: string; name: string; orgType: string; suspended: boolean }
+  organization: { id: string; displayId: string; name: string; orgType: CoordinatorOrgType; suspended: boolean }
   assignment: { municipality: string | null; nationwide: boolean; regions: string[]; issueAreas: string[] } | null
 }
 type Recruit = { id: string; status: string; createdAt: string; handledAt: string | null; caseDisplayId: string | null; entry: { name: string; phone: string | null; website: string | null }; coordinatorName: string | null }
@@ -27,7 +26,6 @@ type Payload = { today: string; plans: { plan: ContractPlan; feeYen: number | nu
 const TABS = [['REQUESTED', '契約の確認待ち'], ['ACTIVE', '契約中'], ['OVER', '終了'], ['RECRUIT', '団体への連絡']] as const
 type Tab = (typeof TABS)[number][0]
 const PLAN_JA: Record<string, string> = { TRIAL: 'お試し契約', ANNUAL: '本契約' }
-const TYPE_JA: Record<string, string> = { MUNICIPALITY: '市区町村', INTERMEDIARY: '中間支援団体' }
 const SUBJECT_JA = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域' } as const
 const JST_DAY = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric' })
 const day = (v: string | null) => (v ? v.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$1/$2/$3') : '—')
@@ -85,7 +83,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <span className="flex flex-col gap-0.5">
           <span className="text-t16 font-bold">{c.organization.name}</span>
-          <span className="text-t12_5 text-mist">{TYPE_JA[c.organization.orgType] ?? c.organization.orgType} ・ {c.organization.displayId}</span>
+          <span className="text-t12_5 text-mist">{COORDINATOR_KIND_JA[c.organization.orgType]} ・ {c.organization.displayId}</span>
         </span>
         <span className="flex flex-wrap gap-1">
           {c.organization.suspended && <Chip color="coral">団体が停止中(使えません)</Chip>}

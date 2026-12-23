@@ -2,14 +2,14 @@
 import { supporterInitial } from '@/lib/domain/emptyStates'
 
 const SIZES = {
-  sm: 'h-10 w-10 rounded-[12px] text-t16',
-  md: 'h-11 w-11 rounded-[12px] text-t16',
-  lg: 'h-16 w-16 rounded-[16px] text-t24',
+  sm: 'h-10 w-10 rounded-tool text-lead',
+  md: 'h-11 w-11 rounded-tool text-lead',
+  lg: 'h-16 w-16 rounded-tool text-title',
 } as const
 
 const TONES = {
-  lamp: 'bg-lamp-faint text-night',
-  night: 'bg-night text-lamp',
+  lamp: 'bg-kinari-deep text-night',
+  night: 'bg-night text-white',
 } as const
 
 export function SupporterAvatar({ name, photoUrl, size = 'sm', tone = 'lamp' }: { name: string; photoUrl: string | null | undefined; size?: keyof typeof SIZES; tone?: keyof typeof TONES }) {

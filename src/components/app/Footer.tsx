@@ -13,12 +13,12 @@ export function Footer() {
     { href: '/privacy', key: 'privacy' },
   ] as const
   return (
-    <footer className="mt-8 flex flex-col gap-3 border-t border-line pt-4 text-t12_5 text-mist">
-      <nav className="flex flex-wrap gap-x-4 gap-y-2">
-        {links.map((l) => <Link key={l.key} href={l.href} className="text-mist">{t(l.key)}</Link>)}
-        <a href="https://www.samasama.site" className="text-mist" rel="noopener">{t('company')}</a>
+    <footer className="mt-8 flex flex-col gap-2 border-t border-line py-4 text-note text-mist">
+      <nav className="flex flex-wrap gap-x-4">
+        {links.map((l) => <Link key={l.key} href={l.href} className="inline-flex min-h-[32px] items-center text-mist no-underline hover:underline">{t(l.key)}</Link>)}
+        <a href="https://www.samasama.site" className="inline-flex min-h-[32px] items-center text-mist no-underline hover:underline" rel="noopener">{t('company')}</a>
         {/* ナミアは会社のサイトの後ろに置く(2026-11-23 代表の要望。#161) */}
-        <Link href="/namia" className="text-mist">{t('namia')}</Link>
+        <Link href="/namia" className="inline-flex min-h-[32px] items-center text-mist no-underline hover:underline">{t('namia')}</Link>
       </nav>
       <span>{t('copyright')}</span>
     </footer>

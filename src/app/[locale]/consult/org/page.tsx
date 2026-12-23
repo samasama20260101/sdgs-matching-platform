@@ -12,7 +12,7 @@ import { canConsultAsOrganization } from '@/lib/domain/orgVetting'
 import { AppFrame } from '@/components/app/AppShell'
 import { OptionalMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, Card, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, TextField, Tip } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, SectionLabel, SelectField, TextField, Tip } from '@/components/app/ui'
 import { WriteFlow } from '@/components/consult/WriteFlow'
 import type { MeOrganizationFace } from '@/lib/client/meTypes'
 
@@ -55,20 +55,17 @@ function RegisterOrg({ subject, country, regionCode, sending, onDone }: { subjec
     await onDone(created.id)
   }
   return (
-    <Card className="flex flex-col gap-4 p-4">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-t15 font-bold">{subject === 'COMPANY' ? t('registerTitleCompany') : t('registerTitleCommunity')}</span>
+    <section className="flex flex-col gap-6 border-t border-line pt-6">
+      <div className="flex items-center gap-2">
+        <SectionLabel>{subject === 'COMPANY' ? t('registerTitleCompany') : t('registerTitleCommunity')}</SectionLabel>
         <Tip label={t('registerTipLabel')}>{t('registerTip')}</Tip>
       </div>
       <TextField label={subject === 'COMPANY' ? t('companyName') : t('communityName')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
       {subject === 'COMMUNITY' && (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-t13 font-bold">{t('communityType')}</span>
-          <select value={orgType} onChange={(e) => setOrgType(e.target.value)} className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16">
-            <option value="MUNICIPALITY">{t('municipality')}</option>
-            <option value="COMMUNITY">{t('communityGroup')}</option>
-          </select>
-        </label>
+        <SelectField label={t('communityType')} value={orgType} onChange={(e) => setOrgType(e.target.value)}>
+          <option value="MUNICIPALITY">{t('municipality')}</option>
+          <option value="COMMUNITY">{t('communityGroup')}</option>
+        </SelectField>
       )}
       <TextField
         label={subject === 'COMPANY' ? t('employees') : t('residents')}
@@ -76,14 +73,13 @@ function RegisterOrg({ subject, country, regionCode, sending, onDone }: { subjec
         inputMode="numeric"
         value={population}
         onChange={(e) => setPopulation(e.target.value.replace(/[^0-9]/g, ''))}
-        className="max-w-[220px]"
       />
       {subject === 'COMPANY' && country === 'JP' && (
         <TextField label={t('corporateNumber')} hint={t('optional')} inputMode="numeric" maxLength={13} value={corporateNumber} onChange={(e) => setCorporateNumber(e.target.value.replace(/[^0-9]/g, ''))} />
       )}
       <ErrorNote>{error}</ErrorNote>
       <Button variant="night" disabled={busy || sending} onClick={() => void submit()}>{t('registerAndSend')}</Button>
-    </Card>
+    </section>
   )
 }
 
@@ -145,9 +141,11 @@ function OrgStep({ subject, candidates, send, busy, renderRegister, refresh }: {
     setRegistering(false)
   }
   return (
-    <div className="flex flex-col gap-4">
-      <Heading level={2}>{subject === 'COMPANY' ? t('whichCompany') : t('whichCommunity')}</Heading>
-      <Lead>{subject === 'COMPANY' ? t('leadCompany') : t('leadCommunity')}</Lead>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <Heading size={2} className="text-balance">{subject === 'COMPANY' ? t('whichCompany') : t('whichCommunity')}</Heading>
+        <Lead>{subject === 'COMPANY' ? t('leadCompany') : t('leadCommunity')}</Lead>
+      </div>
       {sorted.length > 0 && (
         <div role="radiogroup" aria-label={t('which')} className="flex flex-col gap-2">
           {sorted.map((o) => {
@@ -159,20 +157,20 @@ function OrgStep({ subject, candidates, send, busy, renderRegister, refresh }: {
                 role="radio"
                 aria-checked={on}
                 onClick={() => { setPicked(o.organizationId); setRegistering(false) }}
-                className={cx('flex min-h-[56px] items-center justify-between rounded-[16px] px-4 text-left', on ? choiceOn : choiceOff)}
+                className={cx('flex min-h-[56px] items-center justify-between gap-4 rounded-tool px-4 py-2 text-left', on ? choiceOn : choiceOff)}
               >
-                <span className="text-t15 font-bold">{o.organizationName}</span>
-                <span aria-hidden className={cx('h-5 w-5 rounded-full border-2', on ? 'border-night bg-tomoshibi' : 'border-line-strong')} />
+                <span className="text-body font-bold">{o.organizationName}</span>
+                <span aria-hidden className={cx('h-4 w-4 shrink-0 rounded-full border', on ? 'border-night bg-night shadow-[inset_0_0_0_3px_white]' : 'border-line-strong')} />
               </button>
             )
           })}
         </div>
       )}
       {registering ? renderRegister(onRegistered) : (
-        <>
+        <div className="flex flex-col gap-2">
           <Button variant="night" disabled={busy || !picked} onClick={() => { if (picked) void send(picked) }}>{tWrite('send')}</Button>
-          <Button variant="outline" onClick={() => setRegistering(true)}>{subject === 'COMPANY' ? t('registerAnotherCompany') : t('registerAnotherCommunity')}</Button>
-        </>
+          <Button variant="quiet" className="self-start text-left" onClick={() => setRegistering(true)}>{subject === 'COMPANY' ? t('registerAnotherCompany') : t('registerAnotherCommunity')}</Button>
+        </div>
       )}
     </div>
   )

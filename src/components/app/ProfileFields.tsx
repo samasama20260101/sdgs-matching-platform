@@ -2,14 +2,14 @@
 
 // 呼び名・年齢・国と地域・言語(はじめの質問と「わたし」の両方で使う)。
 // 名前・電話番号・住所・性別・生年月日は聞かない(盤 11)。市区町村は一覧から選び、団体コードで持つ(番地まで書けないように。#173)
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { localeLabels, locales, type AppLocale } from '@/i18n/routing'
 import { sortedCountries } from '@/lib/constants/countries'
 import { DISPLAY_NAME_MAX } from '@/lib/validation/person'
 import { needsGuardianConsent, parseAgeInput } from '@/lib/domain/age'
 import { GuardianConsentNote } from './GuardianConsentNote'
-import { TextField } from './ui'
+import { SelectField, TextField } from './ui'
 
 export type ProfileDraft = {
   displayName: string
@@ -77,8 +77,10 @@ export function ProfileFields({ draft, onChange, showErrors }: { draft: ProfileD
   const set = (patch: Partial<ProfileDraft>) => onChange({ ...draft, ...patch })
   // 打っている途中(「30」の「3」)で案内が出たり消えたりしないよう、欄を離れてから出す
   const [ageFocused, setAgeFocused] = useState(false)
+  const countryErrorId = useId()
+  const countryError = showErrors && errors.country
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <TextField
         label={t('displayName')}
         hint={t('displayNameHint')}
@@ -102,55 +104,34 @@ export function ProfileFields({ draft, onChange, showErrors }: { draft: ProfileD
         onBlur={() => setAgeFocused(false)}
       />
       {!ageFocused && needsGuardianConsent(parseAgeInput(draft.age)) && <GuardianConsentNote />}
-      <label className="flex flex-col gap-1.5">
-        <span className="text-t13 font-bold">{t('country')}</span>
-        <select
+      <div className="flex flex-col gap-2">
+        <SelectField
+          label={t('country')}
           value={draft.country}
           onChange={(e) => set({ country: e.target.value, regionCode: '', municipalityCode: '' })}
-          className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16"
-          aria-invalid={showErrors && errors.country ? true : undefined}
+          aria-invalid={countryError ? true : undefined}
+          aria-describedby={countryError ? countryErrorId : undefined}
         >
           <option value="">{t('choose')}</option>
           {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-        </select>
-        {showErrors && errors.country && <span className="text-t12_5 text-coral">{t('countryError')}</span>}
-      </label>
+        </SelectField>
+        {countryError && <span id={countryErrorId} className="text-note text-coral">{t('countryError')}</span>}
+      </div>
       {regions.length > 0 && (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-t13 font-bold">{t('region')}<span className="ml-1 text-t11_5 font-normal text-mist">{t('optional')}</span></span>
-          <select
-            value={draft.regionCode}
-            onChange={(e) => set({ regionCode: e.target.value, municipalityCode: '' })}
-            className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16"
-          >
-            <option value="">{t('choose')}</option>
-            {regions.map((r) => <option key={r.code} value={r.code}>{uiLocale === 'ja' ? r.name_local : r.name_en}</option>)}
-          </select>
-        </label>
+        <SelectField label={t('region')} hint={t('optional')} value={draft.regionCode} onChange={(e) => set({ regionCode: e.target.value, municipalityCode: '' })}>
+          <option value="">{t('choose')}</option>
+          {regions.map((r) => <option key={r.code} value={r.code}>{uiLocale === 'ja' ? r.name_local : r.name_en}</option>)}
+        </SelectField>
       )}
       {municipalities.length > 0 && (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-t13 font-bold">{t('city')}<span className="ml-1 text-t11_5 font-normal text-mist">{t('optional')}</span></span>
-          <select
-            value={draft.municipalityCode}
-            onChange={(e) => set({ municipalityCode: e.target.value })}
-            className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16"
-          >
-            <option value="">{t('choose')}</option>
-            {municipalities.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
-          </select>
-        </label>
+        <SelectField label={t('city')} hint={t('optional')} value={draft.municipalityCode} onChange={(e) => set({ municipalityCode: e.target.value })}>
+          <option value="">{t('choose')}</option>
+          {municipalities.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
+        </SelectField>
       )}
-      <label className="flex flex-col gap-1.5">
-        <span className="text-t13 font-bold">{t('language')}</span>
-        <select
-          value={draft.locale}
-          onChange={(e) => set({ locale: e.target.value as AppLocale })}
-          className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16"
-        >
-          {locales.map((l) => <option key={l} value={l}>{localeLabels[l]}</option>)}
-        </select>
-      </label>
+      <SelectField label={t('language')} value={draft.locale} onChange={(e) => set({ locale: e.target.value as AppLocale })}>
+        {locales.map((l) => <option key={l} value={l}>{localeLabels[l]}</option>)}
+      </SelectField>
     </div>
   )
 }

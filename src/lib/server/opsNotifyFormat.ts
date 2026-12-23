@@ -6,10 +6,11 @@
 //   - 相談者の書き足しで緊急・機微に上がった相談(#193)は、番号・上がった判定・運営の画面へのリンクだけ。本文(書き足しを含む)は載せない
 // 中身はリンク先の運営の画面(2つ目の確認まで済んだログインだけが開ける)で読む(2026-11-06 岡本さん「URL と相談の類をもう少し細かく」)
 import sdgsJa from '../../../messages/ja/sdgs.json'
-import supportJa from '../../../messages/ja/support.json'
 import { INTAKE_CATEGORIES, NEIGHBOR_CATEGORY } from '@/lib/constants/intakeIndicators'
 import { optionsFor, shortTitle, type SubjectType } from '@/lib/domain/intake'
 import { knownContactCategory } from '@/lib/domain/contactCategories'
+import { COORDINATOR_KIND_JA, type CoordinatorOrgType } from '@/lib/domain/coordinator'
+import { ORG_KIND_JA, orgKind } from '@/lib/domain/orgKind'
 
 export type OpsCaseRef = { displayId: string; caseId: string }
 
@@ -48,7 +49,7 @@ export type OpsEvent =
     }
   | { kind: 'UNMATCHED'; cases: OpsCaseRef[] }
   // コーディネーターの契約の申し込み(#212)。契約の種類・窓口の名前とメールは載せない(運営の画面で見る)
-  | { kind: 'COORDINATOR_APPLICATION'; organizationDisplayId: string; name: string; orgType: string; regionName: string | null }
+  | { kind: 'COORDINATOR_APPLICATION'; organizationDisplayId: string; name: string; orgType: CoordinatorOrgType; regionName: string | null }
   // コーディネーターが、登録していない団体への連絡を運営に頼んだ(#212)。団体に伝えてよいのは分野と都道府県だけ
   | (OpsCaseRef & { kind: 'COORDINATOR_RECRUIT'; coordinatorName: string; entryName: string; entryPhone: string | null })
   // お問い合わせ。category は送られたままの文字(一覧にないものは名前を出さない)。member = ログインした人から
@@ -57,7 +58,6 @@ export type OpsEvent =
 const SUBJECT_LABEL: Record<SubjectType, string> = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域', NATION: '国' }
 const LOCALE_LABEL: Record<string, string> = { ja: '日本語', en: '英語', es: 'スペイン語' }
 const AREA_LABELS = sdgsJa.area as Record<string, Record<string, string>>
-const ORG_TYPE_LABELS = supportJa.orgType as Record<string, string>
 // 指標は1つ 30 字までに縮め、3つまで並べる
 const PICKED_MAX_CHARS = 30
 // 申し出のない相談の知らせに並べる番号の数
@@ -148,7 +148,7 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
       const where = [event.regionName, countryLabel(event.country)].filter(Boolean).join('・')
       return [
         `支援団体の申し込みが届きました ${event.organizationDisplayId}`,
-        `${shortTitle(event.name)}(${ORG_TYPE_LABELS[event.orgType] ?? event.orgType}${where ? `・${where}` : ''})`,
+        `${shortTitle(event.name)}(${ORG_KIND_JA[orgKind(event.orgType)]}${where ? `・${where}` : ''})`,
         adminVettingUrl(origin, event.organizationDisplayId),
       ].join('\n')
     }
@@ -164,7 +164,7 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
     case 'COORDINATOR_APPLICATION':
       return [
         `コーディネーターの申し込みが届きました ${event.organizationDisplayId}`,
-        `${shortTitle(event.name)}(${ORG_TYPE_LABELS[event.orgType] ?? event.orgType}${event.regionName ? `・${event.regionName}` : ''})`,
+        `${shortTitle(event.name)}(${COORDINATOR_KIND_JA[event.orgType]}${event.regionName ? `・${event.regionName}` : ''})`,
         adminCoordinatorsUrl(origin),
       ].join('\n')
     case 'COORDINATOR_RECRUIT':

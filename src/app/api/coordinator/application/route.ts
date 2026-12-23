@@ -9,7 +9,7 @@ import { canSupportNow, loadFaces } from '@/lib/faces'
 import { underSupporterAgeResponse } from '@/lib/server/supportAuth'
 import { recordSupporterConsent } from '@/lib/server/consents'
 import { notifyOps } from '@/lib/server/opsNotify'
-import { COORDINATOR_ORG_TYPES, CONTRACT_PLANS, isCoordinatorOrgType } from '@/lib/domain/coordinator'
+import { COORDINATOR_ORG_TYPES, CONTRACT_PLANS, coordinatorKind } from '@/lib/domain/coordinator'
 import { initialVettingStatus, newApplication } from '@/lib/domain/orgVetting'
 import { assignmentSchema, checkAssignment, contactSchema } from '@/lib/server/coordinatorInput'
 import { saveWholeAssignment } from '@/lib/server/coordinator'
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       loadFaces(auth.appUser.id),
     ])
     if (error) throw error
-    const mine = faces.organizations.filter((o) => o.role === 'OWNER' && isCoordinatorOrgType(o.orgType) && o.vettingStatus !== 'SUSPENDED')
+    const mine = faces.organizations.filter((o) => o.role === 'OWNER' && coordinatorKind(o.orgType) !== null && o.vettingStatus !== 'SUSPENDED')
     const { data: requested, error: rError } = mine.length > 0
       ? await supabaseAdmin.from('coordinator_contracts').select('organization_id').eq('status', 'REQUESTED').in('organization_id', mine.map((o) => o.organizationId))
       : { data: [], error: null }
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const waiting = new Set((requested ?? []).map((r) => r.organization_id as string))
     return NextResponse.json({
       plans: Object.fromEntries((plans ?? []).map((p) => [p.plan, { feeYen: p.fee_yen, months: p.months }])),
-      organizations: mine.map((o) => ({ id: o.organizationId, name: o.organizationName, orgType: o.orgType, state: o.isCoordinator ? 'ACTIVE' : waiting.has(o.organizationId) || o.contractStartsOn !== null ? 'REQUESTED' : 'NONE' })),
+      organizations: mine.map((o) => ({ id: o.organizationId, name: o.organizationName, orgType: coordinatorKind(o.orgType), state: o.isCoordinator ? 'ACTIVE' : waiting.has(o.organizationId) || o.contractStartsOn !== null ? 'REQUESTED' : 'NONE' })),
     })
   } catch (e) {
     console.error('[api/coordinator/application] GET', e)
@@ -67,14 +67,15 @@ export async function POST(request: Request) {
     let orgType = input.newOrganization?.orgType ?? null
     if (input.organizationId) {
       const face = (await loadFaces(userId)).organizations.find((o) => o.organizationId === input.organizationId)
-      if (!face || face.role !== 'OWNER' || !isCoordinatorOrgType(face.orgType) || face.vettingStatus === 'SUSPENDED') {
+      const kind = coordinatorKind(face?.orgType)
+      if (!face || face.role !== 'OWNER' || !kind || face.vettingStatus === 'SUSPENDED') {
         return NextResponse.json({ error: 'この団体では申し込めません', code: 'NOT_APPLICABLE' }, { status: 409 })
       }
       // 使えているあいだの契約の変更は、設定の「契約と支払い」から
       if (face.isCoordinator) return NextResponse.json({ error: 'もう使えます', code: 'ALREADY_ACTIVE' }, { status: 409 })
       // 確認待ち・運営の確認が済んで開始日を待っている
       if (face.contractRequested || face.contractStartsOn !== null) return NextResponse.json({ error: 'もう申し込んでいます', code: 'ALREADY_REQUESTED' }, { status: 409 })
-      orgType = face.orgType
+      orgType = kind
     }
     if (!orgType) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
     const checked = await checkAssignment(orgType, input.assignment)
@@ -119,14 +120,14 @@ export async function POST(request: Request) {
       if (cError.code === '23505') return NextResponse.json({ error: 'もう申し込んでいます', code: 'ALREADY_REQUESTED' }, { status: 409 })
       throw cError
     }
-    const { data: org, error: oError } = await supabaseAdmin.from('organizations').select('display_id, name, org_type').eq('id', organizationId).single()
+    const { data: org, error: oError } = await supabaseAdmin.from('organizations').select('display_id, name').eq('id', organizationId).single()
     if (oError) throw oError
     await supabaseAdmin.from('audit_logs').insert({ actor_user_id: userId, organization_id: organizationId, action: 'coordinator.apply', target_table: 'coordinator_contracts', target_id: contract.id, metadata: { plan: input.plan } })
     after(async () => {
       const { data: region } = checked.prefectureCode
         ? await supabaseAdmin.from('regions').select('name_local').eq('code', checked.prefectureCode).maybeSingle()
         : { data: null }
-      await notifyOps({ kind: 'COORDINATOR_APPLICATION', organizationDisplayId: org.display_id as string, name: org.name as string, orgType: org.org_type as string, regionName: (region?.name_local as string | undefined) ?? null }).catch(() => undefined)
+      await notifyOps({ kind: 'COORDINATOR_APPLICATION', organizationDisplayId: org.display_id as string, name: org.name as string, orgType, regionName: (region?.name_local as string | undefined) ?? null }).catch(() => undefined)
     })
     return NextResponse.json({ ok: true, organizationId })
   } catch (e) {

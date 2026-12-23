@@ -3,9 +3,11 @@
     "label": "言語"
   },
   "supporterType": {
-    "NPO": "NPO",
-    "CORPORATE": "企業",
-    "GOVERNMENT": "行政・公共機関",
+    "GOVERNMENT": "行政",
+    "PUBLIC": "公的機関",
+    "NPO": "NPO/NGO",
+    "LAWYER": "弁護士",
+    "COMPANY": "民間企業",
     "OTHER": "その他"
   },
   "jaOnlyNotice": "このページは日本語で提供しています。",

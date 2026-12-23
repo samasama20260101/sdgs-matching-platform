@@ -63,7 +63,7 @@ assert.equal(formatOpsEvent({ kind: 'REFERRAL_CONSENT', displayId: 'CASE-00002',
   'つなぎ先に伝えてよいと選ばれた相談があります CASE-00002\n伝える先: 熊本県よろず支援拠点(0963113100)\nhttps://app.example/admin/cases/c-2')
 // 団体の申し込み: 名前・種類・地域と、審査の画面へのリンク
 assert.equal(formatOpsEvent({ kind: 'ORG_APPLICATION', organizationId: 'o-1', organizationDisplayId: 'ORG-0001', name: 'NPO テスト', orgType: 'NPO', country: 'JP', regionName: '熊本県' }, ORIGIN),
-  '支援団体の申し込みが届きました ORG-0001\nNPO テスト(NPO・熊本県)\nhttps://app.example/admin/vetting#ORG-0001')
+  '支援団体の申し込みが届きました ORG-0001\nNPO テスト(NPO/NGO・熊本県)\nhttps://app.example/admin/vetting#ORG-0001')
 // 申し出のない相談: 件数と、10 件までの番号とリンク
 const many = Array.from({ length: 12 }, (_, i) => ({ displayId: `CASE-${i}`, caseId: `c${i}` }))
 const unmatched = formatOpsEvent({ kind: 'UNMATCHED', cases: many }, ORIGIN).split('\n')

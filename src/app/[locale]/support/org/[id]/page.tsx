@@ -7,10 +7,12 @@ import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, Card, Chip, ErrorNote, Heading, Lead, SectionLabel, Spinner, TextArea, TextField, Tip } from '@/components/app/ui'
+import { Button, Chip, ErrorNote, Heading, Lead, Rows, SelectField, Spinner, TextArea, TextField, Tip } from '@/components/app/ui'
 import { ServiceAreaPicker, isAreaChoiceComplete, useRegions, type AreaChoice } from '@/components/support/ServiceAreaPicker'
 import { OrgPhotoEditor } from '@/components/support/OrgPhotoEditor'
 import { AreaPicker } from '@/components/support/AreaPicker'
+import { Goal } from '@/components/support/caseText'
+import { FormSection } from '@/components/support/formParts'
 import { areaSubjectsForFace, parseAreaKey } from '@/lib/domain/supportAreas'
 
 type Payload = {
@@ -58,29 +60,28 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
     }
   }
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between"><SectionLabel>{t('areas')}</SectionLabel><Tip label={t('areasTipLabel')}>{t('areasTip')}</Tip></div>
+    <FormSection label={t('areas')} tip={{ label: t('areasTipLabel'), text: t('areasTip') }}>
       {!editing ? (
         <>
-          <div className="flex flex-wrap gap-1.5">
-            {areas.nationwide ? <Chip color="leaf">{t('areasNationwide')}</Chip>
-              : areas.regionCodes.length > 0 ? areas.regionCodes.map((c) => <Chip key={c} color="outline">{nameOf(c)}</Chip>)
-                : <span className="text-t13 text-mist">{t('areasNone')}</span>}
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {areas.nationwide ? <span>{t('areasNationwide')}</span>
+              : areas.regionCodes.length > 0 ? areas.regionCodes.map((c) => <span key={c}>{nameOf(c)}</span>)
+                : <span className="text-mist">{t('areasNone')}</span>}
           </div>
-          {!areas.registered && areas.regionCodes.length > 0 && <span className="text-t12 text-mist">{t('areasFromApplication')}</span>}
-          {canEdit && <Button tone="support" variant="outline" onClick={startEdit}>{t('areasEdit')}</Button>}
+          {!areas.registered && areas.regionCodes.length > 0 && <span className="text-note text-mist">{t('areasFromApplication')}</span>}
+          {canEdit && <Button tone="support" variant="outline" className="self-start" onClick={startEdit}>{t('areasEdit')}</Button>}
         </>
       ) : (
         <>
           <ServiceAreaPicker country={areas.country} value={choice} onChange={setChoice} label={t('areas')} />
-          <div className="flex gap-2">
-            <Button tone="support" variant="night" className="flex-1" disabled={busy || !complete} onClick={() => void save()}>{t('save')}</Button>
+          <div className="grid grid-cols-2 gap-4">
             <Button tone="support" variant="outline" disabled={busy} onClick={() => setEditing(false)}>{t('areasCancel')}</Button>
+            <Button tone="support" variant="night" disabled={busy || !complete} onClick={() => void save()}>{t('save')}</Button>
           </div>
         </>
       )}
-      {message && <span className="text-t12_5 font-bold text-ink-soft">{message}</span>}
-    </Card>
+      {message && <span className="text-body text-ink-soft">{message}</span>}
+    </FormSection>
   )
 }
 
@@ -88,7 +89,6 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
 function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string[]; canEdit: boolean; onSaved: () => Promise<void> }) {
   const t = useTranslations('support.org')
   const tJoin = useTranslations('support.join')
-  const tSdgs = useTranslations('sdgs')
   const [editing, setEditing] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -116,37 +116,32 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
     .map((subject) => ({ subject, goals: areas.flatMap((k) => { const a = parseAreaKey(k); return a && a.subject === subject ? [a.goal] : [] }) }))
     .filter((g) => g.goals.length > 0)
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between"><SectionLabel>{t('issueAreas')}</SectionLabel><Tip label={t('issueAreasTipLabel')}>{t('issueAreasTip')}</Tip></div>
+    <FormSection label={t('issueAreas')} tip={{ label: t('issueAreasTipLabel'), text: t('issueAreasTip') }}>
       {!editing ? (
         <>
-          {groups.length === 0 && <span className="text-t13 text-mist">{t('issueAreasNone')}</span>}
+          {groups.length === 0 && <span className="text-body text-mist">{t('issueAreasNone')}</span>}
           {groups.map((g) => (
-            <div key={g.subject} className="flex flex-col gap-1.5">
-              <span className="text-t12 text-ink-soft">{tJoin(`skillsFor.${g.subject}`)}</span>
-              <span className="flex flex-wrap gap-1">
-                {g.goals.map((goal) => (
-                  <span key={goal} className="inline-flex items-center gap-1 rounded-full bg-night px-2.5 py-0.5 text-t12 font-bold text-white">
-                    <span aria-hidden className="opacity-80">{goal}</span>{tSdgs(`area.${g.subject}.${goal}`)}
-                  </span>
-                ))}
+            <div key={g.subject} className="flex flex-col gap-1">
+              <span className="text-note text-mist">{tJoin(`skillsFor.${g.subject}`)}</span>
+              <span className="flex flex-wrap gap-x-4 gap-y-1">
+                {g.goals.map((goal) => <Goal key={goal} subject={g.subject} goal={goal} />)}
               </span>
             </div>
           ))}
-          {canEdit && <Button tone="support" variant="outline" onClick={startEdit}>{t('issueAreasEdit')}</Button>}
+          {canEdit && <Button tone="support" variant="outline" className="self-start" onClick={startEdit}>{t('issueAreasEdit')}</Button>}
         </>
       ) : (
         <>
-          <span className="text-t12_5 text-ink-soft">{tJoin('skillsNote')}</span>
+          <span className="text-note text-mist">{tJoin('skillsNote')}</span>
           <AreaPicker subjects={subjects} value={picked} onChange={setPicked} />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-4">
             <Button tone="support" variant="outline" disabled={busy} onClick={() => setEditing(false)}>{t('areasCancel')}</Button>
             <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
           </div>
           <ErrorNote>{error}</ErrorNote>
         </>
       )}
-    </Card>
+    </FormSection>
   )
 }
 
@@ -176,14 +171,13 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
     }
   }
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
-      <SectionLabel>{t('profile')}</SectionLabel>
+    <FormSection label={t('profile')} className="gap-6">
       <TextArea label={t('bio')} value={bio} maxLength={1000} rows={3} onChange={(e) => setBio(e.target.value)} />
       <TextField label={t('contactEmail')} hint={t('contactEmailHint')} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       <TextField label={t('population')} hint={t('populationHint')} inputMode="numeric" value={population} onChange={(e) => setPopulation(e.target.value.replace(/[^0-9]/g, ''))} />
       <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
-      {message && <span className="text-t12_5 font-bold text-ink-soft">{message}</span>}
-    </Card>
+      {message && <span className="text-body text-ink-soft">{message}</span>}
+    </FormSection>
   )
 }
 
@@ -220,7 +214,7 @@ function Org({ id }: { id: string }) {
     }
   }
 
-  if (!data && loadMessage) return <Card tone="support" className="p-4"><Lead>{loadMessage}</Lead></Card>
+  if (!data && loadMessage) return <Lead>{loadMessage}</Lead>
   if (!data) return <Spinner />
   const o = data.organization
   const canManage = data.myRole === 'OWNER'
@@ -229,53 +223,51 @@ function Org({ id }: { id: string }) {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <Heading level={2}>{o.name}</Heading>
-        <span className="flex gap-1">{!contractOnly && <Chip color={o.vetting_status === 'APPROVED' ? 'leaf' : 'outline'}>{tStatus(o.vetting_status)}</Chip>}</span>
+        <Heading>{o.name}</Heading>
+        {!contractOnly && <Chip color={o.vetting_status === 'APPROVED' ? 'leaf' : 'outline'}>{tStatus(o.vetting_status)}</Chip>}
       </div>
       {canManage && o.supporter && <OrgPhotoEditor id={id} name={o.name} photoUrl={o.photoUrl} onSaved={reload} />}
       {canManage && <Profile id={id} o={o} onSaved={reload} />}
       <ServiceAreas id={id} areas={data.areas} canEdit={canManage} onSaved={reload} />
       {o.supporter && <IssueAreas id={id} areas={o.issue_areas ?? []} canEdit={canManage} onSaved={reload} />}
-      <Card tone="support" className="flex flex-col gap-2 p-4">
-        <div className="flex items-center justify-between"><SectionLabel>{t('members')}</SectionLabel><Tip label={t('membersTipLabel')}>{t('membersTip')}</Tip></div>
-        {data.members.map((m) => (
-          <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 first:border-t-0 first:pt-0">
-            <span className="text-t14">{m.displayName}{m.isMe ? ` ${t('me')}` : ''}</span>
-            <span className="flex items-center gap-2">
+      <FormSection label={t('members')} tip={{ label: t('membersTipLabel'), text: t('membersTip') }}>
+        <Rows>
+          {data.members.map((m) => (
+            <li key={m.id} className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+              <span className="min-w-0 flex-1 basis-[120px] text-body">{m.displayName}{m.isMe ? ` ${t('me')}` : ''}</span>
               {canManage && !m.isMe ? (
-                <>
-                  <select value={m.role} onChange={(e) => void change(m.id, { role: e.target.value })} className="min-h-[44px] rounded-tool border border-line-strong bg-paper px-2 text-t13">
+                <span className="flex items-center gap-4">
+                  <SelectField hideLabel label={`${m.displayName}: ${t('inviteRole')}`} value={m.role} onChange={(e) => void change(m.id, { role: e.target.value })}>
                     {(['OWNER', 'MEMBER'] as const).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
-                  </select>
-                  <Button tone="support" variant="quiet" className="min-h-[44px] text-t12_5" onClick={() => void change(m.id, { remove: true })}>{t('remove')}</Button>
-                </>
-              ) : <Chip>{t(`role.${m.role}`)}</Chip>}
-            </span>
-          </div>
-        ))}
-      </Card>
+                  </SelectField>
+                  <Button tone="support" variant="quiet" className="min-w-[44px]" onClick={() => void change(m.id, { remove: true })}>{t('remove')}</Button>
+                </span>
+              ) : <span className="text-body text-mist">{t(`role.${m.role}`)}</span>}
+            </li>
+          ))}
+        </Rows>
+      </FormSection>
       {canManage && (
-        <Card tone="support" className="flex flex-col gap-3 p-4">
-          <div className="flex items-center justify-between"><SectionLabel>{t('invite')}</SectionLabel><Tip label={t('inviteTipLabel')}>{t('inviteTip')}</Tip></div>
+        <FormSection line={false} label={t('invite')} tip={{ label: t('inviteTipLabel'), text: t('inviteTip') }} className="gap-6 pt-2">
           <TextField label={t('email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           {/* 管理とメンバーの違いは、選ぶところの i で出す(11/11 代表の Staging メモ 4) */}
-          <label className="flex flex-col gap-1.5">
-            <span className="flex items-center justify-between">
-              <span className="text-t13 font-bold">{t('inviteRole')}</span>
+          <div className="flex flex-col gap-2">
+            <span className="flex items-center gap-2">
+              <span aria-hidden className="text-body font-bold">{t('inviteRole')}</span>
               <Tip label={t('rolesTipLabel')}>{t('rolesTip')}</Tip>
             </span>
-            <select value={role} onChange={(e) => setRole(e.target.value === 'OWNER' ? 'OWNER' : 'MEMBER')} className="min-h-[44px] rounded-tool border border-line-strong bg-paper px-2 text-t14">
+            <SelectField hideLabel label={t('inviteRole')} value={role} onChange={(e) => setRole(e.target.value === 'OWNER' ? 'OWNER' : 'MEMBER')}>
               <option value="MEMBER">{t('role.MEMBER')}</option>
               <option value="OWNER">{t('role.OWNER')}</option>
-            </select>
-          </label>
+            </SelectField>
+          </div>
           <Button tone="support" variant="night" disabled={!email.trim()} onClick={() => void invite()}>{t('sendInvite')}</Button>
-          {data.invitations.length > 0 && <span className="text-t12_5 text-mist">{t('pendingInvites', { count: data.invitations.length })}</span>}
-        </Card>
+          {data.invitations.length > 0 && <span className="text-note text-mist">{t('pendingInvites', { count: data.invitations.length })}</span>}
+        </FormSection>
       )}
-      {notice && <Card tone="support" className="bg-leaf-soft p-3"><span className="text-t13 font-bold text-leaf-ink">{notice}</span></Card>}
+      {notice && <span className="text-body text-leaf-ink">{notice}</span>}
       <ErrorNote>{error ?? loadMessage}</ErrorNote>
-      <span className="px-1 text-t11_5 text-mist">{t('displayId', { id: o.display_id })}</span>
+      <span className="border-t border-line pt-6 text-note text-mist">{t('displayId', { id: o.display_id })}</span>
     </>
   )
 }

@@ -6,5 +6,6 @@ export const metadata: Metadata = {
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-    return children
+    // 運営の画面は支える側と同じ小さい文字で出す(globals.css の data-side)
+    return <div data-side="support" className="contents">{children}</div>
 }

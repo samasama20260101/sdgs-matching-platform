@@ -1,19 +1,48 @@
 'use client'
 
-// 支える｜相談をさがす(盤 22)。最初から全国の相談を出し、だれの相談か・大項目・活動地域だけ・関わり方で絞る。
+// 支える｜相談をさがす(盤 22、#219)。いちばん合う相談を紺の面に大きく出し、残りを一覧に並べる。
+// 絞り込みは、パソコンの幅では左の段に開いたまま置き、スマホではボタンの中に畳む。
+// 最初から全国の相談を出し、だれの相談か・大項目・活動地域だけ・関わり方で絞る。
 // 並びは社会課題と地域が合う順、同じなら待っている時間が長い順(#211。src/lib/domain/caseRanking.ts)。
 // 大項目の名前は相談した人の種類で変わる(src/lib/domain/supportAreas.ts)ので、大項目は種類を選んでから選ぶ
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
-import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, Card, Heading, Lead, Tip, Toggle } from '@/components/app/ui'
-import { CaseCard } from '@/components/support/CaseCard'
+import { Button, cx, ErrorNote, Heading, Lead, Rows, SelectField, Spinner, Tip } from '@/components/app/ui'
+import { LineIcon } from '@/components/app/LineIcon'
+import { CaseColumns, CaseHero, CaseRow } from '@/components/support/CaseRow'
 import { FacePicker, useFace } from '@/components/support/useFace'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { AREA_GOALS, areaSubjectsForFace, type AreaSubject } from '@/lib/domain/supportAreas'
+import { ButtonLink } from '@/components/app/ButtonLink'
+
+const INVOLVEMENTS = ['notOffered', 'mine', 'all'] as const
+
+// 絞り込みの 1 組。1 つを選ぶ丸いボタンの並び
+function Choices<T extends string>({ name, legend, options, value, onChange }: { name: string; legend: string; options: readonly { key: T; text: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0">
+      <legend className="p-0 pb-1 text-note text-mist">{legend}</legend>
+      {options.map((o) => (
+        <label key={o.key} className={cx('flex min-h-[44px] items-center gap-2 text-body desk:min-h-[40px]', o.key === value && 'font-bold')}>
+          <input type="radio" name={name} checked={o.key === value} onChange={() => onChange(o.key)} className="m-0 h-4 w-4 accent-night" />
+          {o.text}
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="flex min-h-[44px] items-center gap-2 text-body">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="m-0 h-4 w-4 accent-night" />
+      {children}
+    </label>
+  )
+}
 
 function Find() {
   const t = useTranslations('support.find')
@@ -23,7 +52,7 @@ function Find() {
   const [subject, setSubject] = useState<AreaSubject | null>(null)
   const [category, setCategory] = useState<number | null>(null)
   const [localOnly, setLocalOnly] = useState(false)
-  const [involvement, setInvolvement] = useState<'all' | 'notOffered' | 'mine'>('notOffered')
+  const [involvement, setInvolvement] = useState<(typeof INVOLVEMENTS)[number]>('notOffered')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [items, setItems] = useState<SupportCaseItem[] | null>(null)
   const [lockedCount, setLockedCount] = useState(0)
@@ -81,91 +110,82 @@ function Find() {
   // 支える側の顔がまだない人には、白い画面でなく登録への道を出す(支えるホームと同じ)
   if (options.length === 0) {
     return (
-      <Card tone="support" className="flex flex-col gap-3 p-4">
+      <>
         <Lead>{tHome('noFace')}</Lead>
-        <Link href="/support/join" className="text-t15 font-bold text-night">{tHome('join')}</Link>
-      </Card>
+        <ButtonLink href="/support/join" variant="night">{tHome('join')}</ButtonLink>
+      </>
     )
   }
+  const face = current?.key ?? ''
+  const [first, ...rest] = items ?? []
   return (
-    <>
-      <FacePicker options={options} current={current} onChoose={choose} />
-      <div className="flex items-center justify-between">
-        <Heading level={2}>{t('title')}</Heading>
-        <Tip label={t('tipLabel')}>{t('tip')}</Tip>
-      </div>
-      {/* 絞り込みは1つのボタンにまとめ、開いたときだけ出す(縦に積むと最初の結果まで遠い。画面の見直し 所見 9)。
-          閉じているときも、いまの絞り込みをボタンの中に書く */}
-      <Card tone="support" className="flex flex-col px-4 py-1">
+    <div className="app-full grid grid-cols-1 desk:min-h-[calc(100dvh-64px)] desk:grid-cols-[296px_minmax(0,1fr)]">
+      <aside aria-label={t('filters')} className="flex flex-col gap-4 bg-kinari px-6 py-4 max-[22.5rem]:px-4 desk:gap-6 desk:border-r desk:border-line desk:p-8">
+        <div className="flex items-center justify-between gap-2">
+          <Heading size={2}>{t('title')}</Heading>
+          <Tip label={t('tipLabel')}>{t('tip')}</Tip>
+        </div>
+        <FacePicker options={options} current={current} onChoose={choose} />
+        {/* スマホでは絞り込みを 1 つのボタンにまとめ、開いたときだけ出す(縦に積むと最初の結果まで遠い。画面の見直し 所見 9)。
+            閉じているときも、いまの絞り込みをボタンの中に書く */}
         <button
           type="button"
           aria-expanded={filtersOpen}
           aria-controls="find-filters"
           onClick={() => setFiltersOpen((v) => !v)}
-          className="flex min-h-[48px] items-center justify-between gap-3 text-left"
+          className="flex min-h-[48px] items-center justify-between gap-4 rounded-tool border border-line-strong bg-paper px-4 py-1 text-left desk:hidden"
         >
           <span className="flex min-w-0 flex-col">
-            <span className="text-t13 font-bold">{t('filters')}</span>
-            <span className="truncate text-t12_5 text-ink-soft">{filterSummary}</span>
+            <span className="text-body">{t('filters')}</span>
+            <span className="truncate text-note text-mist">{filterSummary}</span>
           </span>
-          <span aria-hidden className={filtersOpen ? 'rotate-180 text-mist' : 'text-mist'}>⌄</span>
+          <LineIcon name="down" size={20} className={cx('shrink-0', filtersOpen && 'rotate-180')} />
         </button>
-        {filtersOpen && (
-          <div id="find-filters" className="flex flex-col gap-3 border-t border-line pb-3 pt-3">
-            {/* 大項目は選ぶ形にする(札を並べるとスマホで何段にも折り返し、横に流すと右端が切れて見えるため。AGENTS.md) */}
-      <label className="flex flex-col gap-1.5">
-        <span className="text-t13 font-bold">{t('subject')}</span>
-        <select
-          value={subject ?? ''}
-          onChange={(e) => { setSubject(subjects.find((x) => x === e.target.value) ?? null); setCategory(null) }}
-          className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16"
-        >
-          <option value="">{t('subjectAll')}</option>
-          {subjects.map((s) => <option key={s} value={s}>{t(`subject${s}`)}</option>)}
-        </select>
-      </label>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-t13 font-bold">{t('category')}</span>
-        <select
-          value={category ?? ''}
-          disabled={!subject}
-          onChange={(e) => setCategory(e.target.value ? Number(e.target.value) : null)}
-          className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16 disabled:text-mist"
-        >
-          <option value="">{t('all')}</option>
-          {subject && AREA_GOALS[subject].map((g) => <option key={g} value={g}>{tSdgs(`area.${subject}.${g}`)}</option>)}
-        </select>
-        {!subject && <span className="text-t12 text-mist">{t('categoryNeedsSubject')}</span>}
-      </label>
-            <div className="flex flex-col">
-        <Toggle checked={localOnly} onChange={setLocalOnly} label={t('localOnly')} description={t('localOnlyNote')} />
-        <label className="flex min-h-[48px] items-center justify-between gap-3 text-t14 font-bold">
-          {t('involvement')}
-          <select value={involvement} onChange={(e) => setInvolvement(e.target.value === 'mine' ? 'mine' : e.target.value === 'all' ? 'all' : 'notOffered')} className="min-h-[40px] rounded-tool border border-line-strong bg-paper px-2 text-t14 font-normal">
-            <option value="notOffered">{t('notOffered')}</option>
-            <option value="mine">{t('mine')}</option>
-            <option value="all">{t('everything')}</option>
-          </select>
-        </label>
+        <div id="find-filters" className={cx('flex-col gap-6 desk:flex', filtersOpen ? 'flex' : 'hidden')}>
+          <Choices name="involvement" legend={t('involvement')} value={involvement} onChange={setInvolvement} options={INVOLVEMENTS.map((key) => ({ key, text: key === 'all' ? t('everything') : t(key) }))} />
+          <Choices name="subject" legend={t('subject')} value={subject ?? 'ALL'} onChange={(v) => { setSubject(subjects.find((x) => x === v) ?? null); setCategory(null) }}
+            options={[{ key: 'ALL' as AreaSubject | 'ALL', text: t('subjectAll') }, ...subjects.map((key) => ({ key, text: t(`subject${key}`) }))]} />
+          {/* 大項目の名前は相談した人の種類で変わるので、種類を選んでから出す。札を並べるとスマホで何段にも折り返すので、選ぶ欄にする(AGENTS.md) */}
+          {subject && (
+            <SelectField label={t('category')} value={category ?? ''} onChange={(e) => setCategory(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">{t('all')}</option>
+              {AREA_GOALS[subject].map((g) => <option key={g} value={g}>{tSdgs(`area.${subject}.${g}`)}</option>)}
+            </SelectField>
+          )}
+          <div className="border-t border-line pt-4"><Check checked={localOnly} onChange={setLocalOnly}>{t('localOnly')}</Check></div>
+        </div>
+      </aside>
+      <div className="flex min-w-0 flex-col">
+        {!items && <Spinner />}
+        {first && <CaseHero item={first} face={face} wide />}
+        <div className="flex flex-col gap-4 px-6 py-6 max-[22.5rem]:px-4 desk:px-8">
+          <ErrorNote>{error}</ErrorNote>
+          {items && (
+            <div className="flex items-baseline gap-6 text-note text-mist">
+              <span className="flex-1">{t('count', { count: items.length })}</span>
+              {rest.length > 0 && <CaseColumns />}
             </div>
-          </div>
-        )}
-      </Card>
-      {lockedCount > 0 && <Card tone="support" className="bg-lamp-faint p-3"><Lead>{t('locked', { count: lockedCount })}</Lead></Card>}
-      {error && <Lead>{error}</Lead>}
-      {items && <span className="px-1 text-t12_5 text-mist">{t('count', { count: items.length })}</span>}
-      {(items ?? []).map((c) => <CaseCard key={c.id} item={c} face={current?.key ?? ''} />)}
-      {hasMore && items && (
-        <Button tone="support" variant="outline" disabled={loadingMore} onClick={() => void more()}>{loadingMore ? t('loadingMore') : t('loadMore')}</Button>
-      )}
-    </>
+          )}
+          {rest.length > 0 && <Rows>{rest.map((c) => <CaseRow key={c.id} item={c} face={face} columns />)}</Rows>}
+          {hasMore && items && (
+            <Button variant="outline" disabled={loadingMore} onClick={() => void more()} className="self-start">{loadingMore ? t('loadingMore') : t('loadMore')}</Button>
+          )}
+          {lockedCount > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 text-body text-ink-soft">
+              <span className="flex items-center gap-2">{t('lockedShort', { count: lockedCount })}<Tip label={t('lockedTipLabel')}>{t('locked', { count: lockedCount })}</Tip></span>
+              <ButtonLink href="/me" variant="quiet">{t('lockedLink')}</ButtonLink>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }
 
 export default function FindPage() {
   return (
     <RequireMe>
-      {() => <AppFrame tone="support"><Find /></AppFrame>}
+      {() => <AppFrame tone="support" desk><Find /></AppFrame>}
     </RequireMe>
   )
 }

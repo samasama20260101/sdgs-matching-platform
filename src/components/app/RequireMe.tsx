@@ -31,7 +31,7 @@ export function RequireMe({ children, admin = false }: { children: (me: ReadyMe)
   if (state.status === 'suspended') {
     return (
       <Screen>
-        <div className="flex flex-col gap-3 pt-16">
+        <div className="flex flex-col gap-4 pt-16">
           <Lead>{t('suspended')}</Lead>
           <Button variant="outline" onClick={() => void signOut()}>{t('signOut')}</Button>
         </div>
@@ -64,7 +64,7 @@ export function OptionalMe({ children }: { children: (me: ReadyMe | null) => Rea
   if (state.status === 'suspended') {
     return (
       <Screen>
-        <div className="flex flex-col gap-3 pt-16">
+        <div className="flex flex-col gap-4 pt-16">
           <Lead>{t('suspended')}</Lead>
           <Button variant="outline" onClick={() => void signOut()}>{t('signOut')}</Button>
         </div>

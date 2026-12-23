@@ -1,15 +1,25 @@
 // やりとりの一覧の「だれの番か」と並べ方。実行: npm run test:units
 import assert from 'node:assert/strict'
-import { previewText, sortTalks, talkTurn, type LastMessage } from '../../src/lib/domain/talk'
+import { consulteeTurn, previewText, sortTalks, talkTurn, type LastMessage } from '../../src/lib/domain/talk'
 
-const fromSupporter: LastMessage = { at: '2026-11-05T10:00:00Z', preview: 'こんにちは', side: 'SUPPORTER', senderName: 'NPO' }
-const fromConsultee: LastMessage = { at: '2026-11-05T09:00:00Z', preview: 'お願いします', side: 'CONSULTEE', senderName: 'すず' }
+const fromSupporter: LastMessage = { at: '2026-11-05T10:00:00Z', preview: 'こんにちは', side: 'SUPPORTER', senderName: 'NPO', individual: false }
+const fromConsultee: LastMessage = { at: '2026-11-05T09:00:00Z', preview: 'お願いします', side: 'CONSULTEE', senderName: 'すず', individual: false }
 
 // 相手が最後に書いていたら、こちらの番
 assert.equal(talkTurn(fromSupporter, 'CONSULTEE'), 'mine')
 assert.equal(talkTurn(fromSupporter, 'SUPPORTER'), 'theirs')
 assert.equal(talkTurn(fromConsultee, 'SUPPORTER'), 'mine')
 assert.equal(talkTurn(null, 'CONSULTEE'), 'none')
+
+// ホームの「あなたの番」。解決の報告が届いた相談には「返事を書く」を出さない
+const c = { status: 'MATCHED', pendingOffers: 0, resolveAsked: false, lastMessage: fromSupporter }
+assert.equal(consulteeTurn(c), 'REPLY')
+assert.equal(consulteeTurn({ ...c, resolveAsked: true }), 'RESOLVE')
+assert.equal(consulteeTurn({ ...c, resolveAsked: true, lastMessage: fromConsultee }), 'RESOLVE')
+assert.equal(consulteeTurn({ ...c, lastMessage: fromConsultee }), null)
+assert.equal(consulteeTurn({ ...c, status: 'OPEN', pendingOffers: 2, lastMessage: null }), 'OFFERS')
+assert.equal(consulteeTurn({ ...c, status: 'OPEN', lastMessage: null }), null)
+assert.equal(consulteeTurn({ ...c, status: 'RESOLVED' }), null)
 
 // こちらの番を先に、あとは新しい順。メッセージのないものは最後
 const items = [

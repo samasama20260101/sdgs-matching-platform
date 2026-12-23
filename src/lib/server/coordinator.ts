@@ -8,7 +8,7 @@ import { isOwnCase, supporterCaseAccess, type CaseForVisibility } from '@/lib/do
 import { isListedSupporter } from '@/lib/domain/publicSupporter'
 import { caseMatch, matchTier, type CaseMatch } from '@/lib/domain/caseRanking'
 import {
-  assignmentMatch, inScope, isCoordinatorOrgType, rankAssigned, scopeCounts,
+  assignmentMatch, inScope, coordinatorKind, rankAssigned, scopeCounts,
   type AssignableCase, type Assignment, type AssignmentInput, type CoordinatorOrgType, type CoordinatorScope, type ScopeCounts,
 } from '@/lib/domain/coordinator'
 import { requireFace } from './supportAuth'
@@ -37,9 +37,10 @@ export async function requireCoordinator(request: Request, faceParam: string | n
     myOrgRole(auth.userId, organizationId),
     supabaseAdmin.from('organizations').select('org_type').eq('id', organizationId).maybeSingle(),
   ])
-  if (error || !role || !isCoordinatorOrgType(org?.org_type)) return forbidden
+  const kind = coordinatorKind(org?.org_type as string | undefined)
+  if (error || !role || !kind) return forbidden
   if (options.owner && role !== 'OWNER') return { response: NextResponse.json({ error: '変えられるのは、管理の役割の人だけです', code: 'OWNER_ONLY' }, { status: 403 }) }
-  return { userId: auth.userId, rf: auth.rf, organizationId, orgType: org.org_type, role }
+  return { userId: auth.userId, rf: auth.rf, organizationId, orgType: kind, role }
 }
 
 // ---------------------------------------------------------------------------

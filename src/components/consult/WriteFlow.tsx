@@ -12,7 +12,7 @@ import { apiFetch, ApiError } from '@/lib/client/api'
 import { detectUrgency } from '@/lib/urgency'
 import { DESCRIPTION_MAX, EXTRA_MAX, type SubjectType } from '@/lib/domain/intake'
 import { HeavyWordsNotice } from './HeavyWordsNotice'
-import { Button, ErrorNote, Heading, StepBar, TextArea, TextField, Tip } from '@/components/app/ui'
+import { Button, ErrorNote, Heading, Lead, StepBar, TextArea, TextField, Tip } from '@/components/app/ui'
 import { DRAFT_STORAGE_KEY, parseDraft, serializeDraft, type ConsultDraft } from '@/lib/domain/consultDraft'
 import { loginPathFor } from '@/lib/domain/safeNext'
 
@@ -108,30 +108,35 @@ export function WriteFlow({
   const orgStepLabel = subject === 'COMPANY' ? t('step2Company') : t('step2Community')
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {organizationStep && <StepBar label={step === 1 ? t('step1Org') : orgStepLabel} step={step} total={2} />}
-      {resumed && <p role="status" className="m-0 rounded-tool bg-lamp-faint px-3 py-2 text-t13 font-bold text-ink-soft">{t('resumedNote')}</p>}
+      {resumed && <p role="status" className="m-0 rounded-tool bg-kinari p-4 text-body text-ink">{t('resumedNote')}</p>}
 
       {step === 2 && organizationStep ? (
         <>
           {organizationStep({ send: submit, busy })}
-          {busy && <p role="status" className="m-0 text-t12_5 text-mist">{t('sendingNote')}</p>}
+          {busy && <p role="status" className="m-0 text-note text-mist">{t('sendingNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
-          <button type="button" onClick={() => setStep(1)} className="self-start min-h-[44px] text-t13 text-night underline">{t('backToWords')}</button>
+          <Button variant="quiet" className="self-start" onClick={() => setStep(1)}>{t('backToWords')}</Button>
         </>
       ) : (
         <>
-          <div className="flex items-start justify-between gap-3">
-            <Heading level={2}>{wordsTitle}</Heading>
-            <Tip label={t('wordsTipLabel')}>{t('wordsTip')}</Tip>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <Heading size={2} className="text-balance">{wordsTitle}</Heading>
+              <Tip label={t('wordsTipLabel')}>{t('wordsTip')}</Tip>
+            </div>
+            <Lead>{t('noPersonalInfo')}</Lead>
           </div>
-          <p className="m-0 rounded-tool bg-lamp-faint px-3 py-2 text-t12_5 font-bold text-ink-soft">{t('noPersonalInfo')}</p>
-          <TextArea label={t('words')} value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => setWords(e.target.value)} />
-          <span className="-mt-3 self-end text-t12 text-mist">{t('charCount', { count: words.length })}</span>
+          {/* 書く欄をこの画面でいちばん大きく取る(#219) */}
+          <div className="flex flex-col gap-2">
+            <TextArea label={t('words')} rows={10} value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => setWords(e.target.value)} />
+            <span className="self-end text-note text-mist">{t('charCount', { count: words.length })}</span>
+          </div>
           {urgentWords && <HeavyWordsNotice />}
           <TextField label={t('since')} hint={t('optional')} value={since} maxLength={EXTRA_MAX} onChange={(e) => setSince(e.target.value)} />
           <TextField label={t('wish')} hint={t('optional')} value={wish} maxLength={EXTRA_MAX} onChange={(e) => setWish(e.target.value)} />
-          {!signedIn && <p className="m-0 text-t12_5 leading-[1.7] text-mist">{t('loginToSendNote')}</p>}
+          {!signedIn && <p className="m-0 text-note leading-[1.7] text-mist">{t('loginToSendNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
           {organizationStep ? (
             <Button variant="night" disabled={!ready} onClick={() => { setError(null); if (signedIn) setStep(2); else goLogin() }}>
@@ -142,7 +147,7 @@ export function WriteFlow({
               {!ready ? t('sendNeedsWords') : busy ? t('sending') : signedIn ? t('send') : t('loginToSend')}
             </Button>
           )}
-          {busy && <p role="status" className="m-0 text-t12_5 text-mist">{t('sendingNote')}</p>}
+          {busy && <p role="status" className="m-0 text-note text-mist">{t('sendingNote')}</p>}
         </>
       )}
     </div>

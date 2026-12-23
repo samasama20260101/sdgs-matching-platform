@@ -15,7 +15,6 @@
     "language": "Original: {lang}",
     "waitingHours": "Arrived {value} h ago",
     "waitingDays": "{value, plural, one {Arrived # day ago} other {Arrived # days ago}}",
-    "offers": "Offers from supporters: {count}",
     "mine": {
       "PENDING": "Offered",
       "INVITED": "You've been invited",
@@ -25,7 +24,11 @@
     },
     "matchBoth": "Matches your issues and area",
     "matchArea": "Matches your issues",
-    "matchRegion": "In your area"
+    "matchRegion": "In your area",
+    "read": "Read this request",
+    "offersShort": "Offers: {count}",
+    "unitDays": "{value, plural, one {day} other {days}}",
+    "unitHours": "h"
   },
   "home": {
     "noFace": "Once you become a supporter, matching requests appear here. You can register as an individual or as a support organization.",
@@ -47,8 +50,10 @@
     "proxy": "Register a request on behalf",
     "proxyAfterInterview": "Available after the interview",
     "orgPage": "Organization page",
-    "yourTurn": "Your turn ({count})",
-    "invitedToCase": "The lead supporter invited you"
+    "yourTurn": "{count, plural, one {# request is waiting for your reply} other {# requests are waiting for your reply}}",
+    "invitedToCase": "The lead supporter invited you",
+    "replyTo": "Reply to {name}",
+    "reply": "Write a reply"
   },
   "find": {
     "title": "Find requests",
@@ -62,20 +67,25 @@
     "everything": "All",
     "locked": "Requests that need the second check: {count}. To read them, enter your authenticator app code under \"Second check\" on the Me page. If this is your first time, set up the app first. You need a code each time you log in.",
     "loadFailed": "Couldn't load",
-    "count": "{count} matching requests · longest-waiting first",
+    "count": "{count, plural, one {# matching request} other {# matching requests}}",
     "subject": "Whose request",
     "subjectAll": "All",
     "subjectPERSON": "From individuals",
     "subjectCOMPANY": "From companies",
     "subjectCOMMUNITY": "From communities",
-    "categoryNeedsSubject": "Area names differ by the kind of requester, so choose \"Whose request\" first",
     "filters": "Filters",
     "loadMore": "Show more",
     "loadingMore": "Loading…",
     "localOnly": "Only requests in my area",
-    "localOnlyNote": "When off, requests from across the country appear",
     "localShort": "My area only",
-    "nationwide": "Nationwide"
+    "nationwide": "Nationwide",
+    "columnRegion": "Area",
+    "columnWaiting": "Waiting",
+    "columnOffers": "Offers",
+    "offersCount": "{count}",
+    "lockedShort": "{count, plural, one {# more request is} other {# more requests are}} visible after you verify with an authenticator app",
+    "lockedLink": "Verify in “Me” with an authenticator app",
+    "lockedTipLabel": "About verification"
   },
   "case": {
     "person": "Request from an individual",
@@ -278,19 +288,6 @@
     "issueAreas": "Social issues you work on (any number)",
     "issueAreasTip": "Requests matching the issues you choose appear near the top of Find requests. You can apply without choosing any, and change them later on your organization page. Area names differ depending on the kind of requester."
   },
-  "orgType": {
-    "NPO": "Nonprofit",
-    "NGO": "NGO",
-    "COMPANY": "Company",
-    "MUNICIPALITY": "Local government",
-    "COMMUNITY": "Community group",
-    "SCHOOL": "School",
-    "INTERMEDIARY": "Intermediary support organization",
-    "PRO_BONO_LAWYER": "Pro bono lawyer",
-    "OTHER_PUBLIC": "Other public body",
-    "NATIONAL_AGENCY": "National agency",
-    "OTHER": "Other"
-  },
   "vetting": {
     "NOT_APPLIED": "Not applied as a support organization",
     "APPLIED": "Applied",
@@ -473,9 +470,9 @@
     "wholeOrg": "Whole organization",
     "nationwide": "Nationwide",
     "home": {
-      "card": "Coordinator",
-      "waiting": "Requests without an offer: {count}",
-      "nudged": "Requests a coordinator asked you to look at: {count}",
+      "card": "Open the coordinator page",
+      "waiting": "See requests without an offer on the coordinator page: {count}",
+      "nudged": "Requests a coordinator asked you to look at",
       "nudgedNote": "Coordinators connect requests that have no offer yet with support organizations.",
       "nudgedFrom": "From {name}",
       "underContract": "Coordinator contract active",
@@ -507,7 +504,6 @@
       "none": "There are no requests here now.",
       "more": "Show more",
       "nudged": "Requests you asked about: {count}",
-      "locked": "Request that needs two-step verification",
       "state": {
         "waiting": "Waiting for an offer",
         "offered": "Has an offer",
@@ -518,11 +514,13 @@
       "byNudged": "From an organization you asked",
       "invited": "Organizations that applied from your invitation: {count}",
       "invitedApproved": "Registered",
-      "invitedPending": "Interview pending"
+      "invitedPending": "Interview pending",
+      "selected": "Selected request",
+      "cases": "Requests",
+      "lockedCount": "Requests visible after you verify with an authenticator app: {count}"
     },
     "case": {
       "back": "Coordinator",
-      "offers": "Offers from supporters: {count}",
       "suggested": "Organizations suggested to the person",
       "suggestedNote": "AI chose these when the request arrived. The person can see them too.",
       "kind": {
@@ -533,20 +531,18 @@
       "noneTitle": "This is where coordinators shine",
       "noneBody": "AI found no organization that fits this request. If you see one in the list below, or know one, please ask them.",
       "registered": "Registered support organizations",
-      "registeredNote": "Best match for this request first",
+      "registeredNote": "Best match first",
       "registeredNone": "No support organizations are registered yet.",
       "nudge": "Ask this organization",
-      "nudgedAt": "Asked ({date})",
+      "nudgedAt": "Asked {date}",
       "recruit": "Encourage to register",
-      "recruitedAt": "Asked our team to contact them ({date})",
+      "recruitedAt": "Asked the team to contact them ({date})",
       "call": "Call",
       "site": "Open website",
       "more": "Show more",
       "inviteTitle": "Invite an organization that is not registered",
-      "inviteBody": "You can send a registration link to organizations you know. It is free for support organizations.",
       "inviteMake": "Create an invitation link",
-      "ownTitle": "Support it yourselves",
-      "ownOffer": "Offer support",
+      "ownOffer": "Offer support from your own organization",
       "notOpen": "This request is no longer accepting offers.",
       "nudgeTitle": "Ask {name}",
       "nudgeBody": "They will see on their page that you asked. Members who receive email notices also get an email with only the request number.",
@@ -562,7 +558,13 @@
       "recruitOps": "Ask the samasama team",
       "recruitOpsNote": "We will contact them and encourage them to register. We share only the social issue and the prefecture.",
       "recruitOpsDo": "Ask the team",
-      "hasOffer": "This request already has an offer, so you cannot ask other organizations about it."
+      "hasOffer": "This request already has an offer, so you cannot ask other organizations about it.",
+      "at": "Arrived",
+      "offersLabel": "Offers",
+      "nudgesLabel": "Asked",
+      "unitOffers": "",
+      "unitNudges": "",
+      "suggestedTip": "About the organizations the app suggested"
     },
     "invite": {
       "title": "Invitation link",
@@ -594,7 +596,7 @@
         "mine": "Your area"
       },
       "fromTo": "Requests received {from} – {to}",
-      "csv": "Download CSV (counts and percentages)",
+      "csv": "Download CSV from {from} to {to}",
       "csvFailed": "Could not download. Please try again.",
       "summary": {
         "total": "Received",
@@ -650,7 +652,10 @@
         "chugoku": "Chugoku",
         "shikoku": "Shikoku",
         "kyushu": "Kyushu-Okinawa"
-      }
+      },
+      "allFew": "{count, plural, one {# other social issue has} other {# other social issues have}} under 5 requests in every area",
+      "showAll": "Show all",
+      "showLess": "Hide social issues under 5 everywhere"
     },
     "settings": {
       "teams": "Teams and assignments",

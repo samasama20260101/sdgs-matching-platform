@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { Mark } from '@/components/app/Mark'
-import { Card, Chip, Heading, Lead } from '@/components/app/ui'
+import { Heading, Lead, SectionLabel } from '@/components/app/ui'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
     const { locale } = await params
@@ -19,21 +19,21 @@ export default async function MaintenancePage({ params }: { params: Promise<{ lo
     const { locale } = await params
     const t = await getTranslations({ locale, namespace: 'common.maintenance' })
     return (
-        <div className="min-h-dvh bg-kinari text-ink">
-            <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center gap-4 px-4 py-10">
-                <span className="flex items-center gap-2.5">
+        <div className="app-frame min-h-dvh bg-paper text-ink">
+            <main className="flex min-h-dvh flex-col justify-center gap-8 py-8">
+                <span className="flex items-center gap-2">
                     <Mark />
-                    <span className="font-logo text-t16 font-bold">{t('brand')}</span>
+                    <span className="font-logo text-lead font-[700]">{t('brand')}</span>
                 </span>
-                <Card className="flex flex-col gap-3 p-5">
-                    <Chip color="lamp" className="self-start">{t('badge')}</Chip>
+                <div className="flex flex-col gap-2">
+                    <span className="text-body text-mist">{t('badge')}</span>
                     <Heading>{t('title')}</Heading>
                     <Lead>{t('body')}</Lead>
-                    <div className="flex flex-col gap-1 rounded-tool bg-kinari-deep p-3">
-                        <span className="text-t13 font-bold">{t('noteTitle')}</span>
-                        <span className="text-t13 leading-[1.75] text-ink-soft">{t('noteBody')}</span>
-                    </div>
-                </Card>
+                </div>
+                <div className="flex flex-col gap-1 border-t border-line pt-6">
+                    <SectionLabel>{t('noteTitle')}</SectionLabel>
+                    <Lead>{t('noteBody')}</Lead>
+                </div>
             </main>
         </div>
     )

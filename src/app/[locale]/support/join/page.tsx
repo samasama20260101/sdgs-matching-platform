@@ -13,12 +13,12 @@ import { useLocale, useTranslations } from 'next-intl'
 import { supabase } from '@/lib/supabase/client'
 import { normalizePhone, phoneChangeError } from '@/lib/domain/accountEmail'
 import { apiFetch, ApiError } from '@/lib/client/api'
-import { Link, useRouter } from '@/i18n/navigation'
+import { useRouter } from '@/i18n/navigation'
 import { localeLabels, locales, type AppLocale } from '@/i18n/routing'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, Card, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, Spinner, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, Rows, SectionLabel, Segmented, SelectField, Spinner, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
 import type { MeOrganizationFace, MePerson, MeResponse } from '@/lib/client/meTypes'
 import { areaSubjectsForFace } from '@/lib/domain/supportAreas'
 import { canSupportAtAge } from '@/lib/domain/age'
@@ -27,26 +27,28 @@ import { normalizeCorporateNumber } from '@/lib/domain/directoryClaim'
 import { ServiceAreaPicker, isAreaChoiceComplete, type AreaChoice } from '@/components/support/ServiceAreaPicker'
 import { AreaPicker } from '@/components/support/AreaPicker'
 import { DirectoryCandidates, useClaimCandidates } from '@/components/support/DirectoryCandidates'
+import { FormSection, LinkRow, StepNumber } from '@/components/support/formParts'
+import { UnderAge } from '@/components/support/UnderAge'
+import { ButtonLink } from '@/components/app/ButtonLink'
+import { ORG_KINDS, ORG_TYPE_OF, type OrgKind } from '@/lib/domain/orgKind'
 
 const SUPPORTER_POINTS = ['age', 'purpose', 'sensitive', 'realName', 'records', 'stop'] as const
-const ORG_TYPES = ['NPO', 'NGO', 'COMPANY', 'MUNICIPALITY', 'COMMUNITY', 'SCHOOL', 'INTERMEDIARY', 'PRO_BONO_LAWYER', 'OTHER_PUBLIC', 'OTHER'] as const
 // 活動地域は文章で聞かず、全国か地域を選んでもらう(#140。前は areas の欄に書いてもらっていた)
 const APPLICATION_ITEMS = ['staff', 'safeguarding', 'website', 'howFound'] as const
 
 function SupporterTerms({ agreed, onChange }: { agreed: boolean; onChange: (v: boolean) => void }) {
   const t = useTranslations('support.join')
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
-      <span className="text-t14_5 font-bold">{t('termsTitle')}</span>
-      <ol className="m-0 flex list-decimal flex-col gap-1.5 pl-5 text-t13 leading-[1.7] text-ink-soft">
+    <FormSection label={t('termsTitle')}>
+      <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-body leading-[1.7] text-ink-soft">
         {SUPPORTER_POINTS.map((k) => <li key={k}>{t(`terms.${k}`)}</li>)}
       </ol>
-      <Link href="/terms" className="text-t12_5 text-night">{t('termsLink')}</Link>
-      <label className="flex min-h-[48px] items-center gap-3">
-        <input type="checkbox" checked={agreed} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-night" />
-        <span className="text-t13_5 font-bold">{t('agree')}</span>
+      <ButtonLink href="/terms" variant="quiet" className="self-start">{t('termsLink')}</ButtonLink>
+      <label className="flex min-h-[48px] items-center gap-4">
+        <input type="checkbox" checked={agreed} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 shrink-0 accent-night" />
+        <span className="text-body">{t('agree')}</span>
       </label>
-    </Card>
+    </FormSection>
   )
 }
 
@@ -98,17 +100,13 @@ function PhoneVerify() {
       setError(t('saveFailed'))
     }
   }
-  if (state === 'done') return <Card tone="support" className="bg-leaf-soft p-4"><span className="font-bold text-leaf-ink">{t('phoneDone')}</span></Card>
+  if (state === 'done') return <span className="text-body text-leaf-ink">{t('phoneDone')}</span>
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-t14_5 font-bold">{t('phoneTitle')}</span>
-        <Tip kind="warn" label={t('phoneTipLabel')}>{t('phoneTip')}</Tip>
-      </div>
+    <FormSection label={t('phoneTitle')} tip={{ kind: 'warn', label: t('phoneTipLabel'), text: t('phoneTip') }}>
       {!sent ? (
         <>
           <TextField label={t('phone')} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <Button tone="support" variant="outline" disabled={state === 'busy'} onClick={() => void send()}>{t('sendSms')}</Button>
+          <Button tone="support" variant="night" disabled={state === 'busy'} onClick={() => void send()}>{t('sendSms')}</Button>
         </>
       ) : (
         <>
@@ -117,7 +115,7 @@ function PhoneVerify() {
         </>
       )}
       <ErrorNote>{error}</ErrorNote>
-    </Card>
+    </FormSection>
   )
 }
 
@@ -152,20 +150,20 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
     }
   }
   return (
-    <div className="flex flex-col gap-4">
-      <Card tone="support" className="flex flex-col gap-4 p-4">
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-6">
         <TextField label={<span className="inline-flex items-center gap-2">{t('realName')} <Tip label={t('realNameTipLabel')}>{t('realNameTip')}</Tip></span>} value={realName} maxLength={100} autoComplete="name" onChange={(e) => setRealName(e.target.value)} />
         {/* 得意なことは相談した人の種類ごとに選ぶ(大項目の名前が種類で違う。個人の支え手は会社と地域の相談だけ) */}
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-2 text-t13 font-bold">{t('skills')} <Tip label={t('skills')}>{t('skillsNote')}</Tip></span>
+          <span className="inline-flex items-center gap-2"><FieldName>{t('skills')}</FieldName><Tip label={t('skills')}>{t('skillsNote')}</Tip></span>
           <AreaPicker subjects={areaSubjectsForFace('INDIVIDUAL')} value={skills} onChange={setSkills} />
         </div>
         <Toggle checked={remote} onChange={setRemote} label={t('remote')} description={t('remoteNote')} />
         <div className="flex flex-col gap-2">
-          <span className="text-t13 font-bold">{t('languages')}</span>
-          <div className="flex flex-wrap gap-3">
+          <FieldName>{t('languages')}</FieldName>
+          <div className="flex flex-wrap gap-4">
             {locales.map((l) => (
-              <label key={l} className="flex min-h-[40px] items-center gap-2 text-t14">
+              <label key={l} className="flex min-h-[40px] items-center gap-2 text-body">
                 <input type="checkbox" checked={languages.includes(l)} onChange={(e) => setLanguages(e.target.checked ? [...languages, l] : languages.filter((x) => x !== l))} className="h-5 w-5 accent-night" />
                 {localeLabels[l]}
               </label>
@@ -173,8 +171,8 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
           </div>
         </div>
         <TextArea label={t('intro')} value={intro} maxLength={500} onChange={(e) => setIntro(e.target.value)} />
-        <Lead>{t('individualLimit')}</Lead>
-      </Card>
+        <p className="m-0 rounded-tool bg-kinari p-4 text-body leading-[1.8] text-ink-soft">{t('individualLimit')}</p>
+      </div>
       <SupporterTerms agreed={agreed} onChange={setAgreed} />
       <ErrorNote>{error}</ErrorNote>
       <Button tone="support" variant="night" disabled={busy || languages.length === 0} onClick={() => void submit()}>{t('registerIndividual')}</Button>
@@ -190,22 +188,18 @@ function SelfChecks({ choices, notes, onChoice, onNote }: {
 }) {
   const t = useTranslations('support.join')
   return (
-    <Card tone="support" className="flex flex-col gap-4 p-4">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-t14_5 font-bold">{t('checksTitle')}</span>
-        <Tip label={t('checksTipLabel')}>{t('checksTip')}</Tip>
-      </div>
-      <ol className="m-0 flex list-none flex-col gap-5 p-0">
+    <FormSection label={t('checksTitle')} tip={{ label: t('checksTipLabel'), text: t('checksTip') }}>
+      <ol className="m-0 flex list-none flex-col divide-y divide-line border-t border-line p-0">
         {SUPPORTER_CHECKS.map((check, i) => (
-          <li key={check} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
-            <div className="flex items-start gap-2">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-night text-t12 font-bold text-lamp" aria-hidden>{i + 1}</span>
-              <span className="flex-1 text-t14 font-bold leading-[1.7]">{t(`checks.${check}.statement`)}</span>
+          <li key={check} className="flex flex-col gap-4 py-6 last:pb-0">
+            <div className="flex items-start gap-4">
+              <StepNumber n={i + 1} />
+              <span className="flex-1 text-body font-bold leading-[1.7]">{t(`checks.${check}.statement`)}</span>
               <Tip label={t('checksNoteLabel')}>{t(`checks.${check}.note`)}</Tip>
             </div>
-            <div role="radiogroup" aria-label={t(`checks.${check}.statement`)} className="grid grid-cols-2 gap-2">
+            <div role="radiogroup" aria-label={t(`checks.${check}.statement`)} className="grid grid-cols-2 gap-4">
               {SELF_CHECKS.map((v) => (
-                <button key={v} type="button" role="radio" aria-checked={choices[check] === v} onClick={() => onChoice(check, v)} className={cx('min-h-[44px] rounded-tool px-2 text-t13_5 font-bold', choices[check] === v ? choiceOn : choiceOff)}>
+                <button key={v} type="button" role="radio" aria-checked={choices[check] === v} onClick={() => onChoice(check, v)} className={cx('min-h-[48px] rounded-tool px-2 text-body font-bold', choices[check] === v ? choiceOn : choiceOff)}>
                   {t(`selfCheck.${v}`)}
                 </button>
               ))}
@@ -214,7 +208,7 @@ function SelfChecks({ choices, notes, onChoice, onNote }: {
           </li>
         ))}
       </ol>
-    </Card>
+    </FormSection>
   )
 }
 
@@ -223,32 +217,29 @@ function OrgChoice({ candidates, target, onChange }: { candidates: MeOrganizatio
   const t = useTranslations('support.join')
   const options = [...candidates.map((o) => ({ key: o.organizationId, label: t('orgChoiceExisting', { name: o.organizationName }) })), { key: NEW_ORG, label: t('orgChoiceNew') }]
   return (
-    <Card tone="support" className="flex flex-col gap-3 p-4">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-t14_5 font-bold">{t('orgChoiceTitle')}</span>
-        <Tip label={t('orgChoiceTipLabel')}>{t('orgChoiceTip')}</Tip>
-      </div>
+    <FormSection line={false} label={t('orgChoiceTitle')} tip={{ label: t('orgChoiceTipLabel'), text: t('orgChoiceTip') }}>
       <div role="radiogroup" aria-label={t('orgChoiceTitle')} className="flex flex-col gap-2">
         {options.map((o) => (
-          <button key={o.key} type="button" role="radio" aria-checked={target === o.key} onClick={() => onChange(o.key)} className={cx('min-h-[48px] rounded-tool px-3 text-left text-t14 font-bold', target === o.key ? choiceOn : choiceOff)}>
+          <button key={o.key} type="button" role="radio" aria-checked={target === o.key} onClick={() => onChange(o.key)} className={cx('min-h-[48px] rounded-tool px-4 text-left text-body font-bold', target === o.key ? choiceOn : choiceOff)}>
             {o.label}
           </button>
         ))}
       </div>
-    </Card>
+    </FormSection>
   )
 }
 
 const NEW_ORG = 'new'
+const FLOW_STEP = 'flex items-center gap-4 py-4'
 
 function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerson; orgChoices: MeOrganizationFace[]; inviteToken?: string }) {
   const t = useTranslations('support.join')
-  const tType = useTranslations('support.orgType')
+  const tType = useTranslations('common.supporterType')
   // 相談のための団体があれば、その団体で申し込むのを先に出す
   const [target, setTarget] = useState<string>(orgChoices[0]?.organizationId ?? NEW_ORG)
   const existing = orgChoices.find((o) => o.organizationId === target) ?? null
   const [name, setName] = useState('')
-  const [orgType, setOrgType] = useState<(typeof ORG_TYPES)[number]>('NPO')
+  const [kind, setKind] = useState<OrgKind>('NPO')
   const [corporateNumber, setCorporateNumber] = useState('')
   const [areas, setAreas] = useState<AreaChoice>({ nationwide: null, regionCodes: [] })
   // 取り組む社会課題(#211)。選ばなくても申し込める。相談をさがすの並びに使う
@@ -297,7 +288,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
           method: 'POST',
           json: {
             name,
-            orgType,
+            orgType: ORG_TYPE_OF[kind],
             purpose: 'SUPPORT',
             country: person.country,
             regionCode: person.regionCode,
@@ -329,60 +320,57 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
   }
   if (done) {
     return (
-      <Card tone="support" className="flex flex-col gap-2 p-5">
-        <span className="text-t16 font-bold">{t('appliedTitle')}</span>
+      <section className="flex flex-col items-start gap-4">
+        <Heading level={2}>{t('appliedTitle')}</Heading>
         <Lead>{t('appliedBody')}</Lead>
-        <Link href="/support" className="text-t14 font-bold text-night">{t('toSupportHome')}</Link>
-      </Card>
+        <ButtonLink href="/support" variant="night">{t('toSupportHome')}</ButtonLink>
+      </section>
     )
   }
   return (
-    <div className="flex flex-col gap-4">
-      <Card tone="support" className="flex flex-col gap-2 p-4">
-        <span className="text-t14_5 font-bold">{t('flowTitle')}</span>
-        <ol className="m-0 flex list-decimal flex-col gap-1 pl-5 text-t13 leading-[1.7] text-ink-soft">
-          <li>{t('flow.apply')}</li>
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-4">
+        <SectionLabel>{t('flowTitle')}</SectionLabel>
+        <ol className="m-0 flex list-none flex-col divide-y divide-line border-y border-line p-0 text-body leading-[1.7]">
+          <li className={FLOW_STEP}><StepNumber n={1} /><span>{t('flow.apply')}</span></li>
           {/* 面談する理由は i の裏に(11/27 の登録面談で代表が「説明が分かりにくい」。#175) */}
-          <li><span className="inline-flex items-center gap-2">{t('flow.interview')} <Tip label={t('flow.interviewWhyLabel')}>{t('flow.interviewWhy')}</Tip></span></li>
-          <li>{t('flow.approved')}</li>
+          <li className={FLOW_STEP}><StepNumber n={2} /><span className="inline-flex items-center gap-2">{t('flow.interview')} <Tip label={t('flow.interviewWhyLabel')}>{t('flow.interviewWhy')}</Tip></span></li>
+          <li className={FLOW_STEP}><StepNumber n={3} /><span>{t('flow.approved')}</span></li>
         </ol>
-      </Card>
+      </section>
       {orgChoices.length > 0 && <OrgChoice candidates={orgChoices} target={target} onChange={setTarget} />}
       {!existing && (
-        <Card tone="support" className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-6">
           <TextField label={t('orgName')} hint={t('orgNameHint')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
           <TextField
             label={<span className="inline-flex items-center gap-2">{t('corporateNumber')} <Tip label={t('corporateNumberTipLabel')}>{t('corporateNumberTip')}</Tip></span>}
             inputMode="numeric" autoComplete="off" maxLength={20} value={corporateNumber} onChange={(e) => setCorporateNumber(e.target.value)}
           />
-        </Card>
+        </div>
       )}
       <DirectoryCandidates candidates={candidates} selected={directoryEntryId} onSelect={setPickedEntry} />
-      <Card tone="support" className="flex flex-col gap-4 p-4">
+      <FormSection className="gap-6">
         {!existing && (
-          <label className="flex flex-col gap-1.5">
-            <span className="text-t13 font-bold">{t('orgType')}</span>
-            <select value={orgType} onChange={(e) => setOrgType(ORG_TYPES.find((x) => x === e.target.value) ?? 'OTHER')} className="min-h-[48px] rounded-tool border-[1.5px] border-line-strong bg-paper px-3 text-t16">
-              {ORG_TYPES.map((o) => <option key={o} value={o}>{tType(o)}</option>)}
-            </select>
-          </label>
+          <SelectField label={t('orgType')} value={kind} onChange={(e) => setKind(ORG_KINDS.find((x) => x === e.target.value) ?? 'OTHER')}>
+            {ORG_KINDS.map((o) => <option key={o} value={o}>{tType(o)}</option>)}
+          </SelectField>
         )}
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-2 text-t13 font-bold">{t('areas')} <Tip label={t('areasTipLabel')}>{t('areasTip')}</Tip></span>
+          <span className="inline-flex items-center gap-2"><FieldName>{t('areas')}</FieldName><Tip label={t('areasTipLabel')}>{t('areasTip')}</Tip></span>
           <ServiceAreaPicker country={person.country} value={areas} onChange={setAreas} label={t('areas')} />
         </div>
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-2 text-t13 font-bold">{t('issueAreas')} <Tip label={t('issueAreas')}>{t('issueAreasTip')}</Tip></span>
+          <span className="inline-flex items-center gap-2"><FieldName>{t('issueAreas')}</FieldName><Tip label={t('issueAreas')}>{t('issueAreasTip')}</Tip></span>
           <AreaPicker subjects={areaSubjectsForFace('ORGANIZATION')} value={issueAreas} onChange={setIssueAreas} />
         </div>
         <TextField label={<span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip')}</Tip></span>} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
-      </Card>
+      </FormSection>
       <SelfChecks choices={choices} notes={notes} onChoice={(c, v) => setChoices({ ...choices, [c]: v })} onNote={(c, v) => setNotes({ ...notes, [c]: v })} />
-      <Card tone="support" className="flex flex-col gap-4 p-4">
+      <FormSection className="gap-6">
         {APPLICATION_ITEMS.map((k) => (
-          <TextArea key={k} label={t(`application.${k}`)} value={answers[k] ?? ''} maxLength={2000} rows={3} onChange={(e) => setAnswers({ ...answers, [k]: e.target.value })} />
+          <TextArea compact key={k} label={t(`application.${k}`)} value={answers[k] ?? ''} maxLength={2000} rows={3} onChange={(e) => setAnswers({ ...answers, [k]: e.target.value })} />
         ))}
-      </Card>
+      </FormSection>
       <SupporterTerms agreed={agreed} onChange={setAgreed} />
       <ErrorNote>{error}</ErrorNote>
       <Button tone="support" variant="night" disabled={busy} onClick={() => void submit()}>{t('apply')}</Button>
@@ -404,31 +392,23 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
   const { refresh } = useSession()
   return (
     <AppFrame tone="support">
-      <div className="flex items-start justify-between gap-3">
-        <Heading level={2}>{t('title')}</Heading>
+      <div className="flex items-center gap-2">
+        <Heading>{t('title')}</Heading>
         <Tip label={t('tipLabel')}>{t('tip')}</Tip>
       </div>
       {!canSupportAtAge(me.person.age) ? (
-        <Card tone="support" className="flex flex-col gap-2 p-4">
-          <span className="text-t15 font-bold">{t('underAgeTitle')}</span>
-          <Lead>{t('underAgeBody')}</Lead>
-          <Link href="/me" className="text-t13_5 font-bold text-night">{t('underAgeFix')}</Link>
-        </Card>
+        <UnderAge />
       ) : (
         <>
-        <div role="tablist" className="grid grid-cols-2 rounded-tool bg-steel p-1">
-          {(['individual', 'organization'] as const).map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx('min-h-[44px] rounded-tool text-t14 font-bold', tab === k ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft')}>
-              {t(`tab.${k}`)}
-            </button>
-          ))}
-        </div>
+        {/* スペイン語の名前は長く、スマホの幅を超えるので折り返す */}
+        <Segmented role="tablist" label={t('title')} value={tab} onChange={setTab} options={(['individual', 'organization'] as const).map((key) => ({ key, text: t(`tab.${key}`) }))} className="max-w-full justify-self-start [&>button]:whitespace-normal [&>button]:py-1 [&>button]:leading-[1.4]" />
         {tab === 'individual' ? (
           me.faces.individual || registered ? (
-            <div className="flex flex-col gap-3">
-              <Card tone="support" className="p-4"><Lead>{t('individualRegistered')}</Lead></Card>
+            <div className="flex flex-col gap-6">
+              <Lead>{t('individualRegistered')}</Lead>
               {!me.faces.individual?.phoneVerified && <PhoneVerify />}
-              <Button tone="support" variant="night" onClick={() => router.push('/support')}>{t('toSupportHome')}</Button>
+              {/* 番号を確かめるまでは、確かめるほうを主な操作にする */}
+              <Button tone="support" variant={me.faces.individual?.phoneVerified ? 'night' : 'outline'} onClick={() => router.push('/support')}>{t('toSupportHome')}</Button>
             </div>
           ) : (
             <IndividualForm person={me.person} onDone={() => { setRegistered(true); void refresh() }} />
@@ -437,11 +417,7 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
           <OrganizationForm person={me.person} orgChoices={candidates} inviteToken={inviteToken} />
         )}
         {/* 市区町村と中間支援団体は、面談の審査なしの契約で使う(#212) */}
-        <Link href="/support/join/coordinator" className="no-underline">
-          <Card tone="support" className="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3 text-ink">
-            <span className="text-t13_5 font-bold leading-[1.6]">{tCoordinator('apply.entry')}</span><span aria-hidden>›</span>
-          </Card>
-        </Link>
+        <Rows><LinkRow href="/support/join/coordinator">{tCoordinator('apply.entry')}</LinkRow></Rows>
         </>
       )}
     </AppFrame>

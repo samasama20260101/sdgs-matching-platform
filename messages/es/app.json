@@ -139,11 +139,8 @@
     "companyNote": "Como miembro de una empresa",
     "community": "Un problema de la comunidad",
     "communityNote": "Como gobierno local o asociación de vecinos",
-    "besides": "Además de consultar",
     "becomeSupporter": "Apoyar",
-    "becomeSupporterNote": "Como persona o como organización de apoyo",
     "learn": "Conocer los problemas sociales",
-    "learnNote": "Noticias y temas",
     "trial": "Probar el formulario sin entrar"
   },
   "footer": {
@@ -167,7 +164,6 @@
     "write": "Pedir ayuda",
     "asCompany": "Consultar como empresa",
     "asCommunity": "Consultar como comunidad",
-    "noCases": "Todavía no tienes consultas.",
     "myCases": "Tus consultas",
     "status": {
       "OPEN": "Esperando ofrecimientos",
@@ -178,10 +174,7 @@
     },
     "newOffers": "{count} ofrecimientos",
     "proxy": "Registrada en nombre de otra persona",
-    "yourTurn": "Tu turno ({count})",
-    "turnOffers": "{count, plural, one {Llegó # oferta} other {Llegaron # ofertas}}",
-    "turnReply": "Tienes una nueva respuesta",
-    "replyArrived": "Nueva respuesta",
+    "yourTurn": "{count, plural, one {# consulta espera tu respuesta} other {# consultas esperan tu respuesta}}",
     "flow": {
       "title": "Cómo funciona",
       "step1": "Escribe y envía",
@@ -196,7 +189,12 @@
       "seeAll": "Ver todas",
       "news": "Noticias",
       "moreNews": "Más noticias"
-    }
+    },
+    "seeOffers": "{count, plural, one {Ver el ofrecimiento} other {Ver los # ofrecimientos}}",
+    "replyTo": "Responder a {name}",
+    "reply": "Escribir una respuesta",
+    "resolveAsked": "Quien te apoya ha indicado que esta consulta está resuelta. Dinos si es así.",
+    "answerResolve": "Responder si está resuelto"
   },
   "learn": {
     "title": "Conocer",

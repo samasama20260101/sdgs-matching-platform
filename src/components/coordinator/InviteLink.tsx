@@ -44,7 +44,7 @@ export function InviteDialog({ face, onClose }: { face: FaceOption; onClose: () 
         <TextArea rows={9} label={t('invite.textLabel')} value={text} onChange={(e) => { setText(e.target.value); setState('idle') }} />
       )}
       {state === 'copyFailed' && <ErrorNote>{t('invite.copyFailed')}</ErrorNote>}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-4">
         <Button tone="support" variant="outline" onClick={onClose}>{t('close')}</Button>
         <Button tone="support" variant="night" disabled={text === null} onClick={() => void copy()}>{state === 'copied' ? t('invite.copied') : t('invite.copy')}</Button>
       </div>

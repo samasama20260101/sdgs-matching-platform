@@ -3,8 +3,8 @@
 // わたしの相談の一覧(相談ごとの「いま」)。読み込みはホームが行い、ここは並べるだけ
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
-import { Card, Chip, SectionLabel } from '@/components/app/ui'
-import { talkTurn, type LastMessage } from '@/lib/domain/talk'
+import { Chip, Facts, Frame, RowArrow } from '@/components/app/ui'
+import type { LastMessage } from '@/lib/domain/talk'
 import { caseTitle } from '@/lib/domain/intake'
 import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
 
@@ -22,6 +22,8 @@ export type MyCaseItem = {
   isProxy: boolean
   // 最後のメッセージ(やりとりの一覧とホームの「あなたの番」)
   lastMessage: LastMessage | null
+  // 支え手から解決の報告が届いていて、この人が確かめられる
+  resolveAsked: boolean
   createdAt: string
 }
 
@@ -32,30 +34,31 @@ export function useMyCaseTitle(): (item: MyCaseItem) => string {
   return (c) => caseTitle({ locale, savedTitle: c.title, firstIndicatorLabel: c.firstIndicator ? label(c.subjectType, c.firstIndicator) : null, ownWords: c.ownWords })
 }
 
+// items には「あなたの番」に出した相談を入れない(同じ相談を 1 つの画面に 2 回出さない。#219)
 export function MyCases({ items }: { items: MyCaseItem[] }) {
   const t = useTranslations('app.home')
   const titleOf = useMyCaseTitle()
-  if (items.length === 0) return <p className="m-0 px-1 text-t13 text-mist">{t('noCases')}</p>
+  if (items.length === 0) return null
   return (
-    <section className="flex flex-col gap-2">
-      <SectionLabel>{t('myCases')}</SectionLabel>
-      {items.map((c) => (
-        <Link key={c.id} href={`/cases/${c.id}`} className="no-underline">
-          <Card className="flex flex-col gap-1.5 p-3.5 text-ink">
-            <span className="text-t14_5 font-bold">{titleOf(c)}</span>
-            <span className="flex flex-wrap items-center gap-1.5">
-              {/* 申し出が届いたら「待っています」を出さない(届いた件数に替える) */}
-              {c.status === 'OPEN' && c.pendingOffers > 0
-                ? <Chip color="night">{t('turnOffers', { count: c.pendingOffers })}</Chip>
-                : <Chip color={c.status === 'RESOLVED' ? 'leaf' : c.status === 'MATCHED' ? 'dawn' : c.status === 'OPEN' ? 'lamp' : 'steel'}>{t(`status.${c.status}`)}</Chip>}
-              {c.isProxy && <Chip color="dawn">{t('proxy')}</Chip>}
-              {c.subjectName && <Chip>{c.subjectName}</Chip>}
-              {c.status !== 'OPEN' && c.pendingOffers > 0 && <Chip color="night">{t('newOffers', { count: c.pendingOffers })}</Chip>}
-              {c.status === 'MATCHED' && talkTurn(c.lastMessage, 'CONSULTEE') === 'mine' && <Chip color="tomoshibi">{t('replyArrived')}</Chip>}
-            </span>
-          </Card>
-        </Link>
-      ))}
-    </section>
+    <Frame title={t('myCases')} list>
+      <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
+        {items.map((c) => (
+          <li key={c.id}>
+            <Link href={`/cases/${c.id}`} className="flex items-center justify-between gap-4 py-4 text-ink no-underline hover:bg-kinari">
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="text-body font-bold leading-[1.6]">{titleOf(c)}</span>
+                <Facts>
+                  <Chip color={c.status === 'RESOLVED' ? 'leaf' : 'steel'}>{t(`status.${c.status}`)}</Chip>
+                  {c.pendingOffers > 0 && <Chip color="night">{t('newOffers', { count: c.pendingOffers })}</Chip>}
+                  {c.isProxy && <Chip>{t('proxy')}</Chip>}
+                  {c.subjectName && <Chip>{c.subjectName}</Chip>}
+                </Facts>
+              </span>
+              <RowArrow />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Frame>
   )
 }

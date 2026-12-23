@@ -1,12 +1,23 @@
 // やりとりの一覧の「だれの番か」と並べ方(画面の見直し 所見 2・7。純粋関数)。
 // 最後のメッセージを相手の側が書いていたら、こちらが返す番。メッセージがなければ番はない
 export type TalkSide = 'CONSULTEE' | 'SUPPORTER'
-export type LastMessage = { at: string; preview: string; side: TalkSide; senderName: string | null }
+// individual: 個人の支え手が書いた(名前に「さん」を付ける。支援団体の名前には付けない)
+export type LastMessage = { at: string; preview: string; side: TalkSide; senderName: string | null; individual: boolean }
 export type TalkTurn = 'mine' | 'theirs' | 'none'
 
 export function talkTurn(last: LastMessage | null | undefined, viewer: TalkSide): TalkTurn {
   if (!last) return 'none'
   return last.side === viewer ? 'theirs' : 'mine'
+}
+
+// 相談者がいま返す番の相談か。何をするか(申し出を見る・解決を確かめる・返事を書く)を返す。番でなければ null。
+// 解決の報告が届いた相談は、最後の言葉が相手のものでも「返事を書く」でなく解決を確かめてもらう
+export type ConsulteeTurn = 'OFFERS' | 'RESOLVE' | 'REPLY'
+export function consulteeTurn(c: { status: string; pendingOffers: number; resolveAsked: boolean; lastMessage: LastMessage | null }): ConsulteeTurn | null {
+  if (c.status === 'OPEN') return c.pendingOffers > 0 ? 'OFFERS' : null
+  if (c.status !== 'MATCHED') return null
+  if (c.resolveAsked) return 'RESOLVE'
+  return talkTurn(c.lastMessage, 'CONSULTEE') === 'mine' ? 'REPLY' : null
 }
 
 // こちらの番のものを先に、そのあとは最後のメッセージが新しい順(メッセージのないものは作った日の新しい順で最後に)
