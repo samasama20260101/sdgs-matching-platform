@@ -296,7 +296,7 @@
     "no": "No",
     "country": "País donde vive",
     "words": "Con sus palabras (tal como las escuchaste)",
-    "consent": "La persona aceptó que registremos esta consulta aquí",
+    "consent": "Di a la persona la explicación de arriba, en pantalla o en papel, y aceptó que se registre esta consulta",
     "submit": "Registrar y mostrar el código de traspaso",
     "submitting": "Registrando…",
     "required": "Completa los campos necesarios",
@@ -311,7 +311,52 @@
     "print": "Imprimir una hoja para la persona",
     "openCase": "Abrir la consulta",
     "needsConsent": "Para ver las consultas registradas en nombre de otra persona, tienes que aceptar las Condiciones para personas de apoyo",
-    "toConsent": "Leer los puntos clave y aceptar"
+    "toConsent": "Leer los puntos clave y aceptar",
+    "guardianTitle": "Si la persona tiene menos de 16 años",
+    "guardianBody": "Además del consentimiento de la persona, consigue el de su madre, padre o tutor. Si es difícil, por ejemplo porque la persona correría peligro si se enteraran, puedes registrar la consulta solo con el consentimiento de la persona.",
+    "explainLabel": "Explicación para la persona",
+    "explainLead": "Antes de registrar, muestra a la persona la explicación de abajo o dásela impresa, y consigue su consentimiento.",
+    "explainPrint": "Imprimir la explicación",
+    "consentRecord": "Guarda en la organización de apoyo un registro del consentimiento, por ejemplo un papel firmado. Nuestro equipo puede pedir que lo presenten.",
+    "explain": {
+      "title": "Lee esto antes de que se registre tu consulta",
+      "lead": "Una persona de una organización de apoyo puede registrar tu consulta en samasama en tu nombre. samasama es un servicio que conecta a quienes tienen un problema con organizaciones de apoyo y otras entidades que pueden ayudar. Lee esta explicación y decide si quieres que se registre.",
+      "optional": {
+        "title": "No estás obligado a aceptar",
+        "body": "Si no aceptas, la consulta no se registra. Si después cambias de opinión, díselo a la persona que la registró y la retirará. Cuando la hayas hecho tuya con el código de traspaso (se explica abajo), podrás retirarla tú."
+      },
+      "whoSees": {
+        "title": "Quién lee tu consulta",
+        "body": "La leen estas personas.",
+        "org": "Los miembros de la organización de apoyo que la registra",
+        "team": "El equipo de samasama",
+        "others": "Los miembros de otras organizaciones de apoyo, gobiernos locales y otras entidades que nuestro equipo ha verificado con una entrevista o un contrato",
+        "shown": "Además de lo escrito, ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado) y si tienes menos de 18 años. El equipo de samasama también ve tu apodo (no tiene que ser tu nombre real) y tu ciudad o municipio.",
+        "limited": "Las consultas sobre asuntos como peligro para la vida o violencia, y las de menores de 18 años, las pueden leer menos personas: solo el equipo de samasama y, entre los miembros de arriba, quienes confirman dos veces su identidad al entrar."
+      },
+      "untilHandover": {
+        "title": "Desde el registro hasta que la hagas tuya",
+        "body": "Los miembros de la organización que la registró leen los ofrecimientos de quienes quieren ayudar (organizaciones de apoyo, gobiernos locales y otras entidades) y los mensajes con ellos. La persona que la registró también elige en tu nombre quién te apoya."
+      },
+      "handover": {
+        "title": "Después puedes hacerla tuya",
+        "body": "Cuando esté registrada, pide el «código de traspaso». Regístrate en samasama con un teléfono u otro dispositivo, introduce el código y la consulta será tuya. A partir de ahí, tú eliges quién te apoya y escribes los mensajes. El código se puede usar una sola vez, en los {days} días siguientes al registro. Si no lo usas, la persona que la registró sigue ocupándose en tu nombre."
+      },
+      "ai": {
+        "title": "Usamos IA",
+        "body": "Enviamos tu consulta a un servicio de IA (Anthropic, una empresa de Estados Unidos) para clasificarla y ponerle un título. Antes ocultamos lo que parecen datos de contacto, como teléfonos y correos. Es posible que los nombres no se oculten automáticamente. Si no quieres que se escriba tu nombre, díselo a la persona que te ayuda antes de que la registre. Lo que enviamos no se usa para entrenar la IA."
+      },
+      "abroad": {
+        "title": "Usamos servicios de empresas en el extranjero",
+        "body": "samasama funciona con servicios de empresas de Estados Unidos y Singapur. Los datos de salud o familiares escritos en tu consulta pueden llegar a esas empresas. En estas páginas puedes leer qué hace cada empresa, sus medidas de seguridad y las leyes de cada país.",
+        "privacy": "Qué hace cada empresa y sus medidas de seguridad (Política de privacidad, artículo 6)",
+        "law": "Leyes de protección de datos de Estados Unidos y Singapur (página de la Comisión de Protección de Datos de Japón)"
+      },
+      "under16": {
+        "title": "Si tienes menos de 16 años",
+        "body": "Habla con tu madre, padre o tutor y pide su consentimiento. Si es difícil, por ejemplo porque sería peligroso para ti que se enteraran, díselo a la persona que te ayuda. Es posible registrar la consulta solo con tu consentimiento."
+      }
+    }
   },
   "contrib": {
     "title": "Mis contribuciones",

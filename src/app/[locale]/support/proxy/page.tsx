@@ -8,9 +8,11 @@ import { useSearchParams } from 'next/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
+import { Button, CheckRow, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { RegionFields, regionPayload, type RegionDraft } from '@/components/app/ProfileFields'
+import { FormSection } from '@/components/support/formParts'
+import { ProxyExplanation } from '@/components/support/ProxyExplanation'
 import { formatNewsDate } from '@/lib/news/format'
 
 // 本人の地域。登録する人の地域は初めに入れない(違う地域の相談として届いてしまう)
@@ -95,10 +97,22 @@ function Inner() {
                 </div>
                 <RegionFields value={region} onChange={setRegion} countryLabel={t('country')} />
                 <TextArea label={t('words')} value={words} maxLength={2000} onChange={(e) => setWords(e.target.value)} />
-                <label className="flex min-h-[56px] items-center gap-4 border-t border-line pt-6">
-                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="h-5 w-5 shrink-0 accent-night" />
-                  <span className="text-body">{t('consent')}</span>
-                </label>
+                {/* 同意をもらう前に、本人に伝えることを見せるか紙で渡してもらう(支え手向け利用規約 第4条2項、#224) */}
+                <FormSection label={t('explainLabel')}>
+                  <Lead>{t('explainLead')}</Lead>
+                  {minor && (
+                    <div role="note" className="flex flex-col gap-1 rounded-tool bg-kinari p-4">
+                      <FieldName>{t('guardianTitle')}</FieldName>
+                      <span className="text-note leading-[1.7] text-ink-soft">{t('guardianBody')}</span>
+                    </div>
+                  )}
+                  <Button tone="support" variant="outline" className="self-start" onClick={() => window.print()}>{t('explainPrint')}</Button>
+                  <ProxyExplanation />
+                </FormSection>
+                <div className="flex flex-col gap-2">
+                  <CheckRow checked={consent} onChange={setConsent}>{t('consent')}</CheckRow>
+                  <p className="m-0 text-note leading-[1.7] text-ink-soft">{t('consentRecord')}</p>
+                </div>
                 <ErrorNote>{error}</ErrorNote>
                 <Button tone="support" variant="night" disabled={busy || !consent} onClick={() => void submit()}>{busy ? t('submitting') : t('submit')}</Button>
               </>

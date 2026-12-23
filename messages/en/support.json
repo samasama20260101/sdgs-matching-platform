@@ -296,7 +296,7 @@
     "no": "No",
     "country": "Country where they live",
     "words": "In their words (as you heard them)",
-    "consent": "The person agreed to registering this request here",
+    "consent": "I gave the person the explanation above on screen or on paper, and they agreed to having this request registered",
     "submit": "Register and show the handover code",
     "submitting": "Registering…",
     "required": "Please fill in the required fields",
@@ -311,7 +311,52 @@
     "print": "Print a sheet for the person",
     "openCase": "Open the proxy request",
     "needsConsent": "To see requests registered on behalf of someone, you need to agree to the Terms for Supporters",
-    "toConsent": "Read the key points and agree"
+    "toConsent": "Read the key points and agree",
+    "guardianTitle": "If the person is under 16",
+    "guardianBody": "Besides the person's own consent, get consent from a parent or guardian. If that is difficult, for example because the person would be in danger if they found out, you can register with the person's consent alone.",
+    "explainLabel": "Explain to the person",
+    "explainLead": "Before you register, show the person the explanation below or print it and give it to them, and get their consent.",
+    "explainPrint": "Print the explanation",
+    "consentRecord": "Keep a record of the consent, such as a signed paper, at your support organization. Our team may ask you to submit it.",
+    "explain": {
+      "title": "Please read before your request is registered",
+      "lead": "A person from a support organization can register your request with samasama on your behalf. samasama is a service that connects people in difficulty with support organizations and others who can help. Please read this and decide whether you want your request registered.",
+      "optional": {
+        "title": "You do not have to agree",
+        "body": "If you do not agree, your request will not be registered. If you change your mind later, tell the person who registered it and they will withdraw it. Once you have made the request your own with the handover code (explained below), you can withdraw it yourself."
+      },
+      "whoSees": {
+        "title": "Who reads your request",
+        "body": "These people read it.",
+        "org": "Members of the support organization registering it",
+        "team": "The team running samasama",
+        "others": "Members of other support organizations, local governments and others that our team has checked through an interview or a contract",
+        "shown": "Besides what is written, they can see the title and category added by AI, your area (only the prefecture or state) and whether you are under 18. The team running samasama can also see your nickname (it does not have to be your real name) and your city or town.",
+        "limited": "Fewer people can read requests about matters such as danger to life or violence, and requests from people under 18: only the team running samasama, and those members above who confirm who they are twice when they sign in."
+      },
+      "untilHandover": {
+        "title": "From registration until you make it your own",
+        "body": "Members of the organization that registered it read the offers from supporters (support organizations, local governments and others who want to help) and the messages with them. The person who registered it also chooses supporters on your behalf."
+      },
+      "handover": {
+        "title": "You can make it your own request later",
+        "body": "Once it is registered, ask for the handover code. Sign up for samasama on a phone or computer and enter the code, and the request becomes yours. From then on, you choose supporters and exchange messages yourself. The code can be used once, within {days} days of registration. If you do not use it, the person who registered it continues on your behalf."
+      },
+      "ai": {
+        "title": "We use AI",
+        "body": "We send your request to an AI service (Anthropic, a company in the United States) to sort it into a category and give it a title. Before sending, we hide what looks like contact details, such as phone numbers and email addresses. Names may not be hidden automatically. If you do not want your name written, tell the person helping you before they register it. What we send is not used to train the AI."
+      },
+      "abroad": {
+        "title": "We use services of companies abroad",
+        "body": "samasama runs on services from companies in the United States and Singapore. Health or family matters written in your request may be passed to them. You can read what each company does, its safety measures, and the laws of each country on these pages.",
+        "privacy": "What each company does and its safety measures (Privacy Policy, Article 6)",
+        "law": "Personal data protection laws in the United States and Singapore (page of Japan’s Personal Information Protection Commission)"
+      },
+      "under16": {
+        "title": "If you are under 16",
+        "body": "Please talk to a parent or guardian and get their consent. If that is difficult, for example because it would be dangerous for you if they found out, tell the person helping you. Your request may still be registered with your own consent."
+      }
+    }
   },
   "contrib": {
     "title": "My contributions",
