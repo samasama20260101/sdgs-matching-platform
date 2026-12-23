@@ -42,7 +42,7 @@ export function ProxyExplanation() {
               {key === 'abroad' && (
                 // 書いている途中の画面を離れないように、別のタブで開く
                 <span className="flex flex-col items-start">
-                  <ButtonLink href="/privacy" target="_blank" variant="quiet" className="text-left">{t('abroad.privacy')}</ButtonLink>
+                  <ButtonLink href="/privacy#article-6" target="_blank" variant="quiet" className="text-left">{t('abroad.privacy')}</ButtonLink>
                   <Address>{PRIVACY_ADDRESS}</Address>
                   <ButtonAnchor href={FOREIGN_LAW_URL} target="_blank" rel="noopener noreferrer" variant="quiet" className="text-left">{t('abroad.law')}</ButtonAnchor>
                   <Address>{FOREIGN_LAW_URL}</Address>
