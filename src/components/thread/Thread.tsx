@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
-import { Button, cx, ErrorNote } from '@/components/app/ui'
+import { useReadyMe, useSession } from '@/components/app/SessionProvider'
+import { Button, cx, ErrorNote, Lead, SectionLabel } from '@/components/app/ui'
 import { mergeThread, threadPollAfter } from '@/lib/domain/thread'
 
 type Message = {
@@ -40,6 +41,12 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
   const [busy, setBusy] = useState(false)
   const [showTranslation, setShowTranslation] = useState(false)
   const [translating, setTranslating] = useState(false)
+  // 訳の同意(利用規約 第5条5項)。していない人が「訳を見る」を押したら、その場で聞く
+  const { refresh } = useSession()
+  const consented = useReadyMe()?.translateConsent ?? false
+  const [askConsent, setAskConsent] = useState(false)
+  // この画面で訳を頼んだ文。書いた人が同意していない文は訳が来ないので、同じ文を何度も頼まない
+  const askedRef = useRef(new Set<string>())
   const [error, setError] = useState<string | null>(null)
   const endRef = useRef<HTMLDivElement | null>(null)
   // 読み直しの起点。描画のたびに変わる messages を load の依存に入れないため ref で持つ
@@ -88,12 +95,17 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
     }
   }
 
+  const isForeign = (m: Message) => m.kind === 'USER' && !m.mine && m.originalLanguage !== null && m.originalLanguage !== locale
   const translate = async () => {
+    const todo = (messages ?? []).filter((m) => isForeign(m) && !m.translation && !askedRef.current.has(m.id))
     setTranslating(true)
     setError(null)
     try {
-      await apiFetch(`/api/cases/${caseId}/messages/translate`, { method: 'POST', json: { lang: locale } })
-      await load('all')
+      if (todo.length > 0) {
+        await apiFetch(`/api/cases/${caseId}/messages/translate`, { method: 'POST', json: { lang: locale } })
+        todo.forEach((m) => askedRef.current.add(m.id))
+        await load('all')
+      }
       setShowTranslation(true)
     } catch {
       setError(t('translateFailed'))
@@ -101,21 +113,42 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
       setTranslating(false)
     }
   }
+  const agreeAndTranslate = async () => {
+    setTranslating(true)
+    setError(null)
+    try {
+      await apiFetch('/api/me/translate-consent', { method: 'PUT', json: { agree: true } })
+      await refresh()
+      setAskConsent(false)
+      await translate()
+    } catch {
+      setTranslating(false)
+      setError(t('translateFailed'))
+    }
+  }
 
   if (messages === null) return null
-  const foreign = messages.some((m) => m.kind === 'USER' && !m.mine && m.originalLanguage && m.originalLanguage !== locale)
+  const foreign = messages.some(isForeign)
+  const translated = consented && showTranslation
 
   return (
     <section aria-label={t('label')} className="flex flex-col gap-2">
-      {foreign && (
-        <div className="flex justify-end">
-          {messages.some((m) => m.translation) ? (
-            <Button tone={tone} variant="quiet" onClick={() => setShowTranslation((v) => !v)}>
-              {showTranslation ? t('showOriginal') : t('showTranslation')}
-            </Button>
-          ) : (
-            <Button tone={tone} variant="quiet" disabled={translating} onClick={() => void translate()}>{t('translate')}</Button>
-          )}
+      {foreign && !askConsent && (
+        <div className="flex flex-col items-end">
+          <Button tone={tone} variant="quiet" disabled={translating} onClick={() => { if (translated) setShowTranslation(false); else if (consented) void translate(); else setAskConsent(true) }}>
+            {translated ? t('showOriginal') : t('translate')}
+          </Button>
+          {consented && !translated && <p className="m-0 text-note leading-[1.7] text-mist">{t('translateNote')}</p>}
+        </div>
+      )}
+      {foreign && askConsent && (
+        <div className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
+          <SectionLabel>{t('consentTitle')}</SectionLabel>
+          <Lead>{t('consentBody')}</Lead>
+          <div className="flex flex-wrap gap-2">
+            <Button tone={tone} disabled={translating} className="flex-auto" onClick={() => void agreeAndTranslate()}>{t('consentYes')}</Button>
+            <Button tone={tone} variant="outline" className="flex-auto" onClick={() => setAskConsent(false)}>{t('consentNo')}</Button>
+          </div>
         </div>
       )}
       {messages.length === 0 && <p className="m-0 text-body text-mist">{t('empty')}</p>}
@@ -128,15 +161,16 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
           <li key={m.id} className={cx('flex max-w-[85%] flex-col gap-1', m.mine ? 'self-end items-end' : 'self-start')}>
             {!m.mine && <span className="text-note text-mist">{m.senderLabel}</span>}
             <span className={cx('whitespace-pre-wrap break-words rounded-tool px-4 py-2 text-body leading-[1.7]', m.mine ? 'bg-heat-1' : 'border border-line bg-paper')}>
-              {showTranslation && m.translation && !m.mine ? m.translation : m.content}
+              {translated && m.translation && !m.mine ? m.translation : m.content}
             </span>
-            {showTranslation && m.translation && !m.mine && <span className="text-note text-mist">{t('translated')}</span>}
+            {translated && isForeign(m) && <span className="text-note text-mist">{m.translation ? t('translated') : t('noTranslation')}</span>}
           </li>
         ))}
       </ol>
       <div ref={endRef} />
       <ErrorNote>{error}</ErrorNote>
-      {open ? (
+      {/* 訳の同意を聞いているあいだは、下に張り付く入力欄を出さない(文に重なる) */}
+      {open && askConsent ? null : open ? (
         <div className="sticky bottom-20 flex items-end gap-2 rounded-tool border border-line-strong bg-paper p-2 desk:bottom-6">
           <label className="sr-only" htmlFor={`compose-${caseId}`}>{t('message')}</label>
           <textarea

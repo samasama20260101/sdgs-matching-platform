@@ -65,7 +65,6 @@
     "send": "Enviar",
     "closed": "Esta conversación terminó. Todavía puedes leerla.",
     "translate": "Ver traducción",
-    "showTranslation": "Ver traducción",
     "showOriginal": "Ver original",
     "translated": "Traducción automática",
     "loadFailed": "No se pudo cargar",
@@ -85,7 +84,13 @@
       "resolvedConfirmed": "Confirmaste que se resolvió",
       "resolvedNotYet": "Respondiste «aún no se resolvió»",
       "cancelled": "Cancelaste la consulta"
-    }
+    },
+    "translateNote": "Se envían los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos) para traducirlos.",
+    "consentTitle": "Para traducir necesitamos tu consentimiento",
+    "consentBody": "Enviamos los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos) para traducirlos. Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción». Puedes detenerlo cuando quieras en la página «Yo» (ajustes).",
+    "consentYes": "Aceptar y ver la traducción",
+    "consentNo": "Cancelar",
+    "noTranslation": "No podemos mostrar la traducción de este mensaje"
   },
   "case": {
     "stepsLabel": "Avance",
@@ -133,8 +138,8 @@
     "remote": "Puedes hablar a distancia",
     "lead": "Principal",
     "invitedBy": "Propuesto por {name}. Se une si estás de acuerdo",
-    "choose": "Hablar con {name}",
-    "agreeInvite": "Que {name} se una",
+    "choose": "Empezar a escribirte con {name}",
+    "agreeInvite": "Que {name} también se una a esta consulta",
     "pass": "Esta vez no",
     "full": "Puedes elegir hasta 3",
     "failed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
@@ -212,7 +217,7 @@
       "body": "Cuando llegue un ofrecimiento o una respuesta, aparecerá una luz en Inicio.",
       "field": "Desde el terreno"
     },
-    "due": "{count, plural, one {# respuesta te espera} other {# respuestas te esperan}}",
+    "due": "{count, plural, one {# consulta espera tu respuesta} other {# consultas esperan tu respuesta}}",
     "rest": "Otras conversaciones",
     "all": "Tus conversaciones"
   },
@@ -296,6 +301,8 @@
     "ctaConsult": "Empezar una consulta",
     "ctaSupportTitle": "Si tú o tu organización de apoyo queréis ayudar",
     "ctaSupport": "Registrarse para apoyar",
-    "retry": "Probar otra vez"
+    "retry": "Probar otra vez",
+    "sensitiveTitle": "En esta prueba, no escribas sobre enfermedades, discapacidad o delitos sufridos",
+    "sensitiveBody": "Tampoco escribas sobre tratamientos o medicinas, antecedentes penales, raza o religión. Son datos que requieren un cuidado especial. Para probar, usa una historia inventada o el texto de ejemplo. En una consulta real, después de registrarte, sí puedes escribirlo."
   }
 }

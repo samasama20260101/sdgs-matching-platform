@@ -12,10 +12,10 @@ import {
   profileUpdateSchema,
 } from '@/lib/validation/person'
 import type { MeResponse } from '@/lib/client/meTypes'
-import { recordConsents } from '@/lib/server/consents'
+import { recordConsents, setTranslateConsent } from '@/lib/server/consents'
 import { municipalityAllowed, municipalityName } from '@/lib/server/municipalities'
 
-const USER_COLUMNS = 'id, display_id, role, display_name, age_years, age_base_date, region_country, region_code, municipality_code, locale, is_suspended'
+const USER_COLUMNS = 'id, display_id, role, display_name, age_years, age_base_date, region_country, region_code, municipality_code, locale, is_suspended, translate_consent_at'
 
 type UserRow = {
   id: string
@@ -29,6 +29,7 @@ type UserRow = {
   municipality_code: string | null
   locale: string
   is_suspended: boolean | null
+  translate_consent_at: string | null
 }
 
 function serverError(where: string, error: unknown) {
@@ -90,6 +91,7 @@ export async function GET(request: Request) {
         locale: row.locale,
       },
       consentsUpToDate: consentsOk,
+      translateConsent: row.translate_consent_at !== null,
       faces: {
         organizations: faces.organizations.map(({ organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, keepsOngoing, contractRequested, contractStartsOn, supporter, canApplySupporter }) => ({
           organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, contractEnded: keepsOngoing && !isCoordinator, contractRequested, contractStartsOn, supporter, canApplySupporter,
@@ -160,6 +162,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    await setTranslateConsent(userId, input.translate)
     await recordConsents(userId)
   } catch (e) {
     return serverError('consents', e)

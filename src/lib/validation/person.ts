@@ -32,6 +32,8 @@ export const onboardingSchema = z.object({
   municipalityCode,
   locale,
   acceptTerms: z.literal(true),
+  // やりとりの訳の同意(任意。利用規約 第5条5項)
+  translate: z.boolean().default(false),
 })
 
 export const profileUpdateSchema = z

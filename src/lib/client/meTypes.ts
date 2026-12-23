@@ -41,6 +41,8 @@ export type MeResponse =
       email: string | null
       person: MePerson
       consentsUpToDate: boolean
+      // やりとりの訳に同意しているか(利用規約 第5条5項)
+      translateConsent: boolean
       faces: { organizations: MeOrganizationFace[]; individual: { realName: string; phoneVerified: boolean; status: 'ACTIVE' | 'SUSPENDED' } | null }
       mfa: { enrolled: boolean; verified: boolean }
       loginMethods: string[]

@@ -150,6 +150,14 @@ export default function TrialPage() {
                 <span className="text-note leading-[1.7] text-mist">{t('sampleNote')}</span>
               </div>
             </div>
+            {/* 要配慮個人情報は書かないでもらう(プライバシーポリシー) */}
+            <div role="note" className="flex items-start gap-2 rounded-tool border-2 border-coral bg-coral-soft p-4 text-body leading-[1.7]">
+              <LineIcon name="warn" size={20} className="mt-1 shrink-0 text-coral" />
+              <div className="flex flex-col gap-1">
+                <span className="font-bold text-coral-ink">{t('sensitiveTitle')}</span>
+                <span>{t('sensitiveBody')}</span>
+              </div>
+            </div>
             <div className="flex flex-col gap-2">
               <TextArea label={tWrite('words')} value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => setWords(e.target.value)} />
               <span className="self-end text-note text-mist">{tWrite('charCount', { count: words.length })}</span>

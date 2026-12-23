@@ -75,6 +75,7 @@ export const myCases = (): ConsulteeCaseView[] => [
   }),
   myCase(22, '父の介護と仕事の両立がつらい', '父の介護が始まって、仕事を早退する日が続いています。\n休める制度があるのか知りたいです。', { status: 'MATCHED', createdAt: hoursAgo(480), acceptedCount: 1, offers: [offerOf(ORGS[5], '同じ立場の人の集まりもあります。まずは話を聞かせてください。', { status: 'ACCEPTED', acceptedOrder: 1 })] }),
   myCase(24, '子どもが学校に行きづらく、昼間に過ごせる場所を探している', '春から学校に行けない日が増えました。\n昼間に安心して過ごせる場所を探しています。', { status: 'MATCHED', createdAt: hoursAgo(700), supporterResolvedAt: hoursAgo(26), acceptedCount: 1, offers: [offerOf(ORGS[3], '週に 3 日、居場所を開いています。まずは見学に来てください。', { status: 'ACCEPTED', acceptedOrder: 1 })] }),
+  myCase(25, '外国から来た家族の手続きが分からない', '海外から来た家族の、市役所の手続きが分かりません。\n英語で相談できる所を探しています。', { status: 'MATCHED', createdAt: hoursAgo(300), acceptedCount: 1, offers: [offerOf(ORGS[7], '英語とスペイン語で相談を受けています。', { status: 'ACCEPTED', acceptedOrder: 1 })] }),
   myCase(23, '子どもの進学のお金について', '高校の入学にかかるお金の準備が間に合いません。', { status: 'RESOLVED', createdAt: hoursAgo(1900), resolvedAt: hoursAgo(1200), acceptedCount: 1, thanked: true, offers: [offerOf(ORGS[0], '使える奨学金を一緒に調べられます。', { status: 'ACCEPTED', acceptedOrder: 1 })] }),
 ]
 

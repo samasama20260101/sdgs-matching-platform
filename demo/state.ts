@@ -13,7 +13,7 @@ import type { CoordinatorSettings } from '@/lib/server/coordinatorSettings'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { hoursAgo, ME, MY_ORG_ID, myCase, myCases, offerOf, ORGS, photoUrl, poolCases, PREFECTURES, regionNameOf, statsCases, supportedCase, uuid, type PoolCase } from './data'
 
-export const SCENES = ['entry', 'first', 'consult', 'support', 'coordinator'] as const
+export const SCENES = ['entry', 'first', 'consult', 'support', 'coordinator', 'terms'] as const
 export type Scene = (typeof SCENES)[number]
 
 type Side = 'CONSULTEE' | 'SUPPORTER'
@@ -26,6 +26,11 @@ export type DemoState = {
   scene: Scene
   signedIn: boolean
   onboarded: boolean
+  // 規約の新しい版と、やりとりの訳に同意したか
+  consented: boolean
+  translate: boolean
+  // 訳を頼んだ相談
+  translated: string[]
   person: MePerson
   organizations: MeOrganizationFace[]
   individual: { realName: string; phoneVerified: boolean; status: 'ACTIVE' | 'SUSPENDED' } | null
@@ -54,11 +59,14 @@ export function initialState(scene: Scene): DemoState {
     scene,
     signedIn: scene !== 'entry',
     onboarded: scene !== 'entry',
+    consented: scene !== 'terms',
+    translate: false,
+    translated: [],
     person: { id: ME, displayId: 'S-1', role: 'PERSON', displayName: '花子', age: 35, isMinor: false, country: 'JP', regionCode: 'JP-40', municipalityCode: null, municipalityName: null, locale: 'ja' },
-    organizations: scene === 'support' ? [face('見本若者支援センター', {})] : scene === 'coordinator' ? [face('見本地域つながりセンター', { orgType: 'INTERMEDIARY', isCoordinator: true })] : [],
+    organizations: scene === 'support' ? [face('見本若者支援センター', {}), face('見本商店街の会', { organizationId: uuid(901), orgType: 'COMMUNITY', vettingStatus: 'NOT_APPLIED', supporter: false, canSupport: false, canApplySupporter: true })] : scene === 'coordinator' ? [face('見本地域つながりセンター', { orgType: 'INTERMEDIARY', isCoordinator: true })] : [],
     individual: null,
     mailOn: true,
-    mine: scene === 'consult' || supporting ? myCases() : [],
+    mine: scene === 'consult' || scene === 'terms' || supporting ? myCases() : [],
     pool: supporting ? [...poolCases(), supportedCase()] : [],
     offers: supporting ? { [uuid(7)]: { status: 'ACCEPTED', message: '働き方を見直す相談を受けています。', at: hoursAgo(150) } } : {},
     threads: {
@@ -68,6 +76,11 @@ export function initialState(scene: Scene): DemoState {
         msg(3, 'SUPPORTER', '見本ケアの会', '使える制度の一覧をまとめました。見てもらえますか。', 3),
       ],
       [uuid(24)]: [msg(8, 'CONSULTEE', '花子', '来週も行ってみたいと言っています。', 40), msg(9, 'SUPPORTER', '見本まなびの広場', 'うれしいです。いつでも来てください。', 27), msg(10, 'SYSTEM', '', '', 26, 'resolveReported')],
+      [uuid(25)]: [
+        msg(21, 'SUPPORTER', '見本多言語サポートセンター', 'Hello. You can write to us in Japanese. Which office did you visit?', 30),
+        msg(22, 'CONSULTEE', '花子', '市役所の窓口に行きました。書類の英語の説明がありませんでした。', 28),
+        msg(23, 'SUPPORTER', '見本多言語サポートセンター', 'Thank you. We can read the form together online this week.', 27.5),
+      ],
       [uuid(23)]: [msg(4, 'SUPPORTER', '見本くらしの相談室', '奨学金の申し込み、おつかれさまでした。', 1210), msg(5, 'SYSTEM', '', '', 1200, 'resolvedConfirmed')],
       [uuid(7)]: [
         msg(6, 'SUPPORTER', '見本若者支援センター', 'お話を聞かせてください。来週、30 分ほど時間はありますか。', 20),
@@ -87,6 +100,12 @@ export function initialState(scene: Scene): DemoState {
   }
 }
 
+// 違う言語で書かれた見本の文と、その訳
+const TRANSLATIONS: Record<string, string> = {
+  m21: 'こんにちは。日本語で書いてもらってかまいません。どの窓口に行きましたか。',
+  m23: 'ありがとうございます。今週、オンラインで一緒に書類を読めます。',
+}
+
 export type DemoResponse = { status: number; body: unknown; csv?: string }
 const ok = (body: unknown = { ok: true }): DemoResponse => ({ status: 200, body })
 const missing: DemoResponse = { status: 404, body: { error: '見つかりません', code: 'NOT_FOUND' } }
@@ -96,12 +115,12 @@ const now = () => new Date().toISOString()
 
 function me(s: DemoState): MeResponse {
   if (!s.onboarded) return { onboarded: false, email: 'sample@example.com' }
-  return { onboarded: true, email: 'sample@example.com', person: s.person, consentsUpToDate: true, faces: { organizations: s.organizations, individual: s.individual }, mfa: { enrolled: true, verified: true }, loginMethods: ['email'] }
+  return { onboarded: true, email: 'sample@example.com', person: s.person, consentsUpToDate: s.consented, translateConsent: s.translate, faces: { organizations: s.organizations, individual: s.individual }, mfa: { enrolled: true, verified: true }, loginMethods: ['email'] }
 }
 
 const lastOf = (list: Msg[] | undefined): LastMessage | null => {
   const m = [...(list ?? [])].reverse().find((x) => x.side !== 'SYSTEM')
-  return m && m.side !== 'SYSTEM' ? { at: m.at, preview: m.content, side: m.side, senderName: m.by } : null
+  return m && m.side !== 'SYSTEM' ? { at: m.at, preview: m.content, side: m.side, senderName: m.by, individual: false } : null
 }
 const say = (s: DemoState, caseId: string, side: Msg['side'], by: string, content: string, key?: string) => {
   s.threads[caseId] = [...(s.threads[caseId] ?? []), { id: `m${++s.seq}`, side, by, content, at: now(), key }]
@@ -204,6 +223,7 @@ export function handleApi(s: DemoState, method: string, url: URL, body: Body): D
     const age = typeof body.age === 'number' ? body.age : s.person.age
     s.person = { ...s.person, displayName: text(body.displayName) || s.person.displayName, age, isMinor: age !== null && age < 18, country: text(body.country) || s.person.country, regionCode: code, locale: text(body.locale) || s.person.locale }
     s.onboarded = true
+    s.translate = body.translate === true
     return ok()
   }
   if (p === '/api/me/notifications') {
@@ -211,6 +231,17 @@ export function handleApi(s: DemoState, method: string, url: URL, body: Body): D
     return ok({ email: s.mailOn, push: false })
   }
   if (p === '/api/me/invitations') return ok({ invitations: [] })
+  if (p === '/api/me/consents') { s.consented = true; s.translate = body.translate === true; return ok() }
+  if (p === '/api/me/translate-consent') { s.translate = body.agree === true; return ok() }
+  if (p === '/api/me/withdraw' && method === 'GET') {
+    return ok({
+      openCases: s.mine.filter((c) => c.status === 'OPEN' || c.status === 'MATCHED').length,
+      organizations: s.organizations.filter((o) => o.role === 'OWNER').map((o) => ({
+        id: o.organizationId, name: o.organizationName, supporter: o.supporter,
+        members: o.organizationId === MY_ORG_ID ? [{ membershipId: 'member-2', name: '太郎' }, { membershipId: 'member-3', name: 'さくら' }] : [],
+      })),
+    })
+  }
   if (p === '/api/me/withdraw' || p === '/api/me/discard-new') { Object.assign(s, initialState('entry')); return ok() }
   if (p === '/api/handover') return ok({ caseId: s.mine[0]?.id ?? uuid(21) })
 
@@ -244,11 +275,11 @@ export function handleApi(s: DemoState, method: string, url: URL, body: Body): D
         open,
         messages: (s.threads[id] ?? []).filter((x) => !after || x.at > after).map((x) => ({
           id: x.id, kind: x.side === 'SYSTEM' ? 'SYSTEM' : 'USER', content: x.content, system: x.side === 'SYSTEM' ? { key: x.key, params: {} } : null, mine: x.side === viewer,
-          side: x.side === 'SYSTEM' ? 'CONSULTEE' : x.side, senderLabel: x.by, originalLanguage: 'ja', translation: null, createdAt: x.at,
+          side: x.side === 'SYSTEM' ? 'CONSULTEE' : x.side, senderLabel: x.by, originalLanguage: TRANSLATIONS[x.id] ? 'en' : 'ja', translation: s.translated.includes(id) ? TRANSLATIONS[x.id] ?? null : null, createdAt: x.at,
         })),
       })
     }
-    if (rest === '/messages/translate') return ok()
+    if (rest === '/messages/translate') { s.translated = [...s.translated, id]; return ok() }
     if (!c) return missing
     if (rest === '' && method === 'GET') return ok({ case: c, canDecide: true })
     if (rest === '/referrals' && method === 'GET') {

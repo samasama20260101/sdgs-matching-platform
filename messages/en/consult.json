@@ -65,7 +65,6 @@
     "send": "Send",
     "closed": "This conversation has ended. You can still read it.",
     "translate": "See translation",
-    "showTranslation": "See translation",
     "showOriginal": "See original",
     "translated": "Automatic translation",
     "loadFailed": "Couldn't load",
@@ -85,7 +84,13 @@
       "resolvedConfirmed": "You confirmed it was solved",
       "resolvedNotYet": "You replied \"not solved yet\"",
       "cancelled": "You cancelled the request"
-    }
+    },
+    "translateNote": "This sends the messages, with contact details hidden, to an AI company (Anthropic, United States) for translation.",
+    "consentTitle": "Translation needs your consent",
+    "consentBody": "We send messages, with contact details hidden, to an AI company (Anthropic, United States) for translation. Messages you write are also sent when the other person presses “See translation”. You can stop this any time on the “Me” page (settings).",
+    "consentYes": "Agree and see translation",
+    "consentNo": "Cancel",
+    "noTranslation": "We cannot show a translation of this message"
   },
   "case": {
     "stepsLabel": "Progress",
@@ -133,8 +138,8 @@
     "remote": "You can talk remotely",
     "lead": "Lead",
     "invitedBy": "Suggested by {name}. They join if you agree",
-    "choose": "Talk with {name}",
-    "agreeInvite": "Let {name} join",
+    "choose": "Start messaging with {name}",
+    "agreeInvite": "Let {name} join this request too",
     "pass": "Not this time",
     "full": "You can choose up to 3",
     "failed": "Could not send your reply. Please try again.",
@@ -212,7 +217,7 @@
       "body": "When an offer or a reply arrives, a lamp mark appears on Home.",
       "field": "From the field"
     },
-    "due": "{count, plural, one {# reply waiting for you} other {# replies waiting for you}}",
+    "due": "{count, plural, one {# request is waiting for your reply} other {# requests are waiting for your reply}}",
     "rest": "Other conversations",
     "all": "Your conversations"
   },
@@ -296,6 +301,8 @@
     "ctaConsult": "Start a consultation",
     "ctaSupportTitle": "If you or your support organization want to help",
     "ctaSupport": "Register as a supporter",
-    "retry": "Try again"
+    "retry": "Try again",
+    "sensitiveTitle": "In this trial, please do not write about illness, disability or being a victim of crime",
+    "sensitiveBody": "Please also leave out medical treatment or medicine, criminal records, race and religion. All of these are information that needs special care. To try this out, use a made-up story or the sample text. You can write about them in a real request after you register."
   }
 }

@@ -20,6 +20,7 @@ export async function lastMessagesFor(caseIds: readonly string[]): Promise<Map<s
       senderName: side === 'SUPPORTER'
         ? (m.sender_organization_name_snapshot as string | null) ?? (m.sender_display_name_snapshot as string | null)
         : (m.sender_display_name_snapshot as string | null),
+      individual: side === 'SUPPORTER' && m.sender_organization_name_snapshot === null,
     })
   }
   return result
