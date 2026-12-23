@@ -192,6 +192,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 | `organization_memberships` | 個人と団体の所属(v2 は OWNER / MEMBER。ADMIN は v2_13 でなくした。v1 は 1 人 1 団体) |
 | `supporter_service_areas` | 団体の活動地域(全国と個別地域は混ぜられない) |
 | `cases` | 相談(選んだ選択肢・災害の情報・写真は `intake_qna`、AI の結果は `ai_sdg_suggestion`) |
+| `pending_file_deletions` | 退会で消すと決まり、まだ Storage に残っているファイルの控え(#224)。消せたら行が消えるので、ふだんは空。行が残り続けていたら、毎日の処理のログ `[withdraw] file delete` を見る |
 | `offers` | 申し出(承認順 `accepted_order`) |
 | `messages` | チャット(`__SYSTEM__` で始まるものはシステムメッセージ) |
 | `case_internal_notes` | 団体内の内部メモ |
@@ -248,7 +249,8 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 確かめてあること(2026-12-15):
 - 本番の表の形は `000_baseline_schema_20261105.sql` と同じ(違いは `users.member_approved_at`・`users.parent_supporter_id` の 2 列が本番に無いことだけ。移行の SQL も v2 のコードも使わない)
 - 本番と同じ形の作り物のデータに `v2_01`〜`v2_24` を手元の Postgres 17 で通しで流し、24 本で 1 秒、エラーなし。出来上がりの形は Staging と同じ。もう 1 回流しても同じ結果
-- **`v2_25` 以降(今は `v2_27` まで)を入れた通しの予行はまだ。** 切り替えの日までに、`v2_01` から最後の番号までを同じやり方で流して確かめる
+- 2026-12-23 に、データの入っていない `000_baseline` の形に `v2_01`〜`v2_28` を手元の Postgres 17 で通しで流した。28 本で 2 秒以内、エラーなし。もう 1 回流しても表・関数・権限の形は同じ。退会(`v2_28`)は作り物のデータを入れて、消えるもの・残るものを確かめた。Supabase にだけあるもの(`auth`・`storage`・ロール)は空の器で代えた
+- **`v2_25` 以降を、本番と同じ形のデータを入れて流す予行はまだ。** 切り替えの日までに、`v2_01` から最後の番号までを 12-15 と同じやり方で流して確かめる
 - 掲載台帳の取り込み(17,872 行)と埋め込み(1,788 行)は Staging で流してあり、合わせて数分。DB は 80 MB ほど増える
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
@@ -275,7 +277,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_27` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない)
+4. `migrations/v2_01`〜`v2_28` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない)
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
