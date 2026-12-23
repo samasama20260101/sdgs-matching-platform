@@ -88,7 +88,9 @@ test('利用者の列は、消すか残すかをすべて決めてある', () =>
   for (const column of USER_ERASED) assert.ok(sets(updateOf(person, 'users'), column, 'NULL'), column)
 })
 
-test('消した相談に書き戻させない trigger は、消す列をすべて守る', () => {
+test('消した相談と退会した人に書き戻させない trigger は、消す列をすべて守る', () => {
   const guard = functionBody('keep_erased_case_empty')
   for (const column of Object.keys(CASE_ERASED)) assert.match(guard, new RegExp(`NEW\\.${column} := OLD\\.${column};`), column)
+  const personGuard = functionBody('keep_withdrawn_person_empty')
+  for (const column of ['display_name', 'withdrawn_at', ...USER_ERASED]) assert.match(personGuard, new RegExp(`NEW\\.${column} := OLD\\.${column};`), column)
 })

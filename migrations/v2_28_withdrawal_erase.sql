@@ -16,7 +16,7 @@
 -- 戻し方: v2_20 の withdraw_person(uuid)と、000_baseline の prevent_last_active_organization_owner_removal を流し直し、
 --   DROP FUNCTION withdraw_person(uuid, jsonb), erase_consultations(uuid[], uuid), stop_supporting(uuid, uuid);
 --   DROP FUNCTION keep_erased_case_empty() CASCADE; DROP FUNCTION refuse_writes_to_erased_case() CASCADE;
---   DROP FUNCTION refuse_rows_of_withdrawn_person() CASCADE;
+--   DROP FUNCTION refuse_rows_of_withdrawn_person() CASCADE; DROP FUNCTION keep_withdrawn_person_empty() CASCADE;
 --   (列と pending_file_deletions は残してよい)。退会で消した中身は戻らない。
 -- ============================================================================
 
@@ -107,16 +107,20 @@ END;
 $$;
 
 -- 退会した人に、社会貢献の記録とありがとうを付けない(団体の一員として受け持ったままの相談が、あとで解決したとき)。
--- 相談を届ける途中(AI の分類を待つあいだ)に退会した人の相談も、残さない
+-- 相談を届ける途中(AI の分類を待つあいだ)に退会した人の相談と、退会と同時に走っていた送信・登録(名前・本名・端末が入る)も、残さない
 CREATE OR REPLACE FUNCTION refuse_rows_of_withdrawn_person()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
 DECLARE
-  person uuid := (to_jsonb(NEW) ->> CASE TG_TABLE_NAME WHEN 'contributions' THEN 'user_id' WHEN 'supporter_badges' THEN 'supporter_user_id' ELSE 'owner_user_id' END)::uuid;
+  person uuid := (to_jsonb(NEW) ->> CASE TG_TABLE_NAME WHEN 'cases' THEN 'owner_user_id' WHEN 'supporter_badges' THEN 'supporter_user_id' WHEN 'messages' THEN 'sender_user_id' ELSE 'user_id' END)::uuid;
   left_at timestamptz;
 BEGIN
+  -- 知らせの文(SYSTEM)は名前を持たず、毎日の処理が、退会した人の受け持っていた相談にも入れる
+  IF TG_TABLE_NAME = 'messages' AND to_jsonb(NEW) ->> 'message_type' = 'SYSTEM' THEN
+    RETURN NEW;
+  END IF;
   SELECT withdrawn_at INTO left_at FROM users WHERE id = person FOR KEY SHARE;
   RETURN CASE WHEN left_at IS NULL THEN NEW END;
 END;
@@ -126,12 +130,50 @@ DO $$
 DECLARE
   t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['contributions', 'supporter_badges', 'cases'] LOOP
+  FOREACH t IN ARRAY ARRAY['contributions', 'supporter_badges', 'cases', 'messages', 'supporter_profiles', 'notification_prefs', 'push_subscriptions', 'organization_memberships'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS refuse_rows_of_withdrawn_person ON %I', t);
     EXECUTE format('CREATE TRIGGER refuse_rows_of_withdrawn_person BEFORE INSERT ON %I FOR EACH ROW EXECUTE FUNCTION refuse_rows_of_withdrawn_person()', t);
   END LOOP;
 END;
 $$;
+
+-- 退会した人の行に、呼び名・年齢・地域などを書き戻させない(ログインの情報を消し終えるまでの間に届いた「わたし」の更新など)
+CREATE OR REPLACE FUNCTION keep_withdrawn_person_empty()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  NEW.display_name := OLD.display_name;
+  NEW.real_name := OLD.real_name;
+  NEW.email := OLD.email;
+  NEW.phone := OLD.phone;
+  NEW.organization_name := OLD.organization_name;
+  NEW.supporter_type := OLD.supporter_type;
+  NEW.region_country := OLD.region_country;
+  NEW.region_code := OLD.region_code;
+  NEW.municipality_code := OLD.municipality_code;
+  NEW.postal_code := OLD.postal_code;
+  NEW.prefecture := OLD.prefecture;
+  NEW.address_structured := OLD.address_structured;
+  NEW.sos_region_code := OLD.sos_region_code;
+  NEW.gender := OLD.gender;
+  NEW.birth_date := OLD.birth_date;
+  NEW.age_years := OLD.age_years;
+  NEW.age_base_date := OLD.age_base_date;
+  NEW.bio := OLD.bio;
+  NEW.social_links := OLD.social_links;
+  NEW.translate_consent_at := OLD.translate_consent_at;
+  NEW.is_suspended := OLD.is_suspended;
+  NEW.withdrawn_at := OLD.withdrawn_at;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS keep_withdrawn_person_empty ON users;
+CREATE TRIGGER keep_withdrawn_person_empty BEFORE UPDATE ON users
+  FOR EACH ROW WHEN (OLD.withdrawn_at IS NOT NULL)
+  EXECUTE FUNCTION keep_withdrawn_person_empty();
 
 -- ---------------------------------------------------------------------------
 -- 最後の管理の人を外せない決まり(000_baseline)に、閉じた団体(ARCHIVED)の例外を足す。ほかは同じ
@@ -467,6 +509,7 @@ $$;
 REVOKE ALL ON FUNCTION keep_erased_case_empty() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION refuse_writes_to_erased_case() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION refuse_rows_of_withdrawn_person() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION keep_withdrawn_person_empty() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION erase_consultations(uuid[], uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION stop_supporting(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION withdraw_person(uuid, jsonb) FROM PUBLIC, anon, authenticated;
