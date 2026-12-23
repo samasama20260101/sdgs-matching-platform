@@ -165,8 +165,8 @@
   "turnstile": {
     "slow": "We're running a quick check before sending. Please wait a moment.",
     "interactive": "Please tap the box below once. We're checking that this isn't being sent automatically by a machine.",
-    "loginFailed": "We couldn't complete the check we run before sending, so the code wasn't sent. Please try again or reload the page. {methods, select, both {If it still doesn't work, continue with LINE or Google, or contact us.} line {If it still doesn't work, continue with LINE, or contact us.} google {If it still doesn't work, continue with Google, or contact us.} other {If it still doesn't work, please contact us.}}",
-    "contactFailed": "We couldn't complete the check we run before sending, so your message wasn't sent. What you wrote is still on this page, so please try again. If it still doesn't work, reload the page. {methods, select, both {If you sign in with LINE or Google, you can send it without this check. Reloading or signing in erases what you wrote, so copy your message first.} line {If you sign in with LINE, you can send it without this check. Reloading or signing in erases what you wrote, so copy your message first.} google {If you sign in with Google, you can send it without this check. Reloading or signing in erases what you wrote, so copy your message first.} other {Reloading erases what you wrote, so copy your message first.}}",
+    "loginFailed": "We couldn't complete the check we run before sending, so the code wasn't sent. Please try again or reload the page. {methods, select, both {If it still doesn't work, sign in with LINE or Google, or contact us.} line {If it still doesn't work, sign in with LINE, or contact us.} google {If it still doesn't work, sign in with Google, or contact us.} other {If it still doesn't work, please contact us.}}",
+    "contactFailed": "We couldn't complete the check we run before sending, so your message wasn't sent. What you wrote is still on this page, so please try again. {methods, select, both {If it still doesn't work, copy your message first, then reload the page or sign in with LINE or Google. Either one erases what you wrote.} line {If it still doesn't work, copy your message first, then reload the page or sign in with LINE. Either one erases what you wrote.} google {If it still doesn't work, copy your message first, then reload the page or sign in with Google. Either one erases what you wrote.} other {If it still doesn't work, copy your message first, then reload the page. Reloading erases what you wrote.}}",
     "retry": "Try again",
     "toContact": "Contact us"
   },
@@ -346,7 +346,7 @@
     "loggedInNote": "We'll reply to the email address of the account you're signed in with.",
     "required": "Please fill in the required fields",
     "failed": "We couldn't send it. Please try again.",
-    "tooMany": "Your message can't be sent right now. Please try again later. If you sign in, you can send it right away. Signing in erases what you wrote, so copy your message first.",
+    "tooMany": "The sending limit has been reached, so your message can't be sent right now. Please try again later. To send it right away, copy your message first, then sign in. Signing in erases what you wrote.",
     "submit": "Send",
     "doneTitle": "Received",
     "doneBody": "The samasama team will read it and reply by email if needed.",
