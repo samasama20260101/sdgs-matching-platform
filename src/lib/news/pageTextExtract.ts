@@ -5,11 +5,13 @@ import { decodeEntities } from '@/lib/news/htmlEntities'
 export function isBlockedAddress(address: string): boolean {
   const ip = address.toLowerCase().replace(/^\[|\]$/g, '')
   if (ip.includes(':')) {
-    if (ip === '::' || ip === '::1') return true
+    const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
+    if (mapped) return isBlockedAddress(mapped[1])
+    // ::1 のほか、IPv4 を 16 進で埋め込んだ書き方(::ffff:7f00:1 など)と、NAT64 の書き方
+    if (ip.startsWith('::') || ip.startsWith('64:ff9b:')) return true
     if (ip.startsWith('fe8') || ip.startsWith('fe9') || ip.startsWith('fea') || ip.startsWith('feb')) return true // fe80::/10
     if (ip.startsWith('fc') || ip.startsWith('fd')) return true // fc00::/7
-    const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
-    return mapped ? isBlockedAddress(mapped[1]) : false
+    return false
   }
   const parts = ip.split('.').map(Number)
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true

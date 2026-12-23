@@ -173,7 +173,7 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
   return (
     <FormSection label={t('profile')} className="gap-6">
       <TextArea label={t('bio')} value={bio} maxLength={1000} rows={3} onChange={(e) => setBio(e.target.value)} />
-      <TextField label={t('contactEmail')} hint={t('contactEmailHint')} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
+      <TextField label={o.supporter ? <span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip')}</Tip></span> : t('contactEmail')} hint={o.supporter ? t('contactEmailHint') : t('contactEmailHintConsult')} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       <TextField label={t('population')} hint={t('populationHint')} inputMode="numeric" value={population} onChange={(e) => setPopulation(e.target.value.replace(/[^0-9]/g, ''))} />
       <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
       {message && <span className="text-body text-ink-soft">{message}</span>}

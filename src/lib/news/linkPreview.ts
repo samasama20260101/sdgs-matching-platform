@@ -11,6 +11,7 @@ export type LinkPreview = {
   hostname: string
   title: string | null
   description: string | null
+  // 外のサイトの画像のアドレス。画面にそのまま渡さない(linkImage.ts を通す。#224)
   image: string | null
   siteName: string | null
 }
@@ -73,7 +74,8 @@ export async function fetchLinkPreview(url: string): Promise<LinkPreview> {
   if (rawImage) {
     try {
       const resolved = new URL(rawImage, finalUrl)
-      if (resolved.protocol === 'https:' || resolved.protocol === 'http:') image = resolved.toString()
+      // 画像は https だけ(linkImage.ts が読むときの決まりと同じ)
+      if (resolved.protocol === 'https:') image = resolved.toString()
     } catch {
       image = null
     }

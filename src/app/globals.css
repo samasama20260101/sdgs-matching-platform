@@ -179,6 +179,20 @@
   grid-column: 1 / -1;
 }
 
+/* data-print-only のある画面を印刷すると、その部分だけを紙に出す(代理登録の、本人に渡す説明)。
+   外側の枠は残すので、画面のための高さと下の余白を外して、白い紙が余分に出ないようにする */
+@media print {
+  body:has([data-print-only]) *:not(:has([data-print-only]), [data-print-only], [data-print-only] *) {
+    display: none !important;
+  }
+  body:has([data-print-only]) *:has([data-print-only]) {
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding-block: 0 !important;
+    border: 0 !important;
+  }
+}
+
 /* ナミアのおなかの光ときらきら(src/components/app/NamiaGlow.tsx。コーポレートサイトと同じ動き) */
 .namia {
   position: relative;

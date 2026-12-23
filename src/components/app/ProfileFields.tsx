@@ -20,6 +20,8 @@ export type ProfileDraft = {
   locale: AppLocale
 }
 
+export type RegionDraft = Pick<ProfileDraft, 'country' | 'regionCode' | 'municipalityCode'>
+
 type Region = { code: string; name_local: string; name_en: string }
 type Municipality = { code: string; name: string; kind: string }
 
@@ -67,18 +69,51 @@ export function useMunicipalities(country: string, regionCode: string) {
   return key && loaded.key === key ? loaded.list : []
 }
 
-export function ProfileFields({ draft, onChange, showErrors }: { draft: ProfileDraft; onChange: (d: ProfileDraft) => void; showErrors: boolean }) {
+// 国・都道府県・市区町村(代理の登録でも、本人の地域を同じ決まりで選んでもらう)。都道府県と市区町村は任意
+export function RegionFields({ value, onChange, countryLabel, countryError = null }: { value: RegionDraft; onChange: (v: RegionDraft) => void; countryLabel?: string; countryError?: string | null }) {
   const t = useTranslations('app.profile')
   const uiLocale = useLocale()
   const countries = useMemo(() => sortedCountries(uiLocale), [uiLocale])
-  const regions = useRegions(draft.country)
-  const municipalities = useMunicipalities(draft.country, draft.regionCode)
+  const regions = useRegions(value.country)
+  const municipalities = useMunicipalities(value.country, value.regionCode)
+  const countryErrorId = useId()
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <SelectField
+          label={countryLabel ?? t('country')}
+          value={value.country}
+          onChange={(e) => onChange({ country: e.target.value, regionCode: '', municipalityCode: '' })}
+          aria-invalid={countryError ? true : undefined}
+          aria-describedby={countryError ? countryErrorId : undefined}
+        >
+          <option value="">{t('choose')}</option>
+          {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+        </SelectField>
+        {countryError && <span id={countryErrorId} className="text-note text-coral">{countryError}</span>}
+      </div>
+      {regions.length > 0 && (
+        <SelectField label={t('region')} hint={t('optional')} value={value.regionCode} onChange={(e) => onChange({ country: value.country, regionCode: e.target.value, municipalityCode: '' })}>
+          <option value="">{t('choose')}</option>
+          {regions.map((r) => <option key={r.code} value={r.code}>{uiLocale === 'ja' ? r.name_local : r.name_en}</option>)}
+        </SelectField>
+      )}
+      {municipalities.length > 0 && (
+        <SelectField label={t('city')} hint={t('optional')} value={value.municipalityCode} onChange={(e) => onChange({ country: value.country, regionCode: value.regionCode, municipalityCode: e.target.value })}>
+          <option value="">{t('choose')}</option>
+          {municipalities.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
+        </SelectField>
+      )}
+    </>
+  )
+}
+
+export function ProfileFields({ draft, onChange, showErrors }: { draft: ProfileDraft; onChange: (d: ProfileDraft) => void; showErrors: boolean }) {
+  const t = useTranslations('app.profile')
   const errors = profileDraftErrors(draft)
   const set = (patch: Partial<ProfileDraft>) => onChange({ ...draft, ...patch })
   // 打っている途中(「30」の「3」)で案内が出たり消えたりしないよう、欄を離れてから出す
   const [ageFocused, setAgeFocused] = useState(false)
-  const countryErrorId = useId()
-  const countryError = showErrors && errors.country
   return (
     <div className="flex flex-col gap-6">
       <TextField
@@ -104,31 +139,7 @@ export function ProfileFields({ draft, onChange, showErrors }: { draft: ProfileD
         onBlur={() => setAgeFocused(false)}
       />
       {!ageFocused && needsGuardianConsent(parseAgeInput(draft.age)) && <GuardianConsentNote />}
-      <div className="flex flex-col gap-2">
-        <SelectField
-          label={t('country')}
-          value={draft.country}
-          onChange={(e) => set({ country: e.target.value, regionCode: '', municipalityCode: '' })}
-          aria-invalid={countryError ? true : undefined}
-          aria-describedby={countryError ? countryErrorId : undefined}
-        >
-          <option value="">{t('choose')}</option>
-          {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-        </SelectField>
-        {countryError && <span id={countryErrorId} className="text-note text-coral">{t('countryError')}</span>}
-      </div>
-      {regions.length > 0 && (
-        <SelectField label={t('region')} hint={t('optional')} value={draft.regionCode} onChange={(e) => set({ regionCode: e.target.value, municipalityCode: '' })}>
-          <option value="">{t('choose')}</option>
-          {regions.map((r) => <option key={r.code} value={r.code}>{uiLocale === 'ja' ? r.name_local : r.name_en}</option>)}
-        </SelectField>
-      )}
-      {municipalities.length > 0 && (
-        <SelectField label={t('city')} hint={t('optional')} value={draft.municipalityCode} onChange={(e) => set({ municipalityCode: e.target.value })}>
-          <option value="">{t('choose')}</option>
-          {municipalities.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
-        </SelectField>
-      )}
+      <RegionFields value={draft} onChange={set} countryError={showErrors && errors.country ? t('countryError') : null} />
       <SelectField label={t('language')} value={draft.locale} onChange={(e) => set({ locale: e.target.value as AppLocale })}>
         {locales.map((l) => <option key={l} value={l}>{localeLabels[l]}</option>)}
       </SelectField>
@@ -136,13 +147,20 @@ export function ProfileFields({ draft, onChange, showErrors }: { draft: ProfileD
   )
 }
 
+// 市区町村は、都道府県を選んだ日本の人だけ(API も同じ決まりで確かめる)
+export function regionPayload(d: RegionDraft) {
+  return {
+    country: d.country,
+    regionCode: d.regionCode || null,
+    municipalityCode: d.country === 'JP' && d.regionCode ? d.municipalityCode || null : null,
+  }
+}
+
 export function draftToPayload(d: ProfileDraft) {
   return {
     displayName: d.displayName,
     age: Number(d.age),
-    country: d.country,
-    regionCode: d.regionCode || null,
-    municipalityCode: d.country === 'JP' && d.regionCode ? d.municipalityCode || null : null,
+    ...regionPayload(d),
     locale: d.locale,
   }
 }

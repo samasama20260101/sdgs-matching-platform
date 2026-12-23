@@ -1,10 +1,10 @@
-// 支援団体に声をかける(#212)。相手の団体のホームに欄が出て、メールをオンにしているメンバーには番号だけを知らせる
+// 支援団体に声をかける(#212)。相手の団体のホームに欄が出て、メールをオンにしているメンバーと団体の連絡先のメールには番号だけを知らせる
 import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { nudge, requireCoordinator } from '@/lib/server/coordinator'
-import { notifyNudged } from '@/lib/server/notifyUser'
+import { notifyNudgedWithContact } from '@/lib/server/organizationContact'
 import { allowedByRateLimit } from '@/lib/server/rateLimit'
 
 const NUDGE_MESSAGE_MAX = 300
@@ -31,7 +31,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const result = await nudge(ctx, id, body.data.organizationId, body.data.message)
     if (!result.ok) return NextResponse.json({ error: '声をかけられません', code: result.code }, { status: STATUS[result.code] })
     await supabaseAdmin.from('audit_logs').insert({ actor_user_id: ctx.userId, organization_id: ctx.organizationId, action: 'coordinator.nudge', target_table: 'cases', target_id: id, metadata: { target_organization_id: body.data.organizationId } })
-    after(() => notifyNudged(result.memberIds, { caseId: id, displayId: result.displayId, coordinatorName: ctx.rf.label, organizationId: body.data.organizationId }).catch(() => undefined))
+    after(() => notifyNudgedWithContact(result.memberIds, { caseId: id, displayId: result.displayId, coordinatorName: ctx.rf.label, organizationId: body.data.organizationId }).catch((e) => console.error('[api/support/coordinator/nudge] notify', e)))
     return NextResponse.json({ ok: true })
   } catch (e) {
     console.error('[api/support/coordinator/nudge]', e)

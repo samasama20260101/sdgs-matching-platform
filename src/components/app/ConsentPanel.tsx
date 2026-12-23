@@ -18,7 +18,7 @@ import { ButtonAnchor, ButtonLink } from '@/components/app/ButtonLink'
 const CONSENT_POINTS = ['asks', 'whoSees', 'sensitive', 'thread', 'onlyChosen', 'records'] as const
 // 日本の外にある会社(ポリシー 第6条の表)
 const COMPANIES_ABROAD = ['supabase', 'anthropic', 'cloudflare', 'google', 'discord'] as const
-const FOREIGN_LAW_URL = 'https://www.ppc.go.jp/personalinfo/legal/kaiseihogohou/#gaikoku'
+export const FOREIGN_LAW_URL = 'https://www.ppc.go.jp/personalinfo/legal/kaiseihogohou/#gaikoku'
 
 function ConsentSummary() {
   const t = useTranslations('app.consent')

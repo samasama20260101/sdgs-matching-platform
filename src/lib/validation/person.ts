@@ -31,6 +31,9 @@ const regionCode = z.string().regex(/^[A-Z]{2}-[0-9A-Z]{1,3}$/).nullable().optio
 const municipalityCode = z.string().regex(/^[0-9]{6}$/).nullable().optional()
 const age = z.number().int().min(0).max(MAX_AGE)
 const locale = z.enum(locales)
+// 国・都道府県・市区町村と言語。代理の登録(./proxy.ts)でも同じ形で受ける
+export const regionShape = { country, regionCode, municipalityCode }
+export { locale as localeSchema }
 
 export const onboardingSchema = z.object({
   displayName,
