@@ -47,3 +47,20 @@ test('同意し直していない人を通す API は、同意する・退会す
   const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith('route.ts') && readFileSync(join(root, f), 'utf8').includes('allowOutdatedConsent'))
   assert.deepEqual(files.map((f) => f.replaceAll('\\', '/')).sort(), ['me/consents/route.ts', 'me/line/complete/route.ts', 'me/line/reauth/route.ts', 'me/withdraw/route.ts'])
 })
+
+test('相談を開く API は、同意や2つ目の確認がまだの人を caseBlockedResponse で止める(#229)', () => {
+  const root = join(__dirname, '../../src/app/api')
+  const users = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith('route.ts')).map((f) => [f, readFileSync(join(root, f), 'utf8')] as const).filter(([, src]) => src.includes('await resolveCaseAccess('))
+  assert.ok(users.length >= 7)
+  for (const [f, src] of users) {
+    assert.equal(src.split('return caseBlockedResponse(access)').length, src.split('await resolveCaseAccess(').length, f)
+  }
+})
+
+test('支える側の読み取りの API は、支え手向け利用規約への同意を確かめる(#229)', () => {
+  const root = join(__dirname, '../../src/app/api/support')
+  for (const f of ['contributions/route.ts', 'indicators/[code]/route.ts', 'orgs/[id]/route.ts']) {
+    const src = readFileSync(join(root, f), 'utf8')
+    assert.match(src, /!auth\.consents\.supporter\) return supporterConsentResponse\(\)/, f)
+  }
+})

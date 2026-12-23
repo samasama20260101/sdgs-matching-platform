@@ -2,11 +2,12 @@ import 'server-only'
 
 // 相談に、だれがどの立場で関われるか(相談する側・選ばれた支え手)。やりとりと相談の詳細の API はここを通す。
 // 支える側から相談を「さがす」ときの見える範囲は src/lib/domain/visibility.ts(選ばれる前の話)。
-//   相談する側: 本人の相談の持ち主 / 会社・地域の相談の団体に今いるメンバー / 代理登録の団体(本人が引き継ぐまで)
+//   相談する側: 本人の相談の持ち主 / 会社・地域の相談の団体に今いるメンバー / 代理登録の団体のメンバー(本人が引き継ぐまで)
 //   選ばれた支え手: 選ばれた(ACCEPTED)個人の支え手 / 選ばれた団体に今いるメンバー(抜けた日から読めない、盤 65)
+// 代理登録の団体のメンバーは、読むのが支える側の人なので、支える側と同じ関門を通す(visibility.ts の proxyCaseAccess、#229)
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { canSupportNow, loadFaces } from '@/lib/faces'
-import { supporterCaseAccess, type SupporterFace } from '@/lib/domain/visibility'
+import { canSupportNow, loadFaces, type Faces } from '@/lib/faces'
+import { proxyCaseAccess, supporterCaseAccess, type SupporterFace } from '@/lib/domain/visibility'
 import { requireMfaForSensitive } from './mfaPolicy'
 
 export const CASE_COLUMNS =
@@ -58,6 +59,21 @@ export type CaseAccess =
   | { role: 'CONSULTEE'; caseRow: CaseRow; canDecide: boolean }
   | { role: 'SUPPORTER'; caseRow: CaseRow; offer: OfferRow; organizationId: string | null; isLead: boolean }
 
+// 立場はあるが、先に済ませることがある: 支え手向け利用規約への同意(CONSENT)・2つ目の確認(MFA)。
+// API は caseBlockedResponse(supportAuth.ts)で返し、相談の中身は返さない
+export type CaseBlocked = { role: 'BLOCKED'; reason: 'CONSENT' | 'MFA' }
+
+// requireActiveAppUser が返すもののうち、見える範囲を決めるのに使う分
+export type CaseViewer = { appUser: { id: string }; aal: 'aal1' | 'aal2'; consents: { supporter: boolean } }
+
+// 団体の一員としての支える側の顔。相談のための団体は支え手として相談を開けない(#131)
+export function organizationSupporterFace(faces: Faces, organizationId: string | null, userId: string, aal: 'aal1' | 'aal2'): Extract<SupporterFace, { kind: 'ORGANIZATION' }> | null {
+  const org = faces.organizations.find((o) => o.organizationId === organizationId && o.supporter)
+  return org
+    ? { kind: 'ORGANIZATION', userId, organizationId: org.organizationId, organizationApproved: org.canSupport, keepsOngoing: org.keepsOngoing, membershipActive: true, mfaVerified: aal === 'aal2' }
+    : null
+}
+
 async function activeOrgIds(userId: string): Promise<Set<string>> {
   const { data, error } = await supabaseAdmin
     .from('organization_memberships')
@@ -76,8 +92,10 @@ export async function loadCase(caseId: string): Promise<CaseRow | null> {
 
 // 相談に入れるか(相談した側 / 選ばれた支え手)。支え手の側は、選ばれていることに加えて、
 // 見える範囲の決まり(visibility.ts)を通す: 団体の承認と状態、個人の支え手の登録の状態、機微な相談の2つ目の確認(aal)。
-// これを通さないと、止めた団体や 2つ目の確認をしていない人が、選ばれた相談のやりとりを読めてしまう
-export async function resolveCaseAccess(userId: string, caseId: string, aal: 'aal1' | 'aal2'): Promise<CaseAccess | null> {
+// これを通さないと、止めた団体や 2つ目の確認をしていない人が、選ばれた相談のやりとりを読めてしまう。
+// 支え手向け利用規約に同意していない人も、読み書きともここで止める(#229)
+export async function resolveCaseAccess(viewer: CaseViewer, caseId: string): Promise<CaseAccess | CaseBlocked | null> {
+  const { appUser: { id: userId }, aal, consents } = viewer
   const caseRow = await loadCase(caseId)
   if (!caseRow) return null
   const orgIds = await activeOrgIds(userId)
@@ -90,8 +108,15 @@ export async function resolveCaseAccess(userId: string, caseId: string, aal: 'aa
     return { role: 'CONSULTEE', caseRow, canDecide: caseRow.assignee_user_id === userId }
   }
   if (!caseRow.owner_user_id && caseRow.proxy_organization_id && orgIds.has(caseRow.proxy_organization_id)) {
+    const [faces, allowed] = await Promise.all([loadFaces(userId), canSupportNow(userId)])
+    const access = proxyCaseAccess(caseRow, organizationSupporterFace(faces, caseRow.proxy_organization_id, userId, aal), {
+      canSupportNow: allowed, supporterConsent: consents.supporter, requireMfaForSensitive: requireMfaForSensitive(),
+    })
+    if (access === 'CONSENT') return { role: 'BLOCKED', reason: 'CONSENT' }
+    if (access === 'LOCKED') return { role: 'BLOCKED', reason: 'MFA' }
     // 代理の相談は、登録した人(担当者)が本人に代わって選ぶ
-    return { role: 'CONSULTEE', caseRow, canDecide: caseRow.assignee_user_id === userId }
+    if (access === 'FULL') return { role: 'CONSULTEE', caseRow, canDecide: caseRow.assignee_user_id === userId }
+    // その団体としては開けない。別の団体の一員・個人として選ばれているかは、下で確かめる
   }
 
   const { data: offers, error } = await supabaseAdmin
@@ -109,13 +134,8 @@ export async function resolveCaseAccess(userId: string, caseId: string, aal: 'aa
   if (!allowed) return null
   const face: SupporterFace | null = mine.supporter_kind === 'INDIVIDUAL'
     ? (faces.individual ? { kind: 'INDIVIDUAL', userId, profileActive: faces.individual.status === 'ACTIVE' } : null)
-    : (() => {
-        // 相談のための団体は支え手として相談を開けない(#131)
-        const org = faces.organizations.find((o) => o.organizationId === mine.supporter_organization_id && o.supporter)
-        return org
-          ? { kind: 'ORGANIZATION' as const, userId, organizationId: org.organizationId, organizationApproved: org.canSupport, keepsOngoing: org.keepsOngoing, membershipActive: true, mfaVerified: aal === 'aal2' }
-          : null
-      })()
+    : organizationSupporterFace(faces, mine.supporter_organization_id, userId, aal)
   if (!face || supporterCaseAccess(caseRow, face, { involved: true, supporting: true, requireMfaForSensitive: requireMfaForSensitive() }) !== 'FULL') return null
+  if (!consents.supporter) return { role: 'BLOCKED', reason: 'CONSENT' }
   return { role: 'SUPPORTER', caseRow, offer: mine, organizationId: mine.supporter_organization_id, isLead: mine.accepted_order === 1 }
 }

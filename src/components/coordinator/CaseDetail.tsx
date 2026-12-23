@@ -58,7 +58,7 @@ function CaseHead({ c, nudged }: { c: CaseData['case']; nudged: number | null })
           {c.regionCode && <span>{regionText(c, locale)}</span>}
         </Facts>
       </div>
-      <dl className="m-0 flex gap-6 whitespace-nowrap">
+      <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2 whitespace-nowrap">
         {numbers.map((n) => (
           <div key={n.key}>
             <dt className="text-note text-on-night">{n.label}</dt>

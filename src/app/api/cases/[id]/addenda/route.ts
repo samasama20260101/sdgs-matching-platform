@@ -11,6 +11,7 @@ import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { resolveCaseAccess } from '@/lib/server/caseAccess'
+import { caseBlockedResponse } from '@/lib/server/supportAuth'
 import { classifyConsultation } from '@/lib/server/caseAi'
 import { classificationRecordFor } from '@/lib/ai/prompts/classifyCase'
 import { loadAddenda } from '@/lib/server/caseAddenda'
@@ -37,7 +38,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = postSchema.safeParse(await request.json().catch(() => null))
   const body = parsed.success ? sanitizeAddendum(parsed.data.body) : null
   if (!body) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
-  const access = await resolveCaseAccess(auth.appUser.id, id, auth.aal).catch(() => null)
+  const access = await resolveCaseAccess(auth, id).catch(() => null)
+  if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
   if (!access || access.role !== 'CONSULTEE') return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const c = access.caseRow
 

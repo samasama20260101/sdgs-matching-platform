@@ -4,6 +4,7 @@ import 'server-only'
 import { NextResponse } from 'next/server'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { canSupportNow } from '@/lib/faces'
+import type { CaseBlocked } from './caseAccess'
 import { parseFaceParam, resolveFace, type ResolvedFace } from './supportCases'
 
 export function underSupporterAgeResponse() {
@@ -13,6 +14,13 @@ export function underSupporterAgeResponse() {
 // 支え手向け利用規約が変わったあと、まだ同意し直していない人
 export function supporterConsentResponse() {
   return NextResponse.json({ error: '支え手向け利用規約への同意が必要です', code: 'SUPPORTER_CONSENT_REQUIRED' }, { status: 403 })
+}
+
+// 相談を開く前に済ませることがあるとき(caseAccess.ts の BLOCKED)。画面は code を見て、同意の画面か2つ目の確認の案内を出す
+export function caseBlockedResponse(blocked: CaseBlocked) {
+  return blocked.reason === 'CONSENT'
+    ? supporterConsentResponse()
+    : NextResponse.json({ error: '2つ目の確認が必要です', code: 'MFA_REQUIRED' }, { status: 403 })
 }
 
 export async function requireFace(request: Request, faceParam: string | null): Promise<{ userId: string; rf: ResolvedFace } | { response: NextResponse }> {

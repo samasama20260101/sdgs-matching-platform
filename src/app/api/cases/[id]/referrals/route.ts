@@ -8,6 +8,7 @@ import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { resolveCaseAccess } from '@/lib/server/caseAccess'
+import { caseBlockedResponse } from '@/lib/server/supportAuth'
 import { areaNoteFor, channelsForCard } from '@/lib/domain/suggestions'
 import { ADDENDUM_MAX_CHARS, addendumBlocker, suggestionsPending } from '@/lib/domain/caseAddenda'
 import { generalWindowMessageKey } from '@/lib/domain/generalWindows'
@@ -49,7 +50,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
   if ('response' in auth) return auth.response
   if (!isUuid(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const access = await resolveCaseAccess(auth.appUser.id, id, auth.aal).catch(() => null)
+  const access = await resolveCaseAccess(auth, id).catch(() => null)
+  if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
   if (!access || access.role !== 'CONSULTEE') return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const c = access.caseRow
   if (c.status !== 'OPEN') return NextResponse.json({ pending: false, suggestions: [], general: null, addendum: null })
@@ -112,7 +114,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isUuid(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const parsed = postSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
-  const access = await resolveCaseAccess(auth.appUser.id, id, auth.aal).catch(() => null)
+  const access = await resolveCaseAccess(auth, id).catch(() => null)
+  if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
   if (!access || access.role !== 'CONSULTEE' || !access.canDecide) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!['OPEN', 'MATCHED'].includes(access.caseRow.status)) return NextResponse.json({ error: '受付が終わっています', code: 'NOT_ACTIVE' }, { status: 409 })
 

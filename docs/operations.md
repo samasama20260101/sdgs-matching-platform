@@ -248,6 +248,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 確かめてあること(2026-12-15):
 - 本番の表の形は `000_baseline_schema_20261105.sql` と同じ(違いは `users.member_approved_at`・`users.parent_supporter_id` の 2 列が本番に無いことだけ。移行の SQL も v2 のコードも使わない)
 - 本番と同じ形の作り物のデータに `v2_01`〜`v2_24` を手元の Postgres 17 で通しで流し、24 本で 1 秒、エラーなし。出来上がりの形は Staging と同じ。もう 1 回流しても同じ結果
+- **`v2_25` 以降(今は `v2_27` まで)を入れた通しの予行はまだ。** 切り替えの日までに、`v2_01` から最後の番号までを同じやり方で流して確かめる
 - 掲載台帳の取り込み(17,872 行)と埋め込み(1,788 行)は Staging で流してあり、合わせて数分。DB は 80 MB ほど増える
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
@@ -274,7 +275,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_26` を番号の順に 1 本ずつ流す。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない
+4. `migrations/v2_01`〜`v2_27` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない)
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ

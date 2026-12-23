@@ -17,6 +17,19 @@ export function buildKnowledgePrompt(fencedCase: string): AiPrompt {
 
 export const KNOWLEDGE_SCHEMA: JsonSchema = strictObject({ content: { type: 'string' } })
 
+// AI が要約を断った印(#229)。呼び直しても断られやすいので、毎日の処理は印のある相談を送り直さない(分類の断りの記録 #198 と同じ考え)。
+// 置き場所は cases.ai_sdg_suggestion(AI の記録)で、分類の記録に 1 つ足すだけ。分類の記録がない相談は、この印だけの記録になる
+export const SUMMARY_REFUSED_KEY = 'summary_refused_at'
+
+export function withSummaryRefusal(record: unknown, now: Date): Record<string, unknown> {
+  const current = record && typeof record === 'object' && !Array.isArray(record) ? (record as Record<string, unknown>) : {}
+  return { ...current, [SUMMARY_REFUSED_KEY]: now.toISOString() }
+}
+
+export function isSummaryRefused(record: unknown): boolean {
+  return Boolean(record && typeof record === 'object' && (record as Record<string, unknown>)[SUMMARY_REFUSED_KEY])
+}
+
 export type Knowledge = { content: string; actions: string; aftermath: string }
 
 export function parseKnowledge(json: Record<string, unknown>): Knowledge | null {

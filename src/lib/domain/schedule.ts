@@ -4,7 +4,19 @@ export const AUTO_RESOLVE_DAYS = 14
 export const INACTIVE_DAYS = 30
 export const ESCALATE_HOURS = 24
 
+// 解決の要約を毎日の処理で作り直す期間(#229)。解決から 10 分たつまでは、確定の直後の処理に任せる。
+// 30 日を過ぎても作れない相談は、作り直しをやめる(作れない相談が、1 回の件数の枠をふさぎ続けないように)
+export const SUMMARY_WAIT_MINUTES = 10
+export const SUMMARY_RETRY_DAYS = 30
+
 const HOUR = 60 * 60 * 1000
+
+export function summaryRetryWindow(now: Date) {
+  return {
+    after: new Date(now.getTime() - SUMMARY_RETRY_DAYS * 24 * HOUR).toISOString(),
+    before: new Date(now.getTime() - SUMMARY_WAIT_MINUTES * 60 * 1000).toISOString(),
+  }
+}
 
 export function autoCloseCutoffs(now: Date) {
   return {

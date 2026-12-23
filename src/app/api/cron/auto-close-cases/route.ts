@@ -9,6 +9,8 @@
 //    AI に断られた相談は断りの記録(ai_sdg_suggestion の kind REFUSED、#198)があるので拾わない(毎日呼んでも断られやすい)
 // 5. 提案(#138)を作り終えていない相談を作る(届けた直後・書き足した直後の処理が落ちたもの)
 // 6. 回数の上限の古い行(2 日より前)を消す(v2_12)
+// 7. 解決したのに要約のない相談(自動で解決になった・確定の直後に失敗した)の要約を作る(#229)。1 回に 10 件まで。
+//    AI を待つうちに処理が打ち切られても 1〜6 に響かないよう、最後に行う。断られた相談は印があるので送り直さない
 // 提案が 0 件だった相談を毎日作り直すこと(#143)は 2026-12-09 にやめた(#193、岡本さん)。0 件の相談は、相談者が書き足したときに作り直す
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
@@ -20,6 +22,7 @@ import { autoCloseCutoffs } from '@/lib/domain/schedule'
 import { mapInBatches } from '@/lib/concurrency'
 import { withCurrentConsent } from '@/lib/server/consents'
 import { pruneRateLimitHits } from '@/lib/server/rateLimit'
+import { summarizeMissedCases } from '@/lib/server/caseKnowledge'
 import { withdrawOffersOfEndedContracts } from '@/lib/server/offerStanding'
 
 // 1 回の実行で扱う件数の上限と、同時に進める件数。残りは次の日に回る(相談が積もっても 1 回が長くなりすぎない)
@@ -170,6 +173,9 @@ export async function GET(request: Request) {
 
   await pruneRateLimitHits()
 
-  console.log(`[cron] resolved=${resolved} closed=${closed} withdrawn=${withdrawn} escalated=${escalated.length} classified=${classified} suggested=${suggested}`)
-  return NextResponse.json({ resolved, closed, withdrawn, escalated: escalated.length, classified, suggested })
+  // 7. 抜けた解決の要約を作る
+  const summarized = await summarizeMissedCases(new Date()).catch((e: unknown) => { console.error('[cron] summaries:', e); return 0 })
+
+  console.log(`[cron] resolved=${resolved} closed=${closed} withdrawn=${withdrawn} escalated=${escalated.length} classified=${classified} suggested=${suggested} summarized=${summarized}`)
+  return NextResponse.json({ resolved, closed, withdrawn, escalated: escalated.length, classified, suggested, summarized })
 }

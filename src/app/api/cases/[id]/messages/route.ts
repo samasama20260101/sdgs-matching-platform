@@ -3,7 +3,7 @@
 import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
-import { supporterConsentResponse } from '@/lib/server/supportAuth'
+import { caseBlockedResponse } from '@/lib/server/supportAuth'
 import { isUuid } from '@/lib/api/validation'
 import { resolveCaseAccess } from '@/lib/server/caseAccess'
 import { isThreadOpen, listThread, MESSAGE_MAX, postUserMessage } from '@/lib/server/messages'
@@ -22,7 +22,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const lang = search.get('lang')
   const after = parseThreadAfter(search.get('after'))
   try {
-    const access = await resolveCaseAccess(auth.appUser.id, id, auth.aal)
+    const access = await resolveCaseAccess(auth, id)
+    if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
     if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const messages = await listThread(access, auth.appUser.id, lang && (locales as readonly string[]).includes(lang) ? lang : null, after)
     return NextResponse.json({ messages, open: isThreadOpen(access.caseRow.status), role: access.role })
@@ -40,9 +41,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: `1〜${MESSAGE_MAX}文字で書いてください`, code: 'INVALID' }, { status: 400 })
   try {
-    const access = await resolveCaseAccess(auth.appUser.id, id, auth.aal)
+    const access = await resolveCaseAccess(auth, id)
+    if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
     if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (access.role === 'SUPPORTER' && !auth.consents.supporter) return supporterConsentResponse()
     // やりとりは、支え手を選んで「一緒に進める」ようになってから(受付中は申し出のメッセージだけ)
     if (access.caseRow.status !== 'MATCHED') return NextResponse.json({ error: 'いまはメッセージを送れません', code: 'NOT_MATCHED' }, { status: 409 })
     const messageId = await postUserMessage(access, auth.appUser.id, parsed.data.content)

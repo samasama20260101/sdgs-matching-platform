@@ -7,6 +7,7 @@ import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { myOrgRole } from '@/lib/server/orgAccess'
+import { supporterConsentResponse } from '@/lib/server/supportAuth'
 import { locales } from '@/i18n/routing'
 import { effectiveServiceAreas, type ServiceAreaRow } from '@/lib/domain/serviceAreas'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
@@ -45,6 +46,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
   const org = orgRes.data
   if (!org) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  // 支援団体のページは、支え手向け利用規約に同意してから(#229)。相談のための団体のメンバーは相談する側なので止めない
+  if (isSupporterPurpose(org.application) && !auth.consents.supporter) return supporterConsentResponse()
   const members = membersRes.data
   const invites = invitesRes.data
   const country = (org.region_country as string | null) ?? 'JP'

@@ -145,7 +145,7 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
   )
 }
 
-// 団体の紹介・連絡先・対象の人数を直す(管理の人だけ)。人数は会社・地域として相談するときのスコアに使う
+// 団体の紹介・連絡先・対象の人数を直す(管理の人だけ)。人数は、運営が規模を知るために審査の画面で見る
 function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; onSaved: () => Promise<void> }) {
   const t = useTranslations('support.org')
   const [bio, setBio] = useState(o.bio ?? '')

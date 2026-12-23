@@ -5,6 +5,7 @@ import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { resolveCaseAccess } from '@/lib/server/caseAccess'
+import { caseBlockedResponse } from '@/lib/server/supportAuth'
 import { postSystemMessage } from '@/lib/server/systemMessages'
 import { sanitizeThanks, type ThanksWord } from '@/lib/domain/offers'
 import { summarizeResolvedCase } from '@/lib/server/caseKnowledge'
@@ -54,7 +55,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return fail(400, '入力を確かめてください', 'INVALID')
 
-  const access = await resolveCaseAccess(auth.appUser.id, id, auth.aal).catch(() => null)
+  const access = await resolveCaseAccess(auth, id).catch(() => null)
+  if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
   if (!access || access.role !== 'CONSULTEE') return fail(404, 'Not found')
   if (!access.canDecide) return fail(403, '担当の人だけが決められます', 'NOT_ASSIGNEE')
   const c = access.caseRow
@@ -108,6 +110,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   await giveThanks(id, userId, sanitizeThanks(parsed.data.thanks))
 
   await postSystemMessage(id, userId, 'resolvedConfirmed')
-  after(() => summarizeResolvedCase(id).catch((e) => console.error('[api/cases/actions] knowledge:', e)))
+  after(() => summarizeResolvedCase(id).then(() => undefined).catch((e) => console.error('[api/cases/actions] knowledge:', e)))
   return NextResponse.json({ ok: true })
 }
