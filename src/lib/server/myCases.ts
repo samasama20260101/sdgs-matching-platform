@@ -14,6 +14,8 @@ type Row = {
   subject_organization_id: string | null
   proxy_organization_id: string | null
   owner_user_id: string | null
+  assignee_user_id: string | null
+  supporter_resolved_at: string | null
   created_at: string
   description_free: string | null
   intake_qna: { indicators?: string[] } | null
@@ -38,7 +40,7 @@ export async function listMyCases(userId: string): Promise<MyCaseItem[]> {
   }
   const { data, error } = await supabaseAdmin
     .from('cases')
-    .select('id, title, status, subject_type, subject_organization_id, proxy_organization_id, owner_user_id, created_at, description_free, intake_qna')
+    .select('id, title, status, subject_type, subject_organization_id, proxy_organization_id, owner_user_id, assignee_user_id, supporter_resolved_at, created_at, description_free, intake_qna')
     .or(filters.join(','))
     .order('created_at', { ascending: false })
     .limit(50)
@@ -74,6 +76,8 @@ export async function listMyCases(userId: string): Promise<MyCaseItem[]> {
     isProxy: !r.owner_user_id && Boolean(r.proxy_organization_id),
     pendingOffers: pending.get(r.id) ?? 0,
     lastMessage: last.get(r.id) ?? null,
+    // 相談を決められる人(caseAccess.ts の canDecide と同じ)にだけ、解決を確かめてもらう
+    resolveAsked: r.status === 'MATCHED' && r.supporter_resolved_at !== null && (r.subject_type === 'PERSON' && r.owner_user_id === userId || r.assignee_user_id === userId),
     createdAt: r.created_at,
   }))
 }

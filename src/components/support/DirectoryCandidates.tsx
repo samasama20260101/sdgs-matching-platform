@@ -67,8 +67,8 @@ export function DirectoryCandidates({ candidates, selected, onSelect }: { candid
             <div key={c.id} className="flex items-stretch gap-4">
               {option(selected === c.id, () => onSelect(c.id), (
                 <>
-                  <span className="text-t14 font-bold">{c.name}</span>
-                  {prefecture && <span className="text-t12 text-mist">{prefecture}</span>}
+                  <span className="text-body font-bold">{c.name}</span>
+                  {prefecture && <span className="text-note text-mist">{prefecture}</span>}
                 </>
               ))}
               {/* サイトは選ぶボタンの外に置く(リンクを押して、選んだことにならないように) */}
@@ -80,9 +80,9 @@ export function DirectoryCandidates({ candidates, selected, onSelect }: { candid
             </div>
           )
         })}
-        <div className="flex">{option(selected === null, () => onSelect(null), <span className="text-t14 font-bold">{t('claimNone')}</span>)}</div>
+        <div className="flex">{option(selected === null, () => onSelect(null), <span className="text-body font-bold">{t('claimNone')}</span>)}</div>
       </div>
-      <p className="m-0 text-t12 leading-[1.6] text-mist">
+      <p className="m-0 text-note leading-[1.6] text-mist">
         {sources.map((s, i) => (
           <span key={s.id}>
             {i > 0 && ' ／ '}

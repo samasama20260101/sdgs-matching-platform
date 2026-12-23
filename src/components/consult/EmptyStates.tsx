@@ -6,18 +6,19 @@
 import type { ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
-import { buttonClass, Facts, Heading, Lead, RowArrow, Rows } from '@/components/app/ui'
+import { Facts, Heading, Lead, RowArrow, Rows } from '@/components/app/ui'
 import { NamiaGlow } from '@/components/app/NamiaGlow'
 import { homeSupporterTiles } from '@/lib/domain/emptyStates'
 import { SupporterAvatar } from '@/components/supporters/SupporterAvatar'
-import type { PublicSupporterType } from '@/lib/domain/publicSupporter'
+import type { OrgKind } from '@/lib/domain/orgKind'
 import type { NewsCategory } from '@/lib/constants/news'
 import { formatNewsDate } from '@/lib/news/format'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 export type EmptyStateSupporter = {
   id: string
   name: string
-  type: PublicSupporterType
+  type: OrgKind
   photoUrl: string | null
   nationwide: boolean
   areas: { region_code: string; name_local: string; name_en: string }[]
@@ -32,14 +33,14 @@ export function HowItGoes() {
   const t = useTranslations('app.home.flow')
   return (
     <section aria-labelledby="home-flow-title" className="flex flex-col gap-4">
-      <h2 id="home-flow-title" className="m-0 text-t16 font-bold leading-[1.6]">{t('title')}</h2>
+      <h2 id="home-flow-title" className="m-0 text-lead font-bold leading-[1.6]">{t('title')}</h2>
       <ol className="m-0 flex list-none flex-col divide-y divide-line border-y border-line p-0">
         {STEPS.map((n) => (
           <li key={n} className="flex items-baseline gap-4 py-4">
-            <span aria-hidden className="w-6 shrink-0 text-t28 font-light leading-none tabular-nums text-night">{n}</span>
+            <span aria-hidden className="w-6 shrink-0 text-title font-light leading-none tabular-nums text-night">{n}</span>
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-t14 font-bold">{t(`step${n}`)}</span>
-              <span className="text-balance text-t12 leading-[1.7] text-mist [word-break:auto-phrase]">{t(`step${n}Note`)}</span>
+              <span className="text-body font-bold">{t(`step${n}`)}</span>
+              <span className="text-balance text-note leading-[1.7] text-mist [word-break:auto-phrase]">{t(`step${n}Note`)}</span>
             </span>
           </li>
         ))}
@@ -65,7 +66,7 @@ export function SupporterTiles({ supporters, regionCode }: { supporters: EmptySt
   }
   return (
     <section aria-labelledby="home-supporters-title" className="flex flex-col gap-2">
-      <SectionHead id="home-supporters-title" title={t('supporters')}><Link href="/supporters" className={buttonClass('quiet')}>{t('seeAll')}</Link></SectionHead>
+      <SectionHead id="home-supporters-title" title={t('supporters')}><ButtonLink href="/supporters" variant="quiet">{t('seeAll')}</ButtonLink></SectionHead>
       <Rows>
         {tiles.map((s) => {
           const area = areaOf(s)
@@ -74,7 +75,7 @@ export function SupporterTiles({ supporters, regionCode }: { supporters: EmptySt
               <Link href={`/supporters/${s.id}`} className="flex items-center gap-4 py-4 text-ink no-underline hover:bg-kinari">
                 <SupporterAvatar name={s.name} photoUrl={s.photoUrl} />
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="truncate text-t14 font-bold">{s.name}</span>
+                  <span className="truncate text-body font-bold">{s.name}</span>
                   <Facts><span>{tType(s.type)}</span>{area && <span>{area}</span>}</Facts>
                 </span>
                 <RowArrow />
@@ -91,7 +92,7 @@ export function SupporterTiles({ supporters, regionCode }: { supporters: EmptySt
 function SectionHead({ id, title, children }: { id: string; title: string; children?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <h2 id={id} className="m-0 text-t16 font-bold leading-[1.6]">{title}</h2>
+      <h2 id={id} className="m-0 text-lead font-bold leading-[1.6]">{title}</h2>
       {children}
     </div>
   )
@@ -99,7 +100,7 @@ function SectionHead({ id, title, children }: { id: string; title: string; child
 
 function MoreNewsLink() {
   const t = useTranslations('app.home.empty')
-  return <Link href="/news" className={buttonClass('quiet', 'justify-self-start')}>{t('moreNews')}</Link>
+  return <ButtonLink href="/news" variant="quiet" className="justify-self-start">{t('moreNews')}</ButtonLink>
 }
 
 // お知らせの 1 行
@@ -109,7 +110,7 @@ function NewsRow({ news, category }: { news: EmptyStateNews; category?: string }
     <li>
       <Link href={`/news/${news.id}`} className="flex items-center gap-4 py-4 text-ink no-underline hover:bg-kinari">
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-t14 font-bold leading-[1.6]">{news.title}</span>
+          <span className="text-body font-bold leading-[1.6]">{news.title}</span>
           <Facts>{category && <span>{category}</span>}<time dateTime={news.publishedAt}>{formatNewsDate(news.publishedAt, locale)}</time></Facts>
         </span>
         <RowArrow />
@@ -143,7 +144,7 @@ export function EmptyTalk({ interview }: { interview: EmptyStateNews | null }) {
           <Heading level={3} size={2}>{t('title')}</Heading>
           <Lead>{t('body')}</Lead>
         </div>
-        <Link href="/consult/new" className={buttonClass('night')}>{tHome('write')}</Link>
+        <ButtonLink href="/consult/new" variant="night">{tHome('write')}</ButtonLink>
       </section>
       {interview && (
         <section aria-labelledby="talk-field-title" className="flex flex-col gap-2">

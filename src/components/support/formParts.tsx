@@ -24,17 +24,17 @@ export function FormSection({ label, tip, line = true, className, children }: { 
 
 // 手順や問いの番号。順番は <ol> が読み上げるので、数字は飾り
 export function StepNumber({ n }: { n: number }) {
-  return <span aria-hidden className="w-6 shrink-0 text-t28 font-light leading-none tabular-nums text-night">{n}</span>
+  return <span aria-hidden className="w-6 shrink-0 text-title font-light leading-none tabular-nums text-night">{n}</span>
 }
 
 // 行の全体が押せる、ほかの画面への入口(Rows の中に置く)
 export function LinkRow({ href, note, children }: { href: string; note?: ReactNode; children: ReactNode }) {
   return (
     <li>
-      <Link href={href} className="flex min-h-[56px] items-center justify-between gap-4 py-2 text-t14 leading-[1.6] text-ink no-underline hover:bg-kinari">
+      <Link href={href} className="flex min-h-[56px] items-center justify-between gap-4 py-2 text-body leading-[1.6] text-ink no-underline hover:bg-kinari">
         <span className="flex min-w-0 flex-col gap-1">
           <span>{children}</span>
-          {note && <span className="text-t12 text-mist">{note}</span>}
+          {note && <span className="text-note text-mist">{note}</span>}
         </span>
         <RowArrow />
       </Link>
@@ -44,5 +44,5 @@ export function LinkRow({ href, note, children }: { href: string; note?: ReactNo
 
 // 前の画面へ戻るリンク
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
-  return <Link href={href} className="-ml-1 inline-flex min-h-[44px] items-center gap-1 justify-self-start text-t14 text-mist no-underline hover:text-ink"><LineIcon name="back" size={20} />{children}</Link>
+  return <Link href={href} className="-ml-1 inline-flex min-h-[44px] items-center gap-1 justify-self-start text-body text-mist no-underline hover:text-ink"><LineIcon name="back" size={20} />{children}</Link>
 }

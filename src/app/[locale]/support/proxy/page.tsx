@@ -6,10 +6,10 @@ import { Suspense, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
-import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, buttonClass, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 function Inner() {
   const t = useTranslations('support.proxy')
@@ -50,7 +50,7 @@ function Inner() {
               <>
                 <Heading>{t('title')}</Heading>
                 <Lead>{t('notApproved')}</Lead>
-                <Link href="/support" className={buttonClass('quiet', 'justify-self-start')}>{t('backHome')}</Link>
+                <ButtonLink href="/support" variant="quiet" className="justify-self-start">{t('backHome')}</ButtonLink>
               </>
             ) : done ? (
               // この画面は印刷して本人に渡す。紺の面は印刷で地の色が消えて白い文字が読めなくなるので、コードは白い面に大きく出す
@@ -61,12 +61,12 @@ function Inner() {
                     <SectionLabel>{t('code')}</SectionLabel>
                     <Tip label={t('codeTipLabel')}>{t('codeTip')}</Tip>
                   </div>
-                  <span className="font-mono text-t28 tracking-[0.2em]">{done.code}</span>
+                  <span className="font-mono text-title tracking-[0.2em]">{done.code}</span>
                   <Lead>{t('handOnPaper', { date: done.expiresAt.slice(0, 10) })}</Lead>
                 </section>
                 <div className="flex flex-col items-start gap-4">
                   <Button tone="support" variant="night" onClick={() => window.print()}>{t('print')}</Button>
-                  <Link href={`/cases/${done.id}`} className={buttonClass('quiet')}>{t('openCase')}</Link>
+                  <ButtonLink href={`/cases/${done.id}`} variant="quiet">{t('openCase')}</ButtonLink>
                 </div>
               </>
             ) : (
@@ -77,10 +77,10 @@ function Inner() {
                 </div>
                 <TextField label={t('name')} hint={t('nameHint')} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
                 <div className="flex flex-col gap-2">
-                  <span className="text-t14 font-bold">{t('minor')}</span>
+                  <span className="text-body font-bold">{t('minor')}</span>
                   <div className="flex gap-4">
                     {[true, false].map((v) => (
-                      <button key={String(v)} type="button" aria-pressed={minor === v} onClick={() => setMinor(v)} className={cx('min-h-[48px] flex-1 rounded-tool text-t14 font-bold', minor === v ? choiceOn : choiceOff)}>
+                      <button key={String(v)} type="button" aria-pressed={minor === v} onClick={() => setMinor(v)} className={cx('min-h-[48px] flex-1 rounded-tool text-body font-bold', minor === v ? choiceOn : choiceOff)}>
                         {v ? t('yes') : t('no')}
                       </button>
                     ))}
@@ -89,7 +89,7 @@ function Inner() {
                 <TextArea label={t('words')} value={words} maxLength={2000} onChange={(e) => setWords(e.target.value)} />
                 <label className="flex min-h-[56px] items-center gap-4 border-t border-line pt-6">
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="h-5 w-5 shrink-0 accent-night" />
-                  <span className="text-t14">{t('consent')}</span>
+                  <span className="text-body">{t('consent')}</span>
                 </label>
                 <ErrorNote>{error}</ErrorNote>
                 <Button tone="support" variant="night" disabled={busy || !consent} onClick={() => void submit()}>{busy ? t('submitting') : t('submit')}</Button>

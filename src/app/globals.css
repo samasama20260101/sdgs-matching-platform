@@ -9,14 +9,16 @@
   --breakpoint-desk: 67.5rem;   /* 1080px。コーディネーターの画面を、パソコン向けの横並びにする幅(src/lib/client/useDesk.ts と同じ) */
   --color-lamp: #30CCE4;        /* 水色: 紺の面の上の短い文字(6.9:1)と、件数の帯。ボタンには使わない(#219)。名前は 11 月までの「灯」のまま */
   --color-lamp-faint: #E6F8FB;
-  /* 灯(ロゴの灯の黄色、#171・2026-11-27 岡本さん): 紺の面の上の「あなたの番」の点と、進み具合の帯だけに使う(#219)。
-     白の上では見えにくい(1.4:1)ので、文字と、白い面の上の印には使わない */
+  /* 灯(ロゴの灯の黄色、#171・2026-11-27 岡本さん): 「あなたの番」に使う(#219)。支える側は紺の面の上の点と進み具合の帯、
+     相談する側は枠と帯(Frame の turn。2026-12-23 代表「注意喚起のしやすい色で境界を明示」)。
+     白の上では見えにくい(1.4:1)ので、文字の色には使わない。枠だけで伝えず、帯に墨の文字を載せる(13:1) */
   --color-tomoshibi: #FFD21F;
   --color-kinari: #F2F7FA;      /* 地: 白い画面の中で一段下げる面(絞り込み・一覧の段・伝言)。名前は 10 月案の「生成り」のまま */
   --color-kinari-deep: #E4EDF3;
   --color-paper: #FFFFFF;
   --color-line: #D5E0EA;        /* 線: 区切りと枠 */
   --color-line-strong: #AFC0D0;
+  --color-field: #6B7F95;       /* 入力欄と、まとまりを囲む枠。白の上で 4.1:1(操作する所の枠は 3:1 以上。WCAG 1.4.11) */
   --color-on-night: #C9D6E6;    /* 紺の面の上の補足の文字(9.0:1) */
   --color-night-line: #3B5F88;  /* 紺の面の上の区切りと枠 */
   --color-ink: #081428;         /* 墨: 本文の文字 */
@@ -51,11 +53,19 @@
   --font-logo: var(--font-v2-logo), 'Hiragino Mincho ProN', 'Noto Serif', serif;
 }
 
-/* 文字の大きさ(引き続き考えることの 19、11/12 定例)。画面は text-t13 のように、px の数字の名前で書く。
+/* 文字の大きさ(引き続き考えることの 19、11/12 定例。役割の名前にしたのは #219)。画面は text-body のように、役割の名前で書く。
+   note 補足 / body 本文とボタン / lead まとまりの名前と読ませる文 / head 題 / title 画面の題 / hero 入口の題。画面が使うのはこの 6 つだけ(単体テストが見る)。
+   大きさは場所で変える(--size-*)。相談する側と公開の画面は、差を小さく、全体を大きくする(16・18・20px。2026-12-23 代表)。
+   支える側は、一覧や表を 1 画面で見比べるので小さくする(data-side="support"。support/layout.tsx と admin/layout.tsx が付ける)。
    「わたし」で「大きい」を選ぶと <html data-text-size="large"> になり、文字だけが 1.2 倍になる(余白・幅・ボタンの高さは変えない)。
-   inline にして、倍率は使う要素の側で読む(<html> に置いた --text-scale が下の要素に受け継がれる)。
-   相談する側と支える側の画面が使うのは t12・t14・t16・t20・t28・t40 の 6 種類だけ(#219。単体テストが見る)。ほかの名前は運営の画面だけに残す */
+   inline にして、大きさと倍率は使う要素の側で読む。t12〜t24 の数字の名前は、運営の画面だけに残す */
 @theme inline {
+  --text-note: calc(var(--size-note) * var(--text-scale, 1));
+  --text-body: calc(var(--size-body) * var(--text-scale, 1));
+  --text-lead: calc(var(--size-lead) * var(--text-scale, 1));
+  --text-head: calc(var(--size-head) * var(--text-scale, 1));
+  --text-title: calc(var(--size-title) * var(--text-scale, 1));
+  --text-hero: calc(var(--size-hero) * var(--text-scale, 1));
   --text-t12: calc(12px * var(--text-scale, 1));
   --text-t12_5: calc(12.5px * var(--text-scale, 1));
   --text-t13: calc(13px * var(--text-scale, 1));
@@ -67,7 +77,27 @@
   --text-t20: calc(20px * var(--text-scale, 1));
   --text-t24: calc(24px * var(--text-scale, 1));
   --text-t28: calc(28px * var(--text-scale, 1));
-  --text-t40: calc(40px * var(--text-scale, 1));
+}
+
+:root {
+  --size-note: 16px;
+  --size-body: 18px;
+  --size-lead: 18px;
+  --size-head: 20px;
+  --size-title: 20px;
+  --size-hero: 28px;
+  /* 区切りの線も、相談する側では濃くする(境界をはっきり見せる。2026-12-23 代表) */
+  --color-line: #AFC0D0;
+}
+/* 吹き出し(Tip)は body の直下に出るので、支える側の画面が開いているかを <html> から見る */
+:root:has([data-side="support"]) {
+  --size-note: 12px;
+  --size-body: 14px;
+  --size-lead: 16px;
+  --size-head: 20px;
+  --size-title: 28px;
+  --size-hero: 40px;
+  --color-line: #D5E0EA;
 }
 
 :root {
@@ -98,6 +128,18 @@
 
 /* 日本語の画面のときだけ */
 @custom-variant lang-ja (&:lang(ja));
+
+/* 短い文字の字間。どちらを使うかは文字数で決める(src/lib/domain/labelSpacing.ts)。8 字まで 2 割(11/12 定例)、12 字まで 1 割 */
+@utility tracking-few {
+  &:lang(ja) {
+    letter-spacing: 0.2em;
+  }
+}
+@utility tracking-some {
+  &:lang(ja) {
+    letter-spacing: 0.1em;
+  }
+}
 
 /* 画面の段組み(#219)。左右の余白と本文の段を 1 つの格子で持ち、紺の面だけを画面の端まで広げる。
    app-frame: 画面の一番外。直下の物は本文の段に入る / app-page: main。直下の物を縦に並べる

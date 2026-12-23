@@ -41,7 +41,7 @@ function SettingSection({ title, tip, children }: { title: string; tip?: ReactNo
 // 設定の 1 行。左に項目の名前、右に今の値か操作
 function SettingRow({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <li className="flex min-h-[56px] items-center justify-between gap-4 py-2 text-t14">
+    <li className="flex min-h-[56px] items-center justify-between gap-4 py-2 text-body">
       <span className="flex items-center gap-2">{label}</span>
       {children}
     </li>
@@ -56,10 +56,10 @@ function RowValue({ children }: { children: ReactNode }) {
 function EntryRow({ href, note, children }: { href: string; note?: string; children: ReactNode }) {
   return (
     <li>
-      <Link href={href} className="flex min-h-[56px] items-center justify-between gap-4 py-2 text-t14 text-ink no-underline hover:bg-kinari">
+      <Link href={href} className="flex min-h-[56px] items-center justify-between gap-4 py-2 text-body text-ink no-underline hover:bg-kinari">
         <span className="flex flex-col">
           <span>{children}</span>
-          {note && <span className="text-t12 text-mist">{note}</span>}
+          {note && <span className="text-note text-mist">{note}</span>}
         </span>
         <RowArrow />
       </Link>
@@ -128,7 +128,7 @@ function ProfileRow({ person, onSaved }: { person: MePerson; onSaved: () => Prom
   return (
     <li className="flex items-center justify-between gap-4 py-4">
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-t16 font-bold [overflow-wrap:anywhere]">{person.displayName}</span>
+        <span className="text-lead font-bold [overflow-wrap:anywhere]">{person.displayName}</span>
         <Facts>
           <span>{place}</span>
           <span>{isAppLocale(person.locale) ? localeLabels[person.locale] : person.locale}</span>
@@ -244,7 +244,7 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
 
   return (
     <li className="flex flex-col gap-2 py-2">
-      <div className="flex min-h-[40px] items-center justify-between gap-4 text-t14">
+      <div className="flex min-h-[40px] items-center justify-between gap-4 text-body">
         <span>LINE</span>
         {linked ? (
           <RowValue>{t('linked')}</RowValue>
@@ -252,13 +252,13 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
           <LineLoginButton size="sm" busy={busy} onClick={() => void link()}>{t('linkLine')}</LineLoginButton>
         )}
       </div>
-      {!linked && notice === 'suggest' && <p className="m-0 rounded-tool bg-kinari p-4 text-t14 leading-[1.7] text-ink">{t('linkLineSuggest')}</p>}
-      {!linked && <p className="m-0 text-t12 leading-[1.7] text-mist">{t('linkLineNote')}</p>}
-      {noticeText && <p className={cx('m-0 text-t12', notice === 'inUse' || notice === 'failed' ? 'text-coral-ink' : 'text-leaf-ink')} role="status">{noticeText}</p>}
+      {!linked && notice === 'suggest' && <p className="m-0 rounded-tool bg-kinari p-4 text-body leading-[1.7] text-ink">{t('linkLineSuggest')}</p>}
+      {!linked && <p className="m-0 text-note leading-[1.7] text-mist">{t('linkLineNote')}</p>}
+      {noticeText && <p className={cx('m-0 text-note', notice === 'inUse' || notice === 'failed' ? 'text-coral-ink' : 'text-leaf-ink')} role="status">{noticeText}</p>}
       {linked && (canUnlinkLine(loginMethods) ? (
         confirming ? (
           <div className="mb-2 flex flex-col gap-4 rounded-tool bg-kinari p-4">
-            <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('unlinkLineConfirm')}</p>
+            <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('unlinkLineConfirm')}</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="night" disabled={busy} onClick={() => void unlink()} className="flex-auto">{t('unlinkLineYes')}</Button>
               <Button variant="outline" className="flex-auto" onClick={() => setConfirming(false)}>{t('cancel')}</Button>
@@ -268,7 +268,7 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
           <Button variant="quiet" className="self-start" onClick={() => setConfirming(true)}>{t('unlinkLine')}</Button>
         )
       ) : (
-        <p className="m-0 text-t12 leading-[1.7] text-mist">{t('unlinkLineNeedsOther')}</p>
+        <p className="m-0 text-note leading-[1.7] text-mist">{t('unlinkLineNeedsOther')}</p>
       ))}
       <ErrorNote>{error}</ErrorNote>
     </li>
@@ -284,12 +284,12 @@ function LoginMethodsSection({ email, loginMethods, residenceCountry, onChanged,
     <SettingSection title={t('loginMethods')} tip={<Tip label={t('loginMethodsTipLabel')}>{t('loginMethodsTip')}</Tip>}>
       <Rows>
         <li className="flex flex-col gap-1 py-2">
-          <div className="flex min-h-[40px] items-center justify-between gap-4 text-t14">
+          <div className="flex min-h-[40px] items-center justify-between gap-4 text-body">
             <span className="shrink-0">{t('emailCode')}</span>
             <RowValue>{email ?? '—'}</RowValue>
           </div>
           {/* LINE だけで入っている人はメールアドレスがない。招待と知らせのメールのために登録を勧める(#181) */}
-          {!email && <p className="m-0 text-t12 leading-[1.7] text-mist">{t('noEmailNote')}</p>}
+          {!email && <p className="m-0 text-note leading-[1.7] text-mist">{t('noEmailNote')}</p>}
           <EmailChange current={email} open={open} onOpenChange={setOpen} onChanged={onChanged} />
         </li>
         <Suspense fallback={null}>
@@ -355,15 +355,15 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
       <div className="flex items-center gap-2"><SectionLabel>{t('withdraw')}</SectionLabel>{tip}</div>
       {lineLinked ? (
         <>
-          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
-          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('withdrawLineNote')}</p>
+          <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
+          <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('withdrawLineNote')}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" disabled={busy} onClick={() => void withdrawWithLine()} className="flex-auto">{t('withdrawWithLine')}</Button>
             <Button variant="outline" className="flex-auto" onClick={() => { setConfirming(false); setNoLine(false) }}>{t('cancel')}</Button>
           </div>
           {noLine ? (
             <div className="flex flex-col gap-4 border-t border-line pt-4">
-              <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('withdrawNoLineBody')}</p>
+              <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('withdrawNoLineBody')}</p>
               <Button variant="danger" disabled={busy} onClick={() => void withdraw(true)}>{t('withdrawNoLineYes')}</Button>
             </div>
           ) : (
@@ -372,7 +372,7 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
         </>
       ) : (
         <>
-          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
+          <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('withdrawConfirm')}</p>
           <div className="flex gap-2">
             <Button variant="danger" disabled={busy} onClick={() => void withdraw()} className="flex-1">{t('withdrawYes')}</Button>
             <Button variant="outline" onClick={() => setConfirming(false)}>{t('cancel')}</Button>
@@ -410,11 +410,11 @@ export default function MePage() {
             residenceCountry={me.person.country}
             onChanged={refresh}
             mfaRow={isSupporterMember(me.faces.organizations) && (me.mfa.verified ? (
-              <li className="flex min-h-[56px] items-center gap-2 py-2 text-t14 text-leaf-ink"><LineIcon name="check" size={20} className="shrink-0" />{tMfa('done')}</li>
+              <li className="flex min-h-[56px] items-center gap-2 py-2 text-body text-leaf-ink"><LineIcon name="check" size={20} className="shrink-0" />{tMfa('done')}</li>
             ) : !me.mfa.enrolled && !mfaOpen && (
               <li className="flex flex-col gap-1 py-4">
-                <span className="text-t14">{tMfa('card')}</span>
-                <span className="text-t12 leading-[1.7] text-mist">{tMfa('cardNote')}</span>
+                <span className="text-body">{tMfa('card')}</span>
+                <span className="text-note leading-[1.7] text-mist">{tMfa('cardNote')}</span>
                 {/* 押したときだけ登録を始める(開いただけで因子を作らない) */}
                 <Button variant="outline" className="mt-2 self-start" onClick={() => setMfaOpen(true)}>{tMfa('title')}</Button>
               </li>

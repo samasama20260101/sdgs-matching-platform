@@ -8,7 +8,7 @@ import { Link } from '@/i18n/navigation'
 import { apiFetch } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { buttonClass, Card, Chip, Facts, Heading, Lead, RowArrow, Rows, SectionLabel, Spinner, Tip } from '@/components/app/ui'
+import { Card, Chip, Facts, Heading, Lead, RowArrow, Rows, SectionLabel, Spinner, Tip } from '@/components/app/ui'
 import { TurnBand, type TurnItem } from '@/components/app/TurnBand'
 import { CaseFacts, CaseHero, CaseRow, supportCaseHref } from '@/components/support/CaseRow'
 import { FacePicker, useFace } from '@/components/support/useFace'
@@ -21,12 +21,13 @@ import { coordinatorHref } from '@/components/coordinator/CoordinatorPage'
 import { dayText } from '@/components/coordinator/parts'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import type { ReceivedNudge } from '@/lib/server/coordinator'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 // 行の全体が押せる、ほかの画面への入口
 function EntryRow({ href, children }: { href: string; children: ReactNode }) {
   return (
     <li>
-      <Link href={href} className="flex min-h-[56px] items-center justify-between gap-4 py-2 text-t14 text-ink no-underline hover:bg-kinari">
+      <Link href={href} className="flex min-h-[56px] items-center justify-between gap-4 py-2 text-body text-ink no-underline hover:bg-kinari">
         <span>{children}</span><RowArrow />
       </Link>
     </li>
@@ -74,7 +75,7 @@ function Home() {
       <>
         <Invitations />
         <Lead>{t('noFace')}</Lead>
-        <Link href="/support/join" className={buttonClass('night')}>{t('join')}</Link>
+        <ButtonLink href="/support/join" variant="night">{t('join')}</ButtonLink>
       </>
     )
   }
@@ -119,7 +120,7 @@ function Home() {
             : current.contractRequested ? <Lead>{tCoordinator('home.requested')}</Lead>
               : current.contractStartsOn ? <Lead>{tCoordinator('home.upcoming', { date: dayText(current.contractStartsOn, locale) })}</Lead>
               : current.contractEnded ? <Lead>{tCoordinator('home.ended')}</Lead> : null}
-          {current.contractOnly && !current.contractRequested && !current.contractStartsOn && <Link href="/support/join/coordinator" className={buttonClass('quiet', 'self-start')}>{tCoordinator('toApply')}</Link>}
+          {current.contractOnly && !current.contractRequested && !current.contractStartsOn && <ButtonLink href="/support/join/coordinator" variant="quiet" className="self-start">{tCoordinator('toApply')}</ButtonLink>}
         </Card>
       )}
       {nudges.length > 0 && (
@@ -131,13 +132,13 @@ function Home() {
           {nudges.map((n) => (
             // 相談と伝言を 1 つの面に入れ、どの相談への伝言かを見せる(12/22 代表の Staging の意見 ①)
             <div key={`${n.item.id}${n.at}`} className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
-              <p className="m-0 flex flex-col text-t14 leading-[1.7]">
-                <span className="text-t12 text-mist">{tCoordinator('home.nudgedFrom', { name: n.from })}</span>
+              <p className="m-0 flex flex-col text-body leading-[1.7]">
+                <span className="text-note text-mist">{tCoordinator('home.nudgedFrom', { name: n.from })}</span>
                 {n.message && <span className="whitespace-pre-wrap">{n.message}</span>}
               </p>
               <div className="flex flex-col gap-1 border-t border-line pt-4">
                 <Heading level={3} className="text-balance">{n.item.locked ? tCard('locked') : titleOf(n.item)}</Heading>
-                {n.item.locked ? <span className="text-t12 text-mist">{tCard('lockedNote')}</span> : (
+                {n.item.locked ? <span className="text-note text-mist">{tCard('lockedNote')}</span> : (
                   <Facts>
                     <CaseFacts item={n.item} />
                     {n.item.regionCode && <span>{regionText(n.item, locale)}</span>}
@@ -145,7 +146,7 @@ function Home() {
                   </Facts>
                 )}
               </div>
-              {!n.item.locked && <Link href={supportCaseHref(n.item, face)} className={buttonClass('night')}>{tCard('read')}</Link>}
+              {!n.item.locked && <ButtonLink href={supportCaseHref(n.item, face)} variant="night">{tCard('read')}</ButtonLink>}
             </div>
           ))}
         </section>
@@ -165,10 +166,10 @@ function Home() {
           <div className="flex items-center gap-2">
             <SectionLabel>{t('forYou')}</SectionLabel>
             <Tip label={t('forYouTipLabel')}>{t('forYouTip')}</Tip>
-            <Link href="/support/find" className="ml-auto inline-flex min-h-[44px] items-center text-t14 text-night underline underline-offset-4">{t('findMore')}</Link>
+            <Link href="/support/find" className="ml-auto inline-flex min-h-[44px] items-center text-body text-night underline underline-offset-4">{t('findMore')}</Link>
           </div>
           {forYou.length > 0 ? <Rows>{forYou.map((c) => <CaseRow key={c.id} item={c} face={face} />)}</Rows>
-            : !hero && <p className="m-0 text-t14 text-mist">{pendingOrg ? t('noneUntilApproved') : t('noneForYou')}</p>}
+            : !hero && <p className="m-0 text-body text-mist">{pendingOrg ? t('noneUntilApproved') : t('noneForYou')}</p>}
         </section>
       )}
       <Rows>
@@ -180,8 +181,8 @@ function Home() {
         {/* 代理の登録は承認された団体だけ(API も断る)。審査中は押せない形で出し、いつ使えるかを書く(11/11 代表の Staging メモ 3) */}
         {current.kind === 'ORGANIZATION' && (pendingOrg ? (
           <li className="flex min-h-[56px] flex-col justify-center py-2 text-mist">
-            <span className="text-t14">{t('proxy')}</span>
-            <span className="text-t12">{current.contractOnly ? tCoordinator('home.proxyUnderContract') : t('proxyAfterInterview')}</span>
+            <span className="text-body">{t('proxy')}</span>
+            <span className="text-note">{current.contractOnly ? tCoordinator('home.proxyUnderContract') : t('proxyAfterInterview')}</span>
           </li>
         ) : <EntryRow href={`/support/proxy?face=${encodeURIComponent(face)}`}>{t('proxy')}</EntryRow>)}
       </Rows>

@@ -40,12 +40,12 @@ function Diagram({ hasFacing }: { hasFacing: boolean }) {
       <circle cx="160" cy="118" r="112" fill="var(--color-kinari)" stroke="var(--color-line-strong)" />
       <circle cx="160" cy="150" r="78" fill={hasFacing ? 'var(--color-kinari-deep)' : 'var(--color-paper)'} stroke="var(--color-mist)" strokeDasharray={hasFacing ? undefined : '5 4'} />
       <circle cx="160" cy="184" r="42" fill="var(--color-night)" />
-      <text x="160" y="42" textAnchor="middle" className="fill-ink text-t12">{t('possibleRing')}</text>
-      <text x="160" y="100" textAnchor="middle" className="fill-ink text-t12">{t('facingRing')}</text>
-      {!hasFacing && <text x="160" y="116" textAnchor="middle" className="fill-mist text-t12">{t('facingUnknownRing')}</text>}
-      <text x="160" y="174" textAnchor="middle" className="fill-white text-t12">{t('resolvedRing1')}</text>
-      <text x="160" y="189" textAnchor="middle" className="fill-white text-t12">{t('resolvedRing2')}</text>
-      <text x="160" y="204" textAnchor="middle" className="fill-white text-t12">{t('resolvedRing3')}</text>
+      <text x="160" y="42" textAnchor="middle" className="fill-ink text-note">{t('possibleRing')}</text>
+      <text x="160" y="100" textAnchor="middle" className="fill-ink text-note">{t('facingRing')}</text>
+      {!hasFacing && <text x="160" y="116" textAnchor="middle" className="fill-mist text-note">{t('facingUnknownRing')}</text>}
+      <text x="160" y="174" textAnchor="middle" className="fill-white text-note">{t('resolvedRing1')}</text>
+      <text x="160" y="189" textAnchor="middle" className="fill-white text-note">{t('resolvedRing2')}</text>
+      <text x="160" y="204" textAnchor="middle" className="fill-white text-note">{t('resolvedRing3')}</text>
     </svg>
   )
 }
@@ -55,9 +55,9 @@ function Row({ swatch, title, value, note }: { swatch: string; title: string; va
     <li className="flex items-start gap-4 py-4">
       <span className={cx('mt-1 h-4 w-4 shrink-0 rounded-full', swatch)} aria-hidden />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-t12 text-mist">{title}</span>
-        <span className="text-t20 font-light leading-[1.4]">{value}</span>
-        {note && <span className="text-t12 leading-[1.6] text-mist">{note}</span>}
+        <span className="text-note text-mist">{title}</span>
+        <span className="text-head font-light leading-[1.4]">{value}</span>
+        {note && <span className="text-note leading-[1.6] text-mist">{note}</span>}
       </div>
     </li>
   )
@@ -87,7 +87,7 @@ function World() {
               <Tip label={t('aboutLabel')}>{t('about')}</Tip>
             </div>
             <Diagram hasFacing={data.facing !== null} />
-            <div className="flex flex-col gap-2 rounded-tool bg-kinari p-4 text-t14 leading-[1.7]">
+            <div className="flex flex-col gap-2 rounded-tool bg-kinari p-4 text-body leading-[1.7]">
               <span><strong>{t('insideOutTitle')}</strong><br />{t('insideOut')}</span>
               <span><strong>{t('outsideInTitle')}</strong><br />{t('outsideIn')}</span>
             </div>
@@ -102,7 +102,7 @@ function World() {
             <Row swatch={SWATCH.resolved} title={t('resolvedTitle')} value={t('cases', { count: data.resolved.count })} note={`${t('growth', { month: data.resolved.growth.month, year: data.resolved.growth.year })} ・ ${t('mine', { count: data.mine })}`} />
             <Row swatch={SWATCH.goal} title={t('goalTitle')} value={t('goalValue')} note={t('goalNote')} />
           </Rows>
-          <p className="m-0 text-t12 leading-[1.8] text-mist">{t('footnote')}</p>
+          <p className="m-0 text-note leading-[1.8] text-mist">{t('footnote')}</p>
         </>
       )}
     </>

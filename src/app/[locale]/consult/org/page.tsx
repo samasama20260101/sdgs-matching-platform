@@ -159,7 +159,7 @@ function OrgStep({ subject, candidates, send, busy, renderRegister, refresh }: {
                 onClick={() => { setPicked(o.organizationId); setRegistering(false) }}
                 className={cx('flex min-h-[56px] items-center justify-between gap-4 rounded-tool px-4 py-2 text-left', on ? choiceOn : choiceOff)}
               >
-                <span className="text-t14 font-bold">{o.organizationName}</span>
+                <span className="text-body font-bold">{o.organizationName}</span>
                 <span aria-hidden className={cx('h-4 w-4 shrink-0 rounded-full border', on ? 'border-night bg-night shadow-[inset_0_0_0_3px_white]' : 'border-line-strong')} />
               </button>
             )

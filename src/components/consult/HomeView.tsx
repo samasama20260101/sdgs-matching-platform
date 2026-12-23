@@ -1,6 +1,6 @@
 'use client'
 
-// 相談する｜ホーム(盤 13 の前、#219): 一番上の紺の面に「あなたの番」(届いた申し出・返事)、その下に相談を書く入口と、ほかの相談の「いま」
+// 相談する｜ホーム(盤 13 の前、#219): 一番上の黄色の枠に「あなたの番」(届いた申し出・返事)、その下に相談を書く入口と、ほかの相談の「いま」
 // (画面の見直し 所見 7)。返す番がないときは、紺の面に相談を書く入口を出す。
 // 相談がまだない人には、相談の進み方・相談を受けている支援団体・お知らせを出す(#177)
 import { useEffect, useState } from 'react'
@@ -10,23 +10,22 @@ import { apiFetch } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { MyCases, useMyCaseTitle, type MyCaseItem } from '@/components/consult/MyCases'
-import { buttonClass, cx, Heading, NightBand, Spinner } from '@/components/app/ui'
-import { TurnBand, type TurnItem } from '@/components/app/TurnBand'
-import { talkTurn } from '@/lib/domain/talk'
+import { cx, Heading, NightBand, spacingOf, Spinner } from '@/components/app/ui'
+import { ButtonLink } from '@/components/app/ButtonLink'
+import { TurnFrame, type TurnItem } from '@/components/app/TurnBand'
+import { consulteeTurn } from '@/lib/domain/talk'
 import { HowItGoes, NewsPreview, SupporterTiles, type EmptyStateNews, type EmptyStateSupporter } from '@/components/consult/EmptyStates'
 
-const offersWaiting = (c: MyCaseItem) => c.status === 'OPEN' && c.pendingOffers > 0
-const replyWaiting = (c: MyCaseItem) => c.status === 'MATCHED' && talkTurn(c.lastMessage, 'CONSULTEE') === 'mine'
 
 function WriteLinks({ onNight = false }: { onNight?: boolean }) {
   const t = useTranslations('app.home')
-  const link = cx('inline-flex min-h-[44px] items-center text-t14 underline underline-offset-4', onNight ? 'text-white' : 'text-night')
+  const link = (text: string) => cx('inline-flex min-h-[44px] items-center text-body underline underline-offset-4', spacingOf(text), onNight ? 'text-white' : 'text-night')
   return (
     <div className="flex flex-col gap-2">
-      <Link href="/consult/new" className={buttonClass(onNight ? 'light' : 'outline', 'text-t16')}>{t('write')}</Link>
+      <ButtonLink href="/consult/new" variant={onNight ? 'light' : 'outline'}>{t('write')}</ButtonLink>
       <div className="flex flex-wrap justify-center gap-x-6">
-        <Link href="/consult/org?subject=COMPANY" className={link}>{t('asCompany')}</Link>
-        <Link href="/consult/org?subject=COMMUNITY" className={link}>{t('asCommunity')}</Link>
+        <Link href="/consult/org?subject=COMPANY" className={link(t('asCompany'))}>{t('asCompany')}</Link>
+        <Link href="/consult/org?subject=COMMUNITY" className={link(t('asCommunity'))}>{t('asCommunity')}</Link>
       </div>
     </div>
   )
@@ -39,11 +38,12 @@ function Home({ name, regionCode, supporters, news }: { name: string; regionCode
   useEffect(() => {
     apiFetch<{ cases: MyCaseItem[] }>('/api/cases').then((d) => setItems(d.cases)).catch(() => setItems([]))
   }, [])
-  // 紺の面の中身 (あなたの番か、相談を書く入口か) が読み込みのあとに入れ替わらないよう、読めるまで待つ
+  // いちばん上の中身 (あなたの番か、相談を書く入口か) が読み込みのあとに入れ替わらないよう、読めるまで待つ
   if (!items) return <Spinner />
   const turns: TurnItem[] = [
-    ...items.filter(offersWaiting).map((c) => ({ key: c.id, href: `/cases/${c.id}`, headline: titleOf(c), details: c.subjectName, action: t('seeOffers', { count: c.pendingOffers }) })),
-    ...items.filter(replyWaiting).map((c) => {
+    ...items.filter((c) => consulteeTurn(c) === 'OFFERS').map((c) => ({ key: c.id, href: `/cases/${c.id}`, headline: titleOf(c), details: c.subjectName, action: t('seeOffers', { count: c.pendingOffers }) })),
+    ...items.filter((c) => consulteeTurn(c) === 'RESOLVE').map((c) => ({ key: c.id, href: `/cases/${c.id}`, headline: titleOf(c), details: t('resolveAsked'), action: t('answerResolve') })),
+    ...items.filter((c) => consulteeTurn(c) === 'REPLY').map((c) => {
       const who = c.lastMessage?.senderName
       return {
         key: c.id, href: `/cases/${c.id}`, headline: titleOf(c),
@@ -57,7 +57,7 @@ function Home({ name, regionCode, supporters, news }: { name: string; regionCode
     <>
       {turns.length > 0 ? (
         <>
-          <TurnBand label={t('yourTurn', { count: turns.length })} who={hello} items={turns} />
+          <TurnFrame title={t('yourTurn', { count: turns.length })} items={turns} />
           <WriteLinks />
         </>
       ) : (
@@ -66,7 +66,7 @@ function Home({ name, regionCode, supporters, news }: { name: string; regionCode
           <WriteLinks onNight />
         </NightBand>
       )}
-      <MyCases items={items.filter((c) => !offersWaiting(c) && !replyWaiting(c))} />
+      <MyCases items={items.filter((c) => consulteeTurn(c) === null)} />
       {items.length === 0 && (
         <>
           <HowItGoes />

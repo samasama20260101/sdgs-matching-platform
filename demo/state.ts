@@ -219,7 +219,7 @@ export function handleApi(s: DemoState, method: string, url: URL, body: Body): D
     return ok({
       cases: s.mine.map((c) => ({
         id: c.id, title: c.title, firstIndicator: null, ownWords: shortTitle(c.description), status: c.status, subjectType: c.subjectType, subjectName: c.subjectName,
-        pendingOffers: c.status === 'OPEN' ? c.offers.filter((o) => o.status === 'PENDING').length : 0, isProxy: false, lastMessage: lastOf(s.threads[c.id]), createdAt: c.createdAt,
+        pendingOffers: c.status === 'OPEN' ? c.offers.filter((o) => o.status === 'PENDING').length : 0, isProxy: false, lastMessage: lastOf(s.threads[c.id]), resolveAsked: c.status === 'MATCHED' && c.supporterResolvedAt !== null, createdAt: c.createdAt,
       })),
     })
   }

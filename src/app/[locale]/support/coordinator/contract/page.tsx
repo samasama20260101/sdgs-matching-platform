@@ -6,13 +6,13 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
-import { Link } from '@/i18n/navigation'
-import { Button, buttonClass, Chip, ErrorNote, Heading, Lead, Rows, Spinner, TextField } from '@/components/app/ui'
+import { Button, Chip, ErrorNote, Heading, Lead, Rows, Spinner, TextField } from '@/components/app/ui'
 import { CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
 import { dayText } from '@/components/coordinator/parts'
 import { FormSection } from '@/components/support/formParts'
 import type { FaceOption } from '@/components/support/useFace'
 import type { CoordinatorSettings } from '@/lib/server/coordinatorSettings'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 const TAX_PERCENT = 10
 type Contact = { department: string; name: string; email: string }
@@ -108,24 +108,24 @@ function Contract({ face }: { face: FaceOption }) {
             </>
           )}
         </Rows>
-        {data.upcoming.map((u) => <span key={u.id} className="text-t14 leading-[1.7] text-leaf-ink">{t('contract.upcoming', { plan: t(`plan.${u.plan}`), from: day(u.startsOn), to: day(u.endsOn) })}</span>)}
+        {data.upcoming.map((u) => <span key={u.id} className="text-body leading-[1.7] text-leaf-ink">{t('contract.upcoming', { plan: t(`plan.${u.plan}`), from: day(u.startsOn), to: day(u.endsOn) })}</span>)}
         <Lead>{t('contract.endNote')}</Lead>
         {data.upcoming.length === 0 && !data.requested && <Lead>{trial ? t('contract.trialNext') : t('contract.annualNext')}</Lead>}
-        {data.requested ? <span className="text-t14 leading-[1.7] text-leaf-ink">{t('contract.requested')}</span>
+        {data.requested ? <span className="text-body leading-[1.7] text-leaf-ink">{t('contract.requested')}</span>
           : trial && owner && data.upcoming.length === 0 && <Button tone="support" variant="night" disabled={busy} onClick={() => void apply()}>{t('contract.applyAnnual')}</Button>}
         {applyError && <ErrorNote>{t('apply.failed')}</ErrorNote>}
       </section>
       {(!trial || data.invoices.length > 0) && (
         <FormSection line={false} label={t('contract.invoices')}>
-          {data.invoices.length === 0 ? <span className="text-t14 text-mist">{t('contract.invoicesNone')}</span> : (
+          {data.invoices.length === 0 ? <span className="text-body text-mist">{t('contract.invoicesNone')}</span> : (
             <Rows>
               {data.invoices.map((i) => (
                 <li key={i.id} className="flex flex-col gap-1 py-4">
                   <span className="flex items-baseline justify-between gap-4">
-                    <span className="text-t16">{yen(i.amountYen)}</span>
+                    <span className="text-lead">{yen(i.amountYen)}</span>
                     <Chip color={i.paidOn ? 'leaf' : 'outline'} className="shrink-0">{i.paidOn ? t('contract.paid', { date: day(i.paidOn) }) : t('contract.unpaid')}</Chip>
                   </span>
-                  <span className="text-t12 text-mist">{t('contract.invoiceDates', { billed: day(i.billedOn), due: day(i.dueOn) })}</span>
+                  <span className="text-note text-mist">{t('contract.invoiceDates', { billed: day(i.billedOn), due: day(i.dueOn) })}</span>
                 </li>
               ))}
             </Rows>
@@ -133,7 +133,7 @@ function Contract({ face }: { face: FaceOption }) {
         </FormSection>
       )}
       <ContactSection face={face.key} contact={c.contact} canEdit={owner} onSaved={reload} />
-      <Link href="/contact" className={buttonClass('quiet', 'self-start')}>{t('contract.ask')}</Link>
+      <ButtonLink href="/contact" variant="quiet" className="self-start">{t('contract.ask')}</ButtonLink>
     </div>
   )
 }

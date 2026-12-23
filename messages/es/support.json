@@ -288,19 +288,6 @@
     "issueAreas": "Temas sociales en los que trabajan (los que quieras)",
     "issueAreasTip": "Las consultas que coinciden con los temas que elijas aparecen arriba en Buscar consultas. Puedes solicitar sin elegir ninguno y cambiarlos después en la página de tu organización. Los nombres de las áreas cambian según el tipo de quien consulta."
   },
-  "orgType": {
-    "NPO": "Entidad sin ánimo de lucro",
-    "NGO": "ONG",
-    "COMPANY": "Empresa",
-    "MUNICIPALITY": "Gobierno local",
-    "COMMUNITY": "Grupo comunitario",
-    "SCHOOL": "Escuela",
-    "INTERMEDIARY": "Organización de apoyo intermedio",
-    "PRO_BONO_LAWYER": "Abogado/a pro bono",
-    "OTHER_PUBLIC": "Otro organismo público",
-    "NATIONAL_AGENCY": "Organismo nacional",
-    "OTHER": "Otro"
-  },
   "vetting": {
     "NOT_APPLIED": "Sin solicitud como organización de apoyo",
     "APPLIED": "Solicitada",

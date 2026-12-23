@@ -6,9 +6,8 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
-import { Link } from '@/i18n/navigation'
 import { LineIcon } from '@/components/app/LineIcon'
-import { Button, buttonClass, ErrorNote, Facts, Heading, Lead, SectionLabel, Spinner, TextArea, Tip } from '@/components/app/ui'
+import { Button, ErrorNote, Facts, Heading, Lead, SectionLabel, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { CaseWords } from '@/components/support/CaseWords'
 import { Goal, regionText, useSupportCaseTitle } from '@/components/support/caseText'
 import type { FaceOption } from '@/components/support/useFace'
@@ -18,6 +17,7 @@ import type { CoordinatorCaseDetail, SuggestedOrg } from '@/lib/server/coordinat
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { InviteDialog } from './InviteLink'
 import { dayText, Dialog } from './parts'
+import { ButtonLink, ButtonAnchor } from '@/components/app/ButtonLink'
 
 const FIRST_ORGS = 5
 const MORE_ORGS = 20
@@ -49,7 +49,7 @@ function CaseHead({ c, nudged }: { c: CaseData['case']; nudged: number | null })
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6 bg-night px-6 py-6 text-white max-[22.5rem]:px-4 desk:p-8">
       <div className="flex min-w-0 flex-1 basis-[320px] flex-col gap-4">
-        <Heading level={2} className="text-balance desk:text-t28">{titleOf(c)}</Heading>
+        <Heading level={2} className="text-balance desk:text-title">{titleOf(c)}</Heading>
         <Facts onNight>
           {c.urgent && <span className="font-bold text-white">{tCard('urgent')}</span>}
           {c.isMinor && <span className="text-white">{tCard('minor')}</span>}
@@ -61,8 +61,8 @@ function CaseHead({ c, nudged }: { c: CaseData['case']; nudged: number | null })
       <dl className="m-0 flex gap-6 whitespace-nowrap">
         {numbers.map((n) => (
           <div key={n.key}>
-            <dt className="text-t12 text-on-night">{n.label}</dt>
-            <dd className="m-0 text-t20 tabular-nums">{n.value}<span className="text-t12">{n.unit}</span></dd>
+            <dt className="text-note text-on-night">{n.label}</dt>
+            <dd className="m-0 text-head tabular-nums">{n.value}<span className="text-note">{n.unit}</span></dd>
           </div>
         ))}
       </dl>
@@ -92,7 +92,7 @@ function NudgeDialog({ caseId, face, target, onClose, onDone }: { caseId: string
     <Dialog title={t('case.nudgeTitle', { name: target.name })} onClose={onClose}>
       <Lead>{t('case.nudgeBody')}</Lead>
       <TextArea compact label={t('case.nudgeMessage')} placeholder={t('case.nudgeExample')} value={message} maxLength={300} onChange={(e) => setMessage(e.target.value)} />
-      <span className="text-t14 leading-[1.7] text-coral">{t('case.nudgeMessageNote')}</span>
+      <span className="text-body leading-[1.7] text-coral">{t('case.nudgeMessageNote')}</span>
       <ErrorNote>{error}</ErrorNote>
       <div className="grid grid-cols-2 gap-4">
         <Button tone="support" variant="outline" disabled={busy} onClick={onClose}>{t('cancel')}</Button>
@@ -108,15 +108,15 @@ function ContactLinks({ org }: { org: SuggestedOrg }) {
   if (!tel && !org.website) return null
   return (
     <span className="flex shrink-0 gap-4">
-      {tel && <a href={tel} className={buttonClass('quiet')}>{t('call')}</a>}
-      {org.website && <a href={org.website} target="_blank" rel="noopener noreferrer" className={buttonClass('quiet')}>{t('site')}</a>}
+      {tel && <ButtonAnchor href={tel} variant="quiet">{t('call')}</ButtonAnchor>}
+      {org.website && <ButtonAnchor href={org.website} target="_blank" rel="noopener noreferrer" variant="quiet">{t('site')}</ButtonAnchor>}
     </span>
   )
 }
 
 // 済んだこと(声をかけた・運営に頼んだ)
 function Done({ children }: { children: ReactNode }) {
-  return <span className="inline-flex shrink-0 items-center gap-1 text-t14 text-leaf-ink"><LineIcon name="check" size={16} />{children}</span>
+  return <span className="inline-flex shrink-0 items-center gap-1 text-body text-leaf-ink"><LineIcon name="check" size={16} />{children}</span>
 }
 
 function RecruitDialog({ caseId, face, org, onClose, onInvite, onDone }: { caseId: string; face: string; org: SuggestedOrg; onClose: () => void; onInvite: () => void; onDone: () => Promise<void> }) {
@@ -140,7 +140,7 @@ function RecruitDialog({ caseId, face, org, onClose, onInvite, onDone }: { caseI
     <Dialog title={t('case.recruitTitle', { name: org.name })} onClose={onClose}>
       <section className="flex flex-col items-start gap-2">
         <SectionLabel>{t('case.recruitSelf')}</SectionLabel>
-        <span className="text-t14 leading-[1.7] text-coral">{t('case.recruitSelfNote')}</span>
+        <span className="text-body leading-[1.7] text-coral">{t('case.recruitSelfNote')}</span>
         <ContactLinks org={org} />
         <Button tone="support" variant="outline" onClick={onInvite}>{t('case.inviteMake')}</Button>
       </section>
@@ -193,7 +193,7 @@ export function CaseDetail({ id, face, onAsked }: { id: string; face: FaceOption
       <div className="grid grid-cols-1 desk:grid-cols-[minmax(0,10fr)_minmax(0,11fr)]">
         <div className="flex min-w-0 flex-col items-stretch gap-6 px-6 py-6 max-[22.5rem]:px-4 desk:border-r desk:border-line desk:p-8">
           <CaseWords c={c} />
-          {open && <Link href={`/support/cases/${c.id}${query}`} className={buttonClass('quiet', 'self-start text-left')}>{t('case.ownOffer')}</Link>}
+          {open && <ButtonLink href={`/support/cases/${c.id}${query}`} variant="quiet" className="self-start text-left">{t('case.ownOffer')}</ButtonLink>}
         </div>
         <div className="flex min-w-0 flex-col gap-8 px-6 pb-6 max-[22.5rem]:px-4 desk:p-8">
           {!canAsk && <Lead>{open ? t('case.hasOffer') : t('case.notOpen')}</Lead>}
@@ -208,8 +208,8 @@ export function CaseDetail({ id, face, onAsked }: { id: string; face: FaceOption
                   {orgs.suggested.map((o) => (
                     <div key={o.entryId} className={ORG_ROW}>
                       <span className={ORG_NAME}>
-                        <span className="text-t14 font-bold leading-[1.6]">{o.name}</span>
-                        <span className="text-t12 text-mist">{t(`case.kind.${o.kind}`)}</span>
+                        <span className="text-body font-bold leading-[1.6]">{o.name}</span>
+                        <span className="text-note text-mist">{t(`case.kind.${o.kind}`)}</span>
                       </span>
                       {o.kind === 'registered' && o.organizationId ? nudgeButton(o.organizationId, o.name) : o.kind === 'window' ? <ContactLinks org={o} />
                         : o.recruitedAt ? <Done>{t('case.recruitedAt', { date: dayText(o.recruitedAt, locale) })}</Done> : null}
@@ -226,15 +226,15 @@ export function CaseDetail({ id, face, onAsked }: { id: string; face: FaceOption
               <section className="flex flex-col items-stretch">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 pb-2">
                   <SectionLabel>{t('case.registered')}</SectionLabel>
-                  {orgs.orgs.length > 0 && <span className="text-t12 text-mist">{t('case.registeredNote')}</span>}
+                  {orgs.orgs.length > 0 && <span className="text-note text-mist">{t('case.registeredNote')}</span>}
                 </div>
-                {orgs.orgs.length === 0 && <p className="m-0 border-t border-line py-4 text-t14 text-mist">{t('case.registeredNone')}</p>}
+                {orgs.orgs.length === 0 && <p className="m-0 border-t border-line py-4 text-body text-mist">{t('case.registeredNone')}</p>}
                 {orgs.orgs.slice(0, limit).map((o) => {
                   const goals = o.issueAreas.flatMap((k) => { const a = parseAreaKey(k); return a && a.subject === c.subjectType ? [a.goal] : [] })
                   return (
                     <div key={o.organizationId} className={ORG_ROW}>
                       <span className={ORG_NAME}>
-                        <span className="text-t14 font-bold leading-[1.6]">{o.name}</span>
+                        <span className="text-body font-bold leading-[1.6]">{o.name}</span>
                         {goals.length > 0 && <Facts>{goals.map((g) => <Goal key={g} subject={c.subjectType} goal={g} />)}</Facts>}
                       </span>
                       {nudgeButton(o.organizationId, o.name, o.organizationId === best)}

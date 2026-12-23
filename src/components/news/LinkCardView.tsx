@@ -19,9 +19,9 @@ export function LinkCardView({ preview }: { preview: LinkPreview }) {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-4">
-        <span className="line-clamp-2 break-all text-t14 font-bold leading-[1.6] text-ink">{title}</span>
-        {preview.description && <span className="line-clamp-2 text-t12 leading-[1.7] text-ink-soft">{preview.description}</span>}
-        <span className="flex items-center gap-1 text-t12 text-mist">
+        <span className="line-clamp-2 break-all text-body font-bold leading-[1.6] text-ink">{title}</span>
+        {preview.description && <span className="line-clamp-2 text-note leading-[1.7] text-ink-soft">{preview.description}</span>}
+        <span className="flex items-center gap-1 text-note text-mist">
           <span className="min-w-0 truncate">{preview.siteName ? `${preview.siteName} · ${preview.hostname}` : preview.hostname}</span>
           <LineIcon name="external" size={16} className="shrink-0" />
         </span>

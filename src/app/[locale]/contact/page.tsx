@@ -5,11 +5,11 @@
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
-import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, buttonClass, Card, ErrorNote, Heading, Lead, SelectField, TextArea, TextField } from '@/components/app/ui'
+import { Button, Card, ErrorNote, Heading, Lead, SelectField, TextArea, TextField } from '@/components/app/ui'
 import { CONTACT_CATEGORIES } from '@/lib/domain/contactCategories'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 const MESSAGE_MAX = 1000
 
@@ -59,8 +59,8 @@ export default function ContactPage() {
         <Card className="flex flex-col gap-4 p-6">
           <Heading level={2}>{t('doneTitle')}</Heading>
           <Lead>{t('doneBody')}</Lead>
-          <span className="text-t14">{t('receipt')} <span className="font-mono">{doneId}</span></span>
-          <Link href={loggedIn ? '/home' : '/'} className={buttonClass('outline')}>{t('back')}</Link>
+          <span className="text-body">{t('receipt')} <span className="font-mono">{doneId}</span></span>
+          <ButtonLink href={loggedIn ? '/home' : '/'} variant="outline">{t('back')}</ButtonLink>
         </Card>
       ) : (
         <div className="flex flex-col gap-6">
@@ -80,9 +80,9 @@ export default function ContactPage() {
           </SelectField>
           <div className="flex flex-col gap-2">
             <TextArea label={t('message')} value={message} maxLength={MESSAGE_MAX} onChange={(e) => setMessage(e.target.value)} />
-            <span className="self-end text-t12 text-mist">{message.length} / {MESSAGE_MAX}</span>
+            <span className="self-end text-note text-mist">{message.length} / {MESSAGE_MAX}</span>
           </div>
-          {loggedIn && !needsReplyEmail && <p className="m-0 text-t12 text-mist">{t('loggedInNote')}</p>}
+          {loggedIn && !needsReplyEmail && <p className="m-0 text-note text-mist">{t('loggedInNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
           <Button variant="night" disabled={busy} onClick={() => void submit()}>{t('submit')}</Button>
         </div>

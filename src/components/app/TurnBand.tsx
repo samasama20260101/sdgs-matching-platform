@@ -1,11 +1,12 @@
 'use client'
 
-// ホームのいちばん上の紺の面「あなたの番」(#219)。相談する側・支える側で同じ形にする。
-// 先頭の 1 件を大きく出し、2 件目からは線で区切って小さく続ける。押すと何が起きるかをボタンに書く
+// ホームのいちばん上の「あなたの番」(#219)。押すと何が起きるかをボタンに書く。
+// 支える側(TurnBand)は紺の面で、先頭の 1 件を大きく出す。相談する側(TurnFrame)は黄色の枠で、どの相談も同じ大きさで出す
+// (2026-12-23 代表「文字の大きさに違いはできるだけ出さない」「枠や色で境界を明示する」)
 import type { ReactNode } from 'react'
-import { Link } from '@/i18n/navigation'
 import { TomoshibiDot } from './LineIcon'
-import { buttonClass, cx, NightBand } from './ui'
+import { ButtonLink } from './ButtonLink'
+import { cx, Frame, NightBand } from './ui'
 
 export type TurnItem = { key: string; href: string; headline: string; details: ReactNode; action: string }
 
@@ -15,7 +16,7 @@ const SHORT_HEADLINE = 24
 export function TurnBand({ label, who, items }: { label: string; who: string; items: readonly TurnItem[] }) {
   return (
     <NightBand label={label} className="gap-6">
-      <h1 className="m-0 flex items-center gap-2 text-t14 font-normal text-on-night">
+      <h1 className="m-0 flex items-center gap-2 text-body font-normal text-on-night">
         <TomoshibiDot />
         {label}
         <span className="ml-auto truncate">{who}</span>
@@ -23,12 +24,28 @@ export function TurnBand({ label, who, items }: { label: string; who: string; it
       {items.map((item, i) => (
         <div key={item.key} className={cx('flex flex-col gap-4', i > 0 && 'border-t border-night-line pt-6')}>
           <div className="flex flex-col gap-2">
-            <h2 className={cx('m-0 font-bold text-pretty', i > 0 ? 'text-t16 leading-[1.6]' : item.headline.length <= SHORT_HEADLINE ? 'text-t28 leading-[1.5]' : 'text-t20 leading-[1.6]')}>{item.headline}</h2>
-            {item.details && <div className="flex flex-col text-t14 leading-[1.7] text-on-night">{item.details}</div>}
+            <h2 className={cx('m-0 font-bold text-pretty', i > 0 ? 'text-lead leading-[1.6]' : item.headline.length <= SHORT_HEADLINE ? 'text-title leading-[1.5]' : 'text-head leading-[1.6]')}>{item.headline}</h2>
+            {item.details && <div className="flex flex-col text-body leading-[1.7] text-on-night">{item.details}</div>}
           </div>
-          <Link href={item.href} className={buttonClass(i > 0 ? 'lightOutline' : 'light', 'desk:self-start')}>{item.action}</Link>
+          <ButtonLink href={item.href} variant={i > 0 ? 'lightOutline' : 'light'} className="desk:self-start">{item.action}</ButtonLink>
         </div>
       ))}
     </NightBand>
+  )
+}
+
+export function TurnFrame({ title, items }: { title: string; items: readonly TurnItem[] }) {
+  return (
+    <Frame kind="turn" level={1} title={title} list>
+      {items.map((item) => (
+        <div key={item.key} className="flex flex-col gap-4 py-6">
+          <div className="flex flex-col gap-1">
+            <h2 className="m-0 text-lead font-bold leading-[1.6] text-pretty">{item.headline}</h2>
+            {item.details && <div className="flex flex-col text-body leading-[1.7] text-ink-soft">{item.details}</div>}
+          </div>
+          <ButtonLink href={item.href} className="desk:self-start">{item.action}</ButtonLink>
+        </div>
+      ))}
+    </Frame>
   )
 }

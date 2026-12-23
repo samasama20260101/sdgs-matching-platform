@@ -48,7 +48,7 @@ export default async function NewsListPage({ params, searchParams }: PageProps) 
       <DocTitle title={t('listTitle')} note={t('listLead')} />
 
       {posts.length === 0 ? (
-        <p className="m-0 text-t14 text-mist">{t('empty')}</p>
+        <p className="m-0 text-body text-mist">{t('empty')}</p>
       ) : (
         <div className="flex flex-col gap-8">
           {groupByYear(posts, locale).map((group) => (
@@ -59,7 +59,7 @@ export default async function NewsListPage({ params, searchParams }: PageProps) 
                   <li key={post.id}>
                     <Link href={`/news/${post.id}`} className="flex items-center gap-4 py-4 text-ink no-underline hover:bg-kinari">
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="wrap-anywhere text-t14 font-bold leading-[1.6]">{post.title}</span>
+                        <span className="wrap-anywhere text-body font-bold leading-[1.6]">{post.title}</span>
                         <Facts>
                           <time dateTime={post.published_at}>{formatNewsDate(post.published_at, locale)}</time>
                           <span>{t(`category.${post.category}`)}</span>

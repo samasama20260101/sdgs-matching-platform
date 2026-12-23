@@ -22,7 +22,7 @@ export default async function NamiaPage({ params }: PageProps) {
       <section className="flex flex-col items-center gap-6 text-center">
         <Heading>{t('title')}</Heading>
         <NamiaGlow size={220} alt={t('alt')} />
-        <p className="m-0 text-t14 leading-[1.8] text-mist">{t('caption')}</p>
+        <p className="m-0 text-body leading-[1.8] text-mist">{t('caption')}</p>
       </section>
     </DocShell>
   )

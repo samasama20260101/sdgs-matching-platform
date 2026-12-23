@@ -35,8 +35,8 @@ function Way({ href, title, note, main = false }: { href: string; title: string;
     <li>
       <Link href={href} className="flex items-center justify-between gap-4 py-4 text-ink no-underline hover:bg-kinari desk:py-6">
         <span className="flex flex-col gap-1">
-          <span className={cx('font-bold leading-[1.4]', main ? 'text-t20 desk:text-t28' : 'text-t16 desk:text-t20')}>{title}</span>
-          <span className="text-t12 text-mist desk:text-t14">{note}</span>
+          <span className={cx('font-bold leading-[1.4]', main ? 'text-head desk:text-title' : 'text-lead desk:text-head')}>{title}</span>
+          <span className="text-note text-mist desk:text-body">{note}</span>
         </span>
         <LineIcon name="right" size={24} className="shrink-0" />
       </Link>
@@ -45,7 +45,7 @@ function Way({ href, title, note, main = false }: { href: string; title: string;
 }
 
 function TextLink({ href, children }: { href: string; children: ReactNode }) {
-  return <Link href={href} className="inline-flex min-h-[44px] items-center text-t14 text-night underline underline-offset-4">{children}</Link>
+  return <Link href={href} className="inline-flex min-h-[44px] items-center text-body text-night underline underline-offset-4">{children}</Link>
 }
 
 function EntryInner() {
@@ -69,27 +69,27 @@ function EntryInner() {
   const tools = (onNight: boolean) => (
     <div className="flex shrink-0 items-center desk:gap-2">
       <LanguageSwitcher onNight={onNight} />
-      {state.status === 'anonymous' && <Link href="/start" className={cx('inline-flex min-h-[44px] items-center whitespace-nowrap text-t14 font-bold no-underline', onNight ? 'text-white' : 'text-night')}>{tShell('login')}</Link>}
+      {state.status === 'anonymous' && <Link href="/start" className={cx('inline-flex min-h-[44px] items-center whitespace-nowrap text-body font-bold no-underline', onNight ? 'text-white' : 'text-night')}>{tShell('login')}</Link>}
     </div>
   )
   return (
-    <div className="grid min-h-dvh grid-cols-1 bg-paper text-t14 text-ink desk:grid-cols-[minmax(0,7fr)_minmax(0,6fr)]">
+    <div className="grid min-h-dvh grid-cols-1 bg-paper text-body text-ink desk:grid-cols-[minmax(0,7fr)_minmax(0,6fr)]">
       <header className="relative flex flex-col overflow-hidden bg-night px-6 pb-36 text-white max-[22.5rem]:px-4 desk:px-16 desk:pb-16 desk:pt-8">
         <Light />
         <div className="relative flex h-14 items-center justify-between">
-          <span className="flex items-center gap-2"><Mark onNight /><span className="whitespace-nowrap font-logo text-t16 font-[700] desk:text-t20">{tShell('brand')}</span></span>
+          <span className="flex items-center gap-2"><Mark onNight /><span className="whitespace-nowrap font-logo text-lead font-[700] desk:text-head">{tShell('brand')}</span></span>
           <div className="desk:hidden">{tools(true)}</div>
         </div>
         <div className="relative flex flex-col gap-4 pt-12 desk:gap-6 desk:pt-32">
           {/* 日本語は語の途中で折り返さず、文言に入れた切れ目(<wbr>)だけで折り返す */}
-          <h1 className="m-0 text-t28 font-bold leading-[1.5] text-balance lang-ja:break-keep desk:text-t40">{t.rich('title', { br: () => <br />, wbr: () => <wbr /> })}</h1>
-          <p className="m-0 max-w-[32em] text-t14 leading-[1.9] text-on-night desk:text-t16">{t('lead')}</p>
+          <h1 className="m-0 text-title font-bold leading-[1.5] text-balance lang-ja:break-keep desk:text-hero">{t.rich('title', { br: () => <br />, wbr: () => <wbr /> })}</h1>
+          <p className="m-0 max-w-[32em] text-body leading-[1.9] text-on-night desk:text-lead">{t('lead')}</p>
         </div>
       </header>
       <main className="flex min-w-0 flex-col px-6 py-6 max-[22.5rem]:px-4 desk:px-16 desk:py-4">
         <div className="hidden justify-end desk:flex">{tools(false)}</div>
         <nav aria-label={t('entriesLabel')} className="flex flex-col gap-4 desk:my-auto desk:py-8">
-          {shop && <span className="text-t14 text-leaf-ink">{t('fromShop')}</span>}
+          {shop && <span className="text-body text-leaf-ink">{t('fromShop')}</span>}
           <SectionLabel>{t('whose')}</SectionLabel>
           <ul className="m-0 flex list-none flex-col divide-y divide-line border-y border-line p-0">
             <Way main href={withShop('/consult/new')} title={t('mine')} note={t('mineNote')} />

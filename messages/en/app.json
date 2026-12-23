@@ -192,7 +192,9 @@
     },
     "seeOffers": "{count, plural, one {See the offer} other {See the # offers}}",
     "replyTo": "Reply to {name}",
-    "reply": "Write a reply"
+    "reply": "Write a reply",
+    "resolveAsked": "Your supporter reported this as resolved.",
+    "answerResolve": "Say whether it is resolved"
   },
   "learn": {
     "title": "Learn",

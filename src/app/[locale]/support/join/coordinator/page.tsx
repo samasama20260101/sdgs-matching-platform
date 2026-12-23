@@ -6,12 +6,11 @@ import { useCallback, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
-import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useMunicipalities } from '@/components/app/ProfileFields'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, buttonClass, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, SelectField, Spinner, TextField } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, ErrorNote, Heading, Lead, SelectField, Spinner, TextField } from '@/components/app/ui'
 import { AreaPicker } from '@/components/support/AreaPicker'
 import { BackLink, FormSection } from '@/components/support/formParts'
 import { isAreaChoiceComplete, ServiceAreaPicker, useRegions, type AreaChoice } from '@/components/support/ServiceAreaPicker'
@@ -19,6 +18,7 @@ import { UnderAge } from '@/components/support/UnderAge'
 import { canSupportAtAge } from '@/lib/domain/age'
 import { AREA_SUBJECTS } from '@/lib/domain/supportAreas'
 import { CONTRACT_PLANS, COORDINATOR_ORG_TYPES, type ContractPlan, type CoordinatorOrgType } from '@/lib/domain/coordinator'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 type Info = {
   plans: Partial<Record<ContractPlan, { feeYen: number | null; months: number }>>
@@ -31,8 +31,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 function Choice({ on, title, note, onClick }: { on: boolean; title: string; note?: string; onClick: () => void }) {
   return (
     <button type="button" role="radio" aria-checked={on} onClick={onClick} className={cx('flex min-h-[52px] flex-col justify-center gap-1 rounded-tool px-4 py-2 text-left', on ? choiceOn : choiceOff)}>
-      <span className="text-t14 font-bold">{title}</span>
-      {note && <span className="text-t12 leading-[1.6] text-mist">{note}</span>}
+      <span className="text-body font-bold">{title}</span>
+      {note && <span className="text-note leading-[1.6] text-mist">{note}</span>}
     </button>
   )
 }
@@ -65,7 +65,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
       <section className="flex flex-col items-start gap-4 border-t border-line pt-6">
         <Heading level={2}>{t('apply.doneTitle')}</Heading>
         <Lead>{t('apply.doneBody')}</Lead>
-        <Link href="/support" className={buttonClass('night')}>{t('apply.toHome')}</Link>
+        <ButtonLink href="/support" variant="night">{t('apply.toHome')}</ButtonLink>
       </section>
     )
   }
@@ -123,7 +123,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
             {!existing && (
               <>
                 <div className="flex flex-col gap-2">
-                  <span className="text-t14 font-bold">{t('apply.kind')}</span>
+                  <span className="text-body font-bold">{t('apply.kind')}</span>
                   <div role="radiogroup" aria-label={t('apply.kind')} className="grid grid-cols-2 gap-4">
                     {COORDINATOR_ORG_TYPES.map((k) => <Choice key={k} on={newType === k} title={t(`apply.kind${k}`)} onClick={() => setNewType(k)} />)}
                   </div>
@@ -133,7 +133,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
             )}
             {municipality ? (
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-                <legend className="p-0 pb-2 text-t14 font-bold">{t('apply.municipality')}</legend>
+                <legend className="p-0 pb-2 text-body font-bold">{t('apply.municipality')}</legend>
                 <div className="grid grid-cols-2 gap-4">
                   <SelectField hideLabel label={t('apply.prefecture')} value={prefecture} onChange={(e) => { setPrefecture(e.target.value); setCity('') }}>
                     <option value="">{t('apply.prefecture')}</option>
@@ -148,11 +148,11 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
             ) : (
               <>
                 <div className="flex flex-col gap-2">
-                  <span className="text-t14 font-bold">{t('apply.region')}</span>
+                  <span className="text-body font-bold">{t('apply.region')}</span>
                   <ServiceAreaPicker country="JP" value={areas} onChange={setAreas} label={t('apply.region')} />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <span className="text-t14 font-bold">{t('apply.issues')}</span>
+                  <span className="text-body font-bold">{t('apply.issues')}</span>
                   <AreaPicker subjects={AREA_SUBJECTS} value={issueAreas} onChange={setIssueAreas} />
                 </div>
               </>
@@ -170,16 +170,16 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
             <TextField label={t('contract.email')} hint={t('contract.emailNote')} type="email" autoComplete="email" value={contact.email} maxLength={254} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
           </FormSection>
           <FormSection className="gap-2">
-            <label className="flex min-h-[48px] items-center gap-4 text-t14">
+            <label className="flex min-h-[48px] items-center gap-4 text-body">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-night" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />{t('apply.terms')}
             </label>
-            <Link href="/terms" target="_blank" className={buttonClass('quiet', 'self-start')}>{t('apply.termsLink')}</Link>
+            <ButtonLink href="/terms" target="_blank" variant="quiet" className="self-start">{t('apply.termsLink')}</ButtonLink>
           </FormSection>
           <ErrorNote>{error}</ErrorNote>
           <Button tone="support" variant="night" disabled={busy} onClick={() => void submit()}>{t('apply.submit')}</Button>
         </>
       )}
-      <Link href="/support/join" className={buttonClass('quiet', 'self-start text-left')}>{t('apply.prefectureStaff')}</Link>
+      <ButtonLink href="/support/join" variant="quiet" className="self-start text-left">{t('apply.prefectureStaff')}</ButtonLink>
     </div>
   )
 }

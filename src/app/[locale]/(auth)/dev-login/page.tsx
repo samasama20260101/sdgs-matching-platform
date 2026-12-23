@@ -32,11 +32,11 @@ export default function DevLoginPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-paper text-t14 text-ink">
+    <div className="min-h-dvh bg-paper text-body text-ink">
       <main className="mx-auto flex min-h-dvh w-full max-w-[400px] flex-col justify-center gap-8 px-6 py-8">
         <span className="flex items-center gap-2">
           <Mark />
-          <span className="font-logo text-t16 font-bold">明日もsamasama</span>
+          <span className="font-logo text-lead font-bold">明日もsamasama</span>
         </span>
         <form onSubmit={handleSubmit} className="flex flex-col gap-6">
           <div className="flex flex-col gap-2">

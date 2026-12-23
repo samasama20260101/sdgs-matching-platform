@@ -97,7 +97,7 @@ export function EmailChange({ current, open, onOpenChange, onChanged }: {
   if (!open) {
     return (
       <>
-        {done && <p className="m-0 text-t12 text-leaf-ink" role="status">{t('emailChanged')}</p>}
+        {done && <p className="m-0 text-note text-leaf-ink" role="status">{t('emailChanged')}</p>}
         <Button variant="quiet" onClick={() => { setDone(false); reset(); onOpenChange(true) }} className="self-start">{current ? t('changeEmail') : t('addEmail')}</Button>
       </>
     )
@@ -108,7 +108,7 @@ export function EmailChange({ current, open, onOpenChange, onChanged }: {
       {!sentTo ? (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void send(normalizeEmail(email)) }}>
           <TextField label={t('newEmail')} type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <p className="m-0 text-t12 leading-[1.7] text-mist">{t('changeEmailNote')}</p>
+          <p className="m-0 text-note leading-[1.7] text-mist">{t('changeEmailNote')}</p>
           <div className="flex gap-2">
             <Button type="submit" variant="night" disabled={busy} className="flex-1">{ts('sendCode')}</Button>
             <Button variant="outline" onClick={() => { reset(); onOpenChange(false) }}>{t('cancel')}</Button>
@@ -116,7 +116,7 @@ export function EmailChange({ current, open, onOpenChange, onChanged }: {
         </form>
       ) : (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void verify() }}>
-          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{ts('sentTo', { email: sentTo })}</p>
+          <p className="m-0 text-body leading-[1.7] text-ink-soft">{ts('sentTo', { email: sentTo })}</p>
           <TextField
             label={ts('code')}
             inputMode="numeric"

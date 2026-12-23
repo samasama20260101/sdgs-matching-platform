@@ -9,8 +9,9 @@ import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { LineIcon } from '@/components/app/LineIcon'
 import { RequireMe } from '@/components/app/RequireMe'
-import { buttonClass, cx, Heading, Lead, Spinner, Tip } from '@/components/app/ui'
+import { cx, Heading, Lead, Spinner, Tip } from '@/components/app/ui'
 import { useFace, type FaceOption } from '@/components/support/useFace'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 export const COORDINATOR_PATH = '/support/coordinator'
 const TABS = [
@@ -38,7 +39,7 @@ export function CoordinatorBar({ tab, face, tools }: { tab: CoordinatorTab; face
           {TABS.map((x) => (
             <li key={x.key} className="flex">
               <Link href={coordinatorHref(x.path, face.key)} aria-current={x.key === tab ? 'page' : undefined}
-                className={cx('flex min-h-[48px] items-center text-t14 no-underline', x.key === tab ? 'font-bold text-ink shadow-[inset_0_-2px_0_var(--color-night)]' : 'text-mist hover:text-ink')}>
+                className={cx('flex min-h-[48px] items-center text-body no-underline', x.key === tab ? 'font-bold text-ink shadow-[inset_0_-2px_0_var(--color-night)]' : 'text-mist hover:text-ink')}>
                 {t(`tab.${x.key}`)}
               </Link>
             </li>
@@ -60,12 +61,12 @@ function Inner({ tab, back, title, full = false, children }: { tab?: Coordinator
     return (
       <>
         <Lead>{t('notAvailable')}</Lead>
-        <Link href="/support/join/coordinator" className={buttonClass('quiet', 'self-start justify-self-start')}>{t('toApply')}</Link>
+        <ButtonLink href="/support/join/coordinator" variant="quiet" className="self-start justify-self-start">{t('toApply')}</ButtonLink>
       </>
     )
   }
   const backLink = back && (
-    <Link href={coordinatorHref(back === 'settings' ? '/settings' : '', face.key)} className="-ml-1 inline-flex min-h-[44px] items-center gap-1 justify-self-start text-t14 text-mist no-underline hover:text-ink">
+    <Link href={coordinatorHref(back === 'settings' ? '/settings' : '', face.key)} className="-ml-1 inline-flex min-h-[44px] items-center gap-1 justify-self-start text-body text-mist no-underline hover:text-ink">
       <LineIcon name="back" size={20} />{back === 'settings' ? t('contract.back') : t('case.back')}
     </Link>
   )

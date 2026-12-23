@@ -2,9 +2,9 @@
 import { supporterInitial } from '@/lib/domain/emptyStates'
 
 const SIZES = {
-  sm: 'h-10 w-10 rounded-tool text-t16',
-  md: 'h-11 w-11 rounded-tool text-t16',
-  lg: 'h-16 w-16 rounded-tool text-t28',
+  sm: 'h-10 w-10 rounded-tool text-lead',
+  md: 'h-11 w-11 rounded-tool text-lead',
+  lg: 'h-16 w-16 rounded-tool text-title',
 } as const
 
 const TONES = {

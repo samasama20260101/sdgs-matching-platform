@@ -9,5 +9,5 @@ export function JaOnlyNotice() {
   const locale = useLocale();
   const t = useTranslations('common');
   if (locale === 'ja') return null;
-  return <p className="m-0 rounded-tool bg-kinari px-4 py-2 text-t14 leading-[1.7] text-ink-soft">{t('jaOnlyNotice')}</p>;
+  return <p className="m-0 rounded-tool bg-kinari px-4 py-2 text-body leading-[1.7] text-ink-soft">{t('jaOnlyNotice')}</p>;
 }

@@ -3,10 +3,12 @@
     "label": "Language"
   },
   "supporterType": {
-    "NPO": "NPO",
-    "CORPORATE": "Company",
-    "GOVERNMENT": "Government / public agency",
-    "OTHER": "Other"
+    "GOVERNMENT": "Administración pública",
+    "PUBLIC": "Institución pública",
+    "NPO": "Entidad sin ánimo de lucro / ONG",
+    "LAWYER": "Abogacía",
+    "COMPANY": "Empresa",
+    "OTHER": "Otro"
   },
   "jaOnlyNotice": "This page is currently available in Japanese only.",
   "maintenance": {

@@ -116,14 +116,14 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
         <Heading className="text-balance [word-break:auto-phrase]">{t(sentTo ? 'codeTitle' : social ? 'loginTitle' : 'loginTitleEmailOnly')}</Heading>
         <Tip label={t('loginTipLabel')}>{t('loginTip')}</Tip>
       </div>
-      {linkLineAfter && !sentTo && <p className="m-0 rounded-tool bg-kinari p-4 text-t14 leading-[1.7] text-ink">{t('linkLineAfterNote')}</p>}
+      {linkLineAfter && !sentTo && <p className="m-0 rounded-tool bg-kinari p-4 text-body leading-[1.7] text-ink">{t('linkLineAfterNote')}</p>}
       {social && (
         <>
           {offerLine && <LineLoginButton onClick={() => void line()}>{t('line')}</LineLoginButton>}
           {GOOGLE_ENABLED && (
             <Button variant="outline" onClick={() => void google()}>{t('google')}</Button>
           )}
-          <div className="flex items-center gap-4 text-t12 text-mist" aria-hidden>
+          <div className="flex items-center gap-4 text-note text-mist" aria-hidden>
             <span className="h-px flex-1 bg-line" />{t('or')}<span className="h-px flex-1 bg-line" />
           </div>
         </>
@@ -136,7 +136,7 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
         </form>
       ) : (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void verify() }}>
-          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('sentTo', { email: sentTo })}</p>
+          <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('sentTo', { email: sentTo })}</p>
           <TextField
             label={t('code')}
             inputMode="numeric"
@@ -225,7 +225,7 @@ function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVe
         </form>
       ) : (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void verify() }}>
-          <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('smsSentTo', { phone: sentTo })}</p>
+          <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('smsSentTo', { phone: sentTo })}</p>
           <TextField
             label={t('code')}
             inputMode="numeric"
@@ -277,7 +277,7 @@ function ReturningEmailUser({ onRestart }: { onRestart: () => void }) {
   return (
     <div className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
       <SectionLabel>{t('returningEmailUser')}</SectionLabel>
-      <p className="m-0 text-t14 leading-[1.7] text-ink-soft">{t('returningEmailUserBody')}</p>
+      <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('returningEmailUserBody')}</p>
       <ErrorNote>{error}</ErrorNote>
       {/* この画面の主ボタンは「はじめる」なので、ここは枠のボタンにする */}
       <div className="flex flex-wrap gap-x-6 gap-y-2">

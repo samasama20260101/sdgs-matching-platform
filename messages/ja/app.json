@@ -192,7 +192,9 @@
     },
     "seeOffers": "届いた申し出 {count}件を見る",
     "replyTo": "{name}に返事を書く",
-    "reply": "返事を書く"
+    "reply": "返事を書く",
+    "resolveAsked": "解決の報告が届きました",
+    "answerResolve": "解決したかを答える"
   },
   "learn": {
     "title": "知る",

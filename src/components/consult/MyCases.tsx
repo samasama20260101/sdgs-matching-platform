@@ -3,7 +3,7 @@
 // わたしの相談の一覧(相談ごとの「いま」)。読み込みはホームが行い、ここは並べるだけ
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
-import { Chip, Facts, RowArrow, Rows, SectionLabel } from '@/components/app/ui'
+import { Chip, Facts, Frame, RowArrow } from '@/components/app/ui'
 import type { LastMessage } from '@/lib/domain/talk'
 import { caseTitle } from '@/lib/domain/intake'
 import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
@@ -22,6 +22,8 @@ export type MyCaseItem = {
   isProxy: boolean
   // 最後のメッセージ(やりとりの一覧とホームの「あなたの番」)
   lastMessage: LastMessage | null
+  // 支え手から解決の報告が届いていて、この人が確かめられる
+  resolveAsked: boolean
   createdAt: string
 }
 
@@ -38,14 +40,13 @@ export function MyCases({ items }: { items: MyCaseItem[] }) {
   const titleOf = useMyCaseTitle()
   if (items.length === 0) return null
   return (
-    <section className="flex flex-col gap-4">
-      <SectionLabel>{t('myCases')}</SectionLabel>
-      <Rows>
+    <Frame title={t('myCases')} list>
+      <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
         {items.map((c) => (
           <li key={c.id}>
             <Link href={`/cases/${c.id}`} className="flex items-center justify-between gap-4 py-4 text-ink no-underline hover:bg-kinari">
               <span className="flex min-w-0 flex-col gap-1">
-                <span className="text-t14 leading-[1.6]">{titleOf(c)}</span>
+                <span className="text-body font-bold leading-[1.6]">{titleOf(c)}</span>
                 <Facts>
                   <Chip color={c.status === 'RESOLVED' ? 'leaf' : 'steel'}>{t(`status.${c.status}`)}</Chip>
                   {c.pendingOffers > 0 && <Chip color="night">{t('newOffers', { count: c.pendingOffers })}</Chip>}
@@ -57,7 +58,7 @@ export function MyCases({ items }: { items: MyCaseItem[] }) {
             </Link>
           </li>
         ))}
-      </Rows>
-    </section>
+      </ul>
+    </Frame>
   )
 }

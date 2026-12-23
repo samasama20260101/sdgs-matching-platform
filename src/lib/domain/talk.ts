@@ -9,6 +9,16 @@ export function talkTurn(last: LastMessage | null | undefined, viewer: TalkSide)
   return last.side === viewer ? 'theirs' : 'mine'
 }
 
+// 相談者がいま返す番の相談か。何をするか(申し出を見る・解決を確かめる・返事を書く)を返す。番でなければ null。
+// 解決の報告が届いた相談は、最後の言葉が相手のものでも「返事を書く」でなく解決を確かめてもらう
+export type ConsulteeTurn = 'OFFERS' | 'RESOLVE' | 'REPLY'
+export function consulteeTurn(c: { status: string; pendingOffers: number; resolveAsked: boolean; lastMessage: LastMessage | null }): ConsulteeTurn | null {
+  if (c.status === 'OPEN') return c.pendingOffers > 0 ? 'OFFERS' : null
+  if (c.status !== 'MATCHED') return null
+  if (c.resolveAsked) return 'RESOLVE'
+  return talkTurn(c.lastMessage, 'CONSULTEE') === 'mine' ? 'REPLY' : null
+}
+
 // こちらの番のものを先に、そのあとは最後のメッセージが新しい順(メッセージのないものは作った日の新しい順で最後に)
 export function sortTalks<T extends { lastMessage?: LastMessage | null; createdAt: string }>(items: readonly T[], viewer: TalkSide): T[] {
   const key = (i: T) => i.lastMessage?.at ?? ''

@@ -211,7 +211,10 @@
       "title": "Aquí conversas con las organizaciones de apoyo",
       "body": "Cuando llegue un ofrecimiento o una respuesta, aparecerá una luz en Inicio.",
       "field": "Desde el terreno"
-    }
+    },
+    "due": "{count, plural, one {# respuesta te espera} other {# respuestas te esperan}}",
+    "rest": "Otras conversaciones",
+    "all": "Tus conversaciones"
   },
   "handover": {
     "title": "Introducir un código de traspaso",

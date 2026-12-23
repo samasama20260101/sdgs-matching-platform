@@ -51,8 +51,8 @@ function Summary({ summary, place, period, controls }: { summary: StatsSummary; 
     <section className="flex flex-col gap-8 bg-night px-6 py-6 text-white max-[22.5rem]:px-4 desk:p-8">
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-6">
         <div className="flex flex-col gap-2">
-          <span className="text-t14 text-on-night">{period}{place && ` ・ ${t('summary.totalIn', { place })}`}</span>
-          <span className="font-light leading-none tabular-nums text-t40">{summary.total === null ? <span className="text-t28">{t('few')}</span> : t('count', { count: summary.total })}</span>
+          <span className="text-body text-on-night">{period}{place && ` ・ ${t('summary.totalIn', { place })}`}</span>
+          <span className="font-light leading-none tabular-nums text-hero">{summary.total === null ? <span className="text-title">{t('few')}</span> : t('count', { count: summary.total })}</span>
         </div>
         <div className="flex flex-wrap items-center gap-4">{controls}</div>
       </div>
@@ -60,12 +60,12 @@ function Summary({ summary, place, period, controls }: { summary: StatsSummary; 
         {counted.map(({ key, n }) => (
           <div key={key} style={{ flex: `${n} 1 0` }} className="flex min-w-[88px] flex-col gap-2">
             <span aria-hidden className={cx('h-2', STATE_BAR[key])} />
-            <dt className="text-t14 text-on-night">{t(`summary.${key}`)}</dt>
-            <dd className="m-0 whitespace-nowrap text-t28 font-light leading-none tabular-nums">{t('count', { count: n })}</dd>
+            <dt className="text-body text-on-night">{t(`summary.${key}`)}</dt>
+            <dd className="m-0 whitespace-nowrap text-title font-light leading-none tabular-nums">{t('count', { count: n })}</dd>
           </div>
         ))}
         {few.length > 0 && (
-          <div className={cx('grid grid-cols-[auto_auto] gap-x-4 whitespace-nowrap text-t14 text-on-night', counted.length > 0 && 'desk:pl-8')}>
+          <div className={cx('grid grid-cols-[auto_auto] gap-x-4 whitespace-nowrap text-body text-on-night', counted.length > 0 && 'desk:pl-8')}>
             {few.map((key) => <Fragment key={key}><dt>{t(`summary.${key}`)}</dt><dd className="m-0">{t('few')}</dd></Fragment>)}
           </div>
         )}
@@ -83,9 +83,9 @@ function HeatTable({ columns, rows, subject, mode, bars = false, className }: { 
     <table className={cx('w-full table-fixed border-separate border-spacing-0.5', className)}>
       <thead>
         <tr>
-          <th scope="col" className={cx('py-2 pr-2 text-left text-t12 font-normal text-mist', columns.length > 3 ? 'w-[18%]' : 'w-[44%]')}>{t('issue')}</th>
+          <th scope="col" className={cx('py-2 pr-2 text-left text-note font-normal text-mist', columns.length > 3 ? 'w-[18%]' : 'w-[44%]')}>{t('issue')}</th>
           {columns.map((c) => (
-            <th key={c.key} scope="col" className={cx('px-0.5 py-1 text-t12 font-normal text-mist desk:text-t14', isBar(c) ? 'w-[15%] pl-6 text-left' : 'text-center')}>
+            <th key={c.key} scope="col" className={cx('px-0.5 py-1 text-note font-normal text-mist desk:text-body', isBar(c) ? 'w-[15%] pl-6 text-left' : 'text-center')}>
               {c.onOpen ? (
                 <button type="button" onClick={c.onOpen} aria-label={t('openBlock', { place: c.label })} className="min-h-[44px] w-full leading-[1.4] text-night underline underline-offset-4 hover:text-night-soft">
                   {c.label}
@@ -97,12 +97,12 @@ function HeatTable({ columns, rows, subject, mode, bars = false, className }: { 
       </thead>
       <tbody>
         <tr>
-          <th scope="row" className="py-2 pr-2 text-left text-t14 font-normal text-ink-soft">{t('summary.total')}</th>
-          {columns.map((c) => <td key={c.key} className={cx('p-0 tabular-nums text-ink-soft', isBar(c) ? 'pl-6 text-left' : 'text-center', c.total === null ? 'text-t12' : 'text-t14')}>{c.total ?? t('few')}</td>)}
+          <th scope="row" className="py-2 pr-2 text-left text-body font-normal text-ink-soft">{t('summary.total')}</th>
+          {columns.map((c) => <td key={c.key} className={cx('p-0 tabular-nums text-ink-soft', isBar(c) ? 'pl-6 text-left' : 'text-center', c.total === null ? 'text-note' : 'text-body')}>{c.total ?? t('few')}</td>)}
         </tr>
         {rows.map((r) => (
           <tr key={r.goal}>
-            <th scope="row" className="py-0 pr-2 text-left text-t14 font-normal"><Goal subject={subject} goal={r.goal} wrap /></th>
+            <th scope="row" className="py-0 pr-2 text-left text-body font-normal"><Goal subject={subject} goal={r.goal} wrap /></th>
             {columns.map((c) => {
               const cell = c.cell(r)
               const level = heatLevel(cell, mode)
@@ -112,14 +112,14 @@ function HeatTable({ columns, rows, subject, mode, bars = false, className }: { 
                 return (
                   <td key={c.key} className="h-12 p-0 pl-6">
                     <span className="flex items-center gap-2">
-                      <span className={cx('min-w-12 shrink-0 tabular-nums', value === null ? 'text-t12 text-mist' : 'text-t16 font-bold')}>{text}</span>
+                      <span className={cx('min-w-12 shrink-0 tabular-nums', value === null ? 'text-note text-mist' : 'text-lead font-bold')}>{text}</span>
                       {value !== null && <span aria-hidden className="flex-1"><span className="block h-2 bg-heat-4" style={{ width: `${(value / nationMax) * 100}%` }} /></span>}
                     </span>
                   </td>
                 )
               }
               // 全国は件数がいつも多く、色を付けるとどの行も濃くなって比べられないので、数字だけにする
-              return <td key={c.key} className={cx('h-12 p-0 text-center tabular-nums', c.key === NATION ? 'font-bold' : HEAT[level], value === null ? 'text-t12' : 'text-t16')}>{text}</td>
+              return <td key={c.key} className={cx('h-12 p-0 text-center tabular-nums', c.key === NATION ? 'font-bold' : HEAT[level], value === null ? 'text-note' : 'text-lead')}>{text}</td>
             })}
           </tr>
         ))}
@@ -232,7 +232,7 @@ function Stats({ face }: { face: FaceOption }) {
                   {JP_BLOCKS.filter((b) => blockPrefectures(b.key)).map((b) => <option key={b.key} value={b.key}>{blockName(b.key)}</option>)}
                 </SelectField>
               </>
-            ) : <span className="text-t14 text-mist">{t('data.blockHint')}</span>}
+            ) : <span className="text-body text-mist">{t('data.blockHint')}</span>}
           </div>
         )}
         <HeatTable columns={wide} rows={rows} subject={data.subject} mode={mode} bars className={narrow ? undefined : 'hidden md:table'} />
@@ -260,12 +260,12 @@ function Stats({ face }: { face: FaceOption }) {
         )}
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-line pt-2">
           {fewRows > 0 && (
-            <span className="flex flex-wrap items-center gap-x-4 text-t14">
+            <span className="flex flex-wrap items-center gap-x-4 text-body">
               {!showFew && t('data.allFew', { count: fewRows })}
               <Button variant="quiet" onClick={() => setShowFew(!showFew)}>{showFew ? t('data.showLess') : t('data.showAll')}</Button>
             </span>
           )}
-          <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0 text-t12 text-ink-soft">
+          <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0 text-note text-ink-soft">
             {legend.map((key, i) => <li key={key} className="inline-flex items-center gap-2"><span aria-hidden className={cx('h-4 w-4', SWATCH[i])} />{t(`data.legend.${key}`)}</li>)}
             {mode === 'ratio' && <li>{t('data.legend.noRatio')}</li>}
           </ul>

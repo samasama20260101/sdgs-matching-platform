@@ -15,9 +15,9 @@ export function AreaPicker({ subjects, value, onChange }: { subjects: readonly A
     <div className="flex flex-col divide-y divide-line border-y border-line">
       {subjects.map((subject) => (
         <details key={subject} className="group">
-          <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-4 text-t14 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-4 text-body [&::-webkit-details-marker]:hidden">
             <span>{t(`skillsFor.${subject}`)}</span>
-            <span className="flex shrink-0 items-center gap-2 text-t12 text-mist">
+            <span className="flex shrink-0 items-center gap-2 text-note text-mist">
               {t('skillsPicked', { count: value.filter((k) => k.startsWith(`${subject}:`)).length })}
               <LineIcon name="down" size={20} className="text-ink group-open:rotate-180" />
             </span>
@@ -27,7 +27,7 @@ export function AreaPicker({ subjects, value, onChange }: { subjects: readonly A
               const key = areaKey(subject, g)
               const on = value.includes(key)
               return (
-                <button key={key} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== key) : [...value, key])} className={cx('min-h-[40px] rounded-tool px-4 text-left text-t14', on ? chipOn : chipOff)}>
+                <button key={key} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== key) : [...value, key])} className={cx('min-h-[40px] rounded-tool px-4 text-left text-body', on ? chipOn : chipOff)}>
                   {tSdgs(`area.${subject}.${g}`)}
                 </button>
               )

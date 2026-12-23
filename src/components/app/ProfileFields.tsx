@@ -115,7 +115,7 @@ export function ProfileFields({ draft, onChange, showErrors }: { draft: ProfileD
           <option value="">{t('choose')}</option>
           {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
         </SelectField>
-        {countryError && <span id={countryErrorId} className="text-t12 text-coral">{t('countryError')}</span>}
+        {countryError && <span id={countryErrorId} className="text-note text-coral">{t('countryError')}</span>}
       </div>
       {regions.length > 0 && (
         <SelectField label={t('region')} hint={t('optional')} value={draft.regionCode} onChange={(e) => set({ regionCode: e.target.value, municipalityCode: '' })}>

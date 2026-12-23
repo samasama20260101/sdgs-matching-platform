@@ -192,7 +192,9 @@
     },
     "seeOffers": "{count, plural, one {Ver el ofrecimiento} other {Ver los # ofrecimientos}}",
     "replyTo": "Responder a {name}",
-    "reply": "Escribir una respuesta"
+    "reply": "Escribir una respuesta",
+    "resolveAsked": "Quien te apoya ha indicado que está resuelto.",
+    "answerResolve": "Responder si está resuelto"
   },
   "learn": {
     "title": "Conocer",

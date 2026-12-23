@@ -12,7 +12,7 @@ import { useFace } from '@/components/support/useFace'
 import { LineIcon } from './LineIcon'
 import { Mark } from './Mark'
 import { useSession, type Mode } from './SessionProvider'
-import { cx, Segmented, type Tone } from './ui'
+import { cx, Segmented, spacingOf, type Tone } from './ui'
 
 const CONSULT_TABS = [
   { key: 'home', href: '/home', icon: 'home' },
@@ -70,7 +70,7 @@ function HeaderNav() {
           const on = isHere(pathname, item.href)
           return (
             <li key={item.key} className="flex">
-              <Link href={item.href} aria-current={on ? 'page' : undefined} className={cx('flex items-center whitespace-nowrap text-t14 no-underline', on ? 'font-bold text-ink shadow-[inset_0_-2px_0_var(--color-night)]' : 'text-mist hover:text-ink')}>
+              <Link href={item.href} aria-current={on ? 'page' : undefined} className={cx('flex items-center whitespace-nowrap text-body no-underline', spacingOf(item.text), on ? 'font-bold text-ink shadow-[inset_0_-2px_0_var(--color-night)]' : 'text-mist hover:text-ink')}>
                 {item.text}
               </Link>
             </li>
@@ -94,18 +94,18 @@ export function AppHeader({ nav = true }: { nav?: boolean }) {
       <Link href={state.status === 'ready' ? '/home' : '/'} className="flex min-h-[44px] shrink-0 items-center gap-2 text-ink no-underline">
         <Mark />
         {/* 切り替えが出る人は、スマホの幅では名前を印だけにする(390px で名前と切り替えが折り返す) */}
-        <span className={cx('whitespace-nowrap font-logo text-t16 font-[700]', canSupport && 'max-sm:sr-only')}>{t('brand')}</span>
+        <span className={cx('whitespace-nowrap font-logo text-lead font-[700]', canSupport && 'max-sm:sr-only')}>{t('brand')}</span>
       </Link>
       {nav && <HeaderNav />}
       <div className="ml-auto flex min-w-0 items-center gap-1 desk:gap-4">
-        {canSupport && mode === 'support' && current?.kind === 'ORGANIZATION' && <span className="hidden max-w-[240px] truncate text-t14 text-mist desk:block">{current.label}</span>}
+        {canSupport && mode === 'support' && current?.kind === 'ORGANIZATION' && <span className="hidden max-w-[240px] truncate text-body text-mist desk:block">{current.label}</span>}
         {canSupport && <ModeSwitch />}
         {state.status === 'anonymous' && (
           <>
             <LanguageSwitcher />
             {/* 相談を書いている途中は出さない(ここから入ると書いた内容を預けずにホームへ進む。ログインは届けるボタンから) */}
             {pathname !== '/start' && !writingBeforeLogin && (
-              <Link href="/start" className="flex min-h-[44px] items-center px-2 text-t14 font-bold text-night no-underline">
+              <Link href="/start" className="flex min-h-[44px] items-center px-2 text-body font-bold text-night no-underline">
                 {t('login')}
               </Link>
             )}
@@ -131,7 +131,7 @@ export function BottomTabs() {
               <Link
                 href={tab.href}
                 aria-current={on ? 'page' : undefined}
-                className={cx('flex min-h-[56px] flex-col items-center justify-center gap-1 text-t12 no-underline', on ? 'font-bold text-night shadow-[inset_0_2px_0_var(--color-night)]' : 'text-mist')}
+                className={cx('flex min-h-[56px] flex-col items-center justify-center gap-1 text-note no-underline', spacingOf(t(tab.key)), on ? 'font-bold text-night shadow-[inset_0_2px_0_var(--color-night)]' : 'text-mist')}
               >
                 <LineIcon name={tab.icon} size={22} />
                 {t(tab.key)}
@@ -147,7 +147,7 @@ export function BottomTabs() {
 // desk: パソコンの幅で、画面の端まで使う(コーディネーター・相談をさがす)。左右の段は画面が自分で組む
 export function AppFrame({ children, tabs = true, desk = false }: { tone?: Tone; children: ReactNode; tabs?: boolean; desk?: boolean }) {
   return (
-    <div className={cx('app-frame min-h-dvh bg-paper pb-28 text-t14 text-ink', desk ? 'desk:pb-0' : 'desk:pb-16')}>
+    <div className={cx('app-frame min-h-dvh bg-paper pb-28 text-body text-ink', desk ? 'desk:pb-0' : 'desk:pb-16')}>
       <AppHeader nav={tabs} />
       <main className="app-page">{children}</main>
       {tabs && <BottomTabs />}

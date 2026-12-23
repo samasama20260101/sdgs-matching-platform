@@ -288,19 +288,6 @@
     "issueAreas": "取り組む社会課題(いくつでも)",
     "issueAreasTip": "選んだ社会課題に合う相談が、相談をさがすの上の方に出ます。選ばなくても申し込めます。あとから支援団体のページで変えられます。相談者の種類によって、大項目の名前が違います。"
   },
-  "orgType": {
-    "NPO": "NPO",
-    "NGO": "NGO",
-    "COMPANY": "企業",
-    "MUNICIPALITY": "自治体",
-    "COMMUNITY": "地域団体(町内会など)",
-    "SCHOOL": "学校",
-    "INTERMEDIARY": "中間支援団体",
-    "PRO_BONO_LAWYER": "プロボノの弁護士",
-    "OTHER_PUBLIC": "その他の公的機関",
-    "NATIONAL_AGENCY": "国の機関",
-    "OTHER": "その他"
-  },
   "vetting": {
     "NOT_APPLIED": "支援団体の申し込み前",
     "APPLIED": "申し込み中",

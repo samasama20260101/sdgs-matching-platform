@@ -14,7 +14,7 @@ import { cx } from '@/components/app/ui'
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & { size?: 'md' | 'sm'; busy?: boolean }
 
 export function LineLoginButton({ className, children, size = 'md', busy = false, onClick, ...rest }: Props) {
-  const height = size === 'sm' ? 'h-10 text-t14' : 'h-12 text-t16'
+  const height = size === 'sm' ? 'h-10 text-body' : 'h-12 text-lead'
   const textPad = size === 'sm' ? 'px-8' : 'px-10'
   return (
     <button

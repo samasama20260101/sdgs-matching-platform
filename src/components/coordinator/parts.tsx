@@ -18,7 +18,7 @@ export function IssueAreaChips({ keys }: { keys: readonly string[] }) {
   const t = useTranslations('support.coordinator')
   const areas = keys.flatMap((k) => { const a = parseAreaKey(k); return a && AREA_GOALS[a.subject].includes(a.goal) ? [a] : [] })
   const subjects = [...new Set(areas.map((a) => a.subject))]
-  if (areas.length === 0) return <span className="text-t14">{t('settings.allIssues')}</span>
+  if (areas.length === 0) return <span className="text-body">{t('settings.allIssues')}</span>
   return (
     <span className="flex flex-col gap-1">
       {subjects.map((s) => (

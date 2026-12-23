@@ -29,7 +29,7 @@ function Talk() {
       <FacePicker options={options} current={current} onChoose={choose} />
       <Heading>{t('title')}</Heading>
       {current && !items && <Spinner />}
-      {items && items.length === 0 && <p className="m-0 text-t14 text-mist">{t('empty')}</p>}
+      {items && items.length === 0 && <p className="m-0 text-body text-mist">{t('empty')}</p>}
       {items && items.length > 0 && <Rows>{items.map((c) => (
         <TalkRow key={c.id} href={supportCaseHref(c, current?.key ?? '')} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="SUPPORTER" resolved={c.status === 'RESOLVED'} />
       ))}</Rows>}

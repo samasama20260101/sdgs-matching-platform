@@ -4,7 +4,8 @@ import 'server-only'
 // 審査の絞り込みが札だけ抜けて、審査前や見送りの団体の名前と紹介文をお知らせに出せた)。
 // 載せるのは、運営が承認した(APPROVED)・止めていない(ACTIVE)・支え手として登録した団体だけ
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { isListedSupporter, publicSupporterType, type PublicSupporterType } from '@/lib/domain/publicSupporter'
+import { orgKind, type OrgKind } from '@/lib/domain/orgKind'
+import { isListedSupporter } from '@/lib/domain/publicSupporter'
 import { effectiveServiceAreas } from '@/lib/domain/serviceAreas'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
 
@@ -12,7 +13,7 @@ export type PublicArea = { region_code: string; country: string; name_local: str
 export type PublicSupporter = {
   id: string
   name: string
-  supporterType: PublicSupporterType
+  supporterType: OrgKind
   bio: string | null
   // 団体の写真の公開のアドレス(#178)。なければ null(画面は頭文字)
   photoUrl: string | null
@@ -26,12 +27,12 @@ export type PublicSupporter = {
   issueAreas: string[]
 }
 
-type OrgRow = { id: string; name: string; supporter_type: string | null; org_type: string | null; bio: string | null; photo_path: string | null; social_links: unknown; created_at: string; application: unknown; prefecture: string | null; region_country: string | null; vetting_status: string; status: string; issue_areas: string[] | null }
+type OrgRow = { id: string; name: string; org_type: string | null; bio: string | null; photo_path: string | null; social_links: unknown; created_at: string; application: unknown; prefecture: string | null; region_country: string | null; vetting_status: string; status: string; issue_areas: string[] | null }
 
 export async function listPublicSupporters(opts: { ids?: string[]; limit?: number } = {}): Promise<PublicSupporter[]> {
   let q = supabaseAdmin
     .from('organizations')
-    .select('id, name, supporter_type, org_type, bio, photo_path, social_links, created_at, application, prefecture, region_country, vetting_status, status, issue_areas')
+    .select('id, name, org_type, bio, photo_path, social_links, created_at, application, prefecture, region_country, vetting_status, status, issue_areas')
     .eq('status', 'ACTIVE')
     .eq('vetting_status', 'APPROVED')
     .order('created_at', { ascending: false })
@@ -77,7 +78,7 @@ export async function listPublicSupporters(opts: { ids?: string[]; limit?: numbe
     return {
       id: o.id,
       name: o.name,
-      supporterType: publicSupporterType(o.supporter_type, o.org_type),
+      supporterType: orgKind(o.org_type),
       bio: o.bio,
       photoUrl: photoUrlOf(o.photo_path),
       socialLinks: o.social_links,

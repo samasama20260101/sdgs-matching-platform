@@ -211,7 +211,10 @@
       "title": "This is where you talk with support organizations",
       "body": "When an offer or a reply arrives, a lamp mark appears on Home.",
       "field": "From the field"
-    }
+    },
+    "due": "{count, plural, one {# reply waiting for you} other {# replies waiting for you}}",
+    "rest": "Other conversations",
+    "all": "Your conversations"
   },
   "handover": {
     "title": "Enter a handover code",

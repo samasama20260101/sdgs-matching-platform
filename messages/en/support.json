@@ -288,19 +288,6 @@
     "issueAreas": "Social issues you work on (any number)",
     "issueAreasTip": "Requests matching the issues you choose appear near the top of Find requests. You can apply without choosing any, and change them later on your organization page. Area names differ depending on the kind of requester."
   },
-  "orgType": {
-    "NPO": "Nonprofit",
-    "NGO": "NGO",
-    "COMPANY": "Company",
-    "MUNICIPALITY": "Local government",
-    "COMMUNITY": "Community group",
-    "SCHOOL": "School",
-    "INTERMEDIARY": "Intermediary support organization",
-    "PRO_BONO_LAWYER": "Pro bono lawyer",
-    "OTHER_PUBLIC": "Other public body",
-    "NATIONAL_AGENCY": "National agency",
-    "OTHER": "Other"
-  },
   "vetting": {
     "NOT_APPLIED": "Not applied as a support organization",
     "APPLIED": "Applied",

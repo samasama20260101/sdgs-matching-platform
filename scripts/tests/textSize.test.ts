@@ -41,10 +41,18 @@ const offenders = walk(join(process.cwd(), 'src')).filter((f) => /text-\[\d+(\.\
 assert.deepEqual(offenders, [], `text-[Npx] を使っている: ${offenders.join(', ')}`)
 console.log('textSize (px の文字の大きさなし): ok')
 
-// 相談する側と支える側の画面は、文字の大きさを 6 種類に絞る(docs/ui_rules.md、#219)。運営の画面と OGP の画像は対象外
-const SIZES = new Set(['t12', 't14', 't16', 't20', 't28', 't40'])
+// 相談する側と支える側の画面は、文字の大きさを役割の名前 6 つで書く(docs/ui_rules.md、#219)。数字の名前(text-t13)は運営の画面だけに残す
 const extra = walk(join(process.cwd(), 'src'))
   .filter((f) => !/[\\/](admin|api)[\\/]/.test(f))
-  .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\btext-(t\d+(?:_\d+)?)\b/g)].filter((m) => !SIZES.has(m[1])).map((m) => `${f}: text-${m[1]}`))
-assert.deepEqual(extra, [], `決めた 6 種類にない文字の大きさ: ${extra.join(', ')}`)
-console.log('textSize (6 種類だけ): ok')
+  .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\btext-t\d+(?:_\d+)?\b/g)].map((m) => `${f}: ${m[0]}`))
+assert.deepEqual(extra, [], `役割の名前でない文字の大きさ: ${extra.join(', ')}`)
+console.log('textSize (役割の名前だけ): ok')
+
+// 相談する側と公開の画面は 16px を下回らず、差は入口の題を除いて 1.25 倍まで(2026-12-23 代表)
+const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8')
+const root = /:root \{([^}]*--size-note[^}]*)\}/.exec(css)?.[1] ?? ''
+const size = (name: string) => Number(new RegExp(`--size-${name}: (\\d+)px`).exec(root)?.[1])
+const reading = ['note', 'body', 'lead', 'head', 'title'].map(size)
+assert.ok(reading.every((n) => n >= 16), `16px より小さい: ${reading.join(', ')}`)
+assert.ok(Math.max(...reading) / Math.min(...reading) <= 1.25, `大きさの差が大きい: ${reading.join(', ')}`)
+console.log('textSize (相談する側の大きさ): ok')

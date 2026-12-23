@@ -23,10 +23,10 @@ export default async function MaintenancePage({ params }: { params: Promise<{ lo
             <main className="flex min-h-dvh flex-col justify-center gap-8 py-8">
                 <span className="flex items-center gap-2">
                     <Mark />
-                    <span className="font-logo text-t16 font-[700]">{t('brand')}</span>
+                    <span className="font-logo text-lead font-[700]">{t('brand')}</span>
                 </span>
                 <div className="flex flex-col gap-2">
-                    <span className="text-t14 text-mist">{t('badge')}</span>
+                    <span className="text-body text-mist">{t('badge')}</span>
                     <Heading>{t('title')}</Heading>
                     <Lead>{t('body')}</Lead>
                 </div>

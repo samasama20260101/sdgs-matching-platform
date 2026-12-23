@@ -9,8 +9,15 @@ import { matchTier, type CaseMatch, type RankCase } from './caseRanking'
 export const COORDINATOR_ORG_TYPES = ['MUNICIPALITY', 'INTERMEDIARY'] as const
 export type CoordinatorOrgType = (typeof COORDINATOR_ORG_TYPES)[number]
 
-export function isCoordinatorOrgType(value: unknown): value is CoordinatorOrgType {
-  return typeof value === 'string' && (COORDINATOR_ORG_TYPES as readonly string[]).includes(value)
+export const COORDINATOR_KIND_JA: Record<CoordinatorOrgType, string> = { MUNICIPALITY: '市区町村', INTERMEDIARY: '中間支援団体' }
+
+// 登録した団体の種類(org_type)から、コーディネーターとしてどちらになるか。なれない種類は null。
+// 支え手の申し込みの選択肢には中間支援団体がない(orgKind.ts の 6 つ)ので、NPO/NGO・公的機関・その他で登録した団体を中間支援団体として受ける。
+// 本当に中間支援団体かは、運営が契約の前に確かめる
+const AS_INTERMEDIARY = new Set(['INTERMEDIARY', 'NPO', 'NGO', 'OTHER_PUBLIC', 'OTHER'])
+export function coordinatorKind(orgType: string | null | undefined): CoordinatorOrgType | null {
+  if (orgType === 'MUNICIPALITY') return 'MUNICIPALITY'
+  return orgType && AS_INTERMEDIARY.has(orgType) ? 'INTERMEDIARY' : null
 }
 
 export const CONTRACT_PLANS = ['TRIAL', 'ANNUAL'] as const

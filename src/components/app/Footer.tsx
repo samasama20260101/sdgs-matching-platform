@@ -13,7 +13,7 @@ export function Footer() {
     { href: '/privacy', key: 'privacy' },
   ] as const
   return (
-    <footer className="mt-8 flex flex-col gap-2 border-t border-line py-4 text-t12 text-mist">
+    <footer className="mt-8 flex flex-col gap-2 border-t border-line py-4 text-note text-mist">
       <nav className="flex flex-wrap gap-x-4">
         {links.map((l) => <Link key={l.key} href={l.href} className="inline-flex min-h-[32px] items-center text-mist no-underline hover:underline">{t(l.key)}</Link>)}
         <a href="https://www.samasama.site" className="inline-flex min-h-[32px] items-center text-mist no-underline hover:underline" rel="noopener">{t('company')}</a>

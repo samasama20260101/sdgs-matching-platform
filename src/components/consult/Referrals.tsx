@@ -9,9 +9,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
-import { Button, buttonClass, ErrorNote, Facts, Lead, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
+import { Button, ErrorNote, Facts, Frame, Lead, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { telHref } from '@/lib/domain/tel'
+import { ButtonAnchor } from '@/components/app/ButtonLink'
 
 type Suggestion = {
   id: string
@@ -98,7 +99,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
   const sourcesOf = (entries: { id: string; attribution: string | null; sourceUrl: string }[]) => [...new Map(entries.map((e) => [e.attribution ?? e.sourceUrl, e])).values()]
   // 出典は札ごとに出さず、一覧の下に1回だけまとめる(PDL1.0・CC BY の表記の義務は一覧の単位で満たす)
   const sourceLine = (entries: { id: string; attribution: string | null; sourceUrl: string }[]) => (
-    <p className="m-0 text-t12 leading-[1.6] text-mist">
+    <p className="m-0 text-note leading-[1.6] text-mist">
       {sourcesOf(entries).map((e, i) => (
         <span key={e.id}>
           {i > 0 && ' ／ '}
@@ -110,20 +111,14 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
     </p>
   )
 
-  const header = (
-    <div className="flex items-center gap-2">
-      <SectionLabel>{t('title')}</SectionLabel>
-      <Tip label={t('tipLabel')}>{t('tip')}</Tip>
-    </div>
-  )
+  const tip = <Tip label={t('tipLabel')}>{t('tip')}</Tip>
 
   if (data.pending) {
     if (polls >= POLL_MAX) return null
     return (
-      <section className="flex flex-col gap-2">
-        {header}
-        <p className="m-0 border-t border-line py-4 text-t14 text-mist">{t('pending')}</p>
-      </section>
+      <Frame title={t('title')} aside={tip}>
+        <p className="m-0 text-body text-mist">{t('pending')}</p>
+      </Frame>
     )
   }
 
@@ -133,21 +128,21 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
     return (
       <li key={e.id} className="flex flex-col gap-2 pb-2 pt-4">
         <span className="flex flex-col gap-1">
-          <span className="text-t16 font-bold leading-[1.6]">{e.name}</span>
+          <span className="text-lead font-bold leading-[1.6]">{e.name}</span>
           <Facts>
             <span>{e.kind === 'ORGANIZATION' ? t('organization') : t('public')}</span>
             {e.area && <span>{e.area.kind === 'NATIONWIDE' ? t('area.nationwide') : e.area.name ? t('area.prefecture', { name: e.area.name }) : t('area.otherPrefecture')}</span>}
             {e.channels.slice(0, 3).map((ch) => <span key={ch}>{t(`channels.${ch}`)}</span>)}
           </Facts>
         </span>
-        {reason && <span className="text-t14 leading-[1.8]">{reason}</span>}
-        {e.hours && <span className="text-t12 text-mist">{e.hours}</span>}
+        {reason && <span className="text-body leading-[1.8]">{reason}</span>}
+        {e.hours && <span className="text-note text-mist">{e.hours}</span>}
         <span className="flex flex-wrap items-center gap-x-6">
-          {tel && <a href={tel} className={buttonClass('quiet')}>{t('call')}</a>}
-          {e.website && <a href={e.website} target="_blank" rel="noopener noreferrer" className={buttonClass('quiet')}>{t('website')}</a>}
+          {tel && <ButtonAnchor href={tel} variant="quiet">{t('call')}</ButtonAnchor>}
+          {e.website && <ButtonAnchor href={e.website} target="_blank" rel="noopener noreferrer" variant="quiet">{t('website')}</ButtonAnchor>}
           {canDecide && e.canShare && (
             agreed.has(e.id)
-              ? <span className="inline-flex min-h-[44px] items-center gap-1 text-t14 text-leaf-ink"><LineIcon name="check" size={16} />{t('agreed')}</span>
+              ? <span className="inline-flex min-h-[44px] items-center gap-1 text-body text-leaf-ink"><LineIcon name="check" size={16} />{t('agreed')}</span>
               : <Button variant="quiet" disabled={busyId === e.id} onClick={() => void consent(e.id)}>{t('okToShare')}</Button>
           )}
         </span>
@@ -158,8 +153,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
   if (data.suggestions.length === 0) {
     const canAdd = data.addendum?.allowed === true
     return (
-      <section className="flex flex-col gap-2">
-        {header}
+      <Frame title={t('title')} aside={tip}>
         {writing && canAdd ? (
           // 盤 K2: 札がその場で開く。追記だけで、届けたあとは直せない
           <div className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
@@ -171,7 +165,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
               placeholder={t('add.placeholder')}
               onChange={(ev) => setText(ev.target.value)}
             />
-            <span className="text-t12 leading-[1.6] text-mist">{t('add.note')}</span>
+            <span className="text-note leading-[1.6] text-mist">{t('add.note')}</span>
             <ErrorNote>{sendError}</ErrorNote>
             <div className="flex gap-4">
               <Button disabled={sending || text.trim().length === 0} onClick={() => void sendAddendum()} className="flex-1">{t('add.submit')}</Button>
@@ -181,7 +175,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
         ) : (
           // 盤 K1: 見つからなかったこと。書き足せる人にだけ、書き足す案内とボタンを出す
           <div className="flex flex-col items-start gap-4 rounded-tool bg-kinari p-4">
-            <span className="text-t14 font-bold leading-[1.6]">{t('none.title')}</span>
+            <span className="text-body font-bold leading-[1.6]">{t('none.title')}</span>
             {canAdd && (
               <>
                 <Lead>{t('none.hint')}</Lead>
@@ -197,15 +191,14 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
             {sourceLine([data.general])}
           </>
         )}
-      </section>
+      </Frame>
     )
   }
 
   return (
-    <section className="flex flex-col gap-2">
-      {header}
-      <Rows>{data.suggestions.map((e) => render(e, e.reason))}</Rows>
-      {sourceLine(data.suggestions)}
-    </section>
+    <Frame title={t('title')} aside={tip} list>
+      <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">{data.suggestions.map((e) => render(e, e.reason))}</ul>
+      <div className="py-4">{sourceLine(data.suggestions)}</div>
+    </Frame>
   )
 }

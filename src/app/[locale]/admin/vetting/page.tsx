@@ -13,6 +13,7 @@ import { SUPPORTER_CHECKS, choiceKey, isSelfCheck, noteKey, parseCheckKey } from
 import { isVettedPurpose } from '@/lib/domain/orgVetting'
 import { DIRECTORY_ENTRY_KEY } from '@/lib/domain/directoryClaim'
 import { parseAreaKey, type AreaSubject } from '@/lib/domain/supportAreas'
+import { ORG_KIND_JA, orgKind } from '@/lib/domain/orgKind'
 
 const STATUSES = [['APPLIED', '申し込み'], ['INTERVIEW', '面談の調整中'], ['APPROVED', '承認済み'], ['REJECTED', '見送り'], ['SUSPENDED', '停止'], ['NOT_APPLIED', '審査が不要な団体']] as const
 // 11/12 より前の申し込みにあった項目(今の申し込みの画面にはない)
@@ -133,7 +134,7 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
       <Card tone="support" className={cx('flex flex-col gap-2 p-4', focused && 'ring-2 ring-night')}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-t15 font-bold">{org.name}</span>
-          <Chip>{org.org_type}</Chip><Chip color="outline">{purpose}</Chip><span className="text-t12 text-mist">{org.display_id}</span>
+          <Chip>{ORG_KIND_JA[orgKind(org.org_type)]}</Chip><Chip color="outline">{purpose}</Chip><span className="text-t12 text-mist">{org.display_id}</span>
         </div>
         <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-t12_5">
           {org.contact_email && <><dt className="text-mist">連絡先</dt><dd className="m-0">{org.contact_email}</dd></>}

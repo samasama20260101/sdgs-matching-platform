@@ -4,10 +4,11 @@
 // 大項目(ゴールの番号と種類ごとの名前)・印・地域・待っている日数。指標の中身は詳細で出す
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
-import { buttonClass, Chip, cx, Facts, Heading, NightBand } from '@/components/app/ui'
+import { Chip, cx, Facts, Heading, NightBand } from '@/components/app/ui'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { waitingLabel } from '@/lib/domain/schedule'
 import { Goal, regionText, useSupportCaseTitle, useWaitingText, WaitingNumber } from './caseText'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 export function supportCaseHref(item: Pick<SupportCaseItem, 'id'>, face: string): string {
   return `/support/cases/${item.id}?face=${encodeURIComponent(face)}`
@@ -45,18 +46,18 @@ export function CaseRow({ item, face, columns = false }: { item: SupportCaseItem
     <li>
       <Link href={supportCaseHref(item, face)} className={cx('flex items-start gap-4 py-4 text-ink no-underline hover:bg-kinari', columns && 'desk:items-center desk:gap-6 desk:py-6')}>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className={cx('text-t14 font-bold leading-[1.6] text-pretty', columns && 'desk:text-t16')}>{titleOf(item)}</span>
+          <span className={cx('text-body font-bold leading-[1.6] text-pretty', columns && 'desk:text-lead')}>{titleOf(item)}</span>
           <Facts>
             <CaseFacts item={item} />
             {item.regionCode && <span className={cx(columns && 'desk:hidden')}>{regionText(item, locale)}</span>}
             {item.language !== 'ja' && <span>{t('language', { lang: item.language })}</span>}
             <span className={cx(columns && 'desk:hidden')}>{offers ?? t('offersShort', { count: item.offersCount })}</span>
           </Facts>
-          {matchText && <span className="text-t12 text-leaf-ink">{matchText}</span>}
+          {matchText && <span className="text-note text-leaf-ink">{matchText}</span>}
         </span>
-        {columns && <span className="hidden w-24 shrink-0 text-t14 desk:block">{item.regionCode ? regionText(item, locale) : ''}</span>}
+        {columns && <span className="hidden w-24 shrink-0 text-body desk:block">{item.regionCode ? regionText(item, locale) : ''}</span>}
         <WaitingNumber wait={waitingLabel(item.waitingHours)} className={cx('min-w-12 text-right', columns && 'desk:w-24 desk:text-left')} />
-        {columns && <span className="hidden w-24 shrink-0 text-t14 desk:block">{offers ?? tFind('offersCount', { count: item.offersCount })}</span>}
+        {columns && <span className="hidden w-24 shrink-0 text-body desk:block">{offers ?? tFind('offersCount', { count: item.offersCount })}</span>}
       </Link>
     </li>
   )
@@ -84,8 +85,8 @@ export function CaseHero({ item, face, wide = false }: { item: SupportCaseItem; 
   const body = (
     <>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        {matchText && <span className="text-t14 text-lamp">{matchText}</span>}
-        <Heading level={2} className="desk:text-t28">{titleOf(item)}</Heading>
+        {matchText && <span className="text-body text-lamp">{matchText}</span>}
+        <Heading level={2} className="desk:text-title">{titleOf(item)}</Heading>
         <Facts onNight>
           {item.urgent && <span className="font-bold text-white">{t('urgent')}</span>}
           {item.isMinor && <span className="text-white">{t('minor')}</span>}
@@ -97,7 +98,7 @@ export function CaseHero({ item, face, wide = false }: { item: SupportCaseItem; 
           <span>{item.myOfferStatus ? t(`mine.${item.myOfferStatus}`) : t('offersShort', { count: item.offersCount })}</span>
         </Facts>
       </div>
-      <Link href={supportCaseHref(item, face)} className={buttonClass('light', 'shrink-0')}>{t('read')}</Link>
+      <ButtonLink href={supportCaseHref(item, face)} variant="light" className="shrink-0">{t('read')}</ButtonLink>
     </>
   )
   // wide: 段の右側いっぱいに置くとき(相談をさがすのパソコンの幅)。ふつうは画面の端まで塗り、中身を本文の段にそろえる

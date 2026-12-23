@@ -22,7 +22,7 @@ export default function CoordinatorGuidePage() {
               <div className="flex items-baseline gap-4">
                 <StepNumber n={i + 1} />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-t14 font-bold">{t(`guide.${s}`)}</span>
+                  <span className="text-body font-bold">{t(`guide.${s}`)}</span>
                   <Lead>{t(`guide.${s}Body`)}</Lead>
                 </div>
               </div>

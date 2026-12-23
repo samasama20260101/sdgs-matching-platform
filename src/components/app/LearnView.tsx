@@ -13,14 +13,14 @@ export function LearnView({ title, news }: { title: string; news: { id: string; 
       <Heading>{title}</Heading>
       <section className="flex flex-col gap-4">
         <SectionLabel>{t('news')}</SectionLabel>
-        {news.length === 0 ? <p className="m-0 text-t14 text-mist">{t('noNews')}</p> : (
+        {news.length === 0 ? <p className="m-0 text-body text-mist">{t('noNews')}</p> : (
           <Rows>
             {news.map((n) => (
               <li key={n.id}>
                 <Link href={`/news/${n.id}`} className="flex items-center gap-4 py-4 text-ink no-underline hover:bg-kinari">
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="text-t14 font-bold leading-[1.6]">{n.title}</span>
-                    <span className="text-t12 text-mist">{n.publishedAt?.slice(0, 10)}</span>
+                    <span className="text-body font-bold leading-[1.6]">{n.title}</span>
+                    <span className="text-note text-mist">{n.publishedAt?.slice(0, 10)}</span>
                   </span>
                   <RowArrow />
                 </Link>

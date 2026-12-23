@@ -27,35 +27,35 @@ function Contributions() {
   return (
     <>
       <NightBand>
-        <h1 className="m-0 text-t16 font-bold leading-[1.6]">{t('title')}</h1>
+        <h1 className="m-0 text-lead font-bold leading-[1.6]">{t('title')}</h1>
         <div className="flex flex-col gap-2">
           {/* i の色は白い面の上のものなので、紺の面の上で読める色に替える */}
-          <span className="flex items-center gap-2 text-t14 text-on-night [&>button]:text-on-night">{t('mLabel')}<Tip label={t('howCountedLabel')}>{t('howCounted')}</Tip></span>
-          <span className="text-t40 font-light leading-none tabular-nums">{s.resolvedCases.toLocaleString(locale)}<span className="ml-1 text-t14 font-normal">{t('unit')}</span></span>
+          <span className="flex items-center gap-2 text-body text-on-night [&>button]:text-on-night">{t('mLabel')}<Tip label={t('howCountedLabel')}>{t('howCounted')}</Tip></span>
+          <span className="text-hero font-light leading-none tabular-nums">{s.resolvedCases.toLocaleString(locale)}<span className="ml-1 text-body font-normal">{t('unit')}</span></span>
         </div>
-        <span className="text-t14 text-on-night">{t('growth', { month: s.growth.month, year: s.growth.year })}</span>
+        <span className="text-body text-on-night">{t('growth', { month: s.growth.month, year: s.growth.year })}</span>
       </NightBand>
       <Rows>
         <li className="flex min-h-[56px] items-center justify-between gap-4 py-2">
           <span>{t('thanks')}</span>
-          <span className="text-t28 font-light leading-none tabular-nums">{s.thanks.toLocaleString(locale)}</span>
+          <span className="text-title font-light leading-none tabular-nums">{s.thanks.toLocaleString(locale)}</span>
         </li>
       </Rows>
       {Object.keys(s.byIndicator).length > 0 && (
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <SectionLabel>{t('byIndicator')}</SectionLabel>
-            <span className="text-t12 text-mist">{t('worldHint')}</span>
+            <span className="text-note text-mist">{t('worldHint')}</span>
           </div>
           <Rows>
             {Object.entries(s.byIndicator).map(([code, n]) => (
               <li key={code}>
                 <Link href={`/support/contributions/${code}`} className="flex items-center gap-4 py-4 text-ink no-underline hover:bg-kinari">
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="text-t12 tabular-nums text-mist">{code}</span>
-                    <span className="text-t14 leading-[1.6]">{label(code)}</span>
+                    <span className="text-note tabular-nums text-mist">{code}</span>
+                    <span className="text-body leading-[1.6]">{label(code)}</span>
                   </span>
-                  <span className="shrink-0 text-t20 font-light tabular-nums">{t('perIndicator', { count: n })}</span>
+                  <span className="shrink-0 text-head font-light tabular-nums">{t('perIndicator', { count: n })}</span>
                   <RowArrow />
                 </Link>
               </li>
@@ -69,7 +69,7 @@ function Contributions() {
           <Rows>
             {data.records.map((r, i) => (
               <li key={i} className="flex flex-col gap-1 py-4">
-                <span className="text-t14">{r.kind === 'THANKS' ? t('thanksArrived') : t('resolvedRecord', { count: r.indicators.length })}</span>
+                <span className="text-body">{r.kind === 'THANKS' ? t('thanksArrived') : t('resolvedRecord', { count: r.indicators.length })}</span>
                 <Facts><span>{r.at.slice(0, 10)}</span><span>{r.organization ? t('asMemberOf', { name: r.organization }) : t('asIndividual')}</span></Facts>
               </li>
             ))}

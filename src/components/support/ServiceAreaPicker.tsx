@@ -33,7 +33,7 @@ export function ServiceAreaPicker({ country, value, onChange, label }: { country
   const toggle = (code: string) => onChange({ ...value, regionCodes: value.regionCodes.includes(code) ? value.regionCodes.filter((c) => c !== code) : [...value.regionCodes, code] })
   const choice = (on: boolean, text: string, onClick: () => void) => (
     <button type="button" role="radio" aria-checked={on} onClick={onClick}
-      className={cx('min-h-[44px] flex-1 rounded-tool px-4 text-t14 font-bold', on ? choiceOn : choiceOff)}>
+      className={cx('min-h-[44px] flex-1 rounded-tool px-4 text-body font-bold', on ? choiceOn : choiceOff)}>
       {text}
     </button>
   )
@@ -49,13 +49,13 @@ export function ServiceAreaPicker({ country, value, onChange, label }: { country
           <div className="flex flex-wrap gap-2">
             {(regions ?? []).map((r) => (
               <button key={r.code} type="button" aria-pressed={value.regionCodes.includes(r.code)} onClick={() => toggle(r.code)}
-                className={cx('min-h-[40px] rounded-tool px-4 text-t14', value.regionCodes.includes(r.code) ? chipOn : chipOff)}>
+                className={cx('min-h-[40px] rounded-tool px-4 text-body', value.regionCodes.includes(r.code) ? chipOn : chipOff)}>
                 {locale === 'ja' ? r.name_local : r.name_en}
               </button>
             ))}
             {!regions && <Spinner />}
           </div>
-          <span className={cx('text-t12', needOne ? 'text-coral' : 'text-mist')}>{needOne ? t('areasNeedOne') : t('areasPicked', { count: value.regionCodes.length })}</span>
+          <span className={cx('text-note', needOne ? 'text-coral' : 'text-mist')}>{needOne ? t('areasNeedOne') : t('areasPicked', { count: value.regionCodes.length })}</span>
         </>
       )}
     </div>

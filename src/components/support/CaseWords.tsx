@@ -17,9 +17,9 @@ export function CaseWords({ c }: { c: CaseWordsValue }) {
   ]
   return (
     <>
-      <p className="m-0 whitespace-pre-wrap text-t16 leading-[1.9]">{c.description}</p>
+      <p className="m-0 whitespace-pre-wrap text-lead leading-[1.9]">{c.description}</p>
       {facts.length > 0 && (
-        <dl className="m-0 flex flex-col divide-y divide-line border-y border-line text-t14">
+        <dl className="m-0 flex flex-col divide-y divide-line border-y border-line text-body">
           {facts.map((f) => (
             <div key={f.key} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-4 py-4">
               <dt className="text-mist">{f.label}</dt>

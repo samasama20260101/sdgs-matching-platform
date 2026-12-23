@@ -8,15 +8,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
-import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, buttonClass, cx, ErrorNote, Heading, Lead, Rows, SelectField, Spinner, Tip } from '@/components/app/ui'
+import { Button, cx, ErrorNote, Heading, Lead, Rows, SelectField, Spinner, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { CaseColumns, CaseHero, CaseRow } from '@/components/support/CaseRow'
 import { FacePicker, useFace } from '@/components/support/useFace'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { AREA_GOALS, areaSubjectsForFace, type AreaSubject } from '@/lib/domain/supportAreas'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 const INVOLVEMENTS = ['notOffered', 'mine', 'all'] as const
 
@@ -24,9 +24,9 @@ const INVOLVEMENTS = ['notOffered', 'mine', 'all'] as const
 function Choices<T extends string>({ name, legend, options, value, onChange }: { name: string; legend: string; options: readonly { key: T; text: string }[]; value: T; onChange: (v: T) => void }) {
   return (
     <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0">
-      <legend className="p-0 pb-1 text-t12 text-mist">{legend}</legend>
+      <legend className="p-0 pb-1 text-note text-mist">{legend}</legend>
       {options.map((o) => (
-        <label key={o.key} className={cx('flex min-h-[44px] items-center gap-2 text-t14 desk:min-h-[40px]', o.key === value && 'font-bold')}>
+        <label key={o.key} className={cx('flex min-h-[44px] items-center gap-2 text-body desk:min-h-[40px]', o.key === value && 'font-bold')}>
           <input type="radio" name={name} checked={o.key === value} onChange={() => onChange(o.key)} className="m-0 h-4 w-4 accent-night" />
           {o.text}
         </label>
@@ -37,7 +37,7 @@ function Choices<T extends string>({ name, legend, options, value, onChange }: {
 
 function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <label className="flex min-h-[44px] items-center gap-2 text-t14">
+    <label className="flex min-h-[44px] items-center gap-2 text-body">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="m-0 h-4 w-4 accent-night" />
       {children}
     </label>
@@ -112,7 +112,7 @@ function Find() {
     return (
       <>
         <Lead>{tHome('noFace')}</Lead>
-        <Link href="/support/join" className={buttonClass('night')}>{tHome('join')}</Link>
+        <ButtonLink href="/support/join" variant="night">{tHome('join')}</ButtonLink>
       </>
     )
   }
@@ -136,8 +136,8 @@ function Find() {
           className="flex min-h-[48px] items-center justify-between gap-4 rounded-tool border border-line-strong bg-paper px-4 py-1 text-left desk:hidden"
         >
           <span className="flex min-w-0 flex-col">
-            <span className="text-t14">{t('filters')}</span>
-            <span className="truncate text-t12 text-mist">{filterSummary}</span>
+            <span className="text-body">{t('filters')}</span>
+            <span className="truncate text-note text-mist">{filterSummary}</span>
           </span>
           <LineIcon name="down" size={20} className={cx('shrink-0', filtersOpen && 'rotate-180')} />
         </button>
@@ -161,7 +161,7 @@ function Find() {
         <div className="flex flex-col gap-4 px-6 py-6 max-[22.5rem]:px-4 desk:px-8">
           <ErrorNote>{error}</ErrorNote>
           {items && (
-            <div className="flex items-baseline gap-6 text-t12 text-mist">
+            <div className="flex items-baseline gap-6 text-note text-mist">
               <span className="flex-1">{t('count', { count: items.length })}</span>
               {rest.length > 0 && <CaseColumns />}
             </div>
@@ -171,9 +171,9 @@ function Find() {
             <Button variant="outline" disabled={loadingMore} onClick={() => void more()} className="self-start">{loadingMore ? t('loadingMore') : t('loadMore')}</Button>
           )}
           {lockedCount > 0 && (
-            <div className="flex flex-wrap items-center gap-x-4 text-t14 text-ink-soft">
+            <div className="flex flex-wrap items-center gap-x-4 text-body text-ink-soft">
               <span className="flex items-center gap-2">{t('lockedShort', { count: lockedCount })}<Tip label={t('lockedTipLabel')}>{t('locked', { count: lockedCount })}</Tip></span>
-              <Link href="/me" className={buttonClass('quiet')}>{t('lockedLink')}</Link>
+              <ButtonLink href="/me" variant="quiet">{t('lockedLink')}</ButtonLink>
             </div>
           )}
         </div>

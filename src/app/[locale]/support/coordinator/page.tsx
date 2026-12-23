@@ -10,7 +10,7 @@ import { useDesk } from '@/lib/client/useDesk'
 import { useLoad } from '@/lib/client/useLoad'
 import { Link } from '@/i18n/navigation'
 import { LineIcon } from '@/components/app/LineIcon'
-import { Button, buttonClass, Chip, cx, ErrorNote, Facts, Lead, SelectField, Spinner } from '@/components/app/ui'
+import { Button, Chip, cx, ErrorNote, Facts, Lead, SelectField, Spinner } from '@/components/app/ui'
 import { CaseDetail } from '@/components/coordinator/CaseDetail'
 import { CoordinatorBar, coordinatorHref, CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
 import { CaseFacts } from '@/components/support/CaseRow'
@@ -20,6 +20,7 @@ import { waitingLabel } from '@/lib/domain/schedule'
 import type { CoordinatorScope, ScopeCounts } from '@/lib/domain/coordinator'
 import type { CoordinatorCaseItem, NudgedCase } from '@/lib/server/coordinator'
 import type { InvitedOrg } from '@/lib/server/coordinatorInvites'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 // 一覧の段の左右の余白。スマホでは画面の余白、パソコンでは段の中の余白になる
 const PAD = 'px-6 max-[22.5rem]:px-4'
@@ -44,13 +45,13 @@ function CaseRowBody({ item, selected }: { item: CoordinatorCaseItem; selected: 
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className={cx('text-t14 leading-[1.6] text-pretty', selected ? 'font-bold' : 'max-desk:font-bold')}>{titleOf(item)}</span>
+        <span className={cx('text-body leading-[1.6] text-pretty', selected ? 'font-bold' : 'max-desk:font-bold')}>{titleOf(item)}</span>
         <Facts>
           <CaseFacts item={item} />
           {item.regionCode && <span>{regionText(item, locale)}</span>}
           {item.nudges > 0 && <span>{t('list.nudges', { count: item.nudges })}</span>}
         </Facts>
-        {m && (m.area || m.region) && <span className="text-t12 text-leaf-ink">{m.area && m.region ? t('list.match.both') : m.area ? t('list.match.area') : t('list.match.region')}</span>}
+        {m && (m.area || m.region) && <span className="text-note text-leaf-ink">{m.area && m.region ? t('list.match.both') : m.area ? t('list.match.area') : t('list.match.region')}</span>}
       </span>
       <WaitingNumber wait={waitingLabel(item.waitingHours)} className="min-w-12 text-right" />
     </>
@@ -60,7 +61,7 @@ function CaseRowBody({ item, selected }: { item: CoordinatorCaseItem; selected: 
 function Fold({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="group border-b border-line">
-      <summary className={cx('flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-t14 [&::-webkit-details-marker]:hidden', PAD)}>
+      <summary className={cx('flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-body [&::-webkit-details-marker]:hidden', PAD)}>
         {title}<LineIcon name="down" size={20} className="shrink-0 group-open:rotate-180" />
       </summary>
       <ul className={cx('m-0 flex list-none flex-col p-0 pb-2', PAD)}>{children}</ul>
@@ -72,7 +73,7 @@ function NudgedRow({ item, face }: { item: NudgedCase; face: string }) {
   const t = useTranslations('support.coordinator.list')
   const body = (
     <>
-      <span className="text-t14 leading-[1.6]">{item.locked ? t('locked') : item.title ?? item.displayId}</span>
+      <span className="text-body leading-[1.6]">{item.locked ? t('locked') : item.title ?? item.displayId}</span>
       <Facts>
         <Chip color={item.state === 'waiting' || item.state === 'closed' ? 'steel' : 'leaf'}>{t(`state.${item.state}`)}</Chip>
         {item.byNudged && <span>{t('byNudged')}</span>}
@@ -131,7 +132,7 @@ function CaseList({ face }: { face: FaceOption }) {
   return (
     <>
       <CoordinatorBar tab="cases" face={face} tools={data.teams.length > 1 && (
-        <label className="flex w-full items-center gap-4 text-t14 text-mist desk:w-auto">
+        <label className="flex w-full items-center gap-4 text-body text-mist desk:w-auto">
           {t('list.team')}
           <SelectField hideLabel label={t('list.team')} value={data.teamId} onChange={(e) => { setTeam(e.target.value); setScope('mine') }} className="flex-1">
             {data.teams.map((x) => <option key={x.id} value={x.id}>{x.name ?? t('wholeOrg')}</option>)}
@@ -144,10 +145,10 @@ function CaseList({ face }: { face: FaceOption }) {
             <SelectField hideLabel label={t('list.scopeLabel')} value={scope} onChange={(e) => setScope(scopes.find((s) => s === e.target.value) ?? 'mine')}>
               {scopes.map((s) => <option key={s} value={s}>{t(`list.scope.${s}`, { count: data.counts[s] })}</option>)}
             </SelectField>
-            <span className="text-t12 text-mist">{t('list.lead')}</span>
+            <span className="text-note text-mist">{t('list.lead')}</span>
           </div>
           {error !== null && <div className={cx('py-4', PAD)}><ErrorNote>{t('loadFailed')}</ErrorNote></div>}
-          {shown.length === 0 && <p className={cx('m-0 border-b border-line py-6 text-t14 text-mist', PAD)}>{t('list.none')}</p>}
+          {shown.length === 0 && <p className={cx('m-0 border-b border-line py-6 text-body text-mist', PAD)}>{t('list.none')}</p>}
           <ul className="m-0 flex list-none flex-col p-0">
             {open.map((c) => (
               <li key={c.id}>
@@ -165,8 +166,8 @@ function CaseList({ face }: { face: FaceOption }) {
           {moreFailed && <div className={cx('py-4', PAD)}><ErrorNote>{t('loadFailed')}</ErrorNote></div>}
           {locked > 0 && (
             <div className={cx('flex flex-col items-start border-b border-line pb-2 pt-4', PAD)}>
-              <span className="text-t14">{t('list.lockedCount', { count: locked })}</span>
-              <Link href="/me" className={buttonClass('quiet')}>{tFind('lockedLink')}</Link>
+              <span className="text-body">{t('list.lockedCount', { count: locked })}</span>
+              <ButtonLink href="/me" variant="quiet">{tFind('lockedLink')}</ButtonLink>
             </div>
           )}
           {data.nudged.length > 0 && (
@@ -178,7 +179,7 @@ function CaseList({ face }: { face: FaceOption }) {
             <Fold title={t('list.invited', { count: invited.organizations.length })}>
               {invited.organizations.map((o) => (
                 <li key={`${o.name}${o.at}`} className="flex items-baseline justify-between gap-4 border-t border-line py-4">
-                  <span className="text-t14">{o.name}</span>
+                  <span className="text-body">{o.name}</span>
                   {o.state && <Chip color={o.state === 'APPROVED' ? 'leaf' : 'steel'} className="shrink-0">{o.state === 'APPROVED' ? t('list.invitedApproved') : t('list.invitedPending')}</Chip>}
                 </li>
               ))}

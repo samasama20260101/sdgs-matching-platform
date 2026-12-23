@@ -21,7 +21,7 @@ export function Goal({ subject, goal, onNight = false, wrap = false }: { subject
   const t = useTranslations('sdgs')
   return (
     <span className={cx('inline-flex items-center', wrap ? 'gap-2' : 'gap-1 whitespace-nowrap')}>
-      <span aria-hidden className={cx('min-w-4 shrink-0 rounded-[2px] border px-0.5 text-center text-t12 leading-4 tabular-nums', onNight ? 'border-on-night' : 'border-mist')}>{goal}</span>
+      <span aria-hidden className={cx('min-w-4 shrink-0 rounded-[2px] border px-0.5 text-center text-note leading-4 tabular-nums', onNight ? 'border-on-night' : 'border-mist')}>{goal}</span>
       {t(`area.${subject}.${goal}`)}
     </span>
   )
@@ -39,7 +39,7 @@ export function WaitingNumber({ wait, className }: { wait: WaitingLabel; classNa
   return (
     <span className={cx('shrink-0 whitespace-nowrap', className)}>
       <span className="sr-only">{text(wait)}</span>
-      <span aria-hidden className="text-t28 font-light leading-none tabular-nums">{wait.value}<span className="ml-0.5 text-t12 font-normal text-mist">{t(wait.unit === 'hours' ? 'unitHours' : 'unitDays', { value: wait.value })}</span></span>
+      <span aria-hidden className="text-title font-light leading-none tabular-nums">{wait.value}<span className="ml-0.5 text-note font-normal text-mist">{t(wait.unit === 'hours' ? 'unitHours' : 'unitDays', { value: wait.value })}</span></span>
     </span>
   )
 }

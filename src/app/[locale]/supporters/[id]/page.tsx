@@ -24,7 +24,7 @@ const isBadgeKey = (key: string): key is BadgeKey => Object.hasOwn(SUPPORTER_BAD
 
 // 地域や社会課題の名前を、面で塗らずに間隔だけで並べる
 function Words({ items }: { items: string[] }) {
-  return <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-t14 leading-[1.7]">{items.map((text) => <li key={text}>{text}</li>)}</ul>
+  return <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-body leading-[1.7]">{items.map((text) => <li key={text}>{text}</li>)}</ul>
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -64,7 +64,7 @@ export default async function SupporterPage({ params }: PageProps) {
       <AppHeader />
       <main className="app-page">
         <div className="flex flex-col gap-2">
-          <Link href="/supporters" className="-ml-1 inline-flex min-h-[44px] items-center gap-1 self-start text-t14 text-night no-underline"><LineIcon name="back" size={20} />{t('backToList')}</Link>
+          <Link href="/supporters" className="-ml-1 inline-flex min-h-[44px] items-center gap-1 self-start text-body text-night no-underline"><LineIcon name="back" size={20} />{t('backToList')}</Link>
           <div className="flex items-center gap-4">
             <SupporterAvatar name={supporter.name} photoUrl={supporter.photoUrl} size="lg" />
             <div className="flex min-w-0 flex-col gap-1">
@@ -81,7 +81,7 @@ export default async function SupporterPage({ params }: PageProps) {
                 l.href ? (
                   <ButtonAnchor key={l.kind} href={l.href} target="_blank" rel="noopener noreferrer" variant="quiet" className="min-w-0 wrap-anywhere">{linkLabel(l)}</ButtonAnchor>
                 ) : (
-                  <span key={l.kind} className="min-w-0 wrap-anywhere text-t14 text-ink-soft">{linkLabel(l)}</span>
+                  <span key={l.kind} className="min-w-0 wrap-anywhere text-body text-ink-soft">{linkLabel(l)}</span>
                 ),
               )}
             </div>
@@ -95,8 +95,8 @@ export default async function SupporterPage({ params }: PageProps) {
             { label: t('statAreas'), value: supporter.nationwide ? t('areasNationwide') : String(areaNames.length) },
           ].map((s) => (
             <div key={s.label} className="flex flex-col gap-1">
-              <dd className="m-0 text-t28 font-light leading-[1.4] tabular-nums">{s.value}</dd>
-              <dt className="text-t12 text-mist">{s.label}</dt>
+              <dd className="m-0 text-title font-light leading-[1.4] tabular-nums">{s.value}</dd>
+              <dt className="text-note text-mist">{s.label}</dt>
             </div>
           ))}
         </dl>
@@ -104,7 +104,7 @@ export default async function SupporterPage({ params }: PageProps) {
         {supporter.bio && (
           <section className="flex flex-col gap-2">
             <SectionLabel>{t('bioTitle')}</SectionLabel>
-            <p className="m-0 whitespace-pre-wrap wrap-anywhere text-t16 leading-[1.8]">{supporter.bio}</p>
+            <p className="m-0 whitespace-pre-wrap wrap-anywhere text-lead leading-[1.8]">{supporter.bio}</p>
           </section>
         )}
 
@@ -120,7 +120,7 @@ export default async function SupporterPage({ params }: PageProps) {
             <SectionLabel>{t('issueAreasTitle')}</SectionLabel>
             {AREA_SUBJECTS.filter((sub) => issueAreas.some((a) => a.subject === sub)).map((sub) => (
               <div key={sub} className="flex flex-col gap-1">
-                <span className="text-t12 text-mist">{t(`issueAreasFor.${sub}`)}</span>
+                <span className="text-note text-mist">{t(`issueAreasFor.${sub}`)}</span>
                 <Words items={issueAreas.filter((a) => a.subject === sub).map((a) => `${a.goal} ${a.label}`)} />
               </div>
             ))}
@@ -131,13 +131,13 @@ export default async function SupporterPage({ params }: PageProps) {
           <section className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <SectionLabel>{t('thanksTitle')}</SectionLabel>
-              <span className="text-t12 text-mist">{t('thanksLead')}</span>
+              <span className="text-note text-mist">{t('thanksLead')}</span>
             </div>
             <Rows className="border-b-0">
               {thanks.map(([key, count]) => (
-                <li key={key} className="flex items-center justify-between gap-4 py-4 text-t14">
+                <li key={key} className="flex items-center justify-between gap-4 py-4 text-body">
                   <span>{tBadge(key)}</span>
-                  <span className="shrink-0 text-t12 text-mist">{t('thanksCount', { count })}</span>
+                  <span className="shrink-0 text-note text-mist">{t('thanksCount', { count })}</span>
                 </li>
               ))}
             </Rows>

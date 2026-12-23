@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { todayInTokyo } from '@/lib/domain/age'
-import { contractEndsOn, isContractActive, isContractOver } from '@/lib/domain/coordinator'
+import { contractEndsOn, coordinatorKind, isContractActive, isContractOver } from '@/lib/domain/coordinator'
 import { loadTeams } from '@/lib/server/coordinator'
 import { loadContracts } from '@/lib/server/coordinatorSettings'
 
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
             state: c.status === 'REQUESTED' ? 'REQUESTED' : isContractOver(period, today) ? 'OVER' : isContractActive(period, today) ? 'ACTIVE' : 'UPCOMING',
             // 更新したときの期間の初期値(終わりの次の日から)
             renewal: c.endsOn ? { startsOn: nextDay(c.endsOn), endsOn: contractEndsOn(nextDay(c.endsOn), months.get('ANNUAL') ?? 12) } : null,
-            organization: { id: o.id, displayId: o.display_id, name: o.name, orgType: o.org_type, suspended: o.vetting_status === 'SUSPENDED' },
+            organization: { id: o.id, displayId: o.display_id, name: o.name, orgType: coordinatorKind(o.org_type) ?? 'INTERMEDIARY', suspended: o.vetting_status === 'SUSPENDED' },
             assignment: whole ? {
               municipality: whole.municipalityCode ? cityName.get(whole.municipalityCode) ?? whole.municipalityCode : null,
               nationwide: whole.nationwide,

@@ -90,7 +90,7 @@ export function LanguageSwitcher({ onNight = false }: { onNight?: boolean } = {}
                 lang={option}
                 aria-current={option === locale ? 'true' : undefined}
                 onClick={() => handleChange(option)}
-                className="flex min-h-[44px] w-full items-center justify-between gap-4 px-4 text-left text-t14 text-ink hover:bg-kinari focus-visible:bg-kinari focus-visible:outline-none"
+                className="flex min-h-[44px] w-full items-center justify-between gap-4 px-4 text-left text-body text-ink hover:bg-kinari focus-visible:bg-kinari focus-visible:outline-none"
               >
                 <span className={option === locale ? 'font-bold' : undefined}>{localeLabels[option]}</span>
                 {option === locale && <LineIcon name="check" size={16} className="text-night" />}

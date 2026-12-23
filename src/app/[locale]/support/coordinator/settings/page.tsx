@@ -57,18 +57,18 @@ function TeamEditor({ face, team, members, onClose, onSaved }: { face: string; t
     <li className="flex flex-col gap-6 py-6">
       {whole ? <Heading level={2} size={3}>{t('wholeOrg')}</Heading> : <TextField label={t('settings.teamName')} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />}
       <div className="flex flex-col gap-2">
-        <span className="text-t14 font-bold">{t('settings.region')}</span>
+        <span className="text-body font-bold">{t('settings.region')}</span>
         <ServiceAreaPicker country="JP" value={areas} onChange={setAreas} label={t('settings.region')} />
       </div>
       <div className="flex flex-col gap-2">
-        <span className="text-t14 font-bold">{t('settings.issues')}</span>
+        <span className="text-body font-bold">{t('settings.issues')}</span>
         <AreaPicker subjects={AREA_SUBJECTS} value={issueAreas} onChange={setIssueAreas} />
       </div>
       {!whole && (
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-          <legend className="p-0 pb-2 text-t14 font-bold">{t('settings.members')}</legend>
+          <legend className="p-0 pb-2 text-body font-bold">{t('settings.members')}</legend>
           {members.map((m) => (
-            <label key={m.id} className="flex min-h-[44px] items-center gap-4 text-t14">
+            <label key={m.id} className="flex min-h-[44px] items-center gap-4 text-body">
               <input type="checkbox" className="h-5 w-5 accent-night" checked={picked.includes(m.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, m.id] : picked.filter((x) => x !== m.id))} />
               {m.displayName}{m.isMe && ` ${t('settings.me')}`}
             </label>
@@ -82,7 +82,7 @@ function TeamEditor({ face, team, members, onClose, onSaved }: { face: string; t
       </div>
       {team && !whole && (removing ? (
         <div className="flex flex-col gap-4 border-t border-line pt-6">
-          <span className="text-t14 leading-[1.7]">{t('settings.removeTeamConfirm')}</span>
+          <span className="text-body leading-[1.7]">{t('settings.removeTeamConfirm')}</span>
           <div className="grid grid-cols-2 gap-4">
             <Button tone="support" variant="outline" disabled={busy} onClick={() => setRemoving(false)}>{t('cancel')}</Button>
             <Button tone="support" variant="danger" disabled={busy} onClick={() => void run(() => apiFetch(`/api/support/coordinator/teams/${team.id}?face=${encodeURIComponent(face)}`, { method: 'DELETE' }))}>{t('settings.removeTeam')}</Button>
@@ -100,12 +100,12 @@ function TeamRow({ team, regions, canEdit, onEdit }: { team: Team; regions: Regi
   return (
     <li className="flex flex-col gap-1 py-4">
       <span className="flex items-center justify-between gap-4">
-        <span className="text-t14 font-bold">{team.name ?? t('wholeOrg')}</span>
+        <span className="text-body font-bold">{team.name ?? t('wholeOrg')}</span>
         {canEdit && <Button tone="support" variant="quiet" className="-my-2 shrink-0" aria-label={`${team.name ?? t('wholeOrg')}: ${t('edit')}`} onClick={onEdit}>{t('edit')}</Button>}
       </span>
-      <span className="text-t14">{names.length > 0 ? names.join(locale === 'ja' ? '・' : ', ') : t('nationwide')}</span>
+      <span className="text-body">{names.length > 0 ? names.join(locale === 'ja' ? '・' : ', ') : t('nationwide')}</span>
       <IssueAreaChips keys={team.issueAreas} />
-      <span className="text-t12 text-mist">{team.name === null ? t('settings.wholeNote') : t('settings.memberCount', { count: team.membershipIds.length })}</span>
+      <span className="text-note text-mist">{team.name === null ? t('settings.wholeNote') : t('settings.memberCount', { count: team.membershipIds.length })}</span>
     </li>
   )
 }
@@ -146,8 +146,8 @@ function Settings({ face }: { face: FaceOption }) {
         {municipality ? (
           <Rows>
             <li className="flex flex-col gap-1 py-4">
-              <span className="text-t14 font-bold">{data.municipalityName}</span>
-              <span className="text-t12 leading-[1.7] text-mist">{t('settings.municipalityNote')}</span>
+              <span className="text-body font-bold">{data.municipalityName}</span>
+              <span className="text-note leading-[1.7] text-mist">{t('settings.municipalityNote')}</span>
             </li>
           </Rows>
         ) : (
@@ -169,7 +169,7 @@ function Settings({ face }: { face: FaceOption }) {
             const names = teams.filter((x) => x.name !== null && x.membershipIds.includes(m.id)).map((x) => x.name)
             return (
               <li key={m.id} className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
-                <span className="text-t14">{m.displayName}{m.isMe && ` ${t('settings.me')}`}</span>
+                <span className="text-body">{m.displayName}{m.isMe && ` ${t('settings.me')}`}</span>
                 <Facts><span>{tRole(m.role)}</span>{names.length > 0 && <span>{names.join(locale === 'ja' ? '・' : ', ')}</span>}</Facts>
               </li>
             )

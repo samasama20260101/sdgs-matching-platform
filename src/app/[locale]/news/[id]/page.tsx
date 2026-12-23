@@ -89,7 +89,7 @@ export default async function NewsArticlePage({ params }: PageProps) {
                 {t('external')}<LineIcon name="external" size={20} className="shrink-0" />
               </ButtonAnchor>
               {/* 飛び先のドメインを添えて、どこへ行くのか分かるようにする(見知らぬサイトへ突然飛ばさない) */}
-              <span className="wrap-anywhere text-t12 text-mist">{t('externalHost', { host: hostnameOf(post.external_url) })}</span>
+              <span className="wrap-anywhere text-note text-mist">{t('externalHost', { host: hostnameOf(post.external_url) })}</span>
             </div>
           </div>
         )}

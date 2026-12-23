@@ -110,12 +110,12 @@ export function WriteFlow({
   return (
     <div className="flex flex-col gap-6">
       {organizationStep && <StepBar label={step === 1 ? t('step1Org') : orgStepLabel} step={step} total={2} />}
-      {resumed && <p role="status" className="m-0 rounded-tool bg-kinari p-4 text-t14 text-ink">{t('resumedNote')}</p>}
+      {resumed && <p role="status" className="m-0 rounded-tool bg-kinari p-4 text-body text-ink">{t('resumedNote')}</p>}
 
       {step === 2 && organizationStep ? (
         <>
           {organizationStep({ send: submit, busy })}
-          {busy && <p role="status" className="m-0 text-t12 text-mist">{t('sendingNote')}</p>}
+          {busy && <p role="status" className="m-0 text-note text-mist">{t('sendingNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
           <Button variant="quiet" className="self-start" onClick={() => setStep(1)}>{t('backToWords')}</Button>
         </>
@@ -131,12 +131,12 @@ export function WriteFlow({
           {/* 書く欄をこの画面でいちばん大きく取る(#219) */}
           <div className="flex flex-col gap-2">
             <TextArea label={t('words')} rows={10} value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => setWords(e.target.value)} />
-            <span className="self-end text-t12 text-mist">{t('charCount', { count: words.length })}</span>
+            <span className="self-end text-note text-mist">{t('charCount', { count: words.length })}</span>
           </div>
           {urgentWords && <HeavyWordsNotice />}
           <TextField label={t('since')} hint={t('optional')} value={since} maxLength={EXTRA_MAX} onChange={(e) => setSince(e.target.value)} />
           <TextField label={t('wish')} hint={t('optional')} value={wish} maxLength={EXTRA_MAX} onChange={(e) => setWish(e.target.value)} />
-          {!signedIn && <p className="m-0 text-t12 leading-[1.7] text-mist">{t('loginToSendNote')}</p>}
+          {!signedIn && <p className="m-0 text-note leading-[1.7] text-mist">{t('loginToSendNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
           {organizationStep ? (
             <Button variant="night" disabled={!ready} onClick={() => { setError(null); if (signedIn) setStep(2); else goLogin() }}>
@@ -147,7 +147,7 @@ export function WriteFlow({
               {!ready ? t('sendNeedsWords') : busy ? t('sending') : signedIn ? t('send') : t('loginToSend')}
             </Button>
           )}
-          {busy && <p role="status" className="m-0 text-t12 text-mist">{t('sendingNote')}</p>}
+          {busy && <p role="status" className="m-0 text-note text-mist">{t('sendingNote')}</p>}
         </>
       )}
     </div>

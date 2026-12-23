@@ -68,7 +68,7 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
               : areas.regionCodes.length > 0 ? areas.regionCodes.map((c) => <span key={c}>{nameOf(c)}</span>)
                 : <span className="text-mist">{t('areasNone')}</span>}
           </div>
-          {!areas.registered && areas.regionCodes.length > 0 && <span className="text-t12 text-mist">{t('areasFromApplication')}</span>}
+          {!areas.registered && areas.regionCodes.length > 0 && <span className="text-note text-mist">{t('areasFromApplication')}</span>}
           {canEdit && <Button tone="support" variant="outline" className="self-start" onClick={startEdit}>{t('areasEdit')}</Button>}
         </>
       ) : (
@@ -80,7 +80,7 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
           </div>
         </>
       )}
-      {message && <span className="text-t14 text-ink-soft">{message}</span>}
+      {message && <span className="text-body text-ink-soft">{message}</span>}
     </FormSection>
   )
 }
@@ -119,10 +119,10 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
     <FormSection label={t('issueAreas')} tip={{ label: t('issueAreasTipLabel'), text: t('issueAreasTip') }}>
       {!editing ? (
         <>
-          {groups.length === 0 && <span className="text-t14 text-mist">{t('issueAreasNone')}</span>}
+          {groups.length === 0 && <span className="text-body text-mist">{t('issueAreasNone')}</span>}
           {groups.map((g) => (
             <div key={g.subject} className="flex flex-col gap-1">
-              <span className="text-t12 text-mist">{tJoin(`skillsFor.${g.subject}`)}</span>
+              <span className="text-note text-mist">{tJoin(`skillsFor.${g.subject}`)}</span>
               <span className="flex flex-wrap gap-x-4 gap-y-1">
                 {g.goals.map((goal) => <Goal key={goal} subject={g.subject} goal={goal} />)}
               </span>
@@ -132,7 +132,7 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
         </>
       ) : (
         <>
-          <span className="text-t12 text-mist">{tJoin('skillsNote')}</span>
+          <span className="text-note text-mist">{tJoin('skillsNote')}</span>
           <AreaPicker subjects={subjects} value={picked} onChange={setPicked} />
           <div className="grid grid-cols-2 gap-4">
             <Button tone="support" variant="outline" disabled={busy} onClick={() => setEditing(false)}>{t('areasCancel')}</Button>
@@ -176,7 +176,7 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
       <TextField label={t('contactEmail')} hint={t('contactEmailHint')} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       <TextField label={t('population')} hint={t('populationHint')} inputMode="numeric" value={population} onChange={(e) => setPopulation(e.target.value.replace(/[^0-9]/g, ''))} />
       <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
-      {message && <span className="text-t14 text-ink-soft">{message}</span>}
+      {message && <span className="text-body text-ink-soft">{message}</span>}
     </FormSection>
   )
 }
@@ -234,7 +234,7 @@ function Org({ id }: { id: string }) {
         <Rows>
           {data.members.map((m) => (
             <li key={m.id} className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
-              <span className="min-w-0 flex-1 basis-[120px] text-t14">{m.displayName}{m.isMe ? ` ${t('me')}` : ''}</span>
+              <span className="min-w-0 flex-1 basis-[120px] text-body">{m.displayName}{m.isMe ? ` ${t('me')}` : ''}</span>
               {canManage && !m.isMe ? (
                 <span className="flex items-center gap-4">
                   <SelectField hideLabel label={`${m.displayName}: ${t('inviteRole')}`} value={m.role} onChange={(e) => void change(m.id, { role: e.target.value })}>
@@ -242,7 +242,7 @@ function Org({ id }: { id: string }) {
                   </SelectField>
                   <Button tone="support" variant="quiet" className="min-w-[44px]" onClick={() => void change(m.id, { remove: true })}>{t('remove')}</Button>
                 </span>
-              ) : <span className="text-t14 text-mist">{t(`role.${m.role}`)}</span>}
+              ) : <span className="text-body text-mist">{t(`role.${m.role}`)}</span>}
             </li>
           ))}
         </Rows>
@@ -253,7 +253,7 @@ function Org({ id }: { id: string }) {
           {/* 管理とメンバーの違いは、選ぶところの i で出す(11/11 代表の Staging メモ 4) */}
           <div className="flex flex-col gap-2">
             <span className="flex items-center gap-2">
-              <span aria-hidden className="text-t14 font-bold">{t('inviteRole')}</span>
+              <span aria-hidden className="text-body font-bold">{t('inviteRole')}</span>
               <Tip label={t('rolesTipLabel')}>{t('rolesTip')}</Tip>
             </span>
             <SelectField hideLabel label={t('inviteRole')} value={role} onChange={(e) => setRole(e.target.value === 'OWNER' ? 'OWNER' : 'MEMBER')}>
@@ -262,12 +262,12 @@ function Org({ id }: { id: string }) {
             </SelectField>
           </div>
           <Button tone="support" variant="night" disabled={!email.trim()} onClick={() => void invite()}>{t('sendInvite')}</Button>
-          {data.invitations.length > 0 && <span className="text-t12 text-mist">{t('pendingInvites', { count: data.invitations.length })}</span>}
+          {data.invitations.length > 0 && <span className="text-note text-mist">{t('pendingInvites', { count: data.invitations.length })}</span>}
         </FormSection>
       )}
-      {notice && <span className="text-t14 text-leaf-ink">{notice}</span>}
+      {notice && <span className="text-body text-leaf-ink">{notice}</span>}
       <ErrorNote>{error ?? loadMessage}</ErrorNote>
-      <span className="border-t border-line pt-6 text-t12 text-mist">{t('displayId', { id: o.display_id })}</span>
+      <span className="border-t border-line pt-6 text-note text-mist">{t('displayId', { id: o.display_id })}</span>
     </>
   )
 }

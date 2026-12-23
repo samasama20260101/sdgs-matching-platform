@@ -54,10 +54,10 @@ function Points({ items }: { items: { n?: string; title: string; body: string }[
     <Rows className="border-b-0">
       {items.map((item) => (
         <li key={item.title} className="flex items-baseline gap-4 py-4">
-          {item.n && <span className="w-8 shrink-0 text-t20 font-light tabular-nums text-night">{item.n}</span>}
+          {item.n && <span className="w-8 shrink-0 text-head font-light tabular-nums text-night">{item.n}</span>}
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-t16 font-bold leading-[1.6]">{item.title}</span>
-            <p className="m-0 text-t16 leading-[1.8]">{item.body}</p>
+            <span className="text-lead font-bold leading-[1.6]">{item.title}</span>
+            <p className="m-0 text-lead leading-[1.8]">{item.body}</p>
           </div>
         </li>
       ))}
@@ -70,7 +70,7 @@ export default function StoryPage() {
     <DocShell jaOnly>
       <NightBand>
         <Heading>ひとりで抱えないで。<br />誰かが、きっといる。</Heading>
-        <p className="m-0 text-t14 leading-[1.9] text-on-night [word-break:auto-phrase]">
+        <p className="m-0 text-body leading-[1.9] text-on-night [word-break:auto-phrase]">
           社会の隅で、声を上げられずにいる人たちがいる。<br />
           私たちはその声を、必要な人へ届けたかった。
         </p>
@@ -81,7 +81,7 @@ export default function StoryPage() {
           <DocProse>
             {WHY.map((p) => <p key={p}>{p}</p>)}
           </DocProse>
-          <p className="m-0 text-t20 leading-[1.8] text-night">
+          <p className="m-0 text-head leading-[1.8] text-night">
             支援を受けることは、恥でも弱さでもない。人は誰かに支えられながら生きている——それが当たり前の社会をつくりたい。
           </p>
           <div className="flex flex-col gap-2">
@@ -102,7 +102,7 @@ export default function StoryPage() {
         </Part>
 
         <section className="flex flex-col gap-6 border-t border-line pt-8">
-          <p className="m-0 text-t16 leading-[1.9] [word-break:auto-phrase]">
+          <p className="m-0 text-lead leading-[1.9] [word-break:auto-phrase]">
             ひとりで抱えきれない問題に向き合うとき、<br />
             答えがわからないままでは、<br />
             <strong>明日が来ることが困難だと思う人</strong>が<br />
@@ -114,17 +114,17 @@ export default function StoryPage() {
             今日も、明日も、変わらずその先も。<br /><br />
             それでは、また明日も、<strong>samasama</strong>。
           </p>
-          <span className="flex items-center gap-2 text-t12 text-mist"><Mark size={32} />明日もsamasama 開発チーム — 2026</span>
+          <span className="flex items-center gap-2 text-note text-mist"><Mark size={32} />明日もsamasama 開発チーム — 2026</span>
         </section>
 
         <Part title={<>SDGsが示す課題は、<br />今ここにある現実だ。</>}>
-          <p className="m-0 text-t16 leading-[1.9]">だから私たちは、それを支援の指標にする。</p>
+          <p className="m-0 text-lead leading-[1.9]">だから私たちは、それを支援の指標にする。</p>
           <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-6">
             {GLOBAL.map((s) => (
               <div key={s.num} className="flex flex-col gap-1">
-                <dd className="m-0 text-t28 font-light leading-[1.4] tabular-nums text-night">{s.num}</dd>
-                <dt className="text-t14">{s.label}</dt>
-                <span className="text-t12 text-mist">{s.src}</span>
+                <dd className="m-0 text-title font-light leading-[1.4] tabular-nums text-night">{s.num}</dd>
+                <dt className="text-body">{s.label}</dt>
+                <span className="text-note text-mist">{s.src}</span>
               </div>
             ))}
           </dl>

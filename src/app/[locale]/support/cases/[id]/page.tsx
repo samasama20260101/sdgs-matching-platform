@@ -11,12 +11,13 @@ import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { LineIcon } from '@/components/app/LineIcon'
-import { Button, buttonClass, Card, ErrorNote, Facts, Heading, Lead, NightBand, SectionLabel, SelectField, Spinner, TextArea, Tip } from '@/components/app/ui'
+import { Button, Card, ErrorNote, Facts, Heading, Lead, NightBand, SectionLabel, SelectField, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { Thread } from '@/components/thread/Thread'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { waitingLabel } from '@/lib/domain/schedule'
 import { Goal, regionText, useSupportCaseTitle, useWaitingText } from '@/components/support/caseText'
 import { CaseWords } from '@/components/support/CaseWords'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 type Detail = {
   case: SupportCaseItem & { description: string; addenda: { id: string; body: string; createdAt: string }[]; since: string | null; wish: string | null; supporterResolvedAt: string | null; createdAt: string }
@@ -89,7 +90,7 @@ function MemberSection({ caseId, face, member, onDone }: { caseId: string; face:
         <SectionLabel>{t('member')}</SectionLabel>
         <Tip label={t('memberTipLabel')}>{t('memberTip')}</Tip>
       </div>
-      <span className="text-t14">{member.displayName}{member.isMe ? ` ${t('memberMe')}` : ''}</span>
+      <span className="text-body">{member.displayName}{member.isMe ? ` ${t('memberMe')}` : ''}</span>
       {!member.active && <Lead>{t('memberLeft')}</Lead>}
       {member.canChange && member.candidates.length > 0 && (
         <div className="flex items-end gap-4">
@@ -100,7 +101,7 @@ function MemberSection({ caseId, face, member, onDone }: { caseId: string; face:
           <Button variant="outline" disabled={busy || !next} onClick={() => void change()}>{t('memberChangeButton')}</Button>
         </div>
       )}
-      {notice && <span className="text-t14 text-leaf-ink">{notice}</span>}
+      {notice && <span className="text-body text-leaf-ink">{notice}</span>}
       <ErrorNote>{error}</ErrorNote>
     </section>
   )
@@ -113,7 +114,7 @@ function CannotOffer({ block }: { block: SupportCaseItem['offerBlock'] }) {
     return (
       <section className="flex flex-col items-start gap-4">
         <Lead>{t('cannotOfferPhone')}</Lead>
-        <Link href="/support/join" className={buttonClass('night')}>{t('verifyPhoneLink')}</Link>
+        <ButtonLink href="/support/join" variant="night">{t('verifyPhoneLink')}</ButtonLink>
       </section>
     )
   }
@@ -151,7 +152,7 @@ function InviteForm({ caseId, face }: { caseId: string; face: string }) {
         {orgs.map((o) => <option key={o.id} value={o.id}>{o.organization_name}</option>)}
       </SelectField>
       <TextArea label={t('inviteMessage')} value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} />
-      {state === 'done' ? <span className="text-t14 text-leaf-ink">{t('invited')}</span> : (
+      {state === 'done' ? <span className="text-body text-leaf-ink">{t('invited')}</span> : (
         <Button disabled={state === 'busy' || !orgId.trim() || !message.trim()} onClick={() => void send()}>{t('sendInvite')}</Button>
       )}
       {state === 'error' && <ErrorNote>{t('inviteFailed')}</ErrorNote>}
@@ -198,7 +199,7 @@ function Inner({ id }: { id: string }) {
       <CaseWords c={c} />
       {/* 分類した指標(届けるときに AI が選んだもの。v2 の初めの相談は本人が選んだもの)。運営が確かめる前の候補を含む(#133) */}
       {c.indicators.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-t12 text-mist">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-note text-mist">
           {c.indicators.map((i) => <li key={`${i.source}${i.code}`}>{`${i.code} ${label(c.subjectType, i.code) ?? i.text}`}</li>)}
         </ul>
       )}
@@ -208,9 +209,9 @@ function Inner({ id }: { id: string }) {
   return (
     <>
       <NightBand className="pt-2 desk:pt-4">
-        <Link href="/support" className="-ml-1 inline-flex min-h-[44px] items-center gap-1 self-start text-t14 text-on-night no-underline"><LineIcon name="back" size={20} />{tConsult('home')}</Link>
+        <Link href="/support" className="-ml-1 inline-flex min-h-[44px] items-center gap-1 self-start text-body text-on-night no-underline"><LineIcon name="back" size={20} />{tConsult('home')}</Link>
         <div className="flex flex-col gap-2">
-          <span className="text-t14 text-on-night">{c.subjectName ?? (c.subjectType === 'PERSON' ? t('person') : '')}</span>
+          <span className="text-body text-on-night">{c.subjectName ?? (c.subjectType === 'PERSON' ? t('person') : '')}</span>
           <Heading className="text-balance">{titleOf(c)}</Heading>
         </div>
         <Facts onNight>
@@ -225,7 +226,7 @@ function Inner({ id }: { id: string }) {
       {/* 選ばれたあとは、やりとりが主役。相談者の言葉は読み返したいときに開く */}
       {accepted ? (
         <details className="group border-b border-line">
-          <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-t14 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-body [&::-webkit-details-marker]:hidden">
             {t('words')}<LineIcon name="down" size={20} className="shrink-0 group-open:rotate-180" />
           </summary>
           <div className="flex flex-col gap-6 pb-6">{words}</div>
@@ -235,7 +236,7 @@ function Inner({ id }: { id: string }) {
       {mine?.status === 'INVITED' && (
         <section className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
           <SectionLabel>{t('invitation')}</SectionLabel>
-          <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.8]">{mine.message}</p>
+          <p className="m-0 whitespace-pre-wrap text-body leading-[1.8]">{mine.message}</p>
           <div className="flex gap-4">
             <Button className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'accept' } }), 'failed')}>{t('acceptInvitation')}</Button>
             <Button variant="outline" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'decline' } }), 'failed')}>{t('declineInvitation')}</Button>
@@ -248,7 +249,7 @@ function Inner({ id }: { id: string }) {
       ) : mine.status === 'PENDING' ? (
         <section className="flex flex-col items-start gap-2">
           <SectionLabel>{mine.invited ? t('waitingConsentInvite') : t('pending')}</SectionLabel>
-          <p className="m-0 whitespace-pre-wrap text-t14 leading-[1.8] text-ink-soft">{mine.message}</p>
+          <p className="m-0 whitespace-pre-wrap text-body leading-[1.8] text-ink-soft">{mine.message}</p>
           <Button variant="quiet" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face } }), 'failed')}>{t('withdraw')}</Button>
         </section>
       ) : null}

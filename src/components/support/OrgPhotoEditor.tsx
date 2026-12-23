@@ -76,7 +76,7 @@ export function OrgPhotoEditor({ id, name, photoUrl, onSaved }: { id: string; na
     <FormSection label={t('photo')} tip={{ label: t('photoTipLabel'), text: t('photoTip') }}>
       <div className="flex items-center gap-4">
         <SupporterAvatar name={name} photoUrl={photoUrl} size="lg" />
-        <span className="text-t12 leading-[1.7] text-mist">{t('photoNote')}</span>
+        <span className="text-note leading-[1.7] text-mist">{t('photoNote')}</span>
       </div>
       <input
         ref={input}
@@ -90,7 +90,7 @@ export function OrgPhotoEditor({ id, name, photoUrl, onSaved }: { id: string; na
         <Button tone="support" variant="outline" disabled={busy} onClick={() => input.current?.click()}>{photoUrl ? t('photoChange') : t('photoChoose')}</Button>
         {photoUrl && <Button tone="support" variant="quiet" disabled={busy} onClick={() => void remove()}>{t('photoRemove')}</Button>}
       </div>
-      {message && <span role="status" className="text-t14 text-ink-soft">{message}</span>}
+      {message && <span role="status" className="text-body text-ink-soft">{message}</span>}
     </FormSection>
   )
 }
