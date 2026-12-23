@@ -1,0 +1,63 @@
+# 本番(vxcoivgulfkpblqrawif)の Auth のうち、v2.0 で決めて持つ項目だけ(#191)。
+# **切り替えの日に、v1 を止めてから push する**(docs/operations.md §5.6)。先に push すると、v1 の確認メールとパスワードの再設定が動かなくなる。
+# ここに書いた項目だけが書き換わり、書いていない項目はそのまま残る。それぞれの理由は staging の config.toml に書いてある。
+#   npx supabase config diff --workdir ops/supabase-auth/production --remote=vxcoivgulfkpblqrawif
+#   npx supabase config push --workdir ops/supabase-auth/production --remote=vxcoivgulfkpblqrawif --yes
+# push するときは下の env() をすべて環境変数で渡す(1 つでも欠けると、その項目が壊れる)。
+#
+# わざと書いていないもの
+# - 送信(auth.email.smtp): 本番にはもう Cloudflare Email Sending の設定が入っている(2026-12-23 の diff で、Staging と違うのはなし)
+# - Google(auth.external.google): 本番用のクライアントとブランドの確認が要る(#183)。済むまでは画面のボタンも出さない
+# - LINE(custom:line): config push では扱えないので ops/supabase-auth/line-provider.mjs で入れる
+project_id = "sdgs-production"
+
+[auth]
+# v1 の値は Vercel の初めの URL のまま。メールの文面では使っていないが、戻り先が決まらないときの行き先になる
+site_url = "https://app.samasama.site"
+# workers.dev は、DNS を替える前の確かめに使う
+additional_redirect_urls = [
+  "https://app.samasama.site/**",
+  "https://samasama-app-production.samasama.workers.dev/**",
+]
+enable_manual_linking = true
+
+[auth.captcha]
+# ボットよけ(#225)。v2 の画面が本番で印を送るのを見てから true にして、もう一度 push する(先に入れると、だれもメールと SMS でログインできない)。
+# 秘密の鍵は本番用の Turnstile のもの。true にしたあとは、ほかの項目だけを直す push でも必ず渡す
+enabled = false
+provider = "turnstile"
+secret = "env(TURNSTILE_SECRET_KEY)"
+
+[auth.email]
+otp_length = 6
+otp_expiry = 600
+double_confirm_changes = false
+
+# 文面のファイルは Staging と同じものを使う(パスは --workdir から)
+[auth.email.template.magic_link]
+subject = "明日もsamasama のログインコード / Sign-in code"
+content_path = "../staging/supabase/templates/login-code.html"
+
+[auth.email.template.confirmation]
+subject = "明日もsamasama のログインコード / Sign-in code"
+content_path = "../staging/supabase/templates/login-code.html"
+
+[auth.email.template.email_change]
+subject = "明日もsamasama のメールアドレス変更のコード / Code to change your email"
+content_path = "../staging/supabase/templates/email-change-code.html"
+
+[auth.email.notification.email_changed]
+enabled = true
+subject = "明日もsamasama のメールアドレスが変わりました / Your sign-in email was changed"
+content_path = "../staging/supabase/templates/email-changed-notification.html"
+
+[auth.sms]
+enabled = true
+enable_confirmations = true
+
+[auth.sms.twilio_verify]
+# Staging と同じ Twilio のアカウントと Verify の Service(文面の名前「明日もsamasama」)
+enabled = true
+account_sid = "env(TWILIO_ACCOUNT_SID)"
+message_service_sid = "env(TWILIO_VERIFY_SERVICE_SID)"
+auth_token = "env(TWILIO_AUTH_TOKEN)"
