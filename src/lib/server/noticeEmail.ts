@@ -25,8 +25,8 @@ const FOOTER: Record<string, string> = {
 export type ContactOf = { id: string; name: string }
 const CONTACT_BODY: Record<string, (name: string) => string> = {
   ja: (name) => `「明日もsamasama」は、困りごとの相談を支援団体などにつなぐサービスです。\n登録されている「${name}」に、新しいお知らせがあります。「${name}」でこのサービスを使っている方に、このメールを転送するなどしてお伝えください。お知らせは、次のページにログインして確かめられます。`,
-  en: (name) => `samasama is a service that connects people seeking help with support organizations.\nThere is a new notice for ${name}, which is registered with samasama. Please forward this email to the people at ${name} who use the service. They can sign in on this page to check it.`,
-  es: (name) => `samasama es un servicio que conecta a quienes piden ayuda con organizaciones de apoyo.\nHay un aviso nuevo para ${name}, que está registrada en samasama. Por favor, reenvía este correo a las personas de ${name} que usan el servicio. Pueden entrar en esta página para verlo.`,
+  en: (name) => `samasama is a service that puts people who need help in touch with support organizations and others.\nThere is a new notice for ${name}, which is registered with samasama. Please forward this email to the people at ${name} who use the service. They can sign in on this page to check it.`,
+  es: (name) => `samasama es un servicio para quienes piden ayuda: los pone en contacto con organizaciones de apoyo y otras entidades.\nHay un aviso nuevo para ${name}, que está registrada en samasama. Por favor, reenvíe este correo a las personas de ${name} que usan el servicio. Pueden entrar en esta página para verlo.`,
 }
 const CONTACT_FOOTER: Record<string, { stop: (name: string) => string; ask: string }> = {
   ja: {
@@ -38,8 +38,8 @@ const CONTACT_FOOTER: Record<string, { stop: (name: string) => string; ask: stri
     ask: 'If you do not know who that is, please contact the team running samasama on this page.',
   },
   es: {
-    stop: (name) => `Este correo se envía a la dirección registrada como contacto de ${name}. Para dejar de recibirlo, pide a la persona que administra ${name} en samasama que borre esta dirección de correo en la página siguiente.`,
-    ask: 'Si no sabes quién es esa persona, escribe al equipo de samasama desde esta página.',
+    stop: (name) => `Este correo se envía a la dirección registrada como contacto de ${name}. Para dejar de recibirlo, pida a la persona que administra ${name} en samasama que borre esta dirección de correo en la página siguiente.`,
+    ask: 'Si no sabe quién es esa persona, escriba al equipo de samasama desde esta página.',
   },
 }
 
