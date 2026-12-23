@@ -71,6 +71,9 @@ assert.equal(unmatched[0], '24時間申し出のない相談が 12 件ありま�
 assert.equal(unmatched[1], 'CASE-0 https://app.example/admin/cases/c0')
 assert.equal(unmatched.at(-1), 'ほか 2 件')
 assert.equal(unmatched.length, 12)
+// 代理で登録した団体が閉じた相談(#224): 件数・番号・リンクだけ
+assert.equal(formatOpsEvent({ kind: 'PROXY_ORG_CLOSED', cases: many.slice(0, 1) }, ORIGIN),
+  '代理で登録した支援団体が閉じた相談が 1 件あります(申し出を選べる人がいません)\nCASE-0 https://app.example/admin/cases/c0')
 
 // お問い合わせ: 番号・一覧にある種類・ログインした人からか・運営の画面へのリンク。本文・名前・メールは載せない(#175)
 assert.equal(formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0001', category: 'アプリへの意見・要望', member: true }, ORIGIN),

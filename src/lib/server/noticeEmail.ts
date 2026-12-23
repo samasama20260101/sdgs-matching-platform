@@ -30,6 +30,30 @@ export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: strin
 const localePath = (locale: string, path: string) => (locale === 'ja' ? path : `/${locale}${path}`)
 
 // ---------------------------------------------------------------------------
+// ただ 1 人の管理者が退会し、次の管理者に選ばれた人へ(#224)。役割が変わる知らせなので、メールをオフにしていても送る。
+// 退会した人の名前も、団体の名前も書かない
+// ---------------------------------------------------------------------------
+const NEW_OWNER: Record<string, { body: string; footer: string }> = {
+  ja: {
+    body: 'あなたが所属する支援団体か会社・地域の管理者が退会し、あなたが次の管理者になりました。アプリを開いて確かめてください。',
+    footer: 'このお知らせは、メールをオフにしている方にもお送りしています。',
+  },
+  en: {
+    body: 'The manager of a support organization, company or community you belong to has left samasama, and you are now its manager. Please open the app to check it.',
+    footer: 'We send this notice even if you have turned email off.',
+  },
+  es: {
+    body: 'La persona que administraba una organización de apoyo, empresa o comunidad de la que formas parte se dio de baja, y ahora la administras tú. Abre la app para verlo.',
+    footer: 'Enviamos este aviso aunque tengas el correo desactivado.',
+  },
+}
+
+export function buildNewOwnerEmail(locale: string, origin: string): { subject: string; text: string } {
+  const l = locale in NEW_OWNER ? locale : 'ja'
+  return { subject: SUBJECT[l], text: `${NEW_OWNER[l].body}\n\n${origin}${localePath(l, '/home')}\n\n${NEW_OWNER[l].footer}\n` }
+}
+
+// ---------------------------------------------------------------------------
 // コーディネーターからの声かけ(#212)。支援団体のメンバー宛てなので、相談の番号とコーディネーターの団体名は書く。相談の内容は書かない
 // ---------------------------------------------------------------------------
 const NUDGE: Record<string, { subject: string; body: (name: string, displayId: string) => string }> = {

@@ -7,7 +7,7 @@ import 'server-only'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { senderForBinding, type Mailbox } from '@/lib/domain/mailbox'
-import { buildNoticeEmail, buildNudgeEmail, buildCoordinatorMorningEmail, type MorningSection } from './noticeEmail'
+import { buildNewOwnerEmail, buildNoticeEmail, buildNudgeEmail, buildCoordinatorMorningEmail, type MorningSection } from './noticeEmail'
 import { mapInBatches } from '@/lib/concurrency'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
 
@@ -31,7 +31,8 @@ async function emailBinding(): Promise<SendEmailBinding | null> {
 
 type Mail = { subject: string; text: string }
 
-// optIn: 本人が「メール」をオンにしている人だけに送る(利用者への知らせ)。朝のメールは所属ごとの設定で決めるので、呼ぶ側で絞る
+// optIn: 本人が「メール」をオンにしている人だけに送る(利用者への知らせ)。朝のメールは所属ごとの設定で決めるので、呼ぶ側で絞る。
+// 次の管理者への知らせは、設定にかかわらず送る
 async function sendMails(userIds: string[], optIn: boolean, build: (locale: string, origin: string, userId: string) => Mail | null): Promise<number> {
   const from = senderForBinding(process.env.NOTIFY_FROM_EMAIL)
   const origin = process.env.APP_ORIGIN ?? 'https://app.samasama.site'
@@ -69,6 +70,11 @@ export async function notifyUsers(userIds: string[], kind: NoticeKind): Promise<
 // コーディネーターから声がかかった支援団体のメンバーへ(#212)。相談の番号とコーディネーターの団体名だけで、相談の内容は書かない
 export async function notifyNudged(userIds: string[], nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }): Promise<void> {
   await sendMails(userIds, true, (locale, origin) => buildNudgeEmail(locale, nudge, origin))
+}
+
+// ただ 1 人の管理者が退会し、次の管理者に選ばれた人へ(#224)。メールをオンにしていなくても送る
+export async function notifyNewOwners(userIds: string[]): Promise<void> {
+  await sendMails(userIds, false, (locale, origin) => buildNewOwnerEmail(locale, origin))
 }
 
 // 朝のメール(#212)。件数だけを書く。受け取るかは所属ごとの設定(organization_memberships.coordinator_mail_enabled)
