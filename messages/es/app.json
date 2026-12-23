@@ -162,6 +162,14 @@
     "returningEmailUserRestart": "Volver a entrar con mi correo",
     "returningEmailUserCancel": "Cerrar"
   },
+  "turnstile": {
+    "slow": "Estamos haciendo una comprobación rápida antes de enviar. Espera un momento.",
+    "interactive": "Pulsa una vez el recuadro de abajo. Así comprobamos que no es un envío automático.",
+    "loginFailed": "No pudimos completar la comprobación previa al envío, así que no se envió el código. Inténtalo de nuevo o vuelve a cargar la página. {methods, select, both {Si sigue sin funcionar, entra con LINE o Google, o escríbenos desde Contacto.} line {Si sigue sin funcionar, entra con LINE, o escríbenos desde Contacto.} google {Si sigue sin funcionar, entra con Google, o escríbenos desde Contacto.} other {Si sigue sin funcionar, escríbenos desde Contacto.}}",
+    "contactFailed": "No pudimos completar la comprobación previa al envío y tu mensaje no se envió. Lo que escribiste sigue en esta página, así que inténtalo de nuevo. {methods, select, both {Si sigue sin funcionar, copia primero tu mensaje y después vuelve a cargar la página o entra con LINE o Google. En ambos casos se borra lo que escribiste.} line {Si sigue sin funcionar, copia primero tu mensaje y después vuelve a cargar la página o entra con LINE. En ambos casos se borra lo que escribiste.} google {Si sigue sin funcionar, copia primero tu mensaje y después vuelve a cargar la página o entra con Google. En ambos casos se borra lo que escribiste.} other {Si sigue sin funcionar, copia primero tu mensaje y después vuelve a cargar la página. Al hacerlo se borra lo que escribiste.}}",
+    "retry": "Intentar de nuevo",
+    "toContact": "Contacto"
+  },
   "entry": {
     "fromShop": "Has abierto esta página con el código QR de un punto de ayuda",
     "title": "Deja aquí<br></br>lo que te preocupa",
@@ -338,6 +346,7 @@
     "loggedInNote": "Responderemos al correo de la cuenta con la que has entrado.",
     "required": "Completa los campos necesarios",
     "failed": "No pudimos enviarlo. Inténtalo de nuevo.",
+    "tooMany": "Se ha alcanzado el límite de envíos, así que ahora mismo no se puede enviar tu mensaje. Inténtalo más tarde. Si quieres enviarlo enseguida, copia primero tu mensaje y después entra en tu cuenta. Al entrar se borra lo que escribiste.",
     "submit": "Enviar",
     "doneTitle": "Recibido",
     "doneBody": "El equipo de samasama lo leerá y, si hace falta, te responderá por correo.",

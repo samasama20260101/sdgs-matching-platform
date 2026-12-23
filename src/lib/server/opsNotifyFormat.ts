@@ -52,8 +52,9 @@ export type OpsEvent =
   | { kind: 'COORDINATOR_APPLICATION'; organizationDisplayId: string; name: string; orgType: CoordinatorOrgType; regionName: string | null }
   // コーディネーターが、登録していない団体への連絡を運営に頼んだ(#212)。団体に伝えてよいのは分野と都道府県だけ
   | (OpsCaseRef & { kind: 'COORDINATOR_RECRUIT'; coordinatorName: string; entryName: string; entryPhone: string | null })
-  // お問い合わせ。category は送られたままの文字(一覧にないものは名前を出さない)。member = ログインした人から
-  | { kind: 'NEW_INQUIRY'; displayId: string; category: string; member: boolean }
+  // お問い合わせ。category は送られたままの文字(一覧にないものは名前を出さない)。member = ログインした人から。
+  // unchecked = ボットよけの印がないまま、少ない別枠で受けた(#225。運営が機械の送信かを見分ける手がかり)
+  | { kind: 'NEW_INQUIRY'; displayId: string; category: string; member: boolean; unchecked?: boolean }
 
 const SUBJECT_LABEL: Record<SubjectType, string> = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域', NATION: '国' }
 const LOCALE_LABEL: Record<string, string> = { ja: '日本語', en: '英語', es: 'スペイン語' }
@@ -178,7 +179,7 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
     case 'NEW_INQUIRY':
       return [
         `お問い合わせが届きました ${event.displayId}`,
-        `種類: ${knownContactCategory(event.category) ?? '一覧にない種類'}(${event.member ? 'ログインした人から' : 'ログインしていない人から'})`,
+        `種類: ${knownContactCategory(event.category) ?? '一覧にない種類'}(${event.member ? 'ログインした人から' : 'ログインしていない人から'}${event.unchecked ? '・ボットの確認なし' : ''})`,
         adminInquiriesUrl(origin),
       ].join('\n')
   }

@@ -1,17 +1,26 @@
 'use client'
 
 // お問い合わせ(最後のセーフティネット: 何度マッチングがうまくいかなくても運営につながれる)。
+// ログインしていない人だけ、送る前にボットよけの印(Turnstile、#225)を取る。印が取れなくても送り、断るかはサーバーが決める
 // 内容の種類は src/lib/domain/contactCategories.ts(値は日本語が正本で、表示だけ訳す)
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { apiFetch } from '@/lib/client/api'
+import { ApiError, apiFetch } from '@/lib/client/api'
+import { useOfferLineLogin } from '@/lib/client/lineLogin'
 import { AppFrame } from '@/components/app/AppShell'
 import { useSession } from '@/components/app/SessionProvider'
 import { Button, Card, ErrorNote, Heading, Lead, SelectField, TextArea, TextField } from '@/components/app/ui'
 import { CONTACT_CATEGORIES } from '@/lib/domain/contactCategories'
 import { ButtonLink } from '@/components/app/ButtonLink'
+import { Turnstile, TurnstileTrouble, useTurnstile } from '@/components/app/Turnstile'
 
+const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true'
 const MESSAGE_MAX = 1000
+
+// LINE を出すかは接続元の国を聞くことがあるので、確認ができなかったときだけ調べる
+function ContactTrouble({ busy, onRetry }: { busy: boolean; onRetry: () => void }) {
+  return <TurnstileTrouble kind="contact" google={GOOGLE_ENABLED} line={useOfferLineLogin()} busy={busy} onRetry={onRetry} />
+}
 
 export default function ContactPage() {
   const t = useTranslations('app.contact')
@@ -28,6 +37,8 @@ export default function ContactPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [doneId, setDoneId] = useState<string | null>(null)
+  const [captchaFailed, setCaptchaFailed] = useState(false)
+  const { turnstileRef, getToken } = useTurnstile()
 
   const submit = async () => {
     if (!category || !message.trim() || (!loggedIn && !name.trim()) || (needsReplyEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
@@ -36,14 +47,18 @@ export default function ContactPage() {
     }
     setBusy(true)
     setError(null)
+    setCaptchaFailed(false)
     try {
+      const turnstileToken = loggedIn ? null : await getToken()
       const res = await apiFetch<{ display_id: string }>('/api/contact', {
         method: 'POST',
-        json: loggedIn ? (needsReplyEmail ? { category, message, email } : { category, message }) : { name, email, organization, category, message },
+        json: loggedIn ? (needsReplyEmail ? { category, message, email } : { category, message }) : { name, email, organization, category, message, turnstileToken },
       })
       setDoneId(res.display_id)
-    } catch {
-      setError(t('failed'))
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : undefined
+      if (code === 'CAPTCHA_FAILED') setCaptchaFailed(true)
+      else setError(t(code === 'RATE_LIMIT' ? 'tooMany' : 'failed'))
     } finally {
       setBusy(false)
     }
@@ -84,7 +99,11 @@ export default function ContactPage() {
           </div>
           {loggedIn && !needsReplyEmail && <p className="m-0 text-note text-mist">{t('loggedInNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
-          <Button variant="night" disabled={busy} onClick={() => void submit()}>{t('submit')}</Button>
+          {captchaFailed && <ContactTrouble busy={busy} onRetry={() => void submit()} />}
+          <div className="flex flex-col">
+            {state.status !== 'loading' && !loggedIn && <Turnstile ref={turnstileRef} action="contact" />}
+            <Button variant="night" disabled={busy} onClick={() => void submit()}>{t('submit')}</Button>
+          </div>
         </div>
       )}
     </AppFrame>
