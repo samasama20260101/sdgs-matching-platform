@@ -202,7 +202,7 @@
     "orgType": "Type of organization",
     "contactEmail": "Organization contact email",
     "contactEmailTipLabel": "How the contact email is used",
-    "contactEmailTip": "For example a shared department address. Once you are approved, notices such as offers and invitations are also sent here. To stop them, delete the address on your support organization's page. It is not used to sign in.",
+    "contactEmailTip": "For example a shared department address. Once you are approved, notices such as offers and invitations are also sent here. To stop them, delete the address on your support organization's page. This address is not used to sign in.",
     "application": {
       "staff": "How many people handle requests?",
       "safeguarding": "Do you have rules to protect children and vulnerable people? (describe if so)",
@@ -313,11 +313,11 @@
     "needsConsent": "To see requests registered on behalf of someone, you need to agree to the Terms for Supporters",
     "toConsent": "Read the key points and agree",
     "guardianTitle": "If the person is under 16",
-    "guardianBody": "Besides the person's own consent, get consent from a parent or guardian. If that is difficult, for example because the person would be in danger if they found out, you can register with the person's consent alone.",
+    "guardianBody": "Besides the person's own consent, get consent from a parent or guardian. If that is difficult, for example because the person would be in danger if their parent or guardian found out, you can register with the person's consent alone.",
     "explainLabel": "Explain to the person",
     "explainLead": "Before you register, show the person the explanation below or print it and give it to them, and get their consent.",
     "explainPrint": "Print the explanation",
-    "consentRecord": "Keep a record of the consent, such as a signed paper, at your support organization. Our team may ask you to submit it.",
+    "consentRecord": "Keep a record of the consent, such as a signed paper, at your support organization. The team running samasama may ask you to submit it.",
     "explain": {
       "title": "Please read before your request is registered",
       "lead": "A person from a support organization can register your request with samasama on your behalf. samasama is a service that connects people in difficulty with support organizations and others who can help. Please read this and decide whether you want your request registered.",
@@ -331,16 +331,16 @@
         "org": "Members of the support organization registering it",
         "team": "The team running samasama",
         "others": "Members of other support organizations, local governments and others that our team has checked through an interview or a contract",
-        "shown": "Besides what is written, they can see the title and category added by AI, your area (only the prefecture or state) and whether you are under 18. The team running samasama can also see your nickname (it does not have to be your real name) and your city or town.",
-        "limited": "Fewer people can read requests about matters such as danger to life or violence, and requests from people under 18: only the team running samasama, and those members above who confirm who they are twice when they sign in."
+        "shown": "Besides what is written in your request, they can see the title and category added by AI, your area (only the prefecture or state) and whether you are under 18. The team running samasama can also see your nickname (it does not have to be your real name) and your city or town.",
+        "limited": "Fewer people can read requests about matters such as danger to life or violence, and requests from people under 18: only the team running samasama, and those members above who use two-step verification to sign in."
       },
       "untilHandover": {
         "title": "From registration until you make it your own",
-        "body": "Members of the organization that registered it read the offers from supporters (support organizations, local governments and others who want to help) and the messages with them. The person who registered it also chooses supporters on your behalf."
+        "body": "The person who registered it chooses supporters (support organizations, local governments and others who offer to help) and exchanges messages with them on your behalf. Other members of that organization also read the offers and messages."
       },
       "handover": {
         "title": "You can make it your own request later",
-        "body": "Once it is registered, ask for the handover code. Sign up for samasama on a phone or computer and enter the code, and the request becomes yours. From then on, you choose supporters and exchange messages yourself. The code can be used once, within {days} days of registration. If you do not use it, the person who registered it continues on your behalf."
+        "body": "Once it is registered, ask the person who registered it for the handover code. Sign up for samasama on a phone or computer and enter the code, and the request becomes yours. From then on, you choose supporters and exchange messages yourself. The organization that registered it can no longer read the messages on your behalf. The code can be used once, within {days} days of registration. If you do not use it, the person who registered it continues on your behalf."
       },
       "ai": {
         "title": "We use AI",
@@ -348,13 +348,13 @@
       },
       "abroad": {
         "title": "We use services of companies abroad",
-        "body": "samasama runs on services from companies in the United States and Singapore. Health or family matters written in your request may be passed to them. You can read what each company does, its safety measures, and the laws of each country on these pages.",
+        "body": "samasama runs on services from companies in the United States and Singapore. What is written in your request, including any health or family matters, may be passed to them. You can read what each company does, its safety measures, and the laws of each country on these pages. If you cannot open them yourself, ask the person helping you to show you.",
         "privacy": "What each company does and its safety measures (Privacy Policy, Article 6)",
         "law": "Personal data protection laws in the United States and Singapore (page of Japan’s Personal Information Protection Commission)"
       },
       "under16": {
         "title": "If you are under 16",
-        "body": "Please talk to a parent or guardian and get their consent. If that is difficult, for example because it would be dangerous for you if they found out, tell the person helping you. Your request may still be registered with your own consent."
+        "body": "Please talk to a parent or guardian and get their consent. If that is difficult, for example because it would be dangerous for you if they found out, tell the person helping you. Your request can sometimes still be registered with your consent alone."
       }
     }
   },
@@ -417,10 +417,10 @@
     "profile": "About and contact",
     "bio": "Description",
     "contactEmail": "Support organization contact email",
-    "contactEmailHint": "Notices such as offers and invitations are also sent here. Delete it to stop them",
-    "contactEmailHintConsult": "Used when our team needs to contact you. Notices are not emailed here",
+    "contactEmailHint": "Notices such as offers and invitations are also sent here. To stop them, delete this address",
+    "contactEmailHintConsult": "Used when the team running samasama needs to contact you. Notices are not emailed here",
     "contactEmailTipLabel": "How the contact email is used",
-    "contactEmailTip": "We email this address when: a requester chooses you; you receive an invitation to support a request together or a message from a coordinator asking you to look at one; or a request your organization made or registered on someone's behalf gets an offer or a report that it is resolved. We do not email it for each new message. The emails never include what a request says. They start once your organization is approved (for coordinators, while the contract is active). The address is not used to sign in.",
+    "contactEmailTip": "We email this address when a requester chooses your organization, when your organization is invited to support a request together with others, and when a coordinator asks your organization to look at a request. We also email it when a request your organization made, or registered on someone's behalf, gets an offer or is reported as resolved. We do not send an email for each new message, and the emails never include what a request says. Emails start once your organization is approved. If your organization is a coordinator, they are sent only while its contract is active. This address is not used to sign in.",
     "population": "People served",
     "populationHint": "The samasama team uses it to understand the size of your organization, company or community. It is not shown on public pages",
     "save": "Save",

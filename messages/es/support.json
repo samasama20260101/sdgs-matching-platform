@@ -202,7 +202,7 @@
     "orgType": "Tipo de organización",
     "contactEmail": "Correo de contacto de la organización",
     "contactEmailTipLabel": "Para qué se usa el correo de contacto",
-    "contactEmailTip": "Por ejemplo, el correo común de un departamento. Cuando se apruebe la organización, los avisos, como ofrecimientos e invitaciones, también se enviarán aquí. Para dejar de recibirlos, borra la dirección en la página de la organización de apoyo. No se usa para entrar.",
+    "contactEmailTip": "Por ejemplo, el correo común de un departamento. Cuando se apruebe la organización, los avisos, como ofrecimientos e invitaciones, también se enviarán aquí. Para dejar de recibirlos, borra la dirección en la página de la organización de apoyo. Esta dirección no se usa para entrar.",
     "application": {
       "staff": "¿Cuántas personas atienden consultas?",
       "safeguarding": "¿Tenéis normas para proteger a menores y personas vulnerables? (descríbelas si las hay)",
@@ -296,7 +296,7 @@
     "no": "No",
     "country": "País donde vive",
     "words": "Con sus palabras (tal como las escuchaste)",
-    "consent": "Di a la persona la explicación de arriba, en pantalla o en papel, y aceptó que se registre esta consulta",
+    "consent": "Mostré a la persona la explicación de arriba, en pantalla o en papel, y aceptó que se registre esta consulta",
     "submit": "Registrar y mostrar el código de traspaso",
     "submitting": "Registrando…",
     "required": "Completa los campos necesarios",
@@ -313,16 +313,16 @@
     "needsConsent": "Para ver las consultas registradas en nombre de otra persona, tienes que aceptar las Condiciones para personas de apoyo",
     "toConsent": "Leer los puntos clave y aceptar",
     "guardianTitle": "Si la persona tiene menos de 16 años",
-    "guardianBody": "Además del consentimiento de la persona, consigue el de su madre, padre o tutor. Si es difícil, por ejemplo porque la persona correría peligro si se enteraran, puedes registrar la consulta solo con el consentimiento de la persona.",
+    "guardianBody": "Además del consentimiento de la persona, obtén el de su madre, padre o tutor. Si es difícil, por ejemplo porque la persona correría peligro si se enteraran, puedes registrar la consulta solo con el consentimiento de la persona.",
     "explainLabel": "Explicación para la persona",
-    "explainLead": "Antes de registrar, muestra a la persona la explicación de abajo o dásela impresa, y consigue su consentimiento.",
+    "explainLead": "Antes de registrar, muestra a la persona la explicación de abajo o dásela impresa, y obtén su consentimiento.",
     "explainPrint": "Imprimir la explicación",
-    "consentRecord": "Guarda en la organización de apoyo un registro del consentimiento, por ejemplo un papel firmado. Nuestro equipo puede pedir que lo presenten.",
+    "consentRecord": "Guarda en la organización de apoyo un registro del consentimiento, por ejemplo un papel firmado. El equipo de samasama puede pedirte que lo presentes.",
     "explain": {
       "title": "Lee esto antes de que se registre tu consulta",
       "lead": "Una persona de una organización de apoyo puede registrar tu consulta en samasama en tu nombre. samasama es un servicio que conecta a quienes tienen un problema con organizaciones de apoyo y otras entidades que pueden ayudar. Lee esta explicación y decide si quieres que se registre.",
       "optional": {
-        "title": "No estás obligado a aceptar",
+        "title": "No tienes que aceptar",
         "body": "Si no aceptas, la consulta no se registra. Si después cambias de opinión, díselo a la persona que la registró y la retirará. Cuando la hayas hecho tuya con el código de traspaso (se explica abajo), podrás retirarla tú."
       },
       "whoSees": {
@@ -331,24 +331,24 @@
         "org": "Los miembros de la organización de apoyo que la registra",
         "team": "El equipo de samasama",
         "others": "Los miembros de otras organizaciones de apoyo, gobiernos locales y otras entidades que nuestro equipo ha verificado con una entrevista o un contrato",
-        "shown": "Además de lo escrito, ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado) y si tienes menos de 18 años. El equipo de samasama también ve tu apodo (no tiene que ser tu nombre real) y tu ciudad o municipio.",
-        "limited": "Las consultas sobre asuntos como peligro para la vida o violencia, y las de menores de 18 años, las pueden leer menos personas: solo el equipo de samasama y, entre los miembros de arriba, quienes confirman dos veces su identidad al entrar."
+        "shown": "Además de lo escrito en tu consulta, ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado) y si tienes menos de 18 años. El equipo de samasama también ve tu apodo (no tiene que ser tu nombre real) y tu ciudad o municipio.",
+        "limited": "Las consultas sobre asuntos como peligro para la vida o violencia, y las de menores de 18 años, las pueden leer menos personas: solo el equipo de samasama y, entre los miembros de arriba, quienes usan la verificación en dos pasos para entrar."
       },
       "untilHandover": {
-        "title": "Desde el registro hasta que la hagas tuya",
-        "body": "Los miembros de la organización que la registró leen los ofrecimientos de quienes quieren ayudar (organizaciones de apoyo, gobiernos locales y otras entidades) y los mensajes con ellos. La persona que la registró también elige en tu nombre quién te apoya."
+        "title": "Desde el registro hasta que hagas tuya la consulta",
+        "body": "La persona que la registró elige en tu nombre quién te apoya (organizaciones de apoyo, gobiernos locales y otras entidades que se ofrecen a ayudar) e intercambia los mensajes. Los demás miembros de esa organización también leen los ofrecimientos y los mensajes."
       },
       "handover": {
-        "title": "Después puedes hacerla tuya",
-        "body": "Cuando esté registrada, pide el «código de traspaso». Regístrate en samasama con un teléfono u otro dispositivo, introduce el código y la consulta será tuya. A partir de ahí, tú eliges quién te apoya y escribes los mensajes. El código se puede usar una sola vez, en los {days} días siguientes al registro. Si no lo usas, la persona que la registró sigue ocupándose en tu nombre."
+        "title": "Después puedes hacer tuya la consulta",
+        "body": "Cuando la consulta esté registrada, pide el «código de traspaso» a la persona que la registró. Regístrate en samasama con un teléfono u otro dispositivo, introduce el código y la consulta será tuya. A partir de ahí, tú eliges quién te apoya y escribes los mensajes. La organización que la registró ya no podrá leer los mensajes en tu nombre. El código se puede usar una sola vez, en los {days} días siguientes al registro. Si no lo usas, la persona que la registró sigue ocupándose en tu nombre."
       },
       "ai": {
         "title": "Usamos IA",
-        "body": "Enviamos tu consulta a un servicio de IA (Anthropic, una empresa de Estados Unidos) para clasificarla y ponerle un título. Antes ocultamos lo que parecen datos de contacto, como teléfonos y correos. Es posible que los nombres no se oculten automáticamente. Si no quieres que se escriba tu nombre, díselo a la persona que te ayuda antes de que la registre. Lo que enviamos no se usa para entrenar la IA."
+        "body": "Enviamos tu consulta a un servicio de IA (Anthropic, una empresa de Estados Unidos) para clasificarla y ponerle un título. Antes de enviarla, ocultamos lo que parecen datos de contacto, como teléfonos y correos. Es posible que los nombres no se oculten automáticamente. Si no quieres que se escriba tu nombre, díselo a la persona que te ayuda antes de que la registre. Lo que enviamos no se usa para entrenar la IA."
       },
       "abroad": {
         "title": "Usamos servicios de empresas en el extranjero",
-        "body": "samasama funciona con servicios de empresas de Estados Unidos y Singapur. Los datos de salud o familiares escritos en tu consulta pueden llegar a esas empresas. En estas páginas puedes leer qué hace cada empresa, sus medidas de seguridad y las leyes de cada país.",
+        "body": "samasama funciona con servicios de empresas de Estados Unidos y Singapur. Lo que está escrito en tu consulta, incluidos los datos de salud o familiares, puede llegar a esas empresas. En estas páginas puedes leer qué hace cada empresa, sus medidas de seguridad y las leyes de cada país. Si no puedes abrirlas, pide a la persona que te ayuda que te las muestre.",
         "privacy": "Qué hace cada empresa y sus medidas de seguridad (Política de privacidad, artículo 6)",
         "law": "Leyes de protección de datos de Estados Unidos y Singapur (página de la Comisión de Protección de Datos de Japón)"
       },
@@ -417,10 +417,10 @@
     "profile": "Presentación y contacto",
     "bio": "Presentación",
     "contactEmail": "Correo de contacto de la organización de apoyo",
-    "contactEmailHint": "Los avisos, como ofrecimientos e invitaciones, también se envían aquí. Bórralo para dejar de recibirlos",
-    "contactEmailHintConsult": "Lo usa nuestro equipo para contactar contigo. No enviamos avisos a este correo",
+    "contactEmailHint": "Los avisos, como ofrecimientos e invitaciones, también se envían aquí. Para dejar de recibirlos, borra esta dirección",
+    "contactEmailHintConsult": "Lo usa el equipo de samasama para contactar contigo. No enviamos avisos a este correo",
     "contactEmailTipLabel": "Para qué se usa el correo de contacto",
-    "contactEmailTip": "Enviamos un correo a esta dirección cuando: quien consulta elige a tu organización; llega una invitación para apoyar una consulta en conjunto o un coordinador pide que vean una; o una consulta hecha por tu organización, o registrada en nombre de otra persona, recibe un ofrecimiento o un aviso de que está resuelta. No enviamos un correo por cada mensaje nuevo. Los correos nunca incluyen el contenido de la consulta. Empiezan cuando se aprueba la organización (para los coordinadores, mientras dure el contrato). No se usa para entrar.",
+    "contactEmailTip": "Enviamos un correo a esta dirección cuando quien consulta elige a tu organización, cuando invitan a tu organización a apoyar una consulta junto con otras y cuando un coordinador pide a tu organización que vea una consulta. También cuando una consulta hecha por tu organización, o registrada en nombre de otra persona, recibe un ofrecimiento o un aviso de que está resuelta. No enviamos un correo por cada mensaje nuevo, y los correos nunca incluyen el contenido de la consulta. Los envíos empiezan cuando se aprueba tu organización. Si tu organización es coordinadora, solo se envían mientras dure el contrato. Esta dirección no se usa para entrar.",
     "population": "Personas atendidas",
     "populationHint": "El equipo de samasama lo usa para conocer el tamaño de tu organización, empresa o comunidad. No aparece en las páginas públicas",
     "save": "Guardar",

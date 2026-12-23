@@ -6,17 +6,17 @@ import 'server-only'
 //   - やりとりの 1 通ごとの知らせ(NEW_MESSAGE)は送らない。まとめて送る仕組みがなく、部署のアドレスに何通も届いてしまう
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { consulteeOrganizationId, contactAddress } from '@/lib/domain/organizationContact'
-import { buildNoticeEmail, buildNudgeEmail } from './noticeEmail'
+import { buildNoticeEmail, buildNudgeEmail, type ContactOf } from './noticeEmail'
 import { consulteeUserIds, notifyNudged, notifyUsers, openMailer, type Mail, type NoticeKind } from './notifyUser'
 import { organizationsAbleToSupport } from './offerStanding'
 
 type ContactNoticeKind = Exclude<NoticeKind, 'NEW_MESSAGE'>
 
-async function sendToContact(organizationId: string | null, alreadySent: readonly string[], build: (locale: string, origin: string, organizationId: string) => Mail): Promise<void> {
+async function sendToContact(organizationId: string | null, alreadySent: readonly string[], build: (locale: string, origin: string, contactOf: ContactOf) => Mail): Promise<void> {
   if (!organizationId) return
   const mailer = await openMailer()
   if (!mailer) return
-  const { data: org, error } = await supabaseAdmin.from('organizations').select('contact_email').eq('id', organizationId).maybeSingle()
+  const { data: org, error } = await supabaseAdmin.from('organizations').select('name, contact_email').eq('id', organizationId).maybeSingle()
   if (error) throw error
   const to = contactAddress((org?.contact_email as string | null | undefined) ?? null, alreadySent)
   if (!to || !(await organizationsAbleToSupport([organizationId])).has(organizationId)) return
@@ -27,11 +27,11 @@ async function sendToContact(organizationId: string | null, alreadySent: readonl
     .eq('organization_id', organizationId).eq('status', 'ACTIVE').eq('role', 'OWNER')
     .order('joined_at', { ascending: true }).limit(1).maybeSingle()
   const locale = (owner?.users as unknown as { locale?: string } | null)?.locale ?? 'ja'
-  await mailer.send(to, build(locale, mailer.origin, organizationId))
+  await mailer.send(to, build(locale, mailer.origin, { id: organizationId, name: org?.name as string }))
 }
 
 // メンバーへの知らせが失敗しても、連絡先には送る
-async function withContact(members: Promise<string[]>, organizationId: string | null, build: (locale: string, origin: string, organizationId: string) => Mail): Promise<void> {
+async function withContact(members: Promise<string[]>, organizationId: string | null, build: (locale: string, origin: string, contactOf: ContactOf) => Mail): Promise<void> {
   const sent = await members.catch((e) => { console.error('[notify] members', e); return [] as string[] })
   await sendToContact(organizationId, sent, build)
 }
@@ -51,5 +51,5 @@ export async function notifyConsultees(caseId: string, kind: ContactNoticeKind):
 }
 
 export function notifyNudgedWithContact(userIds: string[], nudge: Parameters<typeof notifyNudged>[1]): Promise<void> {
-  return withContact(notifyNudged(userIds, nudge), nudge.organizationId, (locale, origin) => buildNudgeEmail(locale, nudge, origin, true))
+  return withContact(notifyNudged(userIds, nudge), nudge.organizationId, (locale, origin, org) => buildNudgeEmail(locale, nudge, origin, org))
 }

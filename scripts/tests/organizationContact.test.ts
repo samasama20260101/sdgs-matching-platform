@@ -16,19 +16,24 @@ for (const empty of [null, '', '  ']) assert.equal(contactAddress(empty, []), nu
 
 // 連絡先への文: 件名は同じ。止め方は団体のページで、「わたし」の設定は案内しない
 const ORIGIN = 'https://app.example'
+const CONTACT = { id: 'o-9', name: 'テスト町 福祉課' }
 const STOP = { ja: '「わたし」', en: 'Me →', es: 'Yo →' }
 for (const locale of ['ja', 'en', 'es'] as const) {
   const prefix = locale === 'ja' ? '' : `/${locale}`
   const member = buildNoticeEmail(locale, 'CHOSEN', ORIGIN)
-  const contact = buildNoticeEmail(locale, 'CHOSEN', ORIGIN, 'o-9')
+  const contact = buildNoticeEmail(locale, 'CHOSEN', ORIGIN, CONTACT)
   assert.equal(contact.subject, member.subject)
   assert.ok(member.text.includes(STOP[locale]))
   const nudge = { caseId: 'c-1', displayId: 'CASE-00012', coordinatorName: 'テスト支援センター', organizationId: 'o-9' }
-  for (const mail of [contact, buildNudgeEmail(locale, nudge, ORIGIN, true)]) {
+  for (const mail of [contact, buildNudgeEmail(locale, nudge, ORIGIN, CONTACT)]) {
     assert.ok(!mail.text.includes(STOP[locale]), mail.text)
     assert.ok(mail.text.includes(`${ORIGIN}${prefix}/support/org/o-9`), mail.text)
+    assert.ok(mail.text.includes(`${ORIGIN}${prefix}/contact`), mail.text)
+    assert.ok(mail.text.includes(CONTACT.name), mail.text)
   }
   assert.ok(buildNudgeEmail(locale, nudge, ORIGIN).text.includes(STOP[locale]))
   assert.ok(contact.text.includes(`${ORIGIN}${prefix}/support\n`))
+  // メンバーあての文には、団体の名前を入れない
+  assert.ok(!member.text.includes(CONTACT.name))
 }
 console.log('organizationContact: ok')
