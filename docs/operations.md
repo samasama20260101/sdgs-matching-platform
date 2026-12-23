@@ -160,14 +160,14 @@ Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今ま�
 3. GitHub の Environment `staging` の変数 `NEXT_PUBLIC_GOOGLE_CLIENT_ID` に、`ops/supabase-auth/staging` の `[auth.external.google]` の `client_id` と同じ値を入れ、デプロイし直す(違うクライアントの ID を入れると、Supabase が断る)
 4. 確かめる: Google の画面のアドレスとアプリの名前の所に `supabase.co` が出ない。新しいアカウントで同意とはじめの質問に進む。前から使っているアカウントで同じアカウントに入る。書きかけの相談が、戻ったあとに残っている。ログアウトして別のアカウントを選べる。iPhone の Safari・Android の Chrome・パソコンで同じに動く。LINE の中で開くとメールの案内が出る。入口パスワードを入れたあとに、もう一度聞かれずに戻る
 
-**本番**(ブランドの確認が済むまで、`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` も入れない)
+**本番**: 1〜5・7〜9 を公開の前に、6(ブランドの確認)を公開のあとに行う。ブランドの確認が済んでいなくても、4 で「本番環境」にすれば、だれでも Google でログインできる(使うのは基本の 3 つの情報だけなので、人数の上限と「確認されていないアプリ」の画面は付かない。[対象と公開](https://support.google.com/cloud/answer/15549945))。済むまでは、Google の画面にアプリの名前とロゴの代わりにドメインが出る([ブランドの確認](https://support.google.com/cloud/answer/15549049)。2026-12-23 に確認)。**プライバシーポリシーの第8条に Google のログインの部品の行を足してから始める**(ログインの画面を開くだけで、Google に IP アドレスなどが届くため)
 
 1. https://console.cloud.google.com/projectcreate で本番用のプロジェクトを作る(Staging の `samasama-app` と分ける)
 2. https://search.google.com/search-console で `samasama.site` をドメインとして追加し、出てきた TXT の値を Cloudflare の DNS に足して所有を確かめる。1 と同じ Google アカウントで行う
 3. https://console.cloud.google.com/auth/branding (ブランディング)に次を入れて「保存」
    - アプリ名: `明日もsamasama` / ユーザー サポートメール: 運営のアドレス / ロゴ: 正方形(120px、1MB まで)
    - 承認済みドメイン: `samasama.site` と `vxcoivgulfkpblqrawif.supabase.co`
-   - ホームページ・プライバシー ポリシー・利用規約: `https://app.samasama.site/`・`https://app.samasama.site/privacy`・`https://app.samasama.site/terms`。**ログインしないで開けること、ホームページがサービスの説明になっていて、同じプライバシーポリシーへのリンクがあることが、確認の条件**なので、v2 を公開したあと(§5.6)に出す
+   - ホームページ・プライバシー ポリシー・利用規約: `https://app.samasama.site/`・`https://app.samasama.site/privacy`・`https://app.samasama.site/terms`。**ホームページがサービスの説明になっていて(ログインの画面だけでは不可)、同じプライバシーポリシーへのリンクがあることが、確認の条件**なので、6 は v2 を公開したあと(§5.6)に出す
 4. https://console.cloud.google.com/auth/audience (対象)で、ユーザーの種類が「外部」なのを見て、「アプリを公開」を押す(公開ステータスが「本番環境」になる)
 5. データアクセス(Data Access)は足さない。使うのは最初から入っている `openid`・`email`・`profile` だけ
 6. ブランディングに戻り、「ブランディングを確認」(Verify Branding)を押す。ふつうは数分で終わる。「問題を修正」(Need to fix issues)になったら「問題を表示」(View issues)で直して出し直す。自動で決まらないと追加の審査になり、日数がかかる。**通ったら 7 日のうちに「ブランディングを公開」(Publish branding)を押す**(押さないと名前とロゴが出ず、確認のやり直しになる)
@@ -403,7 +403,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 
 #### 前日までに済ませること
 
-1. GitHub の Environment `production` の変数: `NEXT_PUBLIC_SUPABASE_URL`・`NEXT_PUBLIC_SUPABASE_ANON_KEY`(本番の公開キー)・`NEXT_PUBLIC_TURNSTILE_SITE_KEY`(本番用の部品)。`NEXT_PUBLIC_LINE_LOGIN_ENABLED` は本番の LINE のチャネルができたら `true`。`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED`(`true`)と `NEXT_PUBLIC_GOOGLE_CLIENT_ID` は、ブランドの確認が済んだら入れる(§2.4)。どちらも、間に合わなければ入れない(ボタンが出ないだけで、メールのコードで入れる)
+1. GitHub の Environment `production` の変数: `NEXT_PUBLIC_SUPABASE_URL`・`NEXT_PUBLIC_SUPABASE_ANON_KEY`(本番の公開キー)・`NEXT_PUBLIC_TURNSTILE_SITE_KEY`(本番用の部品)。`NEXT_PUBLIC_LINE_LOGIN_ENABLED` は本番の LINE のチャネルができたら `true`。`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED`(`true`)と `NEXT_PUBLIC_GOOGLE_CLIENT_ID` は、本番用のクライアントを作り、ポリシーを直したら入れる(§2.4。ブランドの確認は待たなくてよい)。どちらも、間に合わなければ入れない(ボタンが出ないだけで、メールのコードで入れる)
 2. Worker の Secret(`npx wrangler secret put <名前> --env production`): `SUPABASE_SERVICE_ROLE_KEY`・`ANTHROPIC_API_KEY`・`DISCORD_OPS_WEBHOOK_URL`・`DISCORD_OPS_APPLICATION_WEBHOOK_URL`・`MAINTENANCE_MODE`(`true`)・`MAINTENANCE_BYPASS_TOKEN`(長い乱数)。LINE を使うなら `LINE_LOGIN_CHANNEL_SECRET`(ID は `wrangler.jsonc` の production の vars)。**`CRON_SECRET` と `TURNSTILE_SECRET_KEY` はまだ入れない。`DEV_PASSWORD` は入れない**
 3. Vercel の Production の環境変数に `MAINTENANCE_BYPASS_TOKEN` があるかを見る(`MAINTENANCE_MODE` は当日に入れる)
 4. `migrations/` の `v2_01` から最後の番号までを、本番と同じ形の作り物のデータに手元で通しで流す(§5.5)
