@@ -45,12 +45,12 @@
     "forYouTip": "Primero aparecen las consultas que coinciden con tus temas sociales (tus habilidades, si apoyas a título individual) y tu zona, y luego las que llevan más tiempo esperando. Quienes apoyan a título individual solo ven consultas de empresas y comunidades que no tratan de la vida ni la violencia. Las consultas de personas las atienden organizaciones de apoyo.",
     "noneForYou": "Ahora no hay consultas para ti.",
     "noneUntilApproved": "Después de la entrevista, aquí aparecerán las consultas para ti.",
-    "findMore": "Ver la lista",
+    "findMore": "Ver la lista de consultas",
     "contributions": "Mis contribuciones",
     "proxy": "Registrar una consulta en nombre de otra persona",
     "proxyAfterInterview": "Disponible después de la entrevista",
     "orgPage": "Página de la organización",
-    "yourTurn": "Tu turno: {count}",
+    "yourTurn": "{count, plural, one {# consulta espera tu respuesta} other {# consultas esperan tu respuesta}}",
     "invitedToCase": "El apoyo principal te invitó",
     "replyTo": "Responder a {name}",
     "reply": "Escribir una respuesta"
@@ -84,7 +84,7 @@
     "columnOffers": "Ofrecimientos",
     "offersCount": "{count}",
     "lockedShort": "{count, plural, one {Hay # consulta más visible} other {Hay # consultas más visibles}} tras verificar con una app de autenticación",
-    "lockedLink": "Verificar con una app de autenticación",
+    "lockedLink": "Verificar en «Yo» con una app de autenticación",
     "lockedTipLabel": "Sobre la verificación"
   },
   "case": {
@@ -517,7 +517,7 @@
       "invitedPending": "Entrevista pendiente",
       "selected": "Consulta seleccionada",
       "cases": "Consultas",
-      "lockedCount": "Consultas visibles tras la verificación: {count}"
+      "lockedCount": "Consultas visibles tras verificar con una app de autenticación: {count}"
     },
     "case": {
       "back": "Coordinación",
@@ -536,7 +536,7 @@
       "nudge": "Avisar a esta organización",
       "nudgedAt": "Avisada {date}",
       "recruit": "Invitar a registrarse",
-      "recruitedAt": "Contacto pedido al equipo {date}",
+      "recruitedAt": "Contacto con esta organización pedido al equipo {date}",
       "call": "Llamar",
       "site": "Ver el sitio",
       "more": "Ver más",
@@ -564,7 +564,7 @@
       "nudgesLabel": "Avisadas",
       "unitOffers": "",
       "unitNudges": "",
-      "suggestedTip": "Sobre las organizaciones sugeridas"
+      "suggestedTip": "Sobre las organizaciones que sugirió la aplicación"
     },
     "invite": {
       "title": "Enlace de invitación",
@@ -596,11 +596,7 @@
         "mine": "Tu zona"
       },
       "fromTo": "Consultas recibidas del {from} al {to}",
-      "csv": {
-        "month": "Descargar CSV de este mes",
-        "quarter": "Descargar CSV de 3 meses",
-        "year": "Descargar CSV de 1 año"
-      },
+      "csv": "Descargar CSV del {from} al {to}",
       "csvFailed": "No se pudo descargar. Inténtalo de nuevo.",
       "summary": {
         "total": "Recibidas",
@@ -657,7 +653,7 @@
         "shikoku": "Shikoku",
         "kyushu": "Kyushu-Okinawa"
       },
-      "allFew": "{count, plural, one {# tema social más tiene} other {# temas sociales más tienen}} menos de 5 en todas las zonas",
+      "allFew": "{count, plural, one {# tema social más tiene} other {# temas sociales más tienen}} menos de 5 consultas en todas las zonas",
       "showAll": "Mostrar todos",
       "showLess": "Ocultar los temas con menos de 5 en todas las zonas"
     },

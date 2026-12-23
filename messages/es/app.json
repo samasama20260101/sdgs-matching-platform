@@ -174,7 +174,7 @@
     },
     "newOffers": "{count} ofrecimientos",
     "proxy": "Registrada en nombre de otra persona",
-    "yourTurn": "Tu turno: {count}",
+    "yourTurn": "{count, plural, one {# consulta espera tu respuesta} other {# consultas esperan tu respuesta}}",
     "flow": {
       "title": "Cómo funciona",
       "step1": "Escribe y envía",
@@ -193,7 +193,7 @@
     "seeOffers": "{count, plural, one {Ver el ofrecimiento} other {Ver los # ofrecimientos}}",
     "replyTo": "Responder a {name}",
     "reply": "Escribir una respuesta",
-    "resolveAsked": "Quien te apoya ha indicado que está resuelto.",
+    "resolveAsked": "Quien te apoya ha indicado que esta consulta está resuelta. Dinos si es así.",
     "answerResolve": "Responder si está resuelto"
   },
   "learn": {

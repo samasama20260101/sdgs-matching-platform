@@ -174,7 +174,7 @@
     },
     "newOffers": "{count} offers",
     "proxy": "Registered on behalf",
-    "yourTurn": "Your turn: {count}",
+    "yourTurn": "{count, plural, one {# request is waiting for your reply} other {# requests are waiting for your reply}}",
     "flow": {
       "title": "How it works",
       "step1": "Write and send",
@@ -193,7 +193,7 @@
     "seeOffers": "{count, plural, one {See the offer} other {See the # offers}}",
     "replyTo": "Reply to {name}",
     "reply": "Write a reply",
-    "resolveAsked": "Your supporter reported this as resolved.",
+    "resolveAsked": "Your supporter reported that this request is resolved. Please tell us whether it is.",
     "answerResolve": "Say whether it is resolved"
   },
   "learn": {

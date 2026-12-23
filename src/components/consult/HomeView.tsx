@@ -33,6 +33,7 @@ function WriteLinks({ onNight = false }: { onNight?: boolean }) {
 
 function Home({ name, regionCode, supporters, news }: { name: string; regionCode: string | null; supporters: EmptyStateSupporter[]; news: EmptyStateNews[] }) {
   const t = useTranslations('app.home')
+  const tOffers = useTranslations('consult.offers')
   const titleOf = useMyCaseTitle()
   const [items, setItems] = useState<MyCaseItem[] | null>(null)
   useEffect(() => {
@@ -44,7 +45,8 @@ function Home({ name, regionCode, supporters, news }: { name: string; regionCode
     ...items.filter((c) => consulteeTurn(c) === 'OFFERS').map((c) => ({ key: c.id, href: `/cases/${c.id}`, headline: titleOf(c), details: c.subjectName, action: t('seeOffers', { count: c.pendingOffers }) })),
     ...items.filter((c) => consulteeTurn(c) === 'RESOLVE').map((c) => ({ key: c.id, href: `/cases/${c.id}`, headline: titleOf(c), details: t('resolveAsked'), action: t('answerResolve') })),
     ...items.filter((c) => consulteeTurn(c) === 'REPLY').map((c) => {
-      const who = c.lastMessage?.senderName
+      const sender = c.lastMessage?.senderName
+      const who = sender && c.lastMessage?.individual ? tOffers('individualShort', { name: sender }) : sender
       return {
         key: c.id, href: `/cases/${c.id}`, headline: titleOf(c),
         details: <><span>{who ? `${who}: ` : ''}{c.lastMessage?.preview}</span>{c.pendingOffers > 0 && <span>{t('newOffers', { count: c.pendingOffers })}</span>}</>,

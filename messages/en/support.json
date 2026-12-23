@@ -45,12 +45,12 @@
     "forYouTip": "Requests matching your social issues (your skills, for individual supporters) and your area come first, then the longest-waiting. Individual supporters see only company and community requests that don't involve life or violence. Requests from individuals are handled by support organizations.",
     "noneForYou": "No matching requests right now.",
     "noneUntilApproved": "After the interview, matching requests will appear here.",
-    "findMore": "See the list",
+    "findMore": "See the list of requests",
     "contributions": "My contributions",
     "proxy": "Register a request on behalf",
     "proxyAfterInterview": "Available after the interview",
     "orgPage": "Organization page",
-    "yourTurn": "Your turn: {count}",
+    "yourTurn": "{count, plural, one {# request is waiting for your reply} other {# requests are waiting for your reply}}",
     "invitedToCase": "The lead supporter invited you",
     "replyTo": "Reply to {name}",
     "reply": "Write a reply"
@@ -84,7 +84,7 @@
     "columnOffers": "Offers",
     "offersCount": "{count}",
     "lockedShort": "{count, plural, one {# more request is} other {# more requests are}} visible after you verify with an authenticator app",
-    "lockedLink": "Verify with an authenticator app",
+    "lockedLink": "Verify in “Me” with an authenticator app",
     "lockedTipLabel": "About verification"
   },
   "case": {
@@ -517,7 +517,7 @@
       "invitedPending": "Interview pending",
       "selected": "Selected request",
       "cases": "Requests",
-      "lockedCount": "Requests visible after verification: {count}"
+      "lockedCount": "Requests visible after you verify with an authenticator app: {count}"
     },
     "case": {
       "back": "Coordinator",
@@ -536,7 +536,7 @@
       "nudge": "Ask this organization",
       "nudgedAt": "Asked {date}",
       "recruit": "Encourage to register",
-      "recruitedAt": "Asked the team to contact them {date}",
+      "recruitedAt": "Asked the team to contact this organization {date}",
       "call": "Call",
       "site": "Open website",
       "more": "Show more",
@@ -564,7 +564,7 @@
       "nudgesLabel": "Asked",
       "unitOffers": "",
       "unitNudges": "",
-      "suggestedTip": "About the suggested organizations"
+      "suggestedTip": "About the organizations the app suggested"
     },
     "invite": {
       "title": "Invitation link",
@@ -596,11 +596,7 @@
         "mine": "Your area"
       },
       "fromTo": "Requests received {from} – {to}",
-      "csv": {
-        "month": "Download CSV for this month",
-        "quarter": "Download CSV for 3 months",
-        "year": "Download CSV for 1 year"
-      },
+      "csv": "Download CSV from {from} to {to}",
       "csvFailed": "Could not download. Please try again.",
       "summary": {
         "total": "Received",
@@ -657,7 +653,7 @@
         "shikoku": "Shikoku",
         "kyushu": "Kyushu-Okinawa"
       },
-      "allFew": "{count, plural, one {# other social issue is} other {# other social issues are}} under 5 in every area",
+      "allFew": "{count, plural, one {# other social issue has} other {# other social issues have}} under 5 requests in every area",
       "showAll": "Show all",
       "showLess": "Hide social issues under 5 everywhere"
     },

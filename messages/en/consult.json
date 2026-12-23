@@ -133,8 +133,8 @@
     "remote": "You can talk remotely",
     "lead": "Lead",
     "invitedBy": "Suggested by {name}. They join if you agree",
-    "choose": "Talk with {name}",
-    "agreeInvite": "Let {name} join",
+    "choose": "Start messaging with {name}",
+    "agreeInvite": "Let {name} join this request too",
     "pass": "Not this time",
     "full": "You can choose up to 3",
     "failed": "Could not send your reply. Please try again.",
@@ -212,7 +212,7 @@
       "body": "When an offer or a reply arrives, a lamp mark appears on Home.",
       "field": "From the field"
     },
-    "due": "{count, plural, one {# reply waiting for you} other {# replies waiting for you}}",
+    "due": "{count, plural, one {# request is waiting for your reply} other {# requests are waiting for your reply}}",
     "rest": "Other conversations",
     "all": "Your conversations"
   },

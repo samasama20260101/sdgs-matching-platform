@@ -133,8 +133,8 @@
     "remote": "Puedes hablar a distancia",
     "lead": "Principal",
     "invitedBy": "Propuesto por {name}. Se une si estás de acuerdo",
-    "choose": "Hablar con {name}",
-    "agreeInvite": "Que {name} se una",
+    "choose": "Empezar a escribirte con {name}",
+    "agreeInvite": "Que {name} también se una a esta consulta",
     "pass": "Esta vez no",
     "full": "Puedes elegir hasta 3",
     "failed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
@@ -212,7 +212,7 @@
       "body": "Cuando llegue un ofrecimiento o una respuesta, aparecerá una luz en Inicio.",
       "field": "Desde el terreno"
     },
-    "due": "{count, plural, one {# respuesta te espera} other {# respuestas te esperan}}",
+    "due": "{count, plural, one {# consulta espera tu respuesta} other {# consultas esperan tu respuesta}}",
     "rest": "Otras conversaciones",
     "all": "Tus conversaciones"
   },

@@ -174,7 +174,7 @@
     },
     "newOffers": "申し出 {count}件",
     "proxy": "代理の相談",
-    "yourTurn": "あなたの番 {count}件",
+    "yourTurn": "あなたの返事を待っている相談 {count}件",
     "flow": {
       "title": "相談すると、こう進みます",
       "step1": "書いて届ける",
@@ -193,7 +193,7 @@
     "seeOffers": "届いた申し出 {count}件を見る",
     "replyTo": "{name}に返事を書く",
     "reply": "返事を書く",
-    "resolveAsked": "解決の報告が届きました",
+    "resolveAsked": "相談が解決したという報告が届きました。解決したかどうかを答えてください",
     "answerResolve": "解決したかを答える"
   },
   "learn": {
