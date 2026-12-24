@@ -2,6 +2,7 @@
 
 // わたしの社会貢献(盤 30)。11/12 の定例で、関わった解決した相談の数(m)をいちばん大きく出し、
 // 指標ごとの数から「世界の中で見る」へつなぐ形にした。その数だけを紺の面に置く(#219)。人口を掛けるスコアは出さない。ありがとうは別に数える
+import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
@@ -9,11 +10,12 @@ import { findIndicator, indicatorMessageKey } from '@/lib/constants/intakeIndica
 import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { ErrorNote, Facts, Lead, NightBand, RowArrow, Rows, SectionLabel, Tip } from '@/components/app/ui'
+import { LineIcon } from '@/components/app/LineIcon'
+import { cx, ErrorNote, Facts, Lead, NightBand, RowArrow, Rows, SectionLabel, Tip } from '@/components/app/ui'
 import type { RecordSummary } from '@/lib/domain/score'
 import { formatNewsDate } from '@/lib/news/format'
 
-type Payload = { summary: RecordSummary; records: { kind: 'RESOLVED' | 'THANKS'; at: string; organization: string | null; indicators: string[] }[] }
+type Payload = { summary: RecordSummary; thanksWords: Record<string, number>; records: { kind: 'RESOLVED' | 'THANKS'; at: string; organization: string | null; indicators: string[] }[] }
 
 const fetchContributions = () => apiFetch<Payload>('/api/support/contributions')
 
@@ -21,10 +23,13 @@ function Contributions() {
   const t = useTranslations('support.contrib')
   const tSdgs = useTranslations('sdgs')
   const locale = useLocale()
+  const tBadge = useTranslations('sdgs.badge')
+  const [thanksOpen, setThanksOpen] = useState(false)
   const { data, error } = useLoad(fetchContributions)
   const label = (code: string) => (findIndicator(code) ? tSdgs(`indicator.${indicatorMessageKey(code)}`) : code)
   if (!data) return error ? <ErrorNote>{t('loadFailed')}</ErrorNote> : null
   const s = data.summary
+  const words = Object.entries(data.thanksWords).sort((a, b) => b[1] - a[1])
   return (
     <>
       <NightBand>
@@ -37,9 +42,28 @@ function Contributions() {
         <span className="text-body text-on-night">{t('growth', { month: s.growth.month, year: s.growth.year })}</span>
       </NightBand>
       <Rows>
-        <li className="flex min-h-[56px] items-center justify-between gap-4 py-2">
-          <span>{t('thanks')}</span>
-          <span className="text-title font-light leading-none tabular-nums">{s.thanks.toLocaleString(locale)}</span>
+        <li>
+          {words.length === 0 ? (
+            <div className="flex min-h-[56px] items-center justify-between gap-4 py-2">
+              <span>{t('thanks')}</span>
+              <span className="text-title font-light leading-none tabular-nums">{s.thanks.toLocaleString(locale)}</span>
+            </div>
+          ) : (
+            <button type="button" aria-expanded={thanksOpen} aria-controls="thanks-words" onClick={() => setThanksOpen((v) => !v)} className="flex min-h-[56px] w-full items-center gap-4 py-2 text-left text-ink">
+              <span className="flex-1">{t('thanks')}</span>
+              <span className="text-title font-light leading-none tabular-nums">{s.thanks.toLocaleString(locale)}</span>
+              <LineIcon name="down" size={20} className={cx('shrink-0', thanksOpen && 'rotate-180')} />
+            </button>
+          )}
+          {/* 贈られた言葉ごとの数。1回のありがとうで言葉をいくつか選べるので、足すとありがとうの数より多くなることがある */}
+          <ul id="thanks-words" hidden={!thanksOpen} className="m-0 mb-4 list-none rounded-tool bg-kinari px-4 py-2">
+            {words.map(([key, count]) => (
+              <li key={key} className="flex items-baseline justify-between gap-4 py-2">
+                <span>{tBadge(key)}</span>
+                <span className="tabular-nums">{count.toLocaleString(locale)}</span>
+              </li>
+            ))}
+          </ul>
         </li>
       </Rows>
       {Object.keys(s.byIndicator).length > 0 && (

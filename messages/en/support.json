@@ -455,7 +455,23 @@
     "issueAreas": "Social issues you work on",
     "issueAreasTipLabel": "How social issues are used",
     "issueAreasTip": "Requests matching the issues you choose appear near the top of Find requests. You can still see and offer help on requests in other areas. Only the organization's admins can change them.",
-    "issueAreasNone": "None chosen yet"
+    "issueAreasNone": "None chosen yet",
+    "socialTitle": "Website and social media (optional)",
+    "socialPublic": "These will appear on a public page anyone can see.",
+    "socialFields": {
+      "website": "Official website URL",
+      "twitter": "X username",
+      "instagram": "Instagram username",
+      "facebook": "Facebook page URL",
+      "line": "LINE Official Account URL",
+      "others": "Other URLs"
+    },
+    "socialTwitterHint": "A name starting with @",
+    "socialInstagramHint": "Not your display name",
+    "socialOthersHint": "YouTube, blogs, and more. You can add up to three.",
+    "socialUrlError": "Enter a URL that starts with https://",
+    "socialAccountError": "{key, select, twitter {Enter your username starting with @, or the URL of your X page} other {Enter your username in letters and numbers, or the URL of your Instagram page}}",
+    "socialServiceError": "{key, select, line {Enter the URL of your LINE Official Account (example: https://lin.ee/…)} other {Enter the URL of your Facebook page (example: https://www.facebook.com/…)}}"
   },
   "world": {
     "back": "My contributions",

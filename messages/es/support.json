@@ -455,7 +455,23 @@
     "issueAreas": "Temas sociales en los que trabajan",
     "issueAreasTipLabel": "Cómo se usan los temas sociales",
     "issueAreasTip": "Las consultas que coinciden con los temas que elijas aparecen arriba en Buscar consultas. También puedes ver y ofrecer ayuda en consultas de otros temas. Solo las personas que administran la organización pueden cambiarlos.",
-    "issueAreasNone": "Aún no has elegido ninguno"
+    "issueAreasNone": "Aún no has elegido ninguno",
+    "socialTitle": "Sitio web y redes sociales (opcional)",
+    "socialPublic": "Aparecerán en una página pública que cualquiera puede ver.",
+    "socialFields": {
+      "website": "URL del sitio web oficial",
+      "twitter": "Nombre de usuario de X",
+      "instagram": "Nombre de usuario de Instagram",
+      "facebook": "URL de la página de Facebook",
+      "line": "URL de la cuenta oficial de LINE",
+      "others": "Otras URL"
+    },
+    "socialTwitterHint": "Nombre que empieza por @",
+    "socialInstagramHint": "No es el nombre visible",
+    "socialOthersHint": "YouTube, blogs y otros. Puedes añadir hasta tres.",
+    "socialUrlError": "Introduce una URL que empiece por https://",
+    "socialAccountError": "{key, select, twitter {Introduce tu nombre de usuario que empieza por @ o la URL de tu página de X} other {Introduce tu nombre de usuario en letras y números o la URL de tu página de Instagram}}",
+    "socialServiceError": "{key, select, line {Introduce la URL de tu cuenta oficial de LINE (ejemplo: https://lin.ee/…)} other {Introduce la URL de tu página de Facebook (ejemplo: https://www.facebook.com/…)}}"
   },
   "world": {
     "back": "Mi contribución",

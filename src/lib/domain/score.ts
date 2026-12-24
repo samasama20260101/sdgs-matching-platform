@@ -1,3 +1,5 @@
+import { THANKS_WORDS } from './offers'
+
 // 社会貢献の記録の見せ方(11/12 定例で決定。引き続き考えることの 3)。
 // 画面では指標ごとに次の4つを並べる(代表の案では z・n・m・0 と書いていたもの。画面では記号を使わない)。
 //   起こりうる最大       その課題が世界で最大限に広がったときの数(個人の課題なら世界の人口)          … z
@@ -72,4 +74,16 @@ export function resolvedForIndicator(rows: { case_id: string; resolved_at: strin
     times.set(row.case_id, row.resolved_at ? Date.parse(row.resolved_at) : Number.NaN)
   }
   return { count: times.size, growth: growthSince([...times.values()], now) }
+}
+
+export function countThanksWords(rows: { kind: string; case_id: string | null; organization_id: string | null }[], badges: { case_id: string; supporter_user_id: string | null; supporter_organization_id: string | null; badge_key: string }[], userId: string): Record<string, number> {
+  const keys = new Set(rows.filter((r) => r.kind === 'THANKS' && r.case_id).map((r) => JSON.stringify([r.case_id, r.organization_id])))
+  const counts: Record<string, number> = {}
+  for (const b of badges) {
+    if (!(THANKS_WORDS as readonly string[]).includes(b.badge_key)) continue
+    if (!keys.has(JSON.stringify([b.case_id, b.supporter_organization_id]))) continue
+    if (!b.supporter_organization_id && b.supporter_user_id !== userId) continue
+    counts[b.badge_key] = (counts[b.badge_key] ?? 0) + 1
+  }
+  return counts
 }

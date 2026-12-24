@@ -373,6 +373,7 @@ export default function MePage() {
             {canSupport
               ? <EntryRow href="/support">{t('toSupport')}</EntryRow>
               : <EntryRow href="/support/join" note={t('becomeSupporterNote')}>{t('becomeSupporter')}</EntryRow>}
+            <EntryRow href="/handover" note={t('handoverNote')}>{t('handover')}</EntryRow>
             {/* ログインしたあとの画面から運営に届く道(最後のセーフティネット)。使ってみての意見もここから(#175) */}
             <EntryRow href="/contact">{t('toContact')}</EntryRow>
           </Rows>

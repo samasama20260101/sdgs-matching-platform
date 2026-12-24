@@ -317,7 +317,9 @@
     "withdrawNoLineYes": "Delete my account and keep the LINE connection",
     "translate": "Message translation",
     "translateNote": "When this is on, pressing “See translation” sends messages, with contact details hidden, to an AI company (Anthropic, United States). Messages you write are also sent when the other person presses “See translation”. When it is off, your messages are not sent and you cannot see translations.",
-    "translateFailed": "We could not change this. Please try again."
+    "translateFailed": "We could not change this. Please try again.",
+    "handover": "Enter a handover code",
+    "handoverNote": "For those whose consultation was registered by a support organization"
   },
   "withdraw": {
     "title": "Leave the service",
