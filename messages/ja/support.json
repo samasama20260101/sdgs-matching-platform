@@ -467,7 +467,7 @@
       "others": "その他の URL"
     },
     "socialTwitterHint": "@ から始まる名前",
-    "socialInstagramHint": "表示名ではありません",
+    "socialInstagramHint": "英数字の名前。表示名ではありません",
     "socialOthersHint": "YouTube やブログなど。3つまで登録できます",
     "socialUrlError": "https:// から始まる URL を入れてください",
     "socialAccountError": "{key, select, twitter {@ から始まるユーザー名か、X のページの URL を入れてください} other {英数字のユーザーネームか、Instagram のページの URL を入れてください}}",

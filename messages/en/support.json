@@ -467,7 +467,7 @@
       "others": "Other URLs"
     },
     "socialTwitterHint": "A name starting with @",
-    "socialInstagramHint": "Not your display name",
+    "socialInstagramHint": "Letters and numbers, not your display name",
     "socialOthersHint": "YouTube, blogs, and more. You can add up to three.",
     "socialUrlError": "Enter a URL that starts with https://",
     "socialAccountError": "{key, select, twitter {Enter your username starting with @, or the URL of your X page} other {Enter your username in letters and numbers, or the URL of your Instagram page}}",
