@@ -10,11 +10,12 @@ import { myOrgRole } from '@/lib/server/orgAccess'
 import { supporterConsentResponse } from '@/lib/server/supportAuth'
 import { locales } from '@/i18n/routing'
 import { effectiveServiceAreas, type ServiceAreaRow } from '@/lib/domain/serviceAreas'
-import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
+import { isSupporterPurpose, validateSocialLinks, publicSocialLinks, SOCIAL_FIELDS } from '@/lib/domain/publicSupporter'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
 import { areaSubjectsForFace, sanitizeSkillAreas } from '@/lib/domain/supportAreas'
 
 const patchSchema = z.object({
+  socialLinks: z.unknown().optional(),
   bio: z.string().max(1000).nullable().optional(),
   contactEmail: z.string().email().max(254).nullable().optional(),
   population: z.number().int().positive().max(2_000_000_000).nullable().optional(),
@@ -34,7 +35,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // organization_memberships と users の間には外部キーが 2 つある(本人と、招いた人)。
   // どちらで結ぶかを名指ししないと PostgREST が断り(PGRST201)、一員の一覧が空になる
   const [orgRes, areasRes, membersRes, invitesRes] = await Promise.all([
-    supabaseAdmin.from('organizations').select('id, display_id, name, org_type, vetting_status, bio, contact_email, population, remote_ok, languages, region_country, prefecture, application, photo_path, issue_areas').eq('id', id).single(),
+    supabaseAdmin.from('organizations').select('id, display_id, name, org_type, vetting_status, bio, contact_email, population, remote_ok, languages, region_country, prefecture, application, photo_path, issue_areas, social_links').eq('id', id).single(),
     supabaseAdmin.from('supporter_service_areas').select('region_code, is_nationwide').eq('organization_id', id),
     supabaseAdmin.from('organization_memberships').select('id, role, status, joined_at, user_id, users!organization_memberships_user_id_fkey(display_name)').eq('organization_id', id).in('status', ['ACTIVE', 'SUSPENDED']).order('joined_at', { ascending: true }),
     role === 'MEMBER' ? Promise.resolve({ data: [], error: null }) : supabaseAdmin.from('organization_invitations').select('id, email, role, created_at, expires_at').eq('organization_id', id).eq('status', 'PENDING'),
@@ -76,6 +77,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
   const p = parsed.data
   const update: Record<string, unknown> = {}
+  if (p.socialLinks !== undefined) {
+    const current = await supabaseAdmin.from('organizations').select('social_links, application').eq('id', id).single()
+    if (current.error || !current.data) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+    if (!isSupporterPurpose(current.data.application)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    const oldLinks = current.data.social_links as Record<string, unknown> | null
+    const submitted = p.socialLinks && typeof p.socialLinks === 'object' && !Array.isArray(p.socialLinks) ? { ...p.socialLinks as Record<string, unknown> } : p.socialLinks
+    const legacyLine = submitted && typeof submitted === 'object' && 'line' in submitted && typeof submitted.line === 'string' && submitted.line === oldLinks?.line && publicSocialLinks({ line: submitted.line }).some((link) => link.href === null) ? submitted.line : null
+    if (legacyLine && submitted && typeof submitted === 'object') (submitted as Record<string, unknown>).line = ''
+    const result = validateSocialLinks(submitted)
+    if ('code' in result) return NextResponse.json({ error: '入力を確かめてください', code: result.code }, { status: 400 })
+    if (legacyLine) result.value.line = legacyLine
+    const existing = current.data.social_links && typeof current.data.social_links === 'object' && !Array.isArray(current.data.social_links) ? { ...current.data.social_links } : {}
+    for (const key of SOCIAL_FIELDS) delete existing[key]
+    update.social_links = { ...existing, ...result.value }
+  }
+
   if (p.bio !== undefined) update.bio = p.bio
   if (p.contactEmail !== undefined) update.contact_email = p.contactEmail
   if (p.population !== undefined) update.population = p.population

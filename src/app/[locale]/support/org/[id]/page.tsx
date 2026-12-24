@@ -13,10 +13,11 @@ import { OrgPhotoEditor } from '@/components/support/OrgPhotoEditor'
 import { AreaPicker } from '@/components/support/AreaPicker'
 import { Goal } from '@/components/support/caseText'
 import { FormSection } from '@/components/support/formParts'
+import { SOCIAL_FIELDS } from '@/lib/domain/publicSupporter'
 import { areaSubjectsForFace, parseAreaKey } from '@/lib/domain/supportAreas'
 
 type Payload = {
-  organization: { id: string; display_id: string; name: string; org_type: string; vetting_status: string; bio: string | null; contact_email: string | null; population: number | null; supporter: boolean; photoUrl: string | null; issue_areas: string[] | null }
+  organization: { id: string; display_id: string; name: string; org_type: string; vetting_status: string; bio: string | null; contact_email: string | null; population: number | null; supporter: boolean; photoUrl: string | null; issue_areas: string[] | null; social_links: Record<string, unknown> | null }
   areas: Areas
   myRole: 'OWNER' | 'MEMBER'
   members: { id: string; role: string; status: string; displayName: string; isMe: boolean }[]
@@ -145,9 +146,59 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
   )
 }
 
+type SocialKey = Exclude<(typeof SOCIAL_FIELDS)[number], 'others'>
+type SocialForm = Record<SocialKey, string> & { others: string[] }
+
+const SOCIAL_KEYS = SOCIAL_FIELDS.filter((key): key is SocialKey => key !== 'others')
+
+function socialForm(saved: Record<string, unknown> | null): SocialForm {
+  const text = (v: unknown) => (typeof v === 'string' ? v : '')
+  const others = Array.isArray(saved?.others) ? saved.others : []
+  return {
+    ...(Object.fromEntries(SOCIAL_KEYS.map((key) => [key, text(saved?.[key])])) as Record<SocialKey, string>),
+    others: [0, 1, 2].map((i) => text(others[i])),
+  }
+}
+
+// ウェブサイトと SNS。公開ページに出るのは支援団体だけなので、相談のための団体には出さない
+function SocialFields({ value, errorCode, onChange }: { value: SocialForm; errorCode: string | null; onChange: (v: SocialForm) => void }) {
+  const t = useTranslations('support.org')
+  const errorOf = (key: SocialKey) => {
+    if (errorCode !== `SOCIAL_${key.toUpperCase()}`) return null
+    if (key === 'website') return t('socialUrlError')
+    return t(key === 'twitter' || key === 'instagram' ? 'socialAccountError' : 'socialServiceError', { key })
+  }
+  const hints: Partial<Record<SocialKey, string>> = { twitter: t('socialTwitterHint'), instagram: t('socialInstagramHint') }
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+      <legend className="p-0 text-body font-bold">{t('socialTitle')}</legend>
+      <p className="m-0 text-note text-mist">{t('socialPublic')}</p>
+      {SOCIAL_KEYS.map((key) => (
+        <TextField key={key} label={t(`socialFields.${key}`)} hint={hints[key]} value={value[key]} maxLength={2048} autoCapitalize="none" autoComplete="off" spellCheck={false} error={errorOf(key)} onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
+      ))}
+      {value.others.map((other, i) => (
+        <TextField
+          key={i}
+          label={`${t('socialFields.others')} ${i + 1}`}
+          hint={i === 0 ? t('socialOthersHint') : undefined}
+          value={other}
+          maxLength={2048}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          error={errorCode === `SOCIAL_OTHERS_${i + 1}` ? t('socialUrlError') : null}
+          onChange={(e) => onChange({ ...value, others: value.others.map((v, n) => (n === i ? e.target.value : v)) })}
+        />
+      ))}
+    </fieldset>
+  )
+}
+
 // 団体の紹介・連絡先・対象の人数を直す(管理の人だけ)。人数は、運営が規模を知るために審査の画面で見る
 function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; onSaved: () => Promise<void> }) {
   const t = useTranslations('support.org')
+  const [social, setSocial] = useState(() => socialForm(o.social_links))
+  const [socialError, setSocialError] = useState<string | null>(null)
   const [bio, setBio] = useState(o.bio ?? '')
   const [contactEmail, setContactEmail] = useState(o.contact_email ?? '')
   const [population, setPopulation] = useState(o.population === null ? '' : String(o.population))
@@ -156,16 +207,18 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
   const save = async () => {
     setBusy(true)
     setMessage(null)
+    setSocialError(null)
     const pop = population.trim() === '' ? null : Number(population)
     try {
       await apiFetch(`/api/support/orgs/${id}`, {
         method: 'PATCH',
-        json: { bio: bio.trim() || null, contactEmail: contactEmail.trim() || null, population: pop !== null && Number.isInteger(pop) && pop > 0 ? pop : null },
+        json: { ...(o.supporter ? { socialLinks: social } : {}), bio: bio.trim() || null, contactEmail: contactEmail.trim() || null, population: pop !== null && Number.isInteger(pop) && pop > 0 ? pop : null },
       })
       await onSaved()
       setMessage(t('saved'))
-    } catch {
-      setMessage(t('saveFailed'))
+    } catch (e) {
+      if (e instanceof ApiError && e.code?.startsWith('SOCIAL_')) setSocialError(e.code)
+      else setMessage(t('saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -175,6 +228,7 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
       <TextArea label={t('bio')} value={bio} maxLength={1000} rows={3} onChange={(e) => setBio(e.target.value)} />
       <TextField label={o.supporter ? <span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip')}</Tip></span> : t('contactEmail')} hint={o.supporter ? t('contactEmailHint') : t('contactEmailHintConsult')} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       <TextField label={t('population')} hint={t('populationHint')} inputMode="numeric" value={population} onChange={(e) => setPopulation(e.target.value.replace(/[^0-9]/g, ''))} />
+      {o.supporter && <SocialFields value={social} errorCode={socialError} onChange={setSocial} />}
       <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
       {message && <span className="text-body text-ink-soft">{message}</span>}
     </FormSection>

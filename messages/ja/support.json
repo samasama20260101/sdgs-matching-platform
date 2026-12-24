@@ -455,7 +455,23 @@
     "issueAreas": "取り組む社会課題",
     "issueAreasTipLabel": "取り組む社会課題の使い方",
     "issueAreasTip": "選んだ社会課題に合う相談が、相談をさがすの上の方に出ます。選んでいない分野の相談も、見ることも申し出ることもできます。直せるのは団体の管理者です。",
-    "issueAreasNone": "まだ選んでいません"
+    "issueAreasNone": "まだ選んでいません",
+    "socialTitle": "ウェブサイトと SNS（任意）",
+    "socialPublic": "登録すると、だれでも見られる公開ページに出ます。",
+    "socialFields": {
+      "website": "公式サイトの URL",
+      "twitter": "X のユーザー名",
+      "instagram": "Instagram のユーザーネーム",
+      "facebook": "Facebook ページの URL",
+      "line": "LINE 公式アカウントの URL",
+      "others": "その他の URL"
+    },
+    "socialTwitterHint": "@ から始まる名前",
+    "socialInstagramHint": "英数字の名前。表示名ではありません",
+    "socialOthersHint": "YouTube やブログなど。3つまで登録できます",
+    "socialUrlError": "https:// から始まる URL を入れてください",
+    "socialAccountError": "{key, select, twitter {@ から始まるユーザー名か、X のページの URL を入れてください} other {英数字のユーザーネームか、Instagram のページの URL を入れてください}}",
+    "socialServiceError": "{key, select, line {LINE 公式アカウントの URL を入れてください（例: https://lin.ee/…）} other {Facebook ページの URL を入れてください（例: https://www.facebook.com/…）}}"
   },
   "world": {
     "back": "わたしの社会貢献",

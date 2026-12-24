@@ -317,7 +317,9 @@
     "withdrawNoLineYes": "Borrar mi cuenta y dejar la conexión con LINE",
     "translate": "Traducción de mensajes",
     "translateNote": "Si está activado, al pulsar «Ver traducción» enviamos los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos). Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción». Si está desactivado, tus mensajes no se envían y no puedes ver traducciones.",
-    "translateFailed": "No se pudo cambiar. Inténtalo de nuevo."
+    "translateFailed": "No se pudo cambiar. Inténtalo de nuevo.",
+    "handover": "Introducir código de transferencia",
+    "handoverNote": "Para quienes registraron su consulta a través de una organización de apoyo"
   },
   "withdraw": {
     "title": "Darse de baja",

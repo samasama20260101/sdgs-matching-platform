@@ -13,11 +13,14 @@ export function isListedSupporter(org: { application: unknown; vetting_status: s
 
 // 団体が登録した SNS などのリンク。http(s) の URL か、X・Instagram はアカウント名(@ 付きでもよい)だけを受ける。
 // javascript: などを href に入れないため、組み立てに失敗したものは出さない。LINE の ID はリンクにせず文字で出す
-export type PublicSocialLink = { kind: 'website' | 'x' | 'instagram' | 'facebook' | 'line'; href: string | null; label: string }
+export type PublicSocialLink = { kind: 'website' | 'x' | 'instagram' | 'facebook' | 'line' | 'other'; href: string | null; label: string }
 
 function httpUrl(value: string): string | null {
   try {
-    const url = new URL(value)
+    // 「example.org」のように https:// を付け忘れたものは補う
+    const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(value)
+    if (!hasScheme && !value.split('/')[0].includes('.')) return null
+    const url = new URL(hasScheme ? value : `https://${value}`)
     return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null
   } catch {
     return null
@@ -49,8 +52,65 @@ export function publicSocialLinks(raw: unknown): PublicSocialLink[] {
   const facebook = str('facebook') && httpUrl(str('facebook'))
   if (facebook) links.push({ kind: 'facebook', href: facebook, label: '' })
   const line = str('line')
-  if (line && line.length <= 40) links.push({ kind: 'line', href: null, label: line })
+  if (line) {
+    const href = /^https?:\/\//i.test(line) ? httpUrl(line) : null
+    if (href) links.push({ kind: 'line', href, label: '' })
+    else if (line.length <= 40 && !line.includes(':')) links.push({ kind: 'line', href: null, label: line })
+  }
+  if (Array.isArray(v.others)) for (const value of v.others.slice(0, 3)) {
+    if (typeof value !== 'string') continue
+    const href = httpUrl(value.trim())
+    if (href) links.push({ kind: 'other', href, label: socialHostLabel(href) })
+  }
   return links
+}
+
+// その他の URL の名前。知られたサービスはその名前、それ以外はホスト名(www. は除く)
+export function socialHostLabel(href: string): string {
+  const host = new URL(href).hostname.toLowerCase().replace(/^www\./, '')
+  const services: [string, string][] = [['youtube.com', 'YouTube'], ['youtu.be', 'YouTube'], ['tiktok.com', 'TikTok'], ['note.com', 'note'], ['threads.com', 'Threads'], ['threads.net', 'Threads'], ['ameblo.jp', 'アメーバブログ']]
+  return services.find(([domain]) => onDomain(host, domain))?.[1] ?? host
+}
+
+function onDomain(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`)
+}
+
+// 団体が登録する欄。サービスの欄は、そのサービスの URL だけを受ける(別のサイトがそのアイコンで公開ページに出ないように)
+export const SOCIAL_FIELDS = ['website', 'twitter', 'instagram', 'facebook', 'line', 'others'] as const
+const SERVICE_DOMAINS: Record<string, string[]> = {
+  twitter: ['x.com', 'twitter.com'],
+  instagram: ['instagram.com'],
+  facebook: ['facebook.com', 'fb.com', 'fb.me'],
+  line: ['line.me', 'lin.ee'],
+}
+
+export function validateSocialLinks(raw: unknown): { value: Record<string, string | string[]> } | { code: string } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { code: 'SOCIAL_INVALID' }
+  const input = raw as Record<string, unknown>
+  const value: Record<string, string | string[]> = {}
+  for (const key of SOCIAL_FIELDS) {
+    const values = key === 'others' ? input[key] ?? [] : [input[key] ?? '']
+    if (!Array.isArray(values) || (key === 'others' && values.length > 3)) return { code: `SOCIAL_${key.toUpperCase()}` }
+    const cleaned: string[] = []
+    for (const [index, item] of values.entries()) {
+      const code = `SOCIAL_${key.toUpperCase()}${key === 'others' ? `_${index + 1}` : ''}`
+      if (typeof item !== 'string' || item.length > 2048) return { code }
+      const v = item.trim()
+      if (!v) continue
+      if ((key === 'twitter' || key === 'instagram') && HANDLE.test(v)) {
+        cleaned.push(v)
+        continue
+      }
+      const url = httpUrl(v)
+      const domains = SERVICE_DOMAINS[key]
+      if (!url || (domains && !domains.some((d) => onDomain(new URL(url).hostname.toLowerCase(), d)))) return { code }
+      cleaned.push(url)
+    }
+    if (key === 'others') value[key] = cleaned
+    else if (cleaned[0]) value[key] = cleaned[0]
+  }
+  return { value }
 }
 
 // 見ている人の地域で活動する団体(全国を含む)を先に並べる。並びはそれ以外は元のまま

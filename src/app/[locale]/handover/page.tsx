@@ -6,11 +6,13 @@ import { useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useRouter } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
+import { ButtonLink } from '@/components/app/ButtonLink'
 import { RequireMe } from '@/components/app/RequireMe'
 import { Button, ErrorNote, Heading, Lead, TextField } from '@/components/app/ui'
 
 export default function HandoverPage() {
   const t = useTranslations('consult.handover')
+  const tMe = useTranslations('app.me')
   const router = useRouter()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -30,6 +32,7 @@ export default function HandoverPage() {
     <RequireMe>
       {() => (
         <AppFrame>
+          <ButtonLink href="/me" variant="quiet" className="self-start">{tMe('backToMe')}</ButtonLink>
           <div className="flex flex-col gap-2">
             <Heading>{t('title')}</Heading>
             <Lead>{t('lead')}</Lead>

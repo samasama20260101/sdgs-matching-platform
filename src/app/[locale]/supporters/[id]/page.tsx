@@ -7,13 +7,14 @@ import { AREA_SUBJECTS, parseAreaKey } from '@/lib/domain/supportAreas'
 import { Link, redirect } from '@/i18n/navigation'
 import { AppHeader } from '@/components/app/AppShell'
 import { Footer } from '@/components/app/Footer'
+import { SocialIcon } from '@/components/app/SocialIcon'
 import { LineIcon } from '@/components/app/LineIcon'
-import { ButtonLink, ButtonAnchor } from '@/components/app/ButtonLink'
+import { ButtonLink } from '@/components/app/ButtonLink'
 import { Facts, Heading, Lead, Rows, Screen, SectionLabel } from '@/components/app/ui'
 import { SupporterAvatar } from '@/components/supporters/SupporterAvatar'
 import { isUuid } from '@/lib/api/validation'
 import { SUPPORTER_BADGES, type BadgeKey } from '@/lib/constants/sdgs'
-import { publicSocialLinks } from '@/lib/domain/publicSupporter'
+import { publicSocialLinks, type PublicSocialLink } from '@/lib/domain/publicSupporter'
 import { findPublicSupporter, publicThanksWords } from '@/lib/server/publicSupporters'
 
 export const dynamic = 'force-dynamic'
@@ -56,8 +57,17 @@ export default async function SupporterPage({ params }: PageProps) {
   const issueAreas = supporter.issueAreas.flatMap((k) => { const a = parseAreaKey(k); return a ? [{ key: k, goal: a.goal, label: tArea(`${a.subject}.${a.goal}`), subject: a.subject }] : [] })
   const links = publicSocialLinks(supporter.socialLinks)
   const since = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', timeZone: 'Asia/Tokyo' }).format(new Date(supporter.createdAt))
-  const linkLabel = (l: (typeof links)[number]) =>
-    l.kind === 'website' ? t('website') : l.kind === 'x' ? l.label || 'X' : l.kind === 'instagram' ? l.label || 'Instagram' : l.kind === 'facebook' ? 'Facebook' : t('line', { id: l.label })
+  const linkLabel = (l: PublicSocialLink) => {
+    if (l.kind === 'website') return t('website')
+    if (l.kind === 'other') return l.label
+    if (l.kind === 'line' && !l.href) return t('line', { id: l.label })
+    return { x: 'X', instagram: 'Instagram', facebook: 'Facebook', line: 'LINE' }[l.kind]
+  }
+  const linkIcon = (l: PublicSocialLink) => {
+    if (l.kind === 'website') return <LineIcon name="language" size={24} />
+    if (l.kind === 'other') return l.label === 'YouTube' ? <SocialIcon name="youtube" /> : <LineIcon name="link" size={24} />
+    return <SocialIcon name={l.kind} />
+  }
 
   return (
     <Screen>
@@ -75,18 +85,31 @@ export default async function SupporterPage({ params }: PageProps) {
               </Facts>
             </div>
           </div>
-          {links.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-6">
-              {links.map((l) =>
-                l.href ? (
-                  <ButtonAnchor key={l.kind} href={l.href} target="_blank" rel="noopener noreferrer" variant="quiet" className="min-w-0 wrap-anywhere">{linkLabel(l)}</ButtonAnchor>
-                ) : (
-                  <span key={l.kind} className="min-w-0 wrap-anywhere text-body text-ink-soft">{linkLabel(l)}</span>
-                ),
-              )}
-            </div>
-          )}
         </div>
+
+        {(supporter.bio || links.length > 0) && (
+          <div className="flex flex-col gap-4">
+            {supporter.bio && (
+              <section className="flex flex-col gap-2">
+                <SectionLabel>{t('bioTitle')}</SectionLabel>
+                <p className="m-0 whitespace-pre-wrap wrap-anywhere text-lead leading-[1.8]">{supporter.bio}</p>
+              </section>
+            )}
+            {links.length > 0 && (
+              <ul className="m-0 flex list-none flex-wrap gap-4 p-0">
+                {links.map((l, i) => {
+                  const content = <>{linkIcon(l)}<span className="max-w-full wrap-anywhere text-note">{linkLabel(l)}</span></>
+                  const box = 'flex min-h-[44px] min-w-[64px] flex-col items-center gap-1 text-center text-ink no-underline'
+                  return (
+                    <li key={i} className="min-w-0 max-w-[140px]">
+                      {l.href ? <a href={l.href} target="_blank" rel="noopener noreferrer" className={box}>{content}</a> : <span className={box}>{content}</span>}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )}
 
         <dl className="m-0 grid grid-cols-3 gap-4 border-y border-line py-4">
           {[
@@ -100,13 +123,6 @@ export default async function SupporterPage({ params }: PageProps) {
             </div>
           ))}
         </dl>
-
-        {supporter.bio && (
-          <section className="flex flex-col gap-2">
-            <SectionLabel>{t('bioTitle')}</SectionLabel>
-            <p className="m-0 whitespace-pre-wrap wrap-anywhere text-lead leading-[1.8]">{supporter.bio}</p>
-          </section>
-        )}
 
         {(supporter.nationwide || areaNames.length > 0) && (
           <section className="flex flex-col gap-2">
