@@ -13,9 +13,6 @@ import { detectPiiSpans, PII_PLACEHOLDERS, type PiiCategory, type PiiSpan } from
 import { detectUrgency } from '@/lib/urgency'
 import { ButtonLink } from '@/components/app/ButtonLink'
 
-// 表示例に付ける大項目(住まい・地域 / 差別・不平等)
-const MOCK_GOALS = [11, 10]
-
 // 原文(色付き)またはマスク後(印に置き換え)を描く
 function SpanText({ text, spans, masked }: { text: string; spans: PiiSpan[]; masked: boolean }) {
   const parts: ReactNode[] = []
@@ -47,7 +44,7 @@ function Part({ title, note, children }: { title: string; note?: string; childre
 }
 
 // 「本番ではこのあと」の 1 段。下に画面の表示例を置く
-function NextStep({ number, title, description, exampleTag, children }: { number: number; title: string; description: string; exampleTag: string; children: ReactNode }) {
+function NextStep({ number, title, description, exampleTag, children }: { number: number; title: string; description: string; exampleTag?: string; children?: ReactNode }) {
   return (
     <li className="flex flex-col gap-4 py-6">
       <div className="flex items-baseline gap-4">
@@ -57,10 +54,12 @@ function NextStep({ number, title, description, exampleTag, children }: { number
           <span className="text-body leading-[1.8] text-ink-soft">{description}</span>
         </div>
       </div>
-      <Card className="flex flex-col gap-4 p-4">
-        <span className="text-note text-mist">{exampleTag}</span>
-        {children}
-      </Card>
+      {children && (
+        <Card className="flex flex-col gap-4 p-4">
+          <span className="text-note text-mist">{exampleTag}</span>
+          {children}
+        </Card>
+      )}
     </li>
   )
 }
@@ -155,7 +154,6 @@ export default function TrialPage() {
 function ResultView({ result, onRetry }: { result: Result; onRetry: () => void }) {
   const t = useTranslations('consult.trial')
   const tOffers = useTranslations('consult.offers')
-  const tSdgs = useTranslations('sdgs')
   const spans = detectPiiSpans(result.body)
   const counts = new Map<PiiCategory, number>()
   spans.forEach((s) => counts.set(s.cat, (counts.get(s.cat) ?? 0) + 1))
@@ -199,12 +197,7 @@ function ResultView({ result, onRetry }: { result: Result; onRetry: () => void }
 
       <Part title={t('nextTitle')} note={t('nextLead')}>
         <ol className="m-0 flex list-none flex-col divide-y divide-line border-t border-line p-0">
-          <NextStep number={1} title={t('next1Title')} description={t('next1')} exampleTag={t('exampleTag')}>
-            <div className="flex flex-col gap-1">
-              <span className="text-body font-bold leading-[1.6]">{t('mockCaseTitle')}</span>
-              <Facts>{MOCK_GOALS.map((goal) => <span key={goal}>{goal} {tSdgs(`category.${goal}`)}</span>)}</Facts>
-            </div>
-          </NextStep>
+          <NextStep number={1} title={t('next1Title')} description={t('next1')} />
 
           <NextStep number={2} title={t('next2Title')} description={t('next2')} exampleTag={t('exampleTag')}>
             <div className="flex flex-col gap-1">

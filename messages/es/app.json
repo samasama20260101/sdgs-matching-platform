@@ -56,6 +56,27 @@
     "abroad": {
       "title": "Datos que enviamos a empresas en el extranjero",
       "lead": "Para que la aplicación funcione usamos servicios de empresas de Estados Unidos y Singapur. Lo que enviamos puede incluir datos de salud o familiares escritos en tu consulta. Antes de enviar texto a un servicio de IA, ocultamos los datos de contacto.",
+      "details": "Qué hace y qué recibe cada empresa",
+      "supabase": {
+        "name": "Supabase (Singapur)",
+        "body": "Almacenamiento de datos e inicio de sesión. Guarda toda la información. Los datos están en Tokio."
+      },
+      "anthropic": {
+        "name": "Anthropic (Estados Unidos)",
+        "body": "Clasifica y resume consultas con IA y sugiere organizaciones. Enviamos la consulta sin los datos de contacto."
+      },
+      "cloudflare": {
+        "name": "Cloudflare (Estados Unidos)",
+        "body": "Distribuye la aplicación, envía correos y ayuda a buscar organizaciones adecuadas. Enviamos tu correo y la consulta sin los datos de contacto."
+      },
+      "google": {
+        "name": "Google (Estados Unidos)",
+        "body": "Inicio de sesión con Google y estadísticas de uso de páginas como la inicial y las noticias. Enviamos los datos de acceso y el registro de apertura de esas páginas. No enviamos tu consulta."
+      },
+      "discord": {
+        "name": "Discord (Estados Unidos)",
+        "body": "Avisos a nuestro equipo. Enviamos el número de la consulta, su tema y datos parecidos. No enviamos tu texto ni tu apodo."
+      },
       "law": "Leyes de protección de datos de Estados Unidos y Singapur (página de la Comisión de Protección de Datos de Japón)",
       "measures": "Medidas de seguridad de cada empresa (Política de privacidad, artículo 6)"
     },
