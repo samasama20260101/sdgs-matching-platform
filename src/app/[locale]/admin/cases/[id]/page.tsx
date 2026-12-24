@@ -1,7 +1,7 @@
 'use client'
 
 // 運営｜相談の中身。運営への知らせ(Discord)のリンクから開く。指標を決めるのは「指標の仕分け」。
-// ここで直せるのは機微の扱いだけ(AI で分類できず機微にした相談などを、運営が確かめて外す・機微にする。#133)
+// ここでは運営が相談を機微として扱うことができる。
 import { use, useCallback, useState, type ReactNode } from 'react'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
@@ -78,15 +78,15 @@ function Line({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return <li className="flex flex-col gap-1 py-3"><span className="text-body">{title}</span><Facts>{children}</Facts></li>
 }
 
-// 機微の扱いを運営が直す。外すと、面談済みの支援団体のメンバーなら2つ目の確認なしで中身を読め、会社・地域の相談は個人の支え手にも出る
+// 運営は相談を機微として扱うことができる。
 function SensitivityPanel({ c, onDone }: { c: AdminCase; onDone: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const set = async (sensitive: boolean) => {
+  const set = async () => {
     setBusy(true)
     setError(null)
     try {
-      await apiFetch(`/api/admin/cases/${c.id}`, { method: 'PATCH', json: { sensitive } })
+      await apiFetch(`/api/admin/cases/${c.id}`, { method: 'PATCH', json: { sensitive: true } })
       await onDone()
     } catch (e) {
       setError(e instanceof ApiError && e.code === 'CONFLICT' ? 'ほかの操作と重なりました。読み直してから、もう一度選んでください。' : '直せませんでした。')
@@ -101,17 +101,14 @@ function SensitivityPanel({ c, onDone }: { c: AdminCase; onDone: () => Promise<v
         いまは{c.isSensitive ? '機微として扱っています' : '機微として扱っていません'}
         {c.sensitiveReasons.length > 0 ? `(理由: ${c.sensitiveReasons.map((r) => REASON[r] ?? r).join('・')})` : ''}。
       </span>
-      {unavailable && (
-        <Lead>相談が届いたときに AI で分類できなかったので、念のため機微にしました。本文を読んで、命・暴力・性・虐待・依存・偏見を受けやすい病気にかかわらなければ外してください。毎日自動で分類し直しますが、機微は自動では外れません。</Lead>
+      {unavailable && c.isSensitive && (
+        <Lead>相談が届いたときに AI で分類できなかったので、機微として扱っています。毎日自動で分類し直しますが、分類できたあとも、機微としての扱いは変わりません。</Lead>
       )}
       <span className="text-note leading-[1.8] text-mist">
         機微な相談の中身が見えるのは、承認済みの支援団体と、契約中のコーディネーターのメンバーのうち、認証アプリでの確認を済ませた人だけです。個人の支え手には出ません。
-        {c.isMinor
-          ? '18歳未満の相談は、機微を外しても、見える人は変わりません。'
-          : `機微を外すと、これらの団体のメンバー全員が読めるようになります。${c.subjectType === 'PERSON' ? '' : '会社・地域の相談なので、個人の支え手にも出ます。'}外したあとで、機微に戻すこともできます。`}
       </span>
       <ErrorNote>{error}</ErrorNote>
-      <Button variant="outline" disabled={busy} onClick={() => void set(!c.isSensitive)}>{c.isSensitive ? '機微を外す' : '機微として扱う'}</Button>
+      {!c.isSensitive && <><span className="text-note text-mist">機微にすると戻せません。</span><Button variant="outline" disabled={busy} onClick={() => void set()}>機微として扱う</Button></>}
     </Inset>
   )
 }

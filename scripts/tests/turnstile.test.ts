@@ -2,7 +2,7 @@
 // Cloudflare には聞かない(答えは、公式の文書にある形をここで作って渡す)
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { contactDecision, isCaptchaError, isRetryableWidgetError, judgeSiteverify, otherLoginMethods, readTurnstileToken, trialMayUseAi } from '../../src/lib/domain/turnstile'
+import { contactDecision, isCaptchaError, isRetryableWidgetError, judgeSiteverify, otherLoginMethods, readTurnstileToken } from '../../src/lib/domain/turnstile'
 import { verifyTurnstile } from '../../src/lib/server/turnstile'
 
 const expected = { action: 'contact' as const, hostnames: ['app.samasama.site'], tokenGiven: true }
@@ -12,7 +12,7 @@ const failed = (...codes: string[]) => ({ status: 200, body: { success: false, '
 // --- 確かめの答えの読み方
 assert.equal(judgeSiteverify({ status: 200, body: ok }, expected), 'passed')
 // 別の場所・別のサイトで取った印、action のない印は断る
-assert.equal(judgeSiteverify({ status: 200, body: { ...ok, action: 'trial' } }, expected), 'rejected')
+assert.equal(judgeSiteverify({ status: 200, body: { ...ok, action: 'login' } }, expected), 'rejected')
 assert.equal(judgeSiteverify({ status: 200, body: { ...ok, action: undefined } }, expected), 'rejected')
 assert.equal(judgeSiteverify({ status: 200, body: { ...ok, hostname: 'example.com' } }, expected), 'rejected')
 assert.equal(judgeSiteverify({ status: 200, body: { ...ok, success: 'true' } }, expected), 'rejected')
@@ -32,10 +32,9 @@ assert.equal(judgeSiteverify({ status: 503, body: null }, expected), 'unavailabl
 assert.equal(judgeSiteverify({ status: 429, body: {} }, expected), 'unavailable')
 assert.equal(judgeSiteverify({ status: 200, body: null }, expected), 'unavailable')
 
-// --- 場所ごとの扱い: 聞けないとき、お問い合わせは通し、体験は AI を使わない。印がないとき、お問い合わせは別枠で受ける
+// --- お問い合わせは、聞けないときは通し、印がないときは別枠で受ける
 const outcomes = ['passed', 'missing', 'rejected', 'unavailable', 'disabled'] as const
 assert.deepEqual(outcomes.map(contactDecision), ['accept', 'acceptUnchecked', 'refuse', 'accept', 'accept'])
-assert.deepEqual(outcomes.map(trialMayUseAi), [true, false, false, false, true])
 
 // --- 印の形
 assert.equal(readTurnstileToken(' abc '), 'abc')
@@ -98,7 +97,7 @@ async function main() {
     const outcome = await verifyTurnstile({ token: null, action: 'contact', headers }, fetcher)
     assert.equal(outcome, 'disabled')
     assert.equal(sent.length, 0)
-    assert.equal(contactDecision(outcome) === 'accept' && trialMayUseAi(outcome), true)
+    assert.equal(contactDecision(outcome) === 'accept', true)
   }
 
   process.env.TURNSTILE_SECRET_KEY = 'test-secret'

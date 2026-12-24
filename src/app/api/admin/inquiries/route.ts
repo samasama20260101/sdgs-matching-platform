@@ -7,7 +7,7 @@ import { requireAdmin } from '@/lib/api/auth'
 
 const INQUIRY_LIST_MAX = 500
 
-// 運営で、2つ目の確認まで済んだログインだけ(src/lib/api/auth.ts の requireAdmin)
+// 運営で、2段階認証まで済んだログインだけ(src/lib/api/auth.ts の requireAdmin)
 async function verifyAdmin(request: Request) {
     const auth = await requireAdmin(request)
     return 'response' in auth ? null : auth.appUser

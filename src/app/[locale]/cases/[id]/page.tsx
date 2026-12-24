@@ -143,7 +143,7 @@ function ThanksWords({ words, onChange }: { words: ThanksWord[]; onChange: (next
   )
 }
 
-// 代理の相談で、2つ目の確認がまだのとき(#229)。支える側の相談の画面と同じ案内を出す
+// 代理の相談で、2段階認証がまだのとき(#229)。支える側の相談の画面と同じ案内を出す
 function NeedsSecondCheck() {
   const t = useTranslations('support')
   return (

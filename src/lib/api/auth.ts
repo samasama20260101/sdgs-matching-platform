@@ -19,7 +19,7 @@ export type ActiveAppUser = {
 
 type RequireActiveUserOptions = {
   roles?: AppRole[]
-  // 2つ目の確認(認証アプリのコード)まで済んだログインだけを通す。運営の API は必ず付ける
+  // 2段階認証(認証アプリのコード)まで済んだログインだけを通す。運営の API は必ず付ける
   requireMfa?: boolean
   // 規約が変わったあと、まだ同意し直していない人も通す(同意する・退会する API だけに付ける)
   allowOutdatedConsent?: boolean
@@ -43,7 +43,7 @@ export function getBearerToken(request: Request) {
   return authHeader.replace('Bearer ', '').trim()
 }
 
-// トークンの中の aal(2つ目の確認を済ませたか)。署名は呼び出し側で supabaseAdmin.auth.getUser により確かめたあとに読む
+// トークンの中の aal(2段階認証を済ませたか)。署名は呼び出し側で supabaseAdmin.auth.getUser により確かめたあとに読む
 export function readTokenAal(token: string): 'aal1' | 'aal2' {
   try {
     const payload = token.split('.')[1]
@@ -105,7 +105,7 @@ export async function requireActiveAppUser(
   }
 }
 
-// 運営の API の入口。2つ目の確認まで済んだログインだけを通す(HANDOFF の申し送り 1)
+// 運営の API の入口。2段階認証まで済んだログインだけを通す(HANDOFF の申し送り 1)
 export function requireAdmin(request: Request) {
   return requireActiveAppUser(request, { roles: ['ADMIN'], requireMfa: true })
 }

@@ -1,27 +1,19 @@
 'use client'
 
-// 相談を書く流れの体験(ログイン不要・公開)。本番(WriteFlow)と同じく、書いて届ける → 結果。困りごとを選ぶ段はない(#133)。
-// 結果では、AI に渡す直前に個人情報を伏せる様子(src/lib/pii.ts の層1)を原文と並べて見せ、
-// 本番で届けたときにサービスの側でどう分類されて支援団体に届くかを、書いた文から作って見せる。
-// 呼ぶのは分類の API(/api/public/trial/classify)だけ。連絡先らしいところを伏せてから AI に渡し、何も保存しない(11/6 代表)。
-// 費用は API の回数の上限(DB)で抑え、上限を超えたとき・失敗したときは表示例を出す。
-// ボットよけの印(Turnstile、#225)を取って一緒に送る。取れなければ API が AI を使わず、表示例になる。
-// ほかの fetch や supabase の呼び出しは足さないこと(相談の保存・届け出はしない)
-import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { useLocale, useTranslations } from 'next-intl'
+// 相談を書く流れを体験し、本番で AI に渡る文と表示例を端末内で見せる。
+import { useState, type ReactNode } from 'react'
+import { useTranslations } from 'next-intl'
 import { AppHeader } from '@/components/app/AppShell'
 import { Footer } from '@/components/app/Footer'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Button, buttonClass, Card, Facts, Heading, Lead, Rows, Screen, TextArea, TextField } from '@/components/app/ui'
 import { HeavyWordsNotice } from '@/components/consult/HeavyWordsNotice'
-import { indicatorMessageKey, NEIGHBOR_CATEGORY } from '@/lib/constants/intakeIndicators'
-import { caseBodyForAi, caseTitle, DESCRIPTION_MAX, EXTRA_MAX, optionsFor, shortTitle } from '@/lib/domain/intake'
+import { caseBodyForAi, DESCRIPTION_MAX, EXTRA_MAX } from '@/lib/domain/intake'
 import { detectPiiSpans, PII_PLACEHOLDERS, type PiiCategory, type PiiSpan } from '@/lib/pii'
 import { detectUrgency } from '@/lib/urgency'
 import { ButtonLink } from '@/components/app/ButtonLink'
-import { Turnstile, useTurnstile } from '@/components/app/Turnstile'
 
-// AI を使えなかったときの表示例に付ける大項目(例文の困りごと: 住まい・地域 / 差別・不平等)
+// 表示例に付ける大項目(住まい・地域 / 差別・不平等)
 const MOCK_GOALS = [11, 10]
 
 // 原文(色付き)またはマスク後(印に置き換え)を描く
@@ -78,9 +70,7 @@ function GuardTerm({ children }: { children: ReactNode }) {
   return <span className="block text-note text-mist">{children}</span>
 }
 
-// 分類の API の返事。source が none なら AI を使えなかった(回数の上限・失敗)ので、表示例を出す
-type Classified = { title: string | null; ids: string[]; source: 'ai' | 'none' }
-type Result = { body: string; words: string; classified: Classified }
+type Result = { body: string }
 
 export default function TrialPage() {
   const t = useTranslations('consult.trial')
@@ -89,10 +79,7 @@ export default function TrialPage() {
   const [words, setWords] = useState('')
   const [since, setSince] = useState('')
   const [wish, setWish] = useState('')
-  const [busy, setBusy] = useState(false)
-  const ticket = useRef(0)
-  const { turnstileRef, getToken } = useTurnstile()
-  // 「届けてみる」を押した時点の、AI に渡す文と分類(戻って直しても結果がずれないように固定する)
+  // 届けてみる時点の文を固定する。
   const [result, setResult] = useState<Result | null>(null)
 
   const urgent = detectUrgency([words, since, wish].join('\n'))
@@ -106,24 +93,9 @@ export default function TrialPage() {
     setWish(t('sample.wish'))
   }
 
-  const send = async () => {
+  const send = () => {
     if (!ready) return
-    setBusy(true)
-    // AI に渡す文は結果の「AI に渡る内容」と同じ並び(本文 → いつから → どうしたいか)
-    const body = caseBodyForAi({ description: words, since, wish })
-    const mine = ++ticket.current
-    let classified: Classified
-    try {
-      const turnstileToken = await getToken()
-      const res = await fetch('/api/public/trial/classify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: body, turnstileToken }) })
-      if (!res.ok) throw new Error(String(res.status))
-      classified = (await res.json()) as Classified
-    } catch {
-      classified = { title: null, ids: [], source: 'none' }
-    }
-    if (mine !== ticket.current) return
-    setBusy(false)
-    setResult({ body, words, classified })
+    setResult({ body: caseBodyForAi({ description: words, since, wish }) })
     top()
   }
 
@@ -169,13 +141,7 @@ export default function TrialPage() {
             {urgent && <HeavyWordsNotice />}
             <TextField label={tWrite('since')} hint={tWrite('optional')} value={since} maxLength={EXTRA_MAX} onChange={(e) => setSince(e.target.value)} />
             <TextField label={tWrite('wish')} hint={tWrite('optional')} value={wish} maxLength={EXTRA_MAX} onChange={(e) => setWish(e.target.value)} />
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-col">
-                <Turnstile ref={turnstileRef} action="trial" />
-                <Button variant="night" disabled={!ready || busy} onClick={() => void send()}>{!ready ? t('needsWords') : busy ? t('submitting') : t('submit')}</Button>
-              </div>
-              {busy && <p role="status" className="m-0 text-note text-mist">{t('submittingNote')}</p>}
-            </div>
+            <Button variant="night" disabled={!ready} onClick={send}>{!ready ? t('needsWords') : t('submit')}</Button>
           </>
         )}
       </main>
@@ -185,26 +151,14 @@ export default function TrialPage() {
 
 }
 
-// 結果: 書いた内容(見つかった所に色)→ AI に渡る内容(印に置き換え)→ 伏せられないもの → 守り方 → このあと(1 は書いた文の分類)
+// 書いた内容と伏せた例、本番での守り方と表示例を見せる。
 function ResultView({ result, onRetry }: { result: Result; onRetry: () => void }) {
   const t = useTranslations('consult.trial')
   const tOffers = useTranslations('consult.offers')
   const tSdgs = useTranslations('sdgs')
-  const locale = useLocale()
-  const options = useMemo(() => optionsFor('PERSON'), [])
   const spans = detectPiiSpans(result.body)
   const counts = new Map<PiiCategory, number>()
   spans.forEach((s) => counts.set(s.cat, (counts.get(s.cat) ?? 0) + 1))
-  // 支援団体の画面での見え方。AI の分類があれば書いた文から、なければ表示例
-  const fromAi = result.classified.source === 'ai'
-  const goals = fromAi
-    ? [...new Set(result.classified.ids.map((id) => options.find((o) => o.id === id)?.category).filter((c): c is number => typeof c === 'number'))]
-    : MOCK_GOALS
-  const shownGoals = goals.length > 0 ? goals : [NEIGHBOR_CATEGORY]
-  const firstId = fromAi ? result.classified.ids[0] : undefined
-  const shownTitle = fromAi
-    ? caseTitle({ locale, savedTitle: result.classified.title ?? shortTitle(result.words), firstIndicatorLabel: firstId ? tSdgs(`indicator.${indicatorMessageKey(firstId)}`) : null, ownWords: null })
-    : t('mockCaseTitle')
   return (
     <>
       <Part title={t('beforeTitle')} note={t('beforeNote')}>
@@ -243,14 +197,13 @@ function ResultView({ result, onRetry }: { result: Result; onRetry: () => void }
         </Rows>
       </Part>
 
-      <Part title={t('nextTitle')} note={fromAi ? t('nextLeadAi') : t('nextLead')}>
+      <Part title={t('nextTitle')} note={t('nextLead')}>
         <ol className="m-0 flex list-none flex-col divide-y divide-line border-t border-line p-0">
-          <NextStep number={1} title={t('next1Title')} description={t('next1')} exampleTag={fromAi ? t('fromYourWordsTag') : t('exampleTag')}>
+          <NextStep number={1} title={t('next1Title')} description={t('next1')} exampleTag={t('exampleTag')}>
             <div className="flex flex-col gap-1">
-              <span className="text-body font-bold leading-[1.6]">{shownTitle}</span>
-              <Facts>{shownGoals.map((goal) => <span key={goal}>{goal} {tSdgs(`category.${goal}`)}</span>)}</Facts>
+              <span className="text-body font-bold leading-[1.6]">{t('mockCaseTitle')}</span>
+              <Facts>{MOCK_GOALS.map((goal) => <span key={goal}>{goal} {tSdgs(`category.${goal}`)}</span>)}</Facts>
             </div>
-            {!fromAi && <p className="m-0 text-note leading-[1.7] text-mist">{t('aiUnavailableNote')}</p>}
           </NextStep>
 
           <NextStep number={2} title={t('next2Title')} description={t('next2')} exampleTag={t('exampleTag')}>

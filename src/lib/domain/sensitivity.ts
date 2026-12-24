@@ -5,10 +5,10 @@
 //   AI の分類は上げる方向にだけ効かせる:
 //     - AI が選んだ指標に「機微」の印がある(命・暴力・性・虐待・依存・偏見を受けやすい病気)
 //     - AI が「機微」と判定した
-//   AI が使えない・時間切れ・壊れた応答のときは機微として扱う(AI_UNAVAILABLE。面談済みの支援団体の、2つ目の確認を通った人にだけ見える)。
+//   AI が使えない・時間切れ・壊れた応答のときは機微として扱う(AI_UNAVAILABLE。面談済みの支援団体の、2段階認証を通った人にだけ見える)。
 //   相談者があとから書き足したときも、書き足しを合わせて判定し直し、上げる方向だけに効かせる(raiseSensitivity。#193)。
-//   運営はどちらにも直せる(ADMIN / ADMIN_CLEARED)。運営が決めたあとは、AI だけでは変えない。
-// 機微な相談は、個人の支え手には出さない。支援団体のメンバーは2つ目の確認(認証アプリ)を通った人だけが中身を見られる(src/lib/domain/visibility.ts)。
+//   運営は機微にできる(ADMIN)。過去に外した記録(ADMIN_CLEARED)は読み取る。
+// 機微な相談は、個人の支え手には出さない。支援団体のメンバーは2段階認証(認証アプリ)を通った人だけが中身を見られる(src/lib/domain/visibility.ts)。
 // 印の一覧は運営(久保さん)に確かめてもらう前の案。緊急の印(14)は全部入れ、残りは相談の中身が人に知られると
 // 本人が危うくなるものを足した。
 
@@ -92,7 +92,7 @@ export function raiseSensitivityWithAi(
 
 // 届いたあとに相談者が書き足したとき(#193)。書き足しを合わせた相談文で判定し直し、上げる方向だけ:
 // 今ある理由は消さず、書いた言葉(WORDS)・AI の判定を足す。AI が使えなければ AI_UNAVAILABLE を足す
-// (書き足した文を AI が読めていないので、届けたときと同じく機微として扱い、外すのは運営)。
+// (書き足した文を AI が読めていないので、届けたときと同じく機微として扱う)。
 // 運営が外した相談(ADMIN_CLEARED)は、ほかの理由が増えても機微に戻さない(isSensitiveByReasons。運営の決めが先)
 export function raiseSensitivity(
   current: readonly SensitiveReason[],
@@ -114,7 +114,7 @@ export function raiseSensitivity(
 }
 
 // 運営が直すとき。自動の理由は記録として残し、運営の決めを1つだけ持つ
-export function setSensitivityByAdmin(current: readonly SensitiveReason[], sensitive: boolean): { isSensitive: boolean; reasons: SensitiveReason[] } {
+export function markSensitiveByAdmin(current: readonly SensitiveReason[]): { isSensitive: boolean; reasons: SensitiveReason[] } {
   const kept = current.filter((r) => r !== 'ADMIN' && r !== 'ADMIN_CLEARED')
-  return withReasons([...kept, sensitive ? 'ADMIN' : 'ADMIN_CLEARED'])
+  return withReasons([...kept, 'ADMIN'])
 }

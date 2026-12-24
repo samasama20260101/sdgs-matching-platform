@@ -1,12 +1,12 @@
 // ボットよけ(Cloudflare Turnstile、#225)の決まり。画面とサーバーの両方から使う純粋関数だけを置く。
-//   - 守る所は 3 つ: ログインのコードの送信(Supabase Auth の CAPTCHA が断る)、ログインしていない人のお問い合わせ、体験ページの分類
+//   - 守る所は 2 つ: ログインのコードの送信(Supabase Auth の CAPTCHA が断る)、ログインしていない人のお問い合わせ
 //   - ログインした人が相談を届けるときには出さない
 //   - 確認の部品や Cloudflare が動かないときに、相談する人を締め出さない。断るのは、偽物・使用済みの印のとき。
-//     印がないとき(部品が動かない端末)は、ログインは Auth が断り、体験は表示例にし、お問い合わせは少ない別枠で受ける
+//     印がないとき(部品が動かない端末)は、ログインは Auth が断り、お問い合わせは少ない別枠で受ける
 // 仕様: https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
 
 // 印を取った場所。Cloudflare が確かめの答えに返すので、ほかの場所で取った印を使い回せない(英数字・_・- で 32 字まで)
-export type TurnstileAction = 'login' | 'contact' | 'trial'
+export type TurnstileAction = 'login' | 'contact'
 
 export const TURNSTILE_TOKEN_MAX = 2048
 
@@ -48,11 +48,6 @@ export type ContactDecision = 'accept' | 'acceptUnchecked' | 'refuse'
 export function contactDecision(outcome: TurnstileOutcome): ContactDecision {
   if (outcome === 'rejected') return 'refuse'
   return outcome === 'missing' ? 'acceptUnchecked' : 'accept'
-}
-
-// 体験ページは表示例を出せるので、確かめられないときは AI を使わない
-export function trialMayUseAi(outcome: TurnstileOutcome): boolean {
-  return outcome === 'passed' || outcome === 'disabled'
 }
 
 // 部品がエラーを返したとき、部品の自動のやり直しに任せてよいか。サイトキー・ドメイン・端末の時計の誤りは、待っても直らない

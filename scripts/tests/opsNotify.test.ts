@@ -31,7 +31,7 @@ assert.equal(person, ['新しい相談 CASE-00001(個人)', '分野: 住まい�
 assert.ok(formatOpsEvent({ ...base, indicators: [] }, ORIGIN).includes('分野: SDGsの隣のお困りごと\n指標(AI): なし'))
 // AI で分類できず機微として扱った相談は、運営が確かめられるように書き添える
 const unavailable = formatOpsEvent({ ...base, indicators: [], sensitive: true, aiUnavailable: true }, ORIGIN)
-assert.ok(unavailable.includes('\nAI で分類できなかったので、機微として扱っています。'))
+assert.ok(unavailable.includes('\nAI で分類できなかったので、機微として扱っています。毎日自動で分類し直しますが、分類できたあとも、機微としての扱いは変わりません'))
 assert.ok(!person.includes('AI で分類できなかった'))
 // 機微・18歳未満は指標を載せない(分野まで)
 const sensitive = formatOpsEvent({ ...base, indicators: ['11.1.1'], urgent: true, sensitive: true, minor: true }, ORIGIN)
@@ -54,7 +54,7 @@ assert.equal(formatOpsEvent({ kind: 'CASE_RAISED', displayId: 'CASE-00003', case
   '相談者の書き足しで判定が上がった相談 CASE-00003\n上がった判定: 緊急\nhttps://app.example/admin/cases/c-3')
 // 書き足しを AI で分類できず機微にしたときは、運営が確かめられるように書き添える
 assert.equal(formatOpsEvent({ kind: 'CASE_RAISED', displayId: 'CASE-00003', caseId: 'c-3', urgent: false, sensitive: true, aiUnavailable: true }, ORIGIN),
-  '相談者の書き足しで判定が上がった相談 CASE-00003\n上がった判定: 機微\n書き足しを AI で分類できなかったので、機微として扱っています。リンク先で確かめ、要らなければ機微を外してください\nhttps://app.example/admin/cases/c-3')
+  '相談者の書き足しで判定が上がった相談 CASE-00003\n上がった判定: 機微\n書き足しを AI で分類できなかったので、機微として扱っています。毎日自動で分類し直しますが、分類できたあとも、機微としての扱いは変わりません\nhttps://app.example/admin/cases/c-3')
 // 載せる範囲は新しい相談の知らせを超えない(行は 3 つか 4 つで、分野・指標・入口の行がない)
 assert.ok(!raisedBoth.includes('分野') && !raisedBoth.includes('指標') && !raisedBoth.includes('入口'))
 

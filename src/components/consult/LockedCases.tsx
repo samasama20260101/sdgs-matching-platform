@@ -1,7 +1,7 @@
 'use client'
 
 // まだ読めない代理の相談(#229)。支える側の「相談をさがす」と同じ案内を、ホームとやりとりの一覧の下に出す。題と中身は出さない。
-//   MFA = 2つ目の確認がまだ(「わたし」で確かめる)/ CONSENT = 支え手向け利用規約への同意がまだ(相談を開くと同意の画面が出る)
+//   MFA = 2段階認証がまだ(「わたし」で確かめる)/ CONSENT = 支え手向け利用規約への同意がまだ(相談を開くと同意の画面が出る)
 import { useTranslations } from 'next-intl'
 import { Frame, Tip } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'

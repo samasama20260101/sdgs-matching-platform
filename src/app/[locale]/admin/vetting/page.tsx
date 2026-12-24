@@ -199,7 +199,7 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
 }
 
 // 運営への知らせ(Discord)のリンクは /admin/vetting#ORG-0001。札が画面に出たあとで、その団体の札まで送って枠で示す。
-// 運営の画面はログインと2つ目の確認が済んでから中身を出すので、札を並べるこの部品の中で行う
+// 運営の画面はログインと2段階認証が済んでから中身を出すので、札を並べるこの部品の中で行う
 function OrgList({ organizations, onChanged, onNotice }: { organizations: Org[]; onChanged: () => Promise<void>; onNotice: (message: string | null) => void }) {
   const [focus, setFocus] = useState<string | null>(null)
   useEffect(() => {

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { canSupportAtAge, currentAge, fullYearsBetween, isMinorAge, needsGuardianConsent, parseAgeInput, todayInTokyo } from '../../src/lib/domain/age'
 import { growthSince, summarizeContributions, resolvedForIndicator } from '../../src/lib/domain/score'
-import { deriveSensitivity, isSensitiveByReasons, normalizeReasons, raiseSensitivityWithAi, setSensitivityByAdmin } from '../../src/lib/domain/sensitivity'
+import { deriveSensitivity, isSensitiveByReasons, normalizeReasons, raiseSensitivityWithAi, markSensitiveByAdmin } from '../../src/lib/domain/sensitivity'
 import { canOffer, offerBlock, proxyCaseAccess, supporterCaseAccess, type CaseForVisibility, type SupporterFace } from '../../src/lib/domain/visibility'
 import { formatHandoverCode, HANDOVER_ALPHABET, normalizeHandoverInput } from '../../src/lib/domain/handover'
 
@@ -92,10 +92,10 @@ assert.deepEqual(raiseSensitivityWithAi([], { indicatorCodes: ['16.1.1'], sensit
 assert.deepEqual(raiseSensitivityWithAi([], { indicatorCodes: [], sensitive: false }, urgent), { isSensitive: false, reasons: [] })
 // 運営が外した相談は、AI だけでは戻さない(理由は記録として足す)
 assert.deepEqual(raiseSensitivityWithAi(['AI_UNAVAILABLE', 'ADMIN_CLEARED'], { indicatorCodes: [], sensitive: true }, urgent), { isSensitive: false, reasons: ['AI', 'AI_UNAVAILABLE', 'ADMIN_CLEARED'] })
-// 運営はどちらにも直せる。自動の理由は残し、運営の決めは1つだけ
-assert.deepEqual(setSensitivityByAdmin(['AI_UNAVAILABLE'], false), { isSensitive: false, reasons: ['AI_UNAVAILABLE', 'ADMIN_CLEARED'] })
-assert.deepEqual(setSensitivityByAdmin(['AI_UNAVAILABLE', 'ADMIN_CLEARED'], true), { isSensitive: true, reasons: ['AI_UNAVAILABLE', 'ADMIN'] })
-assert.deepEqual(setSensitivityByAdmin([], true), { isSensitive: true, reasons: ['ADMIN'] })
+// 運営は機微にできる。自動の理由は残し、過去の解除を上書きする
+assert.deepEqual(markSensitiveByAdmin(['AI_UNAVAILABLE', 'ADMIN_CLEARED']), { isSensitive: true, reasons: ['AI_UNAVAILABLE', 'ADMIN'] })
+assert.deepEqual(markSensitiveByAdmin([]), { isSensitive: true, reasons: ['ADMIN'] })
+assert.deepEqual(markSensitiveByAdmin(['WORDS', 'ADMIN']), { isSensitive: true, reasons: ['WORDS', 'ADMIN'] })
 assert.equal(isSensitiveByReasons(['MINOR', 'ADMIN_CLEARED']), false) // 18歳未満の見える範囲は is_minor が別に守る(visibility.ts)
 assert.equal(isSensitiveByReasons([]), false)
 // DB から読んだ理由は、知っている名前だけに絞る
@@ -118,7 +118,7 @@ const company = { ...base, subject_type: 'COMPANY' as const, subject_organizatio
 assert.equal(supporterCaseAccess(company, person, opts), 'FULL')
 assert.equal(supporterCaseAccess({ ...company, is_sensitive: true }, person, opts), 'NONE')
 assert.equal(supporterCaseAccess({ ...company, is_minor: true }, person, opts), 'NONE')
-// 機微な相談は団体でも2つ目の確認がまだなら中身を見せない
+// 機微な相談は団体でも2段階認証がまだなら中身を見せない
 assert.equal(supporterCaseAccess({ ...base, is_sensitive: true }, org, opts), 'LOCKED')
 assert.equal(supporterCaseAccess({ ...base, is_sensitive: true }, { ...org, mfaVerified: true }, opts), 'FULL')
 assert.equal(supporterCaseAccess({ ...base, is_minor: true }, org, { ...opts, requireMfaForSensitive: false }), 'FULL')
@@ -142,7 +142,7 @@ const ready = { canSupportNow: true, supporterConsent: true, requireMfaForSensit
 assert.equal(proxyCaseAccess(proxy, org, ready), 'FULL')
 // 終わった相談も、団体が使える状態なら開ける(相談する側なので)
 for (const status of ['MATCHED', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const) assert.equal(proxyCaseAccess({ ...proxy, status }, org, ready), 'FULL')
-// 抜けた人・承認前や止めた団体・18歳未満の人は開けない。同意や2つ目の確認の案内も出さない
+// 抜けた人・承認前や止めた団体・18歳未満の人は開けない。同意や2段階認証の案内も出さない
 assert.equal(proxyCaseAccess(proxy, null, ready), 'NONE')
 assert.equal(proxyCaseAccess(proxy, { ...org, membershipActive: false }, ready), 'NONE')
 assert.equal(proxyCaseAccess({ ...proxy, is_sensitive: true }, { ...org, organizationApproved: false }, { ...ready, supporterConsent: false }), 'NONE')
@@ -150,7 +150,7 @@ assert.equal(proxyCaseAccess(proxy, org, { ...ready, canSupportNow: false }), 'N
 // 契約が終わった団体は、支援中の相談だけ
 assert.equal(proxyCaseAccess({ ...proxy, status: 'MATCHED' }, over, ready), 'FULL')
 for (const status of ['OPEN', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const) assert.equal(proxyCaseAccess({ ...proxy, status }, over, ready), 'NONE')
-// 同意 → 2つ目の確認の順に案内する(支える側の画面と同じ)
+// 同意 → 2段階認証の順に案内する(支える側の画面と同じ)
 assert.equal(proxyCaseAccess(proxy, org, { ...ready, supporterConsent: false }), 'CONSENT')
 assert.equal(proxyCaseAccess({ ...proxy, is_sensitive: true }, org, { ...ready, supporterConsent: false }), 'CONSENT')
 assert.equal(proxyCaseAccess({ ...proxy, is_sensitive: true }, org, ready), 'LOCKED')

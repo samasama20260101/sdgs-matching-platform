@@ -5,7 +5,7 @@
     "pending": "under review"
   },
   "card": {
-    "locked": "Requests visible after the second check",
+    "locked": "Requests visible after two-step verification",
     "lockedNote": "Requests that involve danger to life or violence, or that come from people under 18, can only be read by people who entered an authenticator app code.",
     "urgent": "Urgent",
     "minor": "Under 18",
@@ -66,7 +66,7 @@
     "notOffered": "Not offered yet",
     "mine": "Offered / supporting",
     "everything": "All",
-    "locked": "Requests that need the second check: {count}. To read them, enter your authenticator app code under \"Second check\" on the Me page. If this is your first time, set up the app first. You need a code each time you log in.",
+    "locked": "Requests that need two-step verification: {count}. To read them, enter your authenticator app code under \"Two-step verification\" on the Me page. If this is your first time, set up the app first. You need a code each time you log in.",
     "loadFailed": "Couldn't load",
     "count": "{count, plural, one {# matching request} other {# matching requests}}",
     "subject": "Whose request",
@@ -101,7 +101,7 @@
     "cannotOfferPhone": "To make an offer as an individual supporter, you need to verify your phone number.",
     "verifyPhoneLink": "Verify phone number",
     "cannotOfferClosed": "This request is no longer taking offers.",
-    "cannotOfferMfa": "This request needs extra care. Complete the second sign-in step (authenticator app) to make an offer.",
+    "cannotOfferMfa": "This request needs extra care. Complete two-step verification (authenticator app) to make an offer.",
     "member": "Member in charge of this request",
     "memberTipLabel": "About the member in charge",
     "memberTip": "Notices for this request (being chosen, new messages) and thanks go to the member in charge. Every current member of the support organization can read the request and the messages. A manager or the member in charge can change it.",
@@ -136,7 +136,7 @@
     "declineInvitation": "Decline",
     "failed": "Something went wrong",
     "notFound": "Request not found.",
-    "lockedBody": "To read this request, enter your authenticator app code under \"Second check\" on the Me page. You need to do this each time you log in, even if you have done it before.",
+    "lockedBody": "To read this request, enter your authenticator app code under \"Two-step verification\" on the Me page. You need to do this each time you log in, even if you have done it before.",
     "addedOn": "Added on {date}"
   },
   "talk": {

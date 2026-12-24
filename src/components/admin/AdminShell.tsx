@@ -1,6 +1,6 @@
 'use client'
 
-// 運営の画面の枠(#219)。運営で、2つ目の確認まで済んだときだけ中身を出す(済んでいなければ、その場で確認する)。日本語だけ。
+// 運営の画面の枠(#219)。運営で、2段階認証まで済んだときだけ中身を出す(済んでいなければ、その場で確認する)。日本語だけ。
 // パソコンの幅では左に道具の一覧と待っている件数を出したままにする。スマホの幅では、道具の一覧は運営のホームにだけ出す
 import { useCallback, useEffect, type MouseEvent, type ReactNode } from 'react'
 import { Link, usePathname } from '@/i18n/navigation'

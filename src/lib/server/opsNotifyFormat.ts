@@ -4,7 +4,7 @@
 //   - AI で分類できず機微として扱った相談は、そう書き添える(運営が確かめて直せるように。#133)
 //   - お問い合わせは、番号・内容の種類(一覧にあるものだけ)・ログインした人からか・運営の画面へのリンクだけ。本文・名前・メールは載せない(#175)
 //   - 相談者の書き足しで緊急・機微に上がった相談(#193)は、番号・上がった判定・運営の画面へのリンクだけ。本文(書き足しを含む)は載せない
-// 中身はリンク先の運営の画面(2つ目の確認まで済んだログインだけが開ける)で読む(2026-11-06 岡本さん「URL と相談の類をもう少し細かく」)
+// 中身はリンク先の運営の画面(2段階認証まで済んだログインだけが開ける)で読む(2026-11-06 岡本さん「URL と相談の類をもう少し細かく」)
 import sdgsJa from '../../../messages/ja/sdgs.json'
 import { INTAKE_CATEGORIES, NEIGHBOR_CATEGORY } from '@/lib/constants/intakeIndicators'
 import { optionsFor, shortTitle, type SubjectType } from '@/lib/domain/intake'
@@ -134,7 +134,7 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
         `新しい相談 ${event.displayId}(${subject})${marks ? ` ${marks}` : ''}`,
         `分野: ${areaLabels(event.subjectType, event.indicators).join(' / ')}`,
         hidden ? '指標(AI): 機微な相談なので載せません(リンク先で見てください)' : `指標(AI): ${picked.length > 0 ? picked.join(' / ') : 'なし'}`,
-        ...(event.aiUnavailable ? ['AI で分類できなかったので、機微として扱っています。リンク先で確かめ、要らなければ機微を外してください'] : []),
+        ...(event.aiUnavailable ? ['AI で分類できなかったので、機微として扱っています。毎日自動で分類し直しますが、分類できたあとも、機微としての扱いは変わりません'] : []),
         about.join(' ・ '),
         adminCaseUrl(origin, event.caseId),
       ].join('\n')
@@ -144,7 +144,7 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
       return [
         `相談者の書き足しで判定が上がった相談 ${event.displayId}`,
         `上がった判定: ${raised}`,
-        ...(event.sensitive && event.aiUnavailable ? ['書き足しを AI で分類できなかったので、機微として扱っています。リンク先で確かめ、要らなければ機微を外してください'] : []),
+        ...(event.sensitive && event.aiUnavailable ? ['書き足しを AI で分類できなかったので、機微として扱っています。毎日自動で分類し直しますが、分類できたあとも、機微としての扱いは変わりません'] : []),
         adminCaseUrl(origin, event.caseId),
       ].join('\n')
     }

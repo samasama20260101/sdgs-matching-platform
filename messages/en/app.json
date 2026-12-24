@@ -28,11 +28,11 @@
     "points": {
       "asks": {
         "title": "What we ask people seeking help",
-        "body": "A nickname, age, the area you live in and your language. We also keep your email address or similar information for login. We do not ask for your name, phone number or address."
+        "body": "A nickname, age, the area you live in and your language. We also keep your email address or similar information for login. We do not ask for your real name, phone number or address."
       },
       "whoSees": {
         "title": "Who reads a request",
-        "body": "The team running this app, staff of support organizations we have approved, and staff of coordinators under contract with us (such as local governments). Requests made as a company or community are also read by registered individual supporters. Requests about life-threatening situations or violence, and requests from people under 18, are read only by staff who have also verified with an authenticator app."
+        "body": "The team running this app, staff of support organizations we have approved, and staff of coordinators under contract with us (such as local governments). Requests made as a company or community are also read by registered individual supporters. Requests about life-threatening situations or violence, and requests from people under 18, are read only by staff who have set up two-step verification and verify each time they sign in."
       },
       "sensitive": {
         "title": "Health and family matters",
@@ -56,31 +56,10 @@
     "abroad": {
       "title": "Information sent to companies abroad",
       "lead": "To run this app we use services from companies in the United States and Singapore. The information we send may include health or family matters written in your request. We hide contact details before sending text to an AI service.",
-      "details": "What each company does and receives",
-      "supabase": {
-        "name": "Supabase (Singapore)",
-        "body": "Data storage and login. It holds all information. The data is stored in Tokyo."
-      },
-      "anthropic": {
-        "name": "Anthropic (United States)",
-        "body": "Classifies and summarizes requests with AI and suggests organizations. We send the request with contact details hidden."
-      },
-      "cloudflare": {
-        "name": "Cloudflare (United States)",
-        "body": "Delivers the app, sends email and helps find matching organizations. We send your email address, and the request with contact details hidden."
-      },
-      "google": {
-        "name": "Google (United States)",
-        "body": "Google login, and usage statistics for pages such as the first page and news. We send login information and a record of opening those pages. We do not send your request."
-      },
-      "discord": {
-        "name": "Discord (United States)",
-        "body": "Notices to our team. We send the request number, its topic and similar items. We do not send your text or nickname."
-      },
       "law": "Personal data protection laws in the United States and Singapore (page of Japan’s Personal Information Protection Commission)",
       "measures": "Safety measures of each company (Privacy Policy, Article 6)"
     },
-    "agree": "I agree to the Terms of Use, the Privacy Policy, and sending information to companies abroad",
+    "agree": "I agree to the Terms of Use and the Privacy Policy",
     "translate": {
       "title": "Message translation (you can use the app without agreeing)",
       "body": "When you and the other person use different languages, pressing “See translation” sends the messages to an AI company (Anthropic, United States) to translate them. Contact details are hidden first. Messages you write are also sent when the other person presses “See translation”.",
@@ -91,7 +70,6 @@
     "updatedTitle": "Our Terms of Use and Privacy Policy have changed",
     "updatedLead": "We changed them to match the new app. The main changes are about information sent to companies abroad, message translation, and what is deleted when you leave. Please read and agree before you continue.",
     "continue": "Agree and continue",
-    "agreeNote": "You cannot use this app unless you agree to all three: the Terms of Use, the Privacy Policy, and sending information to companies abroad.",
     "signOut": "Sign out without agreeing",
     "withdraw": "Go to the page to leave samasama without agreeing"
   },
@@ -142,7 +120,7 @@
     "changeEmail": "Use a different email",
     "profileTitle": "Just tell us a nickname and where you live",
     "profileTipLabel": "What we ask and what we don't",
-    "profileTip": "We don't ask for your name, phone number, address, gender or date of birth. As a rule, you and your supporters keep in touch inside this app. Your area is used to find support organizations that fit and public help desks in your city and prefecture. The age you enter goes up by one automatically every year, counting from the day you enter it.",
+    "profileTip": "We don't ask for your real name, phone number, address, gender or date of birth. As a rule, you and your supporters keep in touch inside this app. Your area is used to find support organizations that fit and public help desks in your city and prefecture. The age you enter goes up by one automatically every year, counting from the day you enter it.",
     "agreeRequired": "You need to agree to continue",
     "saveFailed": "We couldn't save this. Please try again.",
     "finish": "Start",
@@ -177,7 +155,7 @@
   "entry": {
     "fromShop": "You opened this page from a help point QR code",
     "title": "Leave what's troubling you<br></br>here with us",
-    "lead": "We won't ask for your name or phone number. We'll connect you with supporters and support organizations you can talk to.",
+    "lead": "We won't ask for your real name or phone number. We'll connect you with supporters and support organizations you can talk to.",
     "whose": "Whose problem is it?",
     "entriesLabel": "Ways to ask",
     "mine": "My own problem",
@@ -293,9 +271,9 @@
     "emailChanged": "Your email address has been changed.",
     "emailSame": "This is the same as your current email",
     "emailTaken": "This email address is already used by another account",
-    "emailNeedsMfa": "Please complete the second verification step, then try again.",
+    "emailNeedsMfa": "Please complete two-step verification, then try again.",
     "linkLine": "Connect LINE",
-    "linkLineNote": "Once connected, you can sign in with LINE. We only receive an internal LINE ID, not your name or email address.",
+    "linkLineNote": "Once connected, you can sign in with LINE. We only receive an identifier that LINE provides for this service, not your name or email address.",
     "linkLineSuggest": "Connect LINE to sign in with LINE from next time.",
     "unlinkLine": "Disconnect LINE",
     "unlinkLineConfirm": "You will sign in to LINE again to confirm, and then it will be disconnected. LY Corporation will be notified, and the connection between this service and LINE will be removed.",
@@ -379,7 +357,7 @@
     "replyEmailHint": "You signed in with LINE, so please tell us where to reply"
   },
   "mfa": {
-    "title": "Second check",
+    "title": "Two-step verification",
     "enrollLeadAdmin": "The admin pages need a code from an authenticator app (such as Google Authenticator). Scan this QR code with the app, then enter the 6-digit code it shows. You scan only once, but you need a code each time you log in.",
     "enrollLeadMember": "To read requests that involve danger to life or violence, or that come from people under 18, you need a code from an authenticator app (such as Google Authenticator). Scan this QR code with the app, then enter the 6-digit code it shows. You scan only once, but you need a code each time you log in.",
     "qrAlt": "QR code to register in your authenticator app",
@@ -391,8 +369,8 @@
     "enrollFailed": "Couldn't start registering the authenticator",
     "codeInvalid": "Enter the 6-digit code",
     "codeWrong": "Wrong code. Enter the current code from your app",
-    "done": "Second check completed",
-    "card": "Second check (support organization members)",
+    "done": "Two-step verification completed",
+    "card": "Two-step verification (support organization members)",
     "cardNote": "You need this check to read requests that involve danger to life or violence, or that come from people under 18. You need an authenticator app code each time you log in."
   },
   "talkRow": {

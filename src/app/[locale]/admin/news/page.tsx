@@ -201,7 +201,7 @@ export default function AdminNewsPage() {
             const headers = await authHeader()
             if (!headers) return
             const res = await fetch('/api/admin/news', { headers, cache: 'no-store' })
-            // 運営で、2つ目の確認まで済んでいなければ運営の入口へ(そこで認証アプリのコードを入れる)
+            // 運営で、2段階認証まで済んでいなければ運営の入口へ(そこで認証アプリのコードを入れる)
             if (res.status === 401 || res.status === 403) {
                 router.push('/admin')
                 return

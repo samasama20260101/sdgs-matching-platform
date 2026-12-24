@@ -92,13 +92,13 @@
 | `DISCORD_OPS_APPLICATION_WEBHOOK_URL` | 団体の申し込みの知らせ(団体名・種類・地域と、審査の画面のその団体へのリンク `/admin/vetting#ORG-…`)。Discord の「サポーター申請」の Webhook。未設定なら `DISCORD_OPS_WEBHOOK_URL` に流す |
 | `NOTIFY_FROM_EMAIL` と バインディング `EMAIL` | 利用者への知らせのメール(本人がオンにしたときだけ。件名と本文に中身を書かない)。支援団体への知らせは、団体の連絡先のメール(`organizations.contact_email`)にも送る(#229。支えられる団体だけ・やりとりの 1 通ごとは送らない。`src/lib/server/organizationContact.ts`)。Cloudflare Email Sending の `send_email` バインディングで送るので鍵は要らない(2026-11-26 に Resend から移した、#166)。差出人は `wrangler.jsonc` の vars(`明日もsamasama <no-reply@samasama.site>`)で、バインディングも同じアドレスに限定している。どちらかがなければ送らない。送れるのは取引のメールだけ(Cloudflare の規約でお知らせの一斉配信は不可)。Workers Paid に月 3,000 通まで込み(アカウント単位、超えると 1,000 通 0.35 USD) |
 | `APP_ORIGIN` | 知らせのメールに書くアプリの URL(既定 https://app.samasama.site) |
-| `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2つ目の確認を外す(既定は要る) |
+| `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2段階認証を外す(既定は要る) |
 | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `true` で「Google で続ける」を出す(Supabase に Google の設定が要る)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-11-10 から `true`、本番は未設定)。Google の設定は `ops/supabase-auth/staging` |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google の OAuth クライアントの ID(#183。公開してよい値)。入れると、Google の公式のボタンで自分のドメインの画面からログインし、Google の画面に Supabase のドメインが出ない。なければ今までの方式(Supabase の画面を通る)のまま。上のスイッチが `true` のときだけ使う。Workers では GitHub の Environment の変数で渡す。**Google の側の登録が先**(§2.4) |
 | `NEXT_PUBLIC_LINE_LOGIN_ENABLED` | `true` で「LINEでログイン」を出す(#181)。出すのは日本からの接続・日本語の画面・前に LINE で入った端末だけ(`src/lib/domain/lineLogin.ts`)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-12-08 から `true`、本番は規約の改定と一緒)。その環境の Supabase に `custom:line`(`ops/supabase-auth/line-provider.mjs`)と `enable_manual_linking` が要る |
 | `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` | 退会と「LINE を外す」のときに LINE に入り直してもらい、権限を取り消すためのチャネル(LINE ログイン開発ガイドラインの必須事項)。ID は `wrangler.jsonc` の vars、シークレットは Worker の Secret。Supabase の `custom:line` と同じチャネルを使う。チャネルは環境ごとに分ける(Staging は「明日もsamasama 開発用」2013064961。コールバック URL は Staging の Supabase の `/auth/v1/callback` とアプリの `/auth/line`)。どちらかがなければ LINE は使わない扱い |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | ボットよけ(Cloudflare Turnstile、#225)の画面の鍵。公開してよい値で、ビルドのときに焼き込まれる。Workers では GitHub の Environment の変数で渡す。なければ画面は何もしない(スクリプトも読まない)。入れる順番は §2.3 |
-| `TURNSTILE_SECRET_KEY` | 同じ部品の秘密の鍵。Worker の Secret。お問い合わせ(ログインしていない人)と体験ページの分類で、サーバーが Cloudflare に確かめるのに使う(`src/lib/server/turnstile.ts`)。なければ確かめずに通す。ログインのコードの送信は Supabase Auth が確かめるので、Supabase にも同じ値を入れる(§2.3) |
+| `TURNSTILE_SECRET_KEY` | 同じ部品の秘密の鍵。Worker の Secret。お問い合わせ(ログインしていない人)で、サーバーが Cloudflare に確かめるのに使う(`src/lib/server/turnstile.ts`)。なければ確かめずに通す。ログインのコードの送信は Supabase Auth が確かめるので、Supabase にも同じ値を入れる(§2.3) |
 | `DEV_PASSWORD` | Staging の入口パスワード。**本番には設定しない** |
 | `MAINTENANCE_MODE` / `MAINTENANCE_BYPASS_TOKEN` | メンテナンスモード(§6) |
 | `APP_ENV` / `VERCEL_ENV` | 動いている環境。Workers は `wrangler.jsonc` の vars `APP_ENV`、Vercel は自動の `VERCEL_ENV`。本番のときだけ 1 日の相談登録上限が効く(`src/lib/deployEnv.ts`) |
@@ -112,7 +112,6 @@
 |---|---|---|
 | ログインのコードの送信(メール・SMS) | Supabase Auth(`[auth.captcha]`)。アプリの API は通らない | Auth が断る。画面に「もう一度試す」と、ほかのログインの方法・お問い合わせを出す |
 | お問い合わせ(ログインしていない人) | `/api/contact`。同じ端末から 10 分に 5 回・全体で 1 日 200 回の上限も付く | 通す(回数の上限で守る)。印がない人(広告よけなどで部品が動かない端末)は、全体で 1 日 20 件の別枠と端末ごとの上限で受け、運営への知らせに「ボットの確認なし」と書く |
-| 体験ページの分類 | `/api/public/trial/classify` | AI を使わず表示例を出す |
 
 判定の決まりは `src/lib/domain/turnstile.ts`、画面の部品は `src/components/app/Turnstile.tsx`。ログインした人のお問い合わせと、相談を届けるときには出さない。
 
@@ -122,13 +121,13 @@
    - Staging のホスト名: `samasama-app-staging.samasama.workers.dev`・`sdgs-matching-platform-git-dev-samasama.vercel.app`・`localhost`
    - 本番のホスト名: `app.samasama.site` だけ(`localhost` は入れない)
 2. サイトキーを GitHub の Environment(`staging` / `production`)の変数 `NEXT_PUBLIC_TURNSTILE_SITE_KEY` に入れ、デプロイし直す。Staging の DB を使うほかの画面(Vercel の Staging の環境変数、手元の `.env.local`)にも入れる。入れない画面は、4 のあとメールと SMS でログインできない
-3. 画面を開いてログインのコードを送り、`/auth/v1/otp` への送信に `gotrue_meta_security.captcha_token` が入っていることを、ブラウザの開発者ツールで見る。見えたら `npx wrangler secret put TURNSTILE_SECRET_KEY --env <環境>` を入れ、ログインしていない状態でお問い合わせと体験ページが動くのを見る
+3. 画面を開いてログインのコードを送り、`/auth/v1/otp` への送信に `gotrue_meta_security.captcha_token` が入っていることを、ブラウザの開発者ツールで見る。見えたら `npx wrangler secret put TURNSTILE_SECRET_KEY --env <環境>` を入れ、ログインしていない状態でお問い合わせが動くのを見る
 4. Supabase Auth に入れる。Staging は `ops/supabase-auth/staging` の `[auth.captcha]` を `enabled = true` にし、`TURNSTILE_SECRET_KEY` とほかの `env()` をすべて環境変数で渡して push する(先に `config diff` で、変わるのが captcha だけなのを見る)
-5. 確かめる: メールと SMS のコードが届く。Google と LINE で入れる。`captcha_token` なしで `/auth/v1/otp` を直接たたくと `captcha_failed` で断られる。`/api/contact` は、でたらめな `turnstileToken` を付けると 403(`CAPTCHA_FAILED`)、`turnstileToken` なしだと受け付けて運営への知らせに「ボットの確認なし」が付く(1 日 20 件の別枠を超えると 403。本物の宛先に知らせが飛ぶので、試すのは 1 回だけにし、運営に先に伝える)。`/api/public/trial/classify` は、どちらでも `source: none`
+5. 確かめる: メールと SMS のコードが届く。Google と LINE で入れる。`captcha_token` なしで `/auth/v1/otp` を直接たたくと `captcha_failed` で断られる。`/api/contact` は、でたらめな `turnstileToken` を付けると 403(`CAPTCHA_FAILED`)、`turnstileToken` なしだと受け付けて運営への知らせに「ボットの確認なし」が付く(1 日 20 件の別枠を超えると 403。本物の宛先に知らせが飛ぶので、試すのは 1 回だけにし、運営に先に伝える)
 
 **本番の Auth に入れるのは v2.0 への切り替えの日、v2 の画面が本番で動いたあと。** v1 の画面は印を送らないので、先に入れると v1 のログインが止まる。
 
-**止めるとき**(Cloudflare の障害・人が断られ続けるとき): Auth は `enabled = false` にして push する(急ぐときは Supabase の画面の Authentication → Bot and Abuse Protection)。お問い合わせと体験ページは `npx wrangler secret delete TURNSTILE_SECRET_KEY --env <環境>`。どちらも画面のデプロイは要らない(画面は印を取れなくても送り、断るかはサーバーが決める)。
+**止めるとき**(Cloudflare の障害・人が断られ続けるとき): Auth は `enabled = false` にして push する(急ぐときは Supabase の画面の Authentication → Bot and Abuse Protection)。お問い合わせは `npx wrangler secret delete TURNSTILE_SECRET_KEY --env <環境>`。どちらも画面のデプロイは要らない(画面は印を取れなくても送り、断るかはサーバーが決める)。
 
 - ログインの確かめで使う管理 API の `generateLink` → `verifyOtp` は CAPTCHA の対象外なので、入れたあともそのまま使える。画面から `signInWithOtp` を呼ぶ自動の試験は、機械と見なされて止まることがある。
 - 公式の試験用の鍵(`1x…AA`)は、答えに `action` がなくホスト名が `example.com` になるので、このアプリのサーバーの確かめは通らない(#225 の決まりで action とホスト名も見るため)。
