@@ -56,6 +56,27 @@
     "abroad": {
       "title": "Information sent to companies abroad",
       "lead": "To run this app we use services from companies in the United States and Singapore. The information we send may include health or family matters written in your request. We hide contact details before sending text to an AI service.",
+      "details": "What each company does and receives",
+      "supabase": {
+        "name": "Supabase (Singapore)",
+        "body": "Data storage and login. It holds all information. The data is stored in Tokyo."
+      },
+      "anthropic": {
+        "name": "Anthropic (United States)",
+        "body": "Classifies and summarizes requests with AI and suggests organizations. We send the request with contact details hidden."
+      },
+      "cloudflare": {
+        "name": "Cloudflare (United States)",
+        "body": "Delivers the app, sends email and helps find matching organizations. We send your email address, and the request with contact details hidden."
+      },
+      "google": {
+        "name": "Google (United States)",
+        "body": "Google login, and usage statistics for pages such as the first page and news. We send login information and a record of opening those pages. We do not send your request."
+      },
+      "discord": {
+        "name": "Discord (United States)",
+        "body": "Notices to our team. We send the request number, its topic and similar items. We do not send your text or nickname."
+      },
       "law": "Personal data protection laws in the United States and Singapore (page of Japan’s Personal Information Protection Commission)",
       "measures": "Safety measures of each company (Privacy Policy, Article 6)"
     },

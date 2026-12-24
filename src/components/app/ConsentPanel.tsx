@@ -10,11 +10,14 @@ import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { needsGuardianConsent } from '@/lib/domain/age'
 import { GuardianConsentNote } from './GuardianConsentNote'
+import { LineIcon } from './LineIcon'
 import { useReadyMe, useSession } from './SessionProvider'
 import { Button, CheckRow, ErrorNote, FieldName, Frame, Heading, Lead, Screen } from './ui'
 import { ButtonAnchor, ButtonLink } from '@/components/app/ButtonLink'
 
 const CONSENT_POINTS = ['asks', 'whoSees', 'sensitive', 'thread', 'onlyChosen', 'records'] as const
+// 日本の外にある会社(ポリシー 第6条の表)
+const COMPANIES_ABROAD = ['supabase', 'anthropic', 'cloudflare', 'google', 'discord'] as const
 export const FOREIGN_LAW_URL = 'https://www.ppc.go.jp/personalinfo/legal/kaiseihogohou/#gaikoku'
 
 function ConsentSummary() {
@@ -46,6 +49,20 @@ function CompaniesAbroad() {
         <ButtonAnchor href={FOREIGN_LAW_URL} variant="quiet" className="text-left">{t('law')}</ButtonAnchor>
         <ButtonLink href="/privacy#article-6" variant="quiet" className="text-left">{t('measures')}</ButtonLink>
       </div>
+      <details className="group border-t border-line">
+        <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-body font-bold [&::-webkit-details-marker]:hidden">
+          {t('details')}
+          <LineIcon name="down" size={20} className="shrink-0 group-open:rotate-180" />
+        </summary>
+        <dl className="m-0 flex flex-col gap-4 pb-2">
+          {COMPANIES_ABROAD.map((key) => (
+            <div key={key} className="flex flex-col gap-1">
+              <dt className="text-body font-bold">{t(`${key}.name`)}</dt>
+              <dd className="m-0 text-body leading-[1.7] text-ink-soft">{t(`${key}.body`)}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
     </Frame>
   )
 }
