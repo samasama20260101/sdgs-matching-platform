@@ -169,7 +169,7 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
     const involved = Boolean(mine && ['PENDING', 'INVITED', 'ACCEPTED'].includes(mine.status))
     const access: Access = supporterCaseAccess(c, rf.face, { involved, supporting: mine?.status === 'ACCEPTED', requireMfaForSensitive: requireMfaForSensitive() })
     if (access === 'NONE') return []
-    // 退会した人の相談は、中身がないので 2 つ目の確認を求めない。分かることは「退会した」だけにする
+    // 退会した人の相談は、中身がないので 2段階認証を求めない。分かることは「退会した」だけにする
     const gone = c.consultee_withdrawn_at !== null
     const locked = access === 'LOCKED' && !gone
     const hidden = locked || gone
@@ -182,7 +182,7 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
       firstIndicator: hidden ? null : c.intake_qna?.indicators?.[0] ?? null,
       status: c.status,
       subjectType: c.subject_type,
-      // 2つ目の確認がまだ(LOCKED)なら、相談者の会社・地域の名前・地域・印・言語・申し出の数も出さない(セキュリティのレビュー 11/5)
+      // 2段階認証がまだ(LOCKED)なら、相談者の会社・地域の名前・地域・印・言語・申し出の数も出さない(セキュリティのレビュー 11/5)
       subjectName: !hidden && c.subject_organization_id ? orgName.get(c.subject_organization_id) ?? null : null,
       // 同じ番号を本人と AI の両方が挙げた v2 の初めの相談は、1つにまとめる
       indicators: hidden ? [] : (indByCase.get(c.id) ?? []).filter((i, n, all) => all.findIndex((x) => x.indicator_code === i.indicator_code) === n).map((i) => ({ code: i.indicator_code, text: indicatorText(c.subject_type, i.indicator_code), source: i.source, status: i.status })),

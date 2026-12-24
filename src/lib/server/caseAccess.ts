@@ -61,7 +61,7 @@ export type CaseAccess =
   | { role: 'CONSULTEE'; caseRow: CaseRow; canDecide: boolean }
   | { role: 'SUPPORTER'; caseRow: CaseRow; offer: OfferRow; organizationId: string | null; isLead: boolean }
 
-// 立場はあるが、先に済ませることがある: 支え手向け利用規約への同意(CONSENT)・2つ目の確認(MFA)。
+// 立場はあるが、先に済ませることがある: 支え手向け利用規約への同意(CONSENT)・2段階認証(MFA)。
 // API は caseBlockedResponse(supportAuth.ts)で返し、相談の中身は返さない
 export type CaseBlocked = { role: 'BLOCKED'; reason: 'CONSENT' | 'MFA' }
 
@@ -93,8 +93,8 @@ export async function loadCase(caseId: string): Promise<CaseRow | null> {
 }
 
 // 相談に入れるか(相談した側 / 選ばれた支え手)。支え手の側は、選ばれていることに加えて、
-// 見える範囲の決まり(visibility.ts)を通す: 団体の承認と状態、個人の支え手の登録の状態、機微な相談の2つ目の確認(aal)。
-// これを通さないと、止めた団体や 2つ目の確認をしていない人が、選ばれた相談のやりとりを読めてしまう。
+// 見える範囲の決まり(visibility.ts)を通す: 団体の承認と状態、個人の支え手の登録の状態、機微な相談の2段階認証(aal)。
+// これを通さないと、止めた団体や 2段階認証をしていない人が、選ばれた相談のやりとりを読めてしまう。
 // 支え手向け利用規約に同意していない人も、読み書きともここで止める(#229)
 export async function resolveCaseAccess(viewer: CaseViewer, caseId: string): Promise<CaseAccess | CaseBlocked | null> {
   const { appUser: { id: userId }, aal, consents } = viewer

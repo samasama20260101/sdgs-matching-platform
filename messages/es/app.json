@@ -28,11 +28,11 @@
     "points": {
       "asks": {
         "title": "Qué preguntamos a quien pide ayuda",
-        "body": "Un apodo, la edad, la zona donde vives y tu idioma. También guardamos tu correo o datos similares para el acceso. No preguntamos tu nombre, teléfono ni dirección."
+        "body": "Un apodo, la edad, la zona donde vives y tu idioma. También guardamos tu correo o datos similares para el acceso. No preguntamos tu nombre real, teléfono ni dirección."
       },
       "whoSees": {
         "title": "Quién lee una consulta",
-        "body": "El equipo de esta aplicación, el personal de las organizaciones de apoyo que hemos aprobado y el de los coordinadores con contrato (por ejemplo, gobiernos locales). Las consultas hechas como empresa o comunidad también las leen personas registradas para apoyar a título individual. Las consultas sobre peligro de vida o violencia, y las de menores de 18 años, solo las lee el personal que además se ha verificado con una app de autenticación."
+        "body": "El equipo de esta aplicación, el personal de las organizaciones de apoyo que hemos aprobado y el de los coordinadores con contrato (por ejemplo, gobiernos locales). Las consultas hechas como empresa o comunidad también las leen personas registradas para apoyar a título individual. Las consultas sobre peligro de vida o violencia, y las de menores de 18 años, solo las lee el personal que ha configurado la verificación en dos pasos y se verifica cada vez que inicia sesión."
       },
       "sensitive": {
         "title": "Salud y situación familiar",
@@ -56,31 +56,10 @@
     "abroad": {
       "title": "Datos que enviamos a empresas en el extranjero",
       "lead": "Para que la aplicación funcione usamos servicios de empresas de Estados Unidos y Singapur. Lo que enviamos puede incluir datos de salud o familiares escritos en tu consulta. Antes de enviar texto a un servicio de IA, ocultamos los datos de contacto.",
-      "details": "Qué hace y qué recibe cada empresa",
-      "supabase": {
-        "name": "Supabase (Singapur)",
-        "body": "Almacenamiento de datos e inicio de sesión. Guarda toda la información. Los datos están en Tokio."
-      },
-      "anthropic": {
-        "name": "Anthropic (Estados Unidos)",
-        "body": "Clasifica y resume consultas con IA y sugiere organizaciones. Enviamos la consulta sin los datos de contacto."
-      },
-      "cloudflare": {
-        "name": "Cloudflare (Estados Unidos)",
-        "body": "Distribuye la aplicación, envía correos y ayuda a buscar organizaciones adecuadas. Enviamos tu correo y la consulta sin los datos de contacto."
-      },
-      "google": {
-        "name": "Google (Estados Unidos)",
-        "body": "Inicio de sesión con Google y estadísticas de uso de páginas como la inicial y las noticias. Enviamos los datos de acceso y el registro de apertura de esas páginas. No enviamos tu consulta."
-      },
-      "discord": {
-        "name": "Discord (Estados Unidos)",
-        "body": "Avisos a nuestro equipo. Enviamos el número de la consulta, su tema y datos parecidos. No enviamos tu texto ni tu apodo."
-      },
       "law": "Leyes de protección de datos de Estados Unidos y Singapur (página de la Comisión de Protección de Datos de Japón)",
       "measures": "Medidas de seguridad de cada empresa (Política de privacidad, artículo 6)"
     },
-    "agree": "Acepto los Términos de uso, la Política de privacidad y el envío de datos a empresas en el extranjero",
+    "agree": "Acepto los Términos de uso y la Política de privacidad",
     "translate": {
       "title": "Traducción de mensajes (puedes usar la aplicación sin aceptar)",
       "body": "Si tú y la otra persona usáis idiomas distintos, al pulsar «Ver traducción» enviamos los mensajes a una empresa de IA (Anthropic, Estados Unidos) para traducirlos. Antes ocultamos los datos de contacto. Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción».",
@@ -91,7 +70,6 @@
     "updatedTitle": "Han cambiado los Términos de uso y la Política de privacidad",
     "updatedLead": "Los hemos cambiado para adaptarlos a la nueva aplicación. Los cambios principales tratan de los datos que enviamos a empresas en el extranjero, la traducción de mensajes y lo que se borra al darse de baja. Léelos y acéptalos antes de continuar.",
     "continue": "Aceptar y continuar",
-    "agreeNote": "Para usar esta aplicación hay que aceptar las tres cosas: los Términos de uso, la Política de privacidad y el envío de datos a empresas en el extranjero.",
     "signOut": "Cerrar sesión sin aceptar",
     "withdraw": "Ir a la página para darme de baja sin aceptar"
   },
@@ -142,7 +120,7 @@
     "changeEmail": "Usar otro correo",
     "profileTitle": "Solo dinos un apodo y dónde vives",
     "profileTipLabel": "Qué preguntamos y qué no",
-    "profileTip": "No pedimos tu nombre, teléfono, dirección, género ni fecha de nacimiento. Por regla general, el contacto con quienes ofrecen apoyo se hace dentro de esta app. Tu zona sirve para buscar organizaciones de apoyo adecuadas y oficinas públicas de consulta de tu municipio y prefectura. La edad que indiques aumentará un año automáticamente cada año, contando desde el día en que la indiques.",
+    "profileTip": "No pedimos tu nombre real, teléfono, dirección, género ni fecha de nacimiento. Por regla general, el contacto con quienes ofrecen apoyo se hace dentro de esta app. Tu zona sirve para buscar organizaciones de apoyo adecuadas y oficinas públicas de consulta de tu municipio y prefectura. La edad que indiques aumentará un año automáticamente cada año, contando desde el día en que la indiques.",
     "agreeRequired": "Tienes que aceptar para continuar",
     "saveFailed": "No pudimos guardarlo. Inténtalo de nuevo.",
     "finish": "Empezar",
@@ -177,7 +155,7 @@
   "entry": {
     "fromShop": "Has abierto esta página con el código QR de un punto de ayuda",
     "title": "Deja aquí<br></br>lo que te preocupa",
-    "lead": "No te pediremos tu nombre ni tu teléfono. Te pondremos en contacto con personas que apoyan y con organizaciones de apoyo.",
+    "lead": "No te pediremos tu nombre real ni tu teléfono. Te pondremos en contacto con personas que apoyan y con organizaciones de apoyo.",
     "whose": "¿De quién es el problema?",
     "entriesLabel": "Formas de consultar",
     "mine": "Un problema mío",
@@ -293,9 +271,9 @@
     "emailChanged": "Cambiamos tu correo electrónico.",
     "emailSame": "Es el mismo correo que usas ahora",
     "emailTaken": "Este correo ya lo usa otra cuenta",
-    "emailNeedsMfa": "Completa la segunda verificación y vuelve a intentarlo.",
+    "emailNeedsMfa": "Completa la verificación en dos pasos y vuelve a intentarlo.",
     "linkLine": "Conectar LINE",
-    "linkLineNote": "Una vez conectado, podrás entrar con LINE. Solo recibimos un identificador interno de LINE, no tu nombre ni tu correo.",
+    "linkLineNote": "Una vez conectado, podrás entrar con LINE. Solo recibimos un identificador que LINE proporciona para este servicio, no tu nombre ni tu correo.",
     "linkLineSuggest": "Conecta LINE para entrar con LINE la próxima vez.",
     "unlinkLine": "Desconectar LINE",
     "unlinkLineConfirm": "Volverás a entrar en LINE para confirmarlo y luego se desconectará. Se notificará a LY Corporation y se eliminará la conexión entre este servicio y LINE.",
@@ -379,7 +357,7 @@
     "replyEmailHint": "Entraste con LINE, así que indica dónde responderte"
   },
   "mfa": {
-    "title": "Segunda verificación",
+    "title": "Verificación en dos pasos",
     "enrollLeadAdmin": "Para entrar en las páginas de administración, necesitas un código de una app de autenticación (como Google Authenticator). Escanea este código QR con la app e introduce el código de 6 dígitos que muestra. Solo se escanea una vez, pero el código se pide cada vez que inicias sesión.",
     "enrollLeadMember": "Para leer consultas sobre situaciones de peligro para la vida o de violencia, o consultas de menores de 18 años, necesitas un código de una app de autenticación (como Google Authenticator). Escanea este código QR con la app e introduce el código de 6 dígitos que muestra. Solo se escanea una vez, pero el código se pide cada vez que inicias sesión.",
     "qrAlt": "Código QR para registrar en tu app de autenticación",
@@ -391,8 +369,8 @@
     "enrollFailed": "No se pudo empezar a registrar la app",
     "codeInvalid": "Introduce el código de 6 dígitos",
     "codeWrong": "Código incorrecto. Introduce el código actual de tu app",
-    "done": "Segunda verificación completada",
-    "card": "Segunda verificación (miembros de organizaciones de apoyo)",
+    "done": "Verificación en dos pasos completada",
+    "card": "Verificación en dos pasos (miembros de organizaciones de apoyo)",
     "cardNote": "Esta verificación es necesaria para leer consultas sobre situaciones de peligro para la vida o de violencia, o consultas de menores de 18 años. Se pide un código de la app de autenticación cada vez que inicias sesión."
   },
   "talkRow": {

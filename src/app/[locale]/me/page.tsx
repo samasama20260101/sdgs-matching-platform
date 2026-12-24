@@ -276,7 +276,7 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
   )
 }
 
-// mfaRow: 2つ目の確認の行(支援団体のメンバーだけ)。ログインの方法の最後に並べる
+// mfaRow: 2段階認証の行(支援団体のメンバーだけ)。ログインの方法の最後に並べる
 function LoginMethodsSection({ email, loginMethods, residenceCountry, onChanged, mfaRow }: { email: string | null; loginMethods: string[]; residenceCountry: string; onChanged: () => Promise<void>; mfaRow: ReactNode }) {
   const t = useTranslations('app.me')
   // セッションを読んでから描くので、サーバーの描画と食い違わない
@@ -330,7 +330,7 @@ function TranslateRow({ on, onChanged }: { on: boolean; onChanged: () => Promise
   )
 }
 
-// 2つ目の確認は支え手の団体のメンバーが機微な相談を見るためのもの。相談のための団体だけの人には出さない(#131)
+// 2段階認証は支え手の団体のメンバーが機微な相談を見るためのもの。相談のための団体だけの人には出さない(#131)
 const isSupporterMember = (organizations: MeOrganizationFace[]) => organizations.some((o) => o.supporter)
 
 export default function MePage() {

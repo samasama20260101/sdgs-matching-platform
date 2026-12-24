@@ -1,6 +1,6 @@
 'use client'
 
-// 運営の入口。運営はメールのコードで入ったあと、認証アプリのコード(2つ目の確認)を必ず通す(枠の AdminShell が出す)。
+// 運営の入口。運営はメールのコードで入ったあと、認証アプリのコード(2段階認証)を必ず通す(枠の AdminShell が出す)。
 // 初めてのときはそこで認証アプリを登録する(HANDOFF の申し送り 1: 管理者に MFA がない)。運営の画面は日本語だけ
 import { Link } from '@/i18n/navigation'
 import { ADMIN_TASKS, ADMIN_TOOLS, AdminShell, type AdminCounts } from '@/components/admin/AdminShell'

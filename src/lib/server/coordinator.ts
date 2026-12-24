@@ -189,7 +189,7 @@ export async function coordinatorList(rf: ResolvedFace, team: Assignment, scope:
 // 声をかけた相談のその後
 // ---------------------------------------------------------------------------
 export type NudgedState = 'waiting' | 'offered' | 'supporting' | 'resolved' | 'closed'
-// title が null = 2 つ目の確認がまだ(locked)か、もう見えない相談(番号と状態だけを出す)
+// title が null = 2段階認証がまだ(locked)か、もう見えない相談(番号と状態だけを出す)
 // consulteeWithdrawn = 相談者が退会した相談(#224)。画面は「相談者が退会しました」とだけ出す
 export type NudgedCase = { id: string; displayId: string; title: string | null; locked: boolean; consulteeWithdrawn: boolean; state: NudgedState; byNudged: boolean; nudgedAt: string }
 

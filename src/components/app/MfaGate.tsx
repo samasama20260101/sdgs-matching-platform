@@ -1,6 +1,6 @@
 'use client'
 
-// 2つ目の確認(認証アプリのコード)。運営は必ず、団体のメンバーは機微な相談の中身を見るときに要る(盤 65)。
+// 2段階認証(認証アプリのコード)。運営は必ず、団体のメンバーは機微な相談の中身を見るときに要る(盤 65)。
 // 登録は1回だけ始める。途中で止まった因子は消してから作り直す
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'

@@ -5,7 +5,7 @@
     "pending": "en revisión"
   },
   "card": {
-    "locked": "Consultas visibles tras la segunda verificación",
+    "locked": "Consultas visibles tras la verificación en dos pasos",
     "lockedNote": "Las consultas sobre situaciones de peligro para la vida o de violencia, y las de menores de 18 años, solo las pueden leer quienes introdujeron un código de una app de autenticación.",
     "urgent": "Urgente",
     "minor": "Menor de 18",
@@ -66,7 +66,7 @@
     "notOffered": "Sin ofrecimiento",
     "mine": "Ofrecido / apoyando",
     "everything": "Todas",
-    "locked": "Consultas que requieren la segunda verificación: {count}. Para leerlas, introduce el código de tu app de autenticación en «Segunda verificación», en la página «Yo». Si es la primera vez, configura antes la app. Se pide un código cada vez que inicias sesión.",
+    "locked": "Consultas que requieren la verificación en dos pasos: {count}. Para leerlas, introduce el código de tu app de autenticación en «Verificación en dos pasos», en la página «Yo». Si es la primera vez, configura antes la app. Se pide un código cada vez que inicias sesión.",
     "loadFailed": "No se pudo cargar",
     "count": "{count, plural, one {# consulta coincide} other {# consultas coinciden}}",
     "subject": "De quién es la solicitud",
@@ -101,7 +101,7 @@
     "cannotOfferPhone": "Para ofrecer apoyo como persona individual, necesitas verificar tu número de teléfono.",
     "verifyPhoneLink": "Verificar el número de teléfono",
     "cannotOfferClosed": "Esta consulta ya no recibe ofrecimientos.",
-    "cannotOfferMfa": "Esta consulta requiere un cuidado especial. Completa el segundo paso de verificación (app de autenticación) para ofrecer apoyo.",
+    "cannotOfferMfa": "Esta consulta requiere un cuidado especial. Completa la verificación en dos pasos (app de autenticación) para ofrecer apoyo.",
     "member": "Miembro a cargo de esta consulta",
     "memberTipLabel": "Qué es el miembro a cargo",
     "memberTip": "Los avisos de esta consulta (cuando te eligen, mensajes nuevos) y los agradecimientos llegan al miembro a cargo. Todos los miembros actuales de la organización de apoyo pueden leer la consulta y los mensajes. Pueden cambiarlo un responsable o el propio miembro a cargo.",
@@ -136,7 +136,7 @@
     "declineInvitation": "Rechazar",
     "failed": "Algo salió mal",
     "notFound": "No encontramos la consulta.",
-    "lockedBody": "Para leer esta consulta, introduce el código de tu app de autenticación en «Segunda verificación», en la página «Yo». Se pide cada vez que inicias sesión, aunque ya lo hayas hecho antes.",
+    "lockedBody": "Para leer esta consulta, introduce el código de tu app de autenticación en «Verificación en dos pasos», en la página «Yo». Se pide cada vez que inicias sesión, aunque ya lo hayas hecho antes.",
     "addedOn": "Añadido el {date}"
   },
   "talk": {
