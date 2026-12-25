@@ -323,7 +323,7 @@
   },
   "withdraw": {
     "title": "Darse de baja",
-    "lead": "No se puede deshacer. Tampoco podrás ver ya lo que se conserva.",
+    "lead": "No se puede deshacer. Aunque vuelvas a registrarte con el mismo correo, no se recuperará nada de lo que hiciste antes, incluidas tus consultas. Tampoco podrás ver ya lo que aparece abajo en «Qué se conserva».",
     "choiceTitle": "{count, plural, one {# consulta que escribiste} other {# consultas que escribiste}}",
     "choiceLead": "Si no eliges «Borrar también lo que escribí», lo que escribiste se conserva, separado del apodo que registraste. Solo puede leerlo nuestro equipo, que lo usa para mejorar el servicio. Los nombres y otros datos que escribiste en el texto se quedan como están.",
     "choice": "Borrar también lo que escribí",

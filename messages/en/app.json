@@ -323,7 +323,7 @@
   },
   "withdraw": {
     "title": "Leave the service",
-    "lead": "This cannot be undone. You will no longer be able to see what stays, either.",
+    "lead": "This cannot be undone. Even if you register again with the same email address, your past activity, including your consultations, will not come back. You will no longer be able to see “What stays” below, either.",
     "choiceTitle": "{count, plural, one {# request} other {# requests}} you wrote",
     "choiceLead": "If you do not choose “Also delete what I wrote”, what you wrote stays, separated from the nickname you registered. Only our team can read it, and we use it to improve the service. Names and other details you wrote in the text stay as they are.",
     "choice": "Also delete what I wrote",
