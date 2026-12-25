@@ -6,11 +6,11 @@ import { isCountryCode } from '@/lib/constants/countries'
 
 export const DISPLAY_NAME_MAX = 20
 
-// 規約 3 冊(src/content/legal/)の版。施行日で付け、確定するまでは -draft を付け、案を直すたびに -draft2 のように番号を上げる。変えると、次に入ったときに同意し直してもらう。
+// 規約 3 冊(src/content/legal/)の版。施行日で付ける(2027-01-04 は 2026-12-25 に代表が確定)。次に改めるときは、確定するまで -draft を付け、案を直すたびに -draft2 のように番号を上げる。変えると、次に入ったときに同意し直してもらう。
 // 確定の日にやることは docs/operations.md §4.1
-export const CURRENT_TERMS_VERSION = '2027-01-04-draft3'
-export const CURRENT_PRIVACY_VERSION = '2027-01-04-draft3'
-export const CURRENT_SUPPORTER_TERMS_VERSION = '2027-01-04-draft3'
+export const CURRENT_TERMS_VERSION = '2027-01-04'
+export const CURRENT_PRIVACY_VERSION = '2027-01-04'
+export const CURRENT_SUPPORTER_TERMS_VERSION = '2027-01-04'
 
 // 支え手向け利用規約への同意。18歳以上で、住んでいる国の成人の年齢に達していることの申告と一緒にもらう(同意だけでは受け付けない)
 export const supporterConsentShape = { acceptSupporterTerms: z.literal(true), declareAdult: z.literal(true) }
