@@ -4,7 +4,7 @@
 // 今のアドレスに届いた 6 けたのコード → 新しいアドレスに届いたコード、の順に聞く。両方を確かめるのは Auth(double_confirm_changes = true)で、
 // Auth は 2 通を同時に送るため、新しいアドレスは初めに書いてもらう。順番と、人ごとの決まりは src/lib/domain/accountEmail.ts。
 // LINE だけで入っている人(#181)はアドレスがないので、新しいアドレスのコードだけで「登録する」になる。
-// 今のアドレスのメールを見られない人は、ほかのログインの方法(Google・LINE・SMS)で入り直すと、/api/me/email から新しいアドレスのコードだけで変えられる。
+// 今のアドレスのメールを見られない人は、ほかのログインの方法(Google・LINE・SMS)でログインし直すと、/api/me/email から新しいアドレスのコードだけで変えられる。
 // 押した人に見せる案内は、その人に当てはまる 1 つだけ(lostEmailGuide)
 // 変わったことは、今までのアドレスに知らせる(Auth の email-changed-notification.html か /api/me/email)。
 // 知らせのメールは送るたびに Auth からアドレスを読むので、ここで変えれば知らせの宛先も変わる(users にメールは持たない)
@@ -27,7 +27,7 @@ const NOTHING: ChangeState = { confirmedBy: null, ready: [], waiting: [], curren
 
 // 「わたし」の LINE の行。追加の案内から、ここへ移る
 export const LINE_ROW_ID = 'login-line'
-// 入り直した人が戻ってくるときの目印。このときは初めから、新しいアドレスのコードだけで変える画面にする
+// ログインし直した人が戻ってくるときの目印。このときは初めから、新しいアドレスのコードだけで変える画面にする
 const RELOGIN_QUERY = '?email=change'
 
 type Props = {
@@ -65,7 +65,7 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
-  // 入り直したことで確かめたので、新しいアドレスのコードだけで変える
+  // ログインし直したことで確かめたので、新しいアドレスのコードだけで変える
   const [onlyNew, setOnlyNew] = useState(() => new URLSearchParams(window.location.search).get('email') === 'change')
   // 読めないときは、今のアドレスでも確かめる側にする
   const fetchState = useCallback(() => (current ? apiFetch<ChangeState>('/api/me/email').catch(() => NOTHING) : Promise.resolve(NOTHING)), [current])
@@ -121,11 +121,11 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
     }
   }
 
-  // /api/me/email(ほかの方法で入り直した人)が断ったとき
+  // /api/me/email(ほかの方法でログインし直した人)が断ったとき
   const reloginErrorText = (e: ApiError) => {
     if (e.code === 'CODE_WRONG') return ts('codeWrong')
     if (e.code === 'SAME') return t('emailSame')
-    if (e.code === 'LOGIN_TOO_OLD') return te('reloginTooOld')
+    if (e.code === 'LOGIN_TOO_OLD') return te('reloginTooOld', { minutes: RELOGIN_FRESH_MINUTES })
     return errorText(e.code === 'TAKEN' || e.code === 'TOO_MANY' || e.code === 'INVALID' ? e.code : e.code === 'MFA_REQUIRED' ? 'NEEDS_MFA' : 'FAILED')
   }
 
@@ -147,30 +147,33 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
       const asked = sent.progress.steps[sent.progress.index]
       const { data, error: e } = await supabase.auth.verifyOtp({ email: asked === 'CURRENT' && current ? current : sent.to, token, type: 'email_change' })
       if (e) {
-        setError(e.status === 429 ? ts('tooMany') : ts('codeWrong'))
+        if ((e.status ?? 0) >= 500) startOver(te('restartNeeded'))
+        else setError(e.status === 429 ? ts('tooMany') : ts('codeWrong'))
         return
       }
       // 変え終えるとセッションが返る。片方だけ確かめたときは返らない
       const next = advanceEmailChange(sent.progress, data.session !== null)
       // 画面のアドレスは /api/me が Auth から読み直す
       if (next === 'DONE') await onDone()
-      else if (next === 'FAILED') setError(ts('codeWrong'))
+      else if (next === 'FAILED') startOver(te('restartNeeded'))
       else {
         setSent({ to: sent.to, progress: next })
         setCode('')
       }
     } catch (e) {
-      setError(e instanceof ApiError ? reloginErrorText(e) : ts('codeWrong'))
+      // コードを確かめたあとで変えられなかった。コードはもう使えないので、送る所に戻す
+      if (e instanceof ApiError && (e.code === 'RESTART' || e.code === 'TAKEN')) startOver(e.code === 'TAKEN' ? t('emailTaken') : te('restartNeeded'))
+      else setError(e instanceof ApiError ? reloginErrorText(e) : ts('codeWrong'))
     } finally {
       setBusy(false)
     }
   }
 
   // 新しいアドレスを直す・はじめから送り直す(書いたアドレスは残す)
-  const restart = () => {
+  const startOver = (message: string | null = null) => {
     setSent(null)
     setCode('')
-    setError(null)
+    setError(message)
   }
 
   const box = 'my-2 flex flex-col gap-4 rounded-tool bg-kinari p-4'
@@ -178,7 +181,7 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
   const cancel = <Button variant="quiet" onClick={onClose}>{t('cancel')}</Button>
   // 今のアドレスのメールを見られない人へ
   const lost = current && !viaRelogin && (
-    <LostEmail state={state} supporterMember={supporterMember} canAddLine={canAddLine} onUseRelogin={() => { restart(); setOnlyNew(true) }} />
+    <LostEmail state={state} supporterMember={supporterMember} canAddLine={canAddLine} onUseRelogin={() => { startOver(); setOnlyNew(true) }} />
   )
 
   if (!sent) {
@@ -207,7 +210,7 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
       {title}
       {steps.length > 1 && <StepBar label={te('step', { step: index + 1, total: steps.length, name: asksCurrent ? te('stepCurrent') : te('stepNew') })} step={index + 1} total={steps.length} />}
       <Lead className="[overflow-wrap:anywhere]">
-        {asksCurrent ? te('sentCurrent', { current: current ?? '' }) : te('sentNew', { email: sent.to })}
+        {asksCurrent ? te('sentCurrent', { current: current ?? '' }) : te(index > 0 ? 'sentNew' : 'sentNewFirst', { email: sent.to })}
       </Lead>
       {asksCurrent && canResend && <Lead>{te('sentCurrentNext')}</Lead>}
       <TextField
@@ -228,9 +231,11 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
             {cooldown > 0 ? ts('resendIn', { seconds: cooldown }) : te('resend')}
           </Button>
         ) : (
-          <Button variant="quiet" className="text-left" disabled={busy} onClick={restart}>{te('restart')}</Button>
+          <Button variant="quiet" className="text-left" disabled={busy} onClick={() => startOver()}>{te('restart')}</Button>
         )}
-        {canResend && !asksCurrent && <Button variant="quiet" disabled={busy} onClick={restart}>{te('fixAddress')}</Button>}
+        {/* 今のアドレスにコードが届かないとき(Auth の設定が false に戻っていて、前にやめた分の印だけが残っているなど)に、ここで止まらないように */}
+        {canResend && asksCurrent && <Button variant="quiet" className="text-left" disabled={busy} onClick={() => { setSent({ to: sent.to, progress: startEmailChange(false) }); setCode(''); setError(null) }}>{te('newFirst')}</Button>}
+        {canResend && !asksCurrent && <Button variant="quiet" disabled={busy} onClick={() => startOver()}>{te('fixAddress')}</Button>}
         {asksCurrent && lost}
         {cancel}
       </div>
@@ -246,6 +251,7 @@ function LostEmail({ state, supporterMember, canAddLine, onUseRelogin }: { state
   const [, setLastLogin] = useStoredValue(LAST_LOGIN_KEY)
   const [open, setOpen] = useState(false)
   const guide = lostEmailGuide({ ...state, supporterMember, canAddLine })
+  // 日本語の LINE・Google の前後の空きは messages の側に入れてある(文の頭では表示されない)
   const names = (methods: ReloginMethod[]) => new Intl.ListFormat(locale, { type: 'disjunction' }).format(methods.map((m) => te(`methods.${m}`)))
 
   // ログアウトすると RequireMe がログインの画面へ送り、入ったあとはこの欄に戻る
@@ -261,6 +267,10 @@ function LostEmail({ state, supporterMember, canAddLine, onUseRelogin }: { state
     row?.querySelector('button')?.focus({ preventScroll: true })
   }
 
+  const contact = <ButtonLink href="/contact" variant="quiet">{te('toContact')}</ButtonLink>
+  // 電話番号は「追加」でなく「登録」なので、文を分ける
+  const waitingLogins = state.waiting.filter((m) => m !== 'PHONE')
+
   return (
     <>
       <Button variant="quiet" className="text-left" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{te('lost')}</Button>
@@ -272,24 +282,34 @@ function LostEmail({ state, supporterMember, canAddLine, onUseRelogin }: { state
               <Button variant="outline" onClick={onUseRelogin}>{te('useRelogin')}</Button>
             </>
           )}
+          {/* ログアウトすると入れなくなる人がいるので、入れない方の案内を先に読んでもらい、ログアウトのボタンは最後に置く */}
           {guide === 'RELOGIN' && (
             <>
-              <Lead>{te('lostRelogin', { methods: names(state.ready), minutes: RELOGIN_FRESH_MINUTES })}</Lead>
+              <Lead>{te('lostRelogin', { methods: names(state.ready) })}</Lead>
               {state.ready.includes('PHONE') && <Lead>{te('lostReloginPhone')}</Lead>}
+              <Lead>{state.ready.length > 1 ? te('lostReloginCannotAny') : te('lostReloginCannot', { methods: names(state.ready) })}</Lead>
+              {contact}
+              <Lead>{te('lostReloginCan', { methods: names(state.ready), minutes: RELOGIN_FRESH_MINUTES })}</Lead>
               <Button variant="outline" onClick={relogin}>{te('signOutAndRelogin')}</Button>
-              <Lead>{te('lostReloginCannot', { methods: names(state.ready) })}</Lead>
             </>
           )}
           {guide === 'MEMBER' && <Lead>{te('lostMember')}</Lead>}
-          {guide === 'WAIT' && <Lead>{te('lostWait', { methods: names(state.waiting), days: METHOD_SETTLED_DAYS })}</Lead>}
+          {guide === 'WAIT' && (
+            <>
+              {waitingLogins.length > 0 && <Lead>{te('lostWait', { methods: names(waitingLogins), days: METHOD_SETTLED_DAYS })}</Lead>}
+              {state.waiting.includes('PHONE') && <Lead>{te('lostWaitPhone', { days: METHOD_SETTLED_DAYS })}</Lead>}
+              <Lead>{te('lostContactUrgent')}</Lead>
+            </>
+          )}
           {guide === 'ADD_LINE' && (
             <>
               <Lead>{te('lostAddLine', { days: METHOD_SETTLED_DAYS })}</Lead>
               <Button variant="outline" onClick={toLine}>{te('toLine')}</Button>
+              <Lead>{te('lostContactWithoutLine')}</Lead>
             </>
           )}
-          {(guide === 'WAIT' || guide === 'ADD_LINE' || guide === 'CONTACT') && <Lead>{te('lostContact')}</Lead>}
-          {guide !== 'CONFIRMED' && <ButtonLink href="/contact" variant="quiet">{te('toContact')}</ButtonLink>}
+          {guide === 'CONTACT' && <Lead>{te('lostContact')}</Lead>}
+          {guide !== 'CONFIRMED' && guide !== 'RELOGIN' && contact}
         </div>
       )}
     </>

@@ -185,7 +185,7 @@ export function buildCoordinatorMorningEmail(locale: string, sections: readonly 
 }
 
 // ---------------------------------------------------------------------------
-// ログインのメールアドレスの変更(#241)。ほかのログインの方法で入り直した人の分だけ、アプリが送る。ほかの人の分は Auth が送る
+// ログインのメールアドレスの変更(#241)。ほかのログインの方法でログインし直した人の分だけ、アプリが送る。ほかの人の分は Auth が送る
 // (ops/supabase-auth/staging/supabase/templates の email-change-code.html・email-changed-notification.html と同じ文)。
 // 知らせのほうには、新しいアドレスを書かない(今のアドレスのメールを、ほかの人が見ていることがある)
 // ---------------------------------------------------------------------------

@@ -1,11 +1,11 @@
 // ログインに使うメールアドレスの変更(#155。2026-12-25 の会議で、今のアドレスでも確かめる形に変えた。#241)。純粋関数だけを置く。
 // - 本人が「わたし」で変える: 今のアドレスに届くコードと、新しいアドレスに届くコードの両方で確定する。相談者も同じ。
-//   確かめるのは Auth(double_confirm_changes = true)。両方のコードがそろうまでアドレスは変わらないので、ログインしたままの端末から
-//   Auth の口を直接たたかれても、今のアドレスのメールを見られない人には変えられない。
+//   確かめるのは画面でなく Auth(enable_confirmations と double_confirm_changes が両方 true のとき)。
+//   ログインのアドレスの元になっている identity は、利用者が残っている間は外せない(DB の keep_login_identity、v2_32)。
 //   Auth は 2 通を同時に送る(新しいアドレスを先に聞くのはこのため)。設定が false の環境では、新しいアドレスのコードだけで確定する
 // - メールアドレスがまだない人(LINE だけで入っている人)が初めて登録する: 新しいアドレスのコードだけ
 // - 今のアドレスのメールを見られない人
-//   - 前から追加してある、ほかのログインの方法(Google・LINE・個人の支え手が確かめた電話番号の SMS)で入り直した人:
+//   - 前から追加してある、ほかのログインの方法(Google・LINE・個人の支え手が確かめた電話番号の SMS)でログインし直した人:
 //     新しいアドレスのコードだけで変えられる(利用規約 第2条3項の約束。/api/me/email。変えてよいかは、下の checkRelogin だけで判定する)
 //   - 支援団体のメンバー: 運営が団体の管理の人に本人か確かめてから、運営の画面で変える(下の adminEmailChangeBlocker で判定)
 //   - そのほかの人: ログインできているうちに LINE を追加してもらう。お問い合わせも出すが、本人と確かめる手がかりがなければ、運営も変えない
@@ -83,9 +83,9 @@ export function phoneChangeError(err: { code?: string; status?: number; message?
 }
 
 // ---------------------------------------------------------------------------
-// 今のアドレスでは確かめず、ほかのログインの方法で入り直したことで本人と確かめる(#241)
+// 今のアドレスでは確かめず、ほかのログインの方法でログインし直したことで本人と確かめる(#241)
 // ---------------------------------------------------------------------------
-// 入り直してから変え終えるまでの時間。ログインしたままの端末を、あとから別の人が使っても変えられないように短くする
+// ログインし直してから変え終えるまでの時間。ログインしたままの端末を、あとから別の人が使っても変えられないように短くする
 export const RELOGIN_FRESH_MINUTES = 30
 // ログインの方法を足してから(電話番号は替えてから)使えるようになるまでの日数。どれもログイン中の端末から足せるので、
 // 足したばかりの方法を本人の証しにすると、端末を手にした人が自分の LINE をつないで、アドレスまで変えられる
@@ -99,9 +99,10 @@ const IDENTITY_METHOD: Record<string, ReloginMethod> = { google: 'GOOGLE', [LINE
 export type ReloginInput = {
   // アクセストークンの amr(このセッションが、どの方法でいつ入ったか)
   amr: unknown
-  // Auth: 電話番号を最後に確かめた日時(SMS で入るたびに変わる)と、登録・変更のためのコードを最後に送った日時
+  // Auth: 電話番号を最後に確かめた日時(SMS で入るたびに変わる)
   phoneConfirmedAt: string | null | undefined
-  phoneChangeSentAt: string | null | undefined
+  // Auth の今の番号を使い始めた日時(src/lib/server/supporterPhone.ts の phoneNumberSince)。記録と違う番号・記録がないときは null
+  phoneNumberSince: string | null | undefined
   // 個人の支え手として、電話番号の確認を記録した日時(supporter_profiles.phone_verified_at)
   supporterPhoneVerifiedAt: string | null | undefined
   // Auth: つながっている Google・LINE など。Google と LINE の updated_at が変わるのは、その方法で入ったときだけ
@@ -112,7 +113,7 @@ export type ReloginInput = {
 export type ReloginBlocker =
   // メールのコードで入ったまま、またはどの方法で入ったか分からない
   | 'NOT_RELOGIN'
-  // 入り直してから時間がたった
+  // ログインし直してから時間がたった
   | 'LOGIN_TOO_OLD'
   // その方法を足した・電話番号を替えたばかり、またはいつ足したかが分からない
   | 'METHOD_TOO_NEW'
@@ -134,8 +135,8 @@ type Candidate = { method: ReloginMethod; since: number; login: number; recorded
 function candidates(input: ReloginInput): Candidate[] {
   const phone = [timeOf(input.supporterPhoneVerifiedAt), timeOf(input.phoneConfirmedAt)]
   return [
-    // 個人の支え手として確かめた電話番号だけ。since は、支え手としての確認と、番号の登録・変更の新しいほう(片方でも欠ければ NaN)
-    ...(phone.some(Number.isNaN) ? [] : [{ method: 'PHONE' as const, since: Math.max(phone[0], timeOf(input.phoneChangeSentAt)), login: loginAt(input.amr, 'otp'), recordedAt: phone[1] }]),
+    // 個人の支え手として確かめた電話番号だけ
+    ...(phone.some(Number.isNaN) ? [] : [{ method: 'PHONE' as const, since: timeOf(input.phoneNumberSince), login: loginAt(input.amr, 'otp'), recordedAt: phone[1] }]),
     ...(input.identities ?? []).flatMap((i) => (Object.hasOwn(IDENTITY_METHOD, i.provider)
       ? [{ method: IDENTITY_METHOD[i.provider], since: timeOf(i.created_at), login: loginAt(input.amr, 'oauth'), recordedAt: timeOf(i.updated_at) }]
       : [])),
@@ -154,7 +155,7 @@ export function checkRelogin(input: ReloginInput): { method: ReloginMethod; bloc
 
 const isSettled = (since: number, now: number) => since <= now - METHOD_SETTLED_DAYS * 24 * 60 * 60_000
 
-// 入り直しに使える方法(ready)と、足したばかりでまだ使えない方法(waiting)。画面の案内に使う。いつ足したか分からない方法は、どちらにも入れない
+// ログインし直しに使える方法(ready)と、足したばかりでまだ使えない方法(waiting)。画面の案内に使う。いつ足したか分からない方法は、どちらにも入れない
 export type ReloginMethods = { ready: ReloginMethod[]; waiting: ReloginMethod[] }
 export function reloginMethods(input: ReloginInput): ReloginMethods {
   const known = candidates(input).filter((c) => !Number.isNaN(c.since))
@@ -164,9 +165,9 @@ export function reloginMethods(input: ReloginInput): ReloginMethods {
 
 // 「今のアドレスのメールが見られない方」を押した人に見せる案内。当てはまるものを上から 1 つだけ選ぶ
 export type LostEmailGuide =
-  // もう入り直してある。そのまま新しいアドレスのコードだけで変える
+  // もうログインし直してある。そのまま新しいアドレスのコードだけで変える
   | 'CONFIRMED'
-  // ログアウトして、ほかの方法で入り直す
+  // ログアウトして、ほかの方法でログインし直す
   | 'RELOGIN'
   // 支援団体のメンバー。運営が団体の管理者に確かめる
   | 'MEMBER'
@@ -192,7 +193,8 @@ export type EmailChangeStep = 'CURRENT' | 'NEW'
 export type EmailChangeProgress = { steps: EmailChangeStep[]; index: number }
 
 // コードを送ったあとの初め。今のアドレスにも送っていれば、今のアドレス → 新しいアドレスの順に聞く。
-// 送っていない(初めて登録する人・ほかの方法で入り直した人・Auth の設定が false の環境)か、分からないときは、新しいアドレスから聞く
+// 今のアドレスのコードが届かない人は、画面からいつでも新しいアドレスを先にできる(どちらが先でも確定する)。
+// 送っていない(初めて登録する人・ほかの方法でログインし直した人・Auth の設定が false の環境)か、分からないときは、新しいアドレスから聞く
 export function startEmailChange(currentCodeSent: boolean): EmailChangeProgress {
   return { steps: currentCodeSent ? ['CURRENT', 'NEW'] : ['NEW'], index: 0 }
 }

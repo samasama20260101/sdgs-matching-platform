@@ -1,8 +1,8 @@
 // わたし｜ログインのメールアドレスの変更(#241)。
 // ふつうの人は、画面が Auth を直接呼び(updateUser → verifyOtp)、今のアドレスと新しいアドレスの両方のコードを Auth が確かめる。ここが受け持つのは 2 つだけ。
-//   GET: 画面の案内と順番を決めるための印。confirmedBy = このセッションで下の経路を使えるか / ready・waiting = 入り直しに使える方法・まだ使えない方法 /
+//   GET: 画面の案内と順番を決めるための印。confirmedBy = このセッションで下の経路を使えるか / ready・waiting = ログインし直しに使える方法・まだ使えない方法 /
 //     currentCodeSent = Auth が今のアドレスに送ったコードを待っているか(v2_31)
-//   POST { email }・PUT { email, code }: 今のアドレスのメールを見られない人が、ほかのログインの方法(Google・LINE・個人の支え手の SMS)で入り直したあとに、
+//   POST { email }・PUT { email, code }: 今のアドレスのメールを見られない人が、ほかのログインの方法(Google・LINE・個人の支え手の SMS)でログインし直したあとに、
 //     新しいアドレスのコードだけで変える。使ってよいかは src/lib/domain/accountEmail.ts の checkRelogin だけで判定し、POST と PUT の両方で確かめる。
 //     コードは Auth に作らせてアプリが送る(Auth に送らせると、使えなくなった今のアドレスにも送り、そのドメインがもうないと全体が失敗する)
 import { NextResponse } from 'next/server'
@@ -13,6 +13,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { checkRelogin, normalizeEmail, reloginMethods, type ReloginInput, type ReloginMethod } from '@/lib/domain/accountEmail'
 import { authUserIdsByEmail } from '@/lib/server/authUsers'
 import { allowedByRateLimit } from '@/lib/server/rateLimit'
+import { phoneNumberSince, phoneRecordToSave, savePhoneRecord } from '@/lib/server/supporterPhone'
 import { openMailer } from '@/lib/server/notifyUser'
 import { buildEmailChangeCodeEmail, buildEmailChangedEmail } from '@/lib/server/noticeEmail'
 
@@ -32,21 +33,30 @@ const serverError = (where: string, detail: unknown) => {
 
 type Auth = Exclude<Awaited<ReturnType<typeof requireActiveAppUser>>, { response: NextResponse }>
 
-async function reloginInput(auth: Auth): Promise<ReloginInput> {
-  const { data: profile, error } = await supabaseAdmin.from('supporter_profiles').select('phone_verified_at').eq('user_id', auth.appUser.id).maybeSingle()
+// record: 今の番号がまだ記録にないとき(記録を始める前に確かめた人・番号を替えた人)、いまから使い始めたものとして記録する
+async function reloginInput(auth: Auth, record = false): Promise<ReloginInput> {
+  const { data: profile, error } = await supabaseAdmin.from('supporter_profiles').select('phone_verified_at, phone_key, phone_key_at').eq('user_id', auth.appUser.id).maybeSingle()
   if (error) throw error
+  const phone = auth.authUser.phone && auth.authUser.phone_confirmed_at ? auth.authUser.phone : null
+  let since = await phoneNumberSince(profile, phone)
+  if (record && !since && phone && profile?.phone_verified_at) {
+    const values = await phoneRecordToSave(profile, phone)
+    if (values) {
+      await savePhoneRecord(auth.appUser.id, values)
+      since = values.phone_key_at
+    }
+  }
   return {
     amr: readTokenAmr(auth.token),
-    phoneConfirmedAt: auth.authUser.phone ? auth.authUser.phone_confirmed_at : null,
-    // supabase-js の型にはないが、Auth の API は返す
-    phoneChangeSentAt: (auth.authUser as { phone_change_sent_at?: string }).phone_change_sent_at,
+    phoneConfirmedAt: phone ? auth.authUser.phone_confirmed_at : null,
+    phoneNumberSince: since,
     supporterPhoneVerifiedAt: profile?.phone_verified_at as string | null | undefined,
     identities: auth.authUser.identities,
     now: Date.now(),
   }
 }
 
-// ほかの方法で入り直した人だけを通す。2段階認証を登録している人は、それも済ませてから(Auth の updateUser と同じ決まり)
+// ほかの方法でログインし直した人だけを通す。2段階認証を登録している人は、それも済ませてから(Auth の updateUser と同じ決まり)
 async function requireRelogin(request: Request): Promise<{ auth: Auth; current: string; method: ReloginMethod } | { response: NextResponse }> {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
   if ('response' in auth) return auth
@@ -70,7 +80,7 @@ export async function GET(request: Request) {
   if ('response' in auth) return auth.response
   let input: ReloginInput
   try {
-    input = await reloginInput(auth)
+    input = await reloginInput(auth, true)
   } catch (e) {
     return serverError('profile', e)
   }
@@ -129,9 +139,14 @@ export async function PUT(request: Request) {
     await verifier.auth.signOut({ scope: 'local' })
     if (verified.session.user.id !== userId) return fail(400, 'CODE_WRONG', 'コードが違うか、期限が切れています')
   } else {
-    // true の環境では、今のアドレスの確かめが残っている。入り直したことで本人と確かめたので、代わりにここで確定する
+    // true の環境では、今のアドレスの確かめが残っている。ログインし直したことで本人と確かめたので、代わりにここで確定する
     const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { email, email_confirm: true })
-    if (error) return error.code === 'email_exists' ? fail(409, 'TAKEN', 'このメールアドレスは、ほかのアカウントで使われています') : serverError('update', error.code ?? error.status)
+    // コードはもう使い終わっているので、同じコードでは続けられない。画面は、はじめからの所に戻す
+    if (error) {
+      if (error.code === 'email_exists') return fail(409, 'TAKEN', 'このメールアドレスは、ほかのアカウントで使われています')
+      console.error('[api/me/email] update', error.code ?? error.status)
+      return fail(500, 'RESTART', 'アドレスを変えられませんでした。はじめからやり直してください')
+    }
     // 管理 API で変えたときは Auth が知らせを送らないので、今までのアドレスにアプリから送る(心当たりのない人が気づけるように)
     const mailer = await openMailer()
     if (!mailer || !(await mailer.send(current, buildEmailChangedEmail(auth.appUser.locale, mailer.origin)))) console.error('[api/me/email] 今までのアドレスに知らせを送れませんでした')
