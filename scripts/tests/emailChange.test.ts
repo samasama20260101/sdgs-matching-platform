@@ -105,7 +105,9 @@ test('設定を false に戻したあと・途中でやめたあとでも、新�
   }
   // 今のアドレスのコードを聞く所には、いつもその道がある
   const src = readFileSync(join(process.cwd(), 'src/components/app/EmailChange.tsx'), 'utf8')
-  assert.match(src, /\{canResend && asksCurrent && <Button[^\n]*startEmailChange\(false\)[^\n]*te\('newFirst'\)/)
+  // 出すのは、コードを送り直したあとだけ(ふだんは「次の画面で入れます」の案内と食い違うため)
+  assert.match(src, /\{canResend && asksCurrent && resent && <Button[^\n]*startEmailChange\(false\)[^\n]*te\('newFirst'\)/)
+  assert.match(src, /onClick=\{\(\) => \{ setResent\(true\); void send\(sent\.to\) \}\}/)
 })
 
 // ---------------------------------------------------------------------------
