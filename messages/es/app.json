@@ -40,7 +40,7 @@
       },
       "thread": {
         "title": "Quién lee tus mensajes",
-        "body": "Solo tú y quien elijas para apoyarte. Si eliges una organización, los leen sus miembros actuales. Nosotros no los vemos, salvo que la ley lo exija o sea urgente proteger la vida o la integridad de alguien."
+        "body": "Solo tú y quien elijas para apoyarte. Si eliges una organización, los leen sus miembros actuales. Nosotros solo los vemos cuando lo exige una orden judicial o es urgente proteger la vida o la integridad de alguien."
       },
       "onlyChosen": {
         "title": "Cuando nuestro equipo contacta con una organización sugerida por la aplicación",
@@ -48,7 +48,7 @@
       },
       "records": {
         "title": "Qué se conserva y qué se borra",
-        "body": "Las consultas resueltas se conservan como un resumen que no muestra de quién eran. Si te das de baja, borramos tu apodo, edad, zona y datos de acceso, y los mensajes de tus consultas. El título, el contenido y la zona de tus consultas y tus registros de contribución se conservan separados de tu nombre. Solo nuestro equipo puede leer esas consultas. También se conservan los mensajes que enviaste como apoyo y las consultas de una empresa o comunidad con otros miembros."
+        "body": "Si te das de baja, borramos tu apodo, edad, zona y datos de acceso, y los mensajes de las consultas que hiciste a título personal. El título, el contenido y la zona de tus consultas y tus registros de contribución se conservan separados de tu nombre. Solo nuestro equipo puede leer esas consultas. Los nombres y otros datos que escribiste en el texto se quedan como están. También se conservan los mensajes que enviaste como apoyo y las consultas de una empresa o comunidad con otros miembros. Las consultas resueltas se conservan como un resumen que no muestra de quién eran."
       }
     },
     "terms": "Términos de uso",
@@ -331,17 +331,17 @@
     "goneCases": "Las consultas que hiciste a título personal y sus mensajes",
     "goneSupporterAndRecords": "Tu registro como persona de apoyo y tus registros de contribución",
     "stays": "Qué se conserva (separado de tu nombre)",
-    "staysCases": "El título, el contenido y la zona de las consultas que hiciste a título personal. Quienes te apoyaron ya no podrán verlos y solo podrá leerlos nuestro equipo.",
-    "staysRecords": "Tus registros de contribución",
-    "staysSummary": "Los resúmenes de consultas resueltas (sin mostrar de quién eran)",
-    "staysSupporterMessages": "Los mensajes que enviaste como apoyo en consultas de otras personas (aparecen como «Persona que se dio de baja»)",
-    "staysOrganizationCases": "Las consultas hechas como empresa o comunidad (continúan si tiene otros miembros)",
+    "staysCases": "El título, el contenido y la zona de las consultas que hiciste a título personal. Quienes te apoyaron ya no podrán verlos y solo podrá leerlos nuestro equipo. Los nombres y otros datos que escribiste en el texto se quedan como están.",
+    "staysRecords": "Tus registros de contribución (lo que hiciste como apoyo)",
+    "staysSummary": "Los resúmenes de consultas resueltas (sin mostrar de quién eran; solo puede leerlos nuestro equipo)",
+    "staysSupporterMessages": "Los mensajes que enviaste como apoyo en consultas de otras personas (pueden leerlos quien hizo la consulta y quienes la apoyan; aparecen como «Persona que se dio de baja»)",
+    "staysOrganizationCases": "Las consultas hechas como empresa o comunidad con otros miembros (continúan)",
     "openCases": "{count, plural, one {Hay # consulta} other {Hay # consultas}} en curso. Si te das de baja, se retiran, y a quien te apoya solo se le avisa de que la persona se dio de baja.",
     "successorTitle": "Quién administrará {name}",
     "successorLead": "Eres la única persona que la administra. Elige quién se hará cargo. Le avisaremos después de tu baja.",
     "closeTitle": "{name} se cerrará",
     "closeSupport": "No tiene otros miembros, así que su registro se cierra con tu baja. Dejará de aparecer en la lista de organizaciones y saldrá de las consultas en curso.",
-    "closeConsult": "No tiene otros miembros, así que su registro se cierra con tu baja. Se borran los mensajes de las consultas hechas como {name}. El título, el contenido y la zona de esas consultas se conservan, pero quienes las apoyaron ya no podrán verlos.",
+    "closeConsult": "No tiene otros miembros, así que su registro se cierra con tu baja. Se borran los mensajes de las consultas hechas como {name}. El título, el contenido y la zona de esas consultas se conservan, pero quienes las apoyaron ya no podrán verlos y solo podrá leerlos nuestro equipo.",
     "closeConsultErase": "No tiene otros miembros, así que su registro se cierra con tu baja. También se borran las consultas hechas como {name} y sus mensajes.",
     "confirm": "Entiendo que no se puede deshacer",
     "submit": "Darme de baja",
