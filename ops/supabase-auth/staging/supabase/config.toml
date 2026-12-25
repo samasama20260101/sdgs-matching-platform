@@ -31,15 +31,23 @@ enabled = true
 provider = "turnstile"
 secret = "env(TURNSTILE_SECRET_KEY)"
 
+[auth.rate_limit]
+# Auth が 1 時間に送るメールの数(全員の合計)。enable_confirmations = true で働く。書かないと CLI の既定の 2 通が流れ、
+# だれもログインのコードを受け取れなくなる。いたずらの送信はボットよけ(#225)が止める
+email_sent = 300
+
 [auth.email]
 # パスワードを持たず、メールに届く 6 けたのコードで入る(キャンバス盤 11)
 otp_length = 6
 otp_expiry = 600
 # メールアドレスの変更は、今のアドレスと新しいアドレスの両方に届くコードがそろって確定する(2026-12-25 の会議、#241。それまでは新しいアドレスだけ、#155)。
-# 画面だけでなく Auth が確かめるので、ログインしたままの端末から Auth の口を直接たたかれても、今のアドレスのメールを見られない人には変えられない。
+# 確かめるのは画面でなく Auth。ログインのアドレスの元になっている identity を、利用者が残っている間は外せないこと(migrations/v2_32)と組みで守る。
 # メールアドレスがまだない人(LINE だけ)が登録するときは、true でも新しいアドレスのコードだけ。変わったことは今までのアドレスに知らせる。
 # 両方のコードを聞く画面(#241)を出してから true で流す(順番は docs/operations.md §2.5)。前の画面のまま流すと、変わっていないのに「変えました」と出る
 double_confirm_changes = true
+# double_confirm_changes は、これも true のときだけ働く。書かないと CLI の既定の false が流れる。
+# 初めての人には、確かめのメール(template.confirmation。ログインのコードと同じ文面)が届き、同じ画面でコードを入れて入る
+enable_confirmations = true
 
 [auth.email.smtp]
 # ログインのコードなど Auth のメールを、Cloudflare Email Sending の SMTP から samasama.site の名前で送る(#166、2026-11-26。
