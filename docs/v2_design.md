@@ -69,6 +69,7 @@
 | `v2_30_case_cancel_reason.sql` | 相談を取り消した理由(`cases.cancel_reason`・`cancel_reason_note`)。理由のない取り消しも DB は通し、断るのは API(前の版のアプリを壊さないため)。退会では、選んだ理由も文章も題・本文と同じに扱う(`freeze_withdrawn_case`・`erase_case_contents` を作り直す)(2026-12-25、#241) |
 | `v2_31_email_change_state.sql` | メールアドレスの変更で、Auth が今のアドレスのコードを待っているかを返す `email_change_waits_for_current`(サーバーだけが呼べる)と、支え手が確かめた電話番号をいつから使っているか(`supporter_profiles.phone_key`・`phone_key_at`。番号そのものは持たず HMAC だけ)(2026-12-25、#241) |
 | `v2_32_keep_login_identity.sql` | ログインのアドレスの元になっている identity は、利用者が残っている間は外せない(`auth.identities` の trigger `keep_login_identity`)(2026-12-25、#241) |
+| `v2_33_v1_cases_sensitive.sql` | v1 で届いた相談を機微として扱う(v2 の分類を通っていないので、理由 `AI_UNAVAILABLE`)。`v2_06` は本人が選んだ指標だけを見るので、本文にだけ書いた相談を拾えなかった(2026-12-25、#191) |
 | `v2_90_drop_pii.sql`(未作成) | 規約とポリシーの施行のあとで、相談者の氏名・電話・住所・性別・生年月日の列を消す |
 
 Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を取り込んだ(`scripts/import-directory-entries.mts`、データは directory-data の出力)。
