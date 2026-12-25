@@ -68,13 +68,11 @@ export function deauthorizeOutcome(status: number): 'revoked' | 'alreadyRevoked'
 // 形は `<本文の base64url>.<HMAC-SHA256 の base64url>`。本文は JSON で、秘密の値は入れない(URL に載るため)。
 // 戻ったあとの API は、ログイン中の本人(Bearer)と state の uid が同じことも確かめる
 
-export type LineReauthAction = 'unlink' | 'withdraw'
-
 export type LineReauthState = {
   uid: string // Supabase Auth のユーザー ID
-  action: LineReauthAction
   exp: number // UNIX 秒
-}
+  // eraseContents = 退会の画面で「相談の内容も消す」を選んだか
+} & ({ action: 'unlink' } | { action: 'withdraw'; eraseContents: boolean })
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = ''
@@ -125,11 +123,13 @@ export async function verifyLineReauthState(token: string, key: string, nowSecon
   } catch {
     return null
   }
-  const s = parsed as Partial<LineReauthState>
+  const s = parsed as { uid?: unknown; action?: unknown; eraseContents?: unknown; exp?: unknown }
   if (typeof s.uid !== 'string' || !s.uid) return null
-  if (s.action !== 'unlink' && s.action !== 'withdraw') return null
   if (typeof s.exp !== 'number' || !Number.isFinite(s.exp) || s.exp < nowSeconds) return null
-  return { uid: s.uid, action: s.action, exp: s.exp }
+  if (s.action === 'unlink') return { uid: s.uid, action: s.action, exp: s.exp }
+  // 消すと選んだかが分からない退会は通さない
+  if (s.action === 'withdraw' && typeof s.eraseContents === 'boolean') return { uid: s.uid, action: s.action, eraseContents: s.eraseContents, exp: s.exp }
+  return null
 }
 
 // 「わたし」で LINE から戻ったときに出す知らせ。?line=linked・unlinked・cancelled・link と、

@@ -41,10 +41,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     const loaded = await loadSupportCase(auth.rf, id)
     if (!loaded) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (!loaded.caseRow) return NextResponse.json({ case: loaded.item, locked: true })
+    // 2段階認証がまだの相談と、相談者が退会した相談(#224)は、中身の入った行が返ってこない。退会したことか、鍵のかかったことだけを返す
+    if (!loaded.caseRow) return NextResponse.json({ case: loaded.item, locked: loaded.item.locked })
     const c = loaded.caseRow
-    // 相談者が退会した相談は、退会したことだけを返す(#224)
-    if (loaded.item.consulteeWithdrawn) return NextResponse.json({ case: loaded.item, locked: false })
     const mine = loaded.mine
     // 書き足し(#193)は本文と同じく、本文を見られる人にだけ渡す(locked の相談には渡さない)
     const [addenda, member] = await Promise.all([loadAddenda(c.id), caseMember(auth.rf, auth.userId, mine)])

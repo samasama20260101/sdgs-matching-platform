@@ -5,6 +5,8 @@
 //   - コーディネーターの契約が終わった団体は、支援中(選ばれていて、まだ解決・終了していない)の相談だけを開ける。終わった相談は開けない
 //   - 自分が持ち主・担当の相談と、自分の団体が相談した相談は、支える側には出さない(1アカウントでも相談の秘密を守る)
 //   - 関わっている(申し出中・選ばれた)相談は、受付が終わっていても見える
+//   - 相談者が退会した相談(consultee_withdrawn_at)は、中身が DB に残っていても、だれにも中身を出さない(#224)。
+//     関わっていた支え手には WITHDRAWN を返し、「相談者が退会しました」とだけ見せる。読めるのは運営だけ(運営の API はここを通らない)
 // 代理登録の相談(本人が引き継ぐまで団体が相談する側として持つもの)は、下の proxyCaseAccess が同じ関門で決める(#229)
 
 export type CaseForVisibility = {
@@ -16,6 +18,13 @@ export type CaseForVisibility = {
   assignee_user_id: string | null
   is_sensitive: boolean
   is_minor: boolean
+  // 相談者が退会した日時(#224)。読み忘れると判定できないので、省けない型にする
+  consultee_withdrawn_at: string | null
+}
+
+// 相談者が退会した相談か。残した中身を運営のほかに見せない・AI に送らない判定は、どこでもこれを使う(#224)
+export function consulteeWithdrew(c: { consultee_withdrawn_at: string | null }): boolean {
+  return c.consultee_withdrawn_at !== null
 }
 
 export type SupporterFace =
@@ -24,8 +33,9 @@ export type SupporterFace =
   | { kind: 'ORGANIZATION'; userId: string; organizationId: string; organizationApproved: boolean; keepsOngoing?: boolean; membershipActive: boolean; mfaVerified: boolean }
   | { kind: 'INDIVIDUAL'; userId: string; profileActive: boolean }
 
-export type CaseAccess = 'NONE' | 'LOCKED' | 'FULL'
+export type CaseAccess = 'NONE' | 'LOCKED' | 'WITHDRAWN' | 'FULL'
 // LOCKED = 機微な相談で、2段階認証がまだ。件数と「確認すれば見られる」ことだけを出す
+// WITHDRAWN = 相談者が退会した。退会したことだけを出す(2段階認証は求めない)。中身を返してよいのは FULL だけ
 
 const ACTIVE_STATUSES = new Set(['OPEN', 'MATCHED'])
 
@@ -47,11 +57,12 @@ export function supporterCaseAccess(
     if (c.subject_type === 'PERSON' || c.subject_type === 'NATION') return 'NONE'
     if (c.is_sensitive || c.is_minor) return 'NONE'
     if (!options.involved && (c.visibility !== 'LISTED' || !ACTIVE_STATUSES.has(c.status))) return 'NONE'
-    return 'FULL'
+    return consulteeWithdrew(c) ? 'WITHDRAWN' : 'FULL'
   }
 
   if (!organizationMayOpen(c, face, options.supporting === true)) return 'NONE'
   if (!options.involved && (c.visibility !== 'LISTED' || !ACTIVE_STATUSES.has(c.status))) return 'NONE'
+  if (consulteeWithdrew(c)) return 'WITHDRAWN'
   return needsSecondCheck(c, face, options.requireMfaForSensitive) ? 'LOCKED' : 'FULL'
 }
 
@@ -73,12 +84,13 @@ function needsSecondCheck(c: Pick<CaseForVisibility, 'is_sensitive' | 'is_minor'
 export type ProxyCaseAccess = 'NONE' | 'CONSENT' | 'LOCKED' | 'FULL'
 
 export function proxyCaseAccess(
-  c: Pick<CaseForVisibility, 'status' | 'is_sensitive' | 'is_minor'>,
+  c: Pick<CaseForVisibility, 'status' | 'is_sensitive' | 'is_minor' | 'consultee_withdrawn_at'>,
   // その団体の支える側の顔。なければ null(抜けた・団体が閉じた)
   face: OrganizationSupporterFace | null,
   // canSupportNow: 今の年齢で支える側として活動できる / supporterConsent: 今の版の支え手向け利用規約に同意している
   options: { canSupportNow: boolean; supporterConsent: boolean; requireMfaForSensitive: boolean },
 ): ProxyCaseAccess {
+  if (consulteeWithdrew(c)) return 'NONE'
   if (!face || !options.canSupportNow || !organizationMayOpen(c, face, true)) return 'NONE'
   if (!options.supporterConsent) return 'CONSENT'
   return needsSecondCheck(c, face, options.requireMfaForSensitive) ? 'LOCKED' : 'FULL'
@@ -93,6 +105,7 @@ export function offerBlock(c: CaseForVisibility, face: SupporterFace, options: {
   if (!ACTIVE_STATUSES.has(c.status)) return 'CLOSED'
   const access = supporterCaseAccess(c, face, { involved: false, requireMfaForSensitive: options.requireMfaForSensitive })
   if (access === 'NONE') return 'NOT_VISIBLE'
+  if (access === 'WITHDRAWN') return 'CLOSED'
   if (access === 'LOCKED') return 'MFA_REQUIRED'
   // 個人の支え手は電話番号の確認が申し出の条件(10/30 決定 2)
   if (face.kind === 'INDIVIDUAL' && !options.phoneVerified) return 'PHONE_REQUIRED'

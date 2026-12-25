@@ -6,6 +6,7 @@
 import { NextResponse } from 'next/server'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { canUnlinkLine, lineIdentityOf, verifyLineReauthState } from '@/lib/domain/lineLogin'
+import { withdrawErasure } from '@/lib/domain/withdraw'
 import { deauthorizeLineUser, exchangeLineCode, lineConfig, reauthRedirectUri, reauthSigningKey } from '@/lib/server/lineAuth'
 import { finishWithdraw, startWithdraw, successorsSchema } from '@/lib/server/withdraw'
 import { supabaseAdmin } from '@/lib/supabase/server'
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, action: 'unlink', revoked: revoked !== 'failed' })
   }
 
-  const started = await startWithdraw(auth.appUser.id, successors.data)
+  const started = await startWithdraw(auth.appUser.id, successors.data, withdrawErasure(auth.consents, state.eraseContents))
   if (!started.ok) {
     if (started.code === 'LAST_OWNER') return fail(409, 'LAST_OWNER', '次の管理者を選んでから退会してください')
     if (started.code === 'FAILED') return fail(400, started.detail ?? 'FAILED', '退会できませんでした')

@@ -45,7 +45,7 @@ export function WaitingNumber({ wait, className }: { wait: WaitingLabel; classNa
 }
 
 // 支える側に出す相談の題。日本語以外の画面では、相談した人が選んだ1つ目の選択肢の訳にする(相談した側と同じ決まり)。
-// 相談者が退会した相談は題が消えているので、そのことを題の代わりに出す
+// 相談者が退会した相談は API が題を返さないので、退会したことを題の代わりに出す
 export function useSupportCaseTitle(): (item: Pick<SupportCaseItem, 'title' | 'subjectType' | 'firstIndicator' | 'consulteeWithdrawn'>) => string {
   const locale = useLocale()
   const label = useIndicatorLabel()

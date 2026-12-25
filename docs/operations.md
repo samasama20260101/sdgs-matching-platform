@@ -253,10 +253,10 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 
 文は Word の 1 段落を 1 つの文字列のまま置く。「1　」(半角の数字と全角の空白)で始まると項、「・」で始まる行は箇条書きになり、表は `columns` と `rows` で書く(読み取りは `src/lib/domain/legalText.ts`)。ほかの 2 冊の名前と条の番号・お問い合わせフォーム・URL は、画面で自動でリンクになる。日本語だけを置く。
 
-2026-12-23 の時点では、読み合わせの前の案を載せていて、版は `2027-01-04-draft`。**確定の日にやること:**
+2026-12-25 の時点では、読み合わせのあとの案を載せていて、版は `2027-01-04-draft2`(確定の前に案を直したら、`-draft3` のように番号を上げる)。**確定の日にやること:**
 
 1. `src/content/legal/` の文を直す。項を足す・消すときは番号を振り直し、3 冊の中でその項を指している所(「第6条4項」など)も直す。施行日が変わるときは、3 つのファイルの `dates`・`closing` と、次の版の日付も直す
-2. `src/lib/validation/person.ts` の `CURRENT_*_VERSION` を 3 つとも `2027-01-04` にする(`-draft` を外す)。Staging で案に同意した人にも、もう一度同意の画面が出る
+2. `src/lib/validation/person.ts` の `CURRENT_*_VERSION` を 3 つとも `2027-01-04` にする(`-draft2` などを外す)。Staging で案に同意した人にも、もう一度同意の画面が出る
 3. 確定した Word(変更履歴をすべて反映した形)の本文と、データの文を、空白を除いて突き合わせ、差が 0 になるのを確かめる
 4. 文に合わせて、同意の画面の要点(`messages/<言語>/app.json` の `consent`・`support.json` の `terms`)と、Google アナリティクスを使う画面の一覧(`src/lib/domain/analytics.ts`。ポリシー第8条の表と同じにする)を確かめる
 5. `npm run test:units` を通す(番号の続き・リンク先の条・作業用の書き込みの残り・版と施行日の一致は `scripts/tests/legalText.test.ts` が見る)
@@ -286,6 +286,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 | `organization_memberships` | 個人と団体の所属(v2 は OWNER / MEMBER。ADMIN は v2_13 でなくした。v1 は 1 人 1 団体) |
 | `supporter_service_areas` | 団体の活動地域(全国と個別地域は混ぜられない) |
 | `cases` | 相談(選んだ選択肢・災害の情報・写真は `intake_qna`、AI の結果は `ai_sdg_suggestion`) |
+| `cases.consultee_withdrawn_at` | 相談者が退会した日時(#224)。やりとりは消え、題・本文・地域は残る(本人が消すと選んだ相談と、今の規約に同意していなかった人の相談は、どれも空)。読めるのは運営だけ |
 | `pending_file_deletions` | 退会で消すと決まり、まだ Storage に残っているファイルの控え(#224)。消せたら行が消えるので、ふだんは空。行が残り続けていたら、毎日の処理のログ `[withdraw] file delete` を見る |
 | `offers` | 申し出(承認順 `accepted_order`) |
 | `messages` | チャット(`__SYSTEM__` で始まるものはシステムメッセージ) |
@@ -344,6 +345,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 - 本番の表の形は `000_baseline_schema_20261105.sql` と同じ(違いは `users.member_approved_at`・`users.parent_supporter_id` の 2 列が本番に無いことだけ。移行の SQL も v2 のコードも使わない)
 - 本番と同じ形の作り物のデータに `v2_01`〜`v2_24` を手元の Postgres 17 で通しで流し、24 本で 1 秒、エラーなし。出来上がりの形は Staging と同じ。もう 1 回流しても同じ結果
 - 2026-12-23 に、本番と同じ形の作り物のデータへ `v2_01`〜`v2_28` を手元の Postgres 17 で通しで流した。28 本で 2 秒、エラーなし。役割・相談・申し出・団体の件数は移行の前後で合い、もう 1 回流しても表・関数・トリガーの形は同じ。手元に pgvector がないので、`v2_18` と `v2_23` のベクトルの型と索引だけは仮のものに置き換えた(この 2 本は Staging で本物を流してある)。退会(`v2_28`)は、作り物のデータで、消えるもの・残るものを確かめた。番号が増えたら、流し直して確かめる
+- 2026-12-25 に、`v2_29` までの 29 本を同じやり方で 2 回通して流した。エラーなし、件数と表・関数・トリガーの形は 2 回とも同じ。退会(`v2_29`)は、同意していない人・「相談の内容も消す」を選んだ人・選ばない人の 3 通りで、消えるもの・残るものを確かめた
 - 掲載台帳の取り込み(17,872 行)と埋め込み(1,788 行)は Staging で流してあり、合わせて数分。DB は 80 MB ほど増える
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
@@ -370,7 +372,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_28` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない)
+4. `migrations/v2_01`〜`v2_29` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない)
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
@@ -445,6 +447,29 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 - 翌朝: 毎日の処理のログ(JST 2:00 と 8:00)、運営への知らせ、Workers Logs のエラーを見る
 - 1 週間: Vercel はメンテナンスのまま残し、問題がなければ止める。`workers_dev` を `false` にし、`additional_redirect_urls` から workers.dev を外す
 - この文書の §2(環境の表)・§6(メンテナンスのかけ方)・§9 を、Workers だけの形に直す
+
+### 5.7 退会した人から、残した相談を消してほしいと言われたとき(#224)
+
+プライバシーポリシーで、削除の求めに応じると約束している。退会でメールアドレスも呼び名も消えているので、本人しか知らないことを聞いて確かめる。
+
+1. お問い合わせの返信で、相談を届けた時期・住んでいた地域・相談の内容・退会した時期を聞く。**こちらから相談の内容や候補を言わない**
+2. 退会した相談を時期で絞り、題で当たりを付ける(読み取りだけ)。本文は運営の画面 `/admin/cases/<id>` で読む(開いた記録が残る)
+
+   ```sql
+   SELECT id, display_id, created_at, consultee_withdrawn_at, region_code, title FROM cases
+   WHERE consultee_withdrawn_at IS NOT NULL AND title <> '' AND created_at >= '2027-01-01' AND created_at < '2027-02-01'
+   ORDER BY created_at LIMIT 20;
+   ```
+
+3. 聞いたことがどれも合い、1 件に決まったら消す。食い違う・決めきれないときは消さず、もう少し聞く。会社・地域の相談では、所属していたことも聞く
+4. SQL Editor で流す(消すと戻せない。本番は §5.1 の 4 と同じく、代表者が内容を確かめて流す)
+
+   ```sql
+   SELECT erase_withdrawn_case('<相談の id>');
+   ```
+
+   `ok` が返れば、題・本文・書き足し・訳・地域・分類・提案・評価の言葉が消えている。`NOT_WITHDRAWN` は退会していない相談で、何も変わらない。消したことは `audit_logs`(`case.erase_withdrawn`)に残る
+5. 消したことを返信する。番号・状態・日時・指標と、だれの相談か分からない形の要約は残ることも伝える
 
 ## 6. メンテナンスモード
 

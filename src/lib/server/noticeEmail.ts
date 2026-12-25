@@ -69,7 +69,7 @@ const NEW_OWNER: Record<string, { body: (name: string) => string; footer: string
     footer: 'このお知らせは、メールのお知らせをオフにしている方にもお送りしています。',
   },
   en: {
-    body: (name) => `The person who managed ${name} has left samasama, so you are now its manager.\nOn the page below, managers can invite members and update the registered details. Please sign in and check that the details are correct.`,
+    body: (name) => `The admin of ${name} has left samasama, so you are now its admin.\nOn the page below, admins can invite members and update the registered details. Please sign in and check that the details are correct.`,
     footer: 'We send this notice even if you have turned off email notifications.',
   },
   es: {

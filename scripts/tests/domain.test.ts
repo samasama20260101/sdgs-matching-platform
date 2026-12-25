@@ -105,7 +105,7 @@ assert.deepEqual(normalizeReasons(null), [])
 // ---- 見える範囲
 const base: CaseForVisibility = {
   status: 'OPEN', visibility: 'LISTED', subject_type: 'PERSON', subject_organization_id: null,
-  owner_user_id: 'owner', assignee_user_id: 'owner', is_sensitive: false, is_minor: false,
+  owner_user_id: 'owner', assignee_user_id: 'owner', is_sensitive: false, is_minor: false, consultee_withdrawn_at: null,
 }
 const org: SupporterFace = { kind: 'ORGANIZATION', userId: 'staff', organizationId: 'npo', organizationApproved: true, membershipActive: true, mfaVerified: false }
 const person: SupporterFace = { kind: 'INDIVIDUAL', userId: 'helper', profileActive: true }
@@ -137,7 +137,7 @@ assert.equal(supporterCaseAccess({ ...base, status: 'MATCHED', is_sensitive: tru
 assert.equal(supporterCaseAccess({ ...base, status: 'MATCHED' }, { ...over, membershipActive: false }, { ...opts, involved: true, supporting: true }), 'NONE')
 assert.equal(supporterCaseAccess({ ...base, status: 'MATCHED' }, { ...org, organizationApproved: false }, { ...opts, involved: true, supporting: true }), 'NONE')
 // 代理登録の相談(#229): 登録した団体のメンバーも、支える側と同じ関門を通る
-const proxy = { status: 'OPEN' as const, is_sensitive: false, is_minor: false }
+const proxy = { status: 'OPEN' as const, is_sensitive: false, is_minor: false, consultee_withdrawn_at: null }
 const ready = { canSupportNow: true, supporterConsent: true, requireMfaForSensitive: true }
 assert.equal(proxyCaseAccess(proxy, org, ready), 'FULL')
 // 終わった相談も、団体が使える状態なら開ける(相談する側なので)

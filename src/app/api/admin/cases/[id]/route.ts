@@ -69,7 +69,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     case: {
       id: c.id,
       displayId: c.display_id,
-      // 相談者が退会した相談は、題・本文・地域などを消してある(#224)
+      // 相談者が退会した相談。やりとりは消してあり、残っている題・本文などを読めるのは運営だけ(本人が消すと選んだ相談と、今の規約に同意していなかった人の相談は、題と本文も空。#224)
       consulteeWithdrawnAt: c.consultee_withdrawn_at,
       title: c.title,
       status: c.status,

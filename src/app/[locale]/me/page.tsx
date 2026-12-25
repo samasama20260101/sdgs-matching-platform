@@ -229,7 +229,7 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
     setBusy(true)
     setError(null)
     try {
-      await startLineReauth('unlink')
+      await startLineReauth({ action: 'unlink' })
     } catch {
       setBusy(false)
       setError(t('lineFailed'))

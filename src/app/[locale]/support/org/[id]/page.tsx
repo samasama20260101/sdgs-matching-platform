@@ -304,7 +304,7 @@ function Org({ id }: { id: string }) {
       {canManage && (
         <FormSection line={false} label={t('invite')} tip={{ label: t('inviteTipLabel'), text: t('inviteTip') }} className="gap-6 pt-2">
           <TextField label={t('email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          {/* 管理とメンバーの違いは、選ぶところの i で出す(11/11 代表の Staging メモ 4) */}
+          {/* 管理者と一般メンバーの違いは、選ぶところの i で出す(11/11 代表の Staging メモ 4) */}
           <div className="flex flex-col gap-2">
             <span className="flex items-center gap-2">
               <span aria-hidden className="text-body font-bold">{t('inviteRole')}</span>

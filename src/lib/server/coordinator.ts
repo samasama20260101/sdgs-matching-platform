@@ -4,7 +4,7 @@ import 'server-only'
 // 見える相談の範囲は visibility.ts(承認済みの支援団体と同じ)、担当の決まりは src/lib/domain/coordinator.ts
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { isOwnCase, supporterCaseAccess, type CaseForVisibility } from '@/lib/domain/visibility'
+import { consulteeWithdrew, isOwnCase, supporterCaseAccess, type CaseForVisibility } from '@/lib/domain/visibility'
 import { isListedSupporter } from '@/lib/domain/publicSupporter'
 import { caseMatch, matchTier, type CaseMatch } from '@/lib/domain/caseRanking'
 import {
@@ -39,7 +39,7 @@ export async function requireCoordinator(request: Request, faceParam: string | n
   ])
   const kind = coordinatorKind(org?.org_type as string | undefined)
   if (error || !role || !kind) return forbidden
-  if (options.owner && role !== 'OWNER') return { response: NextResponse.json({ error: '変えられるのは、管理の役割の人だけです', code: 'OWNER_ONLY' }, { status: 403 }) }
+  if (options.owner && role !== 'OWNER') return { response: NextResponse.json({ error: '変えられるのは、管理者だけです', code: 'OWNER_ONLY' }, { status: 403 }) }
   return { userId: auth.userId, rf: auth.rf, organizationId, orgType: kind, role }
 }
 
@@ -97,12 +97,12 @@ export async function saveWholeAssignment(organizationId: string, a: AssignmentI
 // ---------------------------------------------------------------------------
 type LightRow = {
   id: string; status: CaseRow['status']; visibility: string; subject_type: CaseRow['subject_type']; subject_organization_id: string | null; owner_user_id: string | null; assignee_user_id: string | null
-  is_sensitive: boolean; is_minor: boolean; region_code: string | null; municipality_code: string | null; created_at: string; escalated_at: string; indicators: unknown
+  is_sensitive: boolean; is_minor: boolean; consultee_withdrawn_at: string | null; region_code: string | null; municipality_code: string | null; created_at: string; escalated_at: string; indicators: unknown
 }
 
 export type UnmatchedCase = LightRow & { assignable: AssignableCase }
 
-const LIGHT_COLUMNS = 'id, status, visibility, subject_type, subject_organization_id, owner_user_id, assignee_user_id, is_sensitive, is_minor, region_code, municipality_code, created_at, escalated_at, indicators:intake_qna->indicators'
+const LIGHT_COLUMNS = 'id, status, visibility, subject_type, subject_organization_id, owner_user_id, assignee_user_id, is_sensitive, is_minor, consultee_withdrawn_at, region_code, municipality_code, created_at, escalated_at, indicators:intake_qna->indicators'
 
 export function indicatorCodesOf(raw: unknown): string[] {
   return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : []
@@ -143,7 +143,8 @@ export async function unmatchedCases(options: { since?: string } = {}): Promise<
     if ((data ?? []).length < DB_PAGE) break
   }
   const [offered, parents] = await Promise.all([caseIdsWithOffers(rows.map((r) => r.id)), municipalityParents(rows.map((r) => r.municipality_code))])
-  return rows.filter((r) => !offered.has(r.id)).map((r) => ({
+  // 相談者が退会した相談は、一覧にも朝のメールの件数にも入れない(#224)
+  return rows.filter((r) => !offered.has(r.id) && !consulteeWithdrew(r)).map((r) => ({
     ...r,
     assignable: {
       subjectType: r.subject_type,
@@ -155,9 +156,9 @@ export async function unmatchedCases(options: { since?: string } = {}): Promise<
   }))
 }
 
-// 自分が持ち主の相談・自分の団体の相談は、支える側には出さない(visibility.ts)。機微で中身を伏せる相談は件数に入る
+// 自分が持ち主の相談・自分の団体の相談・相談者が退会した相談は、支える側には出さない(visibility.ts)。機微で中身を伏せる相談は件数に入る
 export function visibleTo(rf: ResolvedFace, cases: readonly UnmatchedCase[]): UnmatchedCase[] {
-  return cases.filter((c) => supporterCaseAccess(c, rf.face, { involved: false, requireMfaForSensitive: requireMfaForSensitive() }) !== 'NONE')
+  return cases.filter((c) => ['FULL', 'LOCKED'].includes(supporterCaseAccess(c, rf.face, { involved: false, requireMfaForSensitive: requireMfaForSensitive() })))
 }
 
 export type CoordinatorCaseItem = SupportCaseItem & { nudges: number }
@@ -179,7 +180,7 @@ export async function coordinatorList(rf: ResolvedFace, team: Assignment, scope:
   const items = await decorate(ids.flatMap((id) => byId.get(id) ?? []), rf, Date.now())
   return {
     counts,
-    cases: items.map((i) => ({ ...i, match: i.locked ? null : matchById.get(i.id) ?? null, nudges: (nudges ?? []).filter((n) => n.case_id === i.id).length })),
+    cases: items.map((i) => ({ ...i, match: i.locked || i.consulteeWithdrawn ? null : matchById.get(i.id) ?? null, nudges: (nudges ?? []).filter((n) => n.case_id === i.id).length })),
     hasMore: offset + page.length < ranked.length,
     nextOffset: offset + page.length,
   }
@@ -207,7 +208,7 @@ export async function nudgedCases(rf: ResolvedFace, organizationId: string): Pro
     supabaseAdmin.from('offers').select('case_id, supporter_organization_id, status').in('case_id', ids).in('status', ACTIVE_OFFER),
   ])
   if (cError ?? oError) throw cError ?? oError
-  const byId = new Map(((cases ?? []) as (CaseForVisibility & { id: string; display_id: string; title: string; consultee_withdrawn_at: string | null })[]).map((c) => [c.id, c]))
+  const byId = new Map(((cases ?? []) as (CaseForVisibility & { id: string; display_id: string; title: string })[]).map((c) => [c.id, c]))
   return ids.flatMap((id) => {
     const c = byId.get(id)
     // 自分の相談・自分の団体の相談は、支える側には行ごと出さない(visibility.ts)
@@ -221,7 +222,7 @@ export async function nudgedCases(rf: ResolvedFace, organizationId: string): Pro
       id, state,
       displayId: c.display_id,
       locked: access === 'LOCKED',
-      consulteeWithdrawn: c.consultee_withdrawn_at !== null,
+      consulteeWithdrawn: consulteeWithdrew(c),
       title: access === 'FULL' ? c.title : null,
       byNudged: caseOffers.some((o) => o.supporter_organization_id !== null && targets.has(o.supporter_organization_id as string)),
       nudgedAt: (nudges ?? []).find((n) => n.case_id === id)?.created_at as string,
@@ -342,7 +343,7 @@ export async function receivedNudges(rf: ResolvedFace): Promise<ReceivedNudge[]>
   const items = new Map((await decorate((cases ?? []) as CaseRow[], rf, Date.now())).map((i) => [i.id, i]))
   return rows.flatMap((r) => {
     const item = items.get(r.case_id as string)
-    if (!item || (item.myOfferStatus !== null && item.myOfferStatus !== 'WITHDRAWN')) return []
+    if (!item || item.consulteeWithdrawn || (item.myOfferStatus !== null && item.myOfferStatus !== 'WITHDRAWN')) return []
     return [{ from: ((orgs ?? []).find((o) => o.id === r.coordinator_organization_id)?.name as string | undefined) ?? '—', message: item.locked ? null : (r.message as string | null), at: r.created_at as string, item }]
   })
 }

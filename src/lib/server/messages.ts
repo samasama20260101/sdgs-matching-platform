@@ -82,7 +82,7 @@ export async function listThread(access: CaseAccess, userId: string, lang: strin
       mine: r.sender_user_id === userId,
       side,
       senderLabel: label,
-      // 退会のときに withdraw_person が名前を消す(migrations/v2_28)
+      // 支え手が退会したときに withdraw_person が名前を消す(migrations/v2_29)
       senderWithdrawn: r.message_type === 'USER' && r.sender_display_name_snapshot === null,
       originalLanguage: r.original_language,
       translation: translations.get(r.id) ?? null,

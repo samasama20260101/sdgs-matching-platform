@@ -1,6 +1,6 @@
 import 'server-only'
 
-// 団体の管理(盤 27 の団体の画面のうちメンバーまわり)。役割は管理(OWNER)とメンバー(MEMBER)の2つ(2026-11-11、v2_13)
+// 団体の管理(盤 27 の団体の画面のうちメンバーまわり)。役割は管理者(OWNER)と一般メンバー(MEMBER)の2つ(2026-11-11、v2_13)
 import { supabaseAdmin } from '@/lib/supabase/server'
 
 export type OrgRole = 'OWNER' | 'MEMBER'

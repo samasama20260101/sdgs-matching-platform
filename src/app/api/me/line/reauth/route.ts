@@ -8,20 +8,23 @@ import { lineAuthorizeUrl, lineConfig, reauthRedirectUri, reauthSigningKey } fro
 export async function POST(request: Request) {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: true })
   if ('response' in auth) return auth.response
-  const body = (await request.json().catch(() => null)) as { action?: unknown } | null
+  const body = (await request.json().catch(() => null)) as { action?: unknown; eraseContents?: unknown } | null
   const action = body?.action
-  if (action !== 'unlink' && action !== 'withdraw') return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  const eraseContents = body?.eraseContents
+  // 退会では、「相談の内容も消す」を選んだかを署名した state に入れて運ぶ。LINE から別のタブやブラウザに戻っても、選んだことが失われない
+  const step = action === 'unlink' ? { action } as const : action === 'withdraw' && typeof eraseContents === 'boolean' ? { action, eraseContents } as const : null
+  if (!step) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
 
   const config = lineConfig()
   if (!config) return NextResponse.json({ error: 'LINE は使えません', code: 'LINE_DISABLED' }, { status: 404 })
   if (!lineIdentityOf(auth.authUser.identities)) return NextResponse.json({ error: 'LINE がつながっていません', code: 'LINE_NOT_LINKED' }, { status: 409 })
   const providers = (auth.authUser.identities ?? []).map((i) => i.provider)
-  if (action === 'unlink' && !canUnlinkLine(providers)) {
+  if (step.action === 'unlink' && !canUnlinkLine(providers)) {
     return NextResponse.json({ error: 'ほかのログインの方法がないので外せません', code: 'LAST_METHOD' }, { status: 409 })
   }
 
   const state = await signLineReauthState(
-    { uid: auth.authUser.id, action, exp: Math.floor(Date.now() / 1000) + LINE_REAUTH_TTL_SECONDS },
+    { uid: auth.authUser.id, ...step, exp: Math.floor(Date.now() / 1000) + LINE_REAUTH_TTL_SECONDS },
     reauthSigningKey(config),
   )
   const url = lineAuthorizeUrl(config, reauthRedirectUri(new URL(request.url).origin), state)

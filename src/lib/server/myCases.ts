@@ -7,7 +7,7 @@ import type { MyCaseItem } from '@/components/consult/MyCases'
 import { lastMessagesFor } from './lastMessages'
 import { shortTitle } from '@/lib/domain/intake'
 import { canSupportNow, loadFaces } from '@/lib/faces'
-import { proxyCaseAccess, type ProxyCaseAccess } from '@/lib/domain/visibility'
+import { consulteeWithdrew, proxyCaseAccess, type ProxyCaseAccess } from '@/lib/domain/visibility'
 import { organizationSupporterFace, type CaseViewer } from './caseAccess'
 import { requireMfaForSensitive } from './mfaPolicy'
 
@@ -26,6 +26,7 @@ type Row = {
   intake_qna: { indicators?: string[] } | null
   is_sensitive: boolean
   is_minor: boolean
+  consultee_withdrawn_at: string | null
 }
 
 const isProxyRow = (r: Row) => !r.owner_user_id && Boolean(r.proxy_organization_id)
@@ -60,12 +61,13 @@ export async function listMyCases(viewer: CaseViewer): Promise<MyCaseItem[]> {
   }
   const { data, error } = await supabaseAdmin
     .from('cases')
-    .select('id, title, status, subject_type, subject_organization_id, proxy_organization_id, owner_user_id, assignee_user_id, supporter_resolved_at, created_at, description_free, intake_qna, is_sensitive, is_minor')
+    .select('id, title, status, subject_type, subject_organization_id, proxy_organization_id, owner_user_id, assignee_user_id, supporter_resolved_at, created_at, description_free, intake_qna, is_sensitive, is_minor, consultee_withdrawn_at')
     .or(filters.join(','))
     .order('created_at', { ascending: false })
     .limit(50)
   if (error) throw error
-  const found = (data ?? []) as Row[]
+  // 退会で閉じた会社・地域の相談は、そこに名前の残っている人(止められていて、あとで戻った人)にも出さない(#224)
+  const found = ((data ?? []) as Row[]).filter((r) => !consulteeWithdrew(r))
   const proxyAccess = await proxyAccessOf(found, viewer)
   const rows = found.filter((r) => proxyAccess.get(r.id) !== 'NONE')
   if (rows.length === 0) return []

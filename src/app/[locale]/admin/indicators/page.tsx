@@ -9,7 +9,7 @@ import { AdminItem, AdminList } from '@/components/admin/parts'
 import { Button, Chip, Lead, Rows, SectionLabel, TextField } from '@/components/app/ui'
 
 type Item = { code: string; text: string; source?: string; confidence?: number | null; reason?: string | null }
-type CaseQ = { id: string; displayId: string; title: string; status: string; subjectType: string; summary: string; proposed: Item[]; confirmed: Item[] }
+type CaseQ = { id: string; displayId: string; title: string; status: string; subjectType: string; consulteeWithdrawn: boolean; summary: string; proposed: Item[]; confirmed: Item[] }
 
 // 運営の画面は日本語だけ。状態と相談の主体を英字のまま出さない(画面の見直し 所見 14)
 const SUBJECT_LABEL: Record<string, string> = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域', NATION: '国' }
@@ -39,8 +39,8 @@ export default function IndicatorsPage() {
           {cases.map((c) => (
             <AdminItem
               key={c.id}
-              title={c.title}
-              facts={<><span>{c.displayId}</span><span>{SUBJECT_LABEL[c.subjectType] ?? c.subjectType}</span><Chip color={c.status === 'RESOLVED' ? 'leaf' : 'steel'}>{STATUS_LABEL[c.status] ?? c.status}</Chip></>}
+              title={c.title || '相談者が退会した相談'}
+              facts={<><span>{c.displayId}</span><span>{SUBJECT_LABEL[c.subjectType] ?? c.subjectType}</span><Chip color={c.status === 'RESOLVED' ? 'leaf' : 'steel'}>{STATUS_LABEL[c.status] ?? c.status}</Chip>{c.consulteeWithdrawn && <span>相談者は退会</span>}</>}
               error={error?.id === c.id ? error.text : null}
               side={
                 <>
@@ -53,7 +53,7 @@ export default function IndicatorsPage() {
                 </>
               }
             >
-              <Lead>{c.summary}</Lead>
+              <Lead>{c.summary || (c.consulteeWithdrawn ? '相談の内容は消しました。' : '')}</Lead>
               {c.proposed.length > 0 && (
                 <Rows label="確かめ待ちの指標">
                   {c.proposed.map((p) => (

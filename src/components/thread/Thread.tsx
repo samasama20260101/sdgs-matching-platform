@@ -5,7 +5,7 @@
 // 読み直しは新しい分だけを取って足す(domain/thread.ts)。開いたときと訳を作ったあとは全部を取り直す
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { apiFetch } from '@/lib/client/api'
+import { ApiError, apiFetch } from '@/lib/client/api'
 import { useReadyMe, useSession } from '@/components/app/SessionProvider'
 import { Button, cx, ErrorNote, Lead, SectionLabel } from '@/components/app/ui'
 import { mergeThread, threadPollAfter } from '@/lib/domain/thread'
@@ -64,7 +64,13 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
       messagesRef.current = next
       setMessages(next)
       setOpen(d.open)
-    } catch {
+    } catch (e) {
+      // 開いているあいだに相談者が退会した・団体を抜けた: もう読めない相談なので、読み込んであった文も画面から外す(#224)
+      if (e instanceof ApiError && e.status === 404) {
+        messagesRef.current = []
+        setMessages([])
+        setOpen(false)
+      }
       setError(t('loadFailed'))
     }
   }, [caseId, locale, t])

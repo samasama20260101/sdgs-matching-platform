@@ -11,6 +11,7 @@ import { KNOWLEDGE_SCHEMA, SUMMARY_REFUSED_KEY, buildKnowledgePrompt, isSummaryR
 import { summaryRetryWindow } from '@/lib/domain/schedule'
 import { mapInBatches } from '@/lib/concurrency'
 import { withCurrentConsent } from './consents'
+import { consulteeWithdrew } from '@/lib/domain/visibility'
 
 // 要約の出力の上限(考える分を含む。答えは 2〜4 文)
 const SUMMARY_MAX_TOKENS = 2048
@@ -25,8 +26,10 @@ const DAILY_CONCURRENCY = 3
 export async function summarizeResolvedCase(caseId: string): Promise<boolean> {
   const { data: existing } = await supabaseAdmin.from('case_summaries').select('case_id').eq('case_id', caseId).maybeSingle()
   if (existing) return false
-  const { data: c, error: cErr } = await supabaseAdmin.from('cases').select('description_free, intake_qna, ai_sdg_suggestion').eq('id', caseId).single()
+  const { data: c, error: cErr } = await supabaseAdmin.from('cases').select('description_free, intake_qna, ai_sdg_suggestion, consultee_withdrawn_at').eq('id', caseId).single()
   if (cErr) throw cErr
+  // 相談者が退会した相談は、中身が残っていても AI に送らない(#224)
+  if (consulteeWithdrew(c)) return false
   if (isSummaryRefused(c.ai_sdg_suggestion)) return false
   const intake = (c.intake_qna ?? {}) as { indicator_texts?: string[] }
   const caseText = [(intake.indicator_texts ?? []).join('、'), c.description_free].filter(Boolean).join('\n')
@@ -57,6 +60,7 @@ export async function summarizeMissedCases(now: Date): Promise<number> {
       .from('cases')
       .select('id, owner_user_id')
       .eq('status', 'RESOLVED')
+      .is('consultee_withdrawn_at', null)
       .gt('resolved_at', window.after)
       .lt('resolved_at', window.before)
       .is(`ai_sdg_suggestion->>${SUMMARY_REFUSED_KEY}`, null)

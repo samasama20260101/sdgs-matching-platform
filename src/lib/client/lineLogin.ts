@@ -7,7 +7,7 @@ import { useLocale } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useStoredValue } from '@/lib/client/storedValue'
 import type { Successors } from '@/lib/domain/withdraw'
-import { LAST_LOGIN_KEY, shouldOfferLineLogin, type LineReauthAction } from '@/lib/domain/lineLogin'
+import { LAST_LOGIN_KEY, shouldOfferLineLogin } from '@/lib/domain/lineLogin'
 
 export const LINE_ENABLED = process.env.NEXT_PUBLIC_LINE_LOGIN_ENABLED === 'true'
 
@@ -32,10 +32,10 @@ export function useOfferLineLogin(residenceCountry?: string | null): boolean {
 
 // 退会・「LINE を外す」の前に LINE に入り直す。戻り先は /auth/line
 const SUCCESSORS_KEY = 'samasama.withdrawSuccessors'
-export async function startLineReauth(action: LineReauthAction, successors?: Successors): Promise<void> {
-  const { url } = await apiFetch<{ url: string }>('/api/me/line/reauth', { method: 'POST', json: { action } })
+export async function startLineReauth(request: { action: 'unlink' } | { action: 'withdraw'; eraseContents: boolean; successors: Successors }): Promise<void> {
+  const { url } = await apiFetch<{ url: string }>('/api/me/line/reauth', { method: 'POST', json: request.action === 'withdraw' ? { action: request.action, eraseContents: request.eraseContents } : request })
   // 次の管理者に選んだ人は、LINE から同じタブに戻ったときに使う(URL には載せない)
-  if (successors) window.sessionStorage.setItem(SUCCESSORS_KEY, JSON.stringify(successors))
+  if (request.action === 'withdraw') window.sessionStorage.setItem(SUCCESSORS_KEY, JSON.stringify(request.successors))
   window.location.assign(url)
 }
 
