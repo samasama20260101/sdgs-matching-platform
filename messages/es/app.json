@@ -358,7 +358,7 @@
   },
   "withdraw": {
     "title": "Darse de baja",
-    "lead": "No se puede deshacer. Aunque vuelvas a registrarte con el mismo correo, no se recuperará nada de lo que hiciste antes, incluidas tus consultas. Tampoco podrás ver ya lo que aparece abajo en «Qué se conserva».",
+    "lead": "No se puede deshacer. Aunque vuelvas a registrarte con el mismo correo, no se recuperarán ni tus consultas ni lo que hiciste antes. Lo que aparece abajo en «Qué se conserva» seguirá guardado después de tu baja, pero tú ya no podrás verlo.",
     "choiceTitle": "{count, plural, one {# consulta que escribiste} other {# consultas que escribiste}}",
     "choiceLead": "Si no eliges «Borrar también lo que escribí», lo que escribiste se conserva, separado del apodo que registraste. Solo puede leerlo nuestro equipo, que lo usa para mejorar el servicio. Los nombres y otros datos que escribiste en el texto se quedan como están.",
     "choice": "Borrar también lo que escribí",
@@ -370,7 +370,7 @@
     "goneCases": "Las consultas que hiciste a título personal y sus mensajes",
     "goneSupporterAndRecords": "Tu registro como persona de apoyo y tus registros de contribución",
     "stays": "Qué se conserva (separado del apodo que registraste)",
-    "staysCases": "El título, el contenido y la zona de tus consultas, y el motivo si cancelaste alguna (solo puede leerlos nuestro equipo)",
+    "staysCases": "El título, el contenido y la zona de tus consultas, y el motivo si cancelaste alguna (todo ello solo puede leerlo nuestro equipo)",
     "staysRecords": "Tus registros de contribución (lo que hiciste como apoyo)",
     "staysSummary": "Los resúmenes de consultas resueltas (sin mostrar de quién eran; solo puede leerlos nuestro equipo)",
     "staysSupporterMessages": "Los mensajes que enviaste como apoyo en consultas de otras personas (pueden leerlos quien hizo la consulta y quienes la apoyan; aparecen como «Persona que se dio de baja»)",

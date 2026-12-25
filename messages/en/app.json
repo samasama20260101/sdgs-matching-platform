@@ -358,7 +358,7 @@
   },
   "withdraw": {
     "title": "Leave the service",
-    "lead": "This cannot be undone. Even if you register again with the same email address, your past activity, including your consultations, will not come back. You will no longer be able to see “What stays” below, either.",
+    "lead": "This cannot be undone. Even if you register again with the same email address, neither your consultations nor your past activity will come back. “What stays” below remains after you leave, but you will no longer be able to see it.",
     "choiceTitle": "{count, plural, one {# request} other {# requests}} you wrote",
     "choiceLead": "If you do not choose “Also delete what I wrote”, what you wrote stays, separated from the nickname you registered. Only our team can read it, and we use it to improve the service. Names and other details you wrote in the text stay as they are.",
     "choice": "Also delete what I wrote",
@@ -370,7 +370,7 @@
     "goneCases": "Requests you made as an individual, and their messages",
     "goneSupporterAndRecords": "Your supporter registration and contribution records",
     "stays": "What stays (separated from the nickname you registered)",
-    "staysCases": "The title, details and area of your requests, and any reason you gave for cancelling (only our team can read them)",
+    "staysCases": "The title, details and area of your requests, and any reason you gave for cancelling (only our team can read any of these)",
     "staysRecords": "Your contribution records (what you did as a supporter)",
     "staysSummary": "Summaries of resolved requests (without showing whose they were; only our team can read them)",
     "staysSupporterMessages": "Messages you sent as a supporter on other people’s requests (the requester and supporters of that request can read them, shown as from “Former user”)",
