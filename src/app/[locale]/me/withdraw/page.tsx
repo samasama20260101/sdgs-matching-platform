@@ -18,7 +18,8 @@ import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
 import { Button, choiceOff, choiceOn, cx, ErrorNote, Frame, Heading, Lead, Spinner } from '@/components/app/ui'
 
-type Preview = { openCases: number; organizations: WithdrawOrganization[] }
+// eraseContents = 今の規約に同意していない人。相談の内容と社会貢献の記録も消えるので、「消えるもの・残るもの」を変える
+type Preview = { openCases: number; organizations: WithdrawOrganization[]; eraseContents: boolean }
 
 function Items({ items }: { items: string[] }) {
   return (
@@ -28,10 +29,10 @@ function Items({ items }: { items: string[] }) {
   )
 }
 
-function Organization({ org, chosen, onChoose }: { org: WithdrawOrganization; chosen: string | undefined; onChoose: (membershipId: string) => void }) {
+function Organization({ org, eraseContents, chosen, onChoose }: { org: WithdrawOrganization; eraseContents: boolean; chosen: string | undefined; onChoose: (membershipId: string) => void }) {
   const t = useTranslations('app.withdraw')
   if (org.members.length === 0) {
-    return <Frame kind="alert" title={t('closeTitle', { name: org.name })}><Lead>{org.supporter ? t('closeSupport') : t('closeConsult', { name: org.name })}</Lead></Frame>
+    return <Frame kind="alert" title={t('closeTitle', { name: org.name })}><Lead>{org.supporter ? t('closeSupport') : t(eraseContents ? 'closeConsultErase' : 'closeConsult', { name: org.name })}</Lead></Frame>
   }
   const title = t('successorTitle', { name: org.name })
   return (
@@ -93,10 +94,10 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
           <LineIcon name="warn" size={20} className="mt-1 shrink-0 text-coral" />{t('openCases', { count: data.openCases })}
         </p>
       )}
-      <Frame title={t('gone')} list><Items items={[t('gone1'), t('gone2')]} /></Frame>
-      <Frame title={t('stays')} list><Items items={[t('stays1'), t('stays2'), t('stays3'), t('stays4'), t('stays5')]} /></Frame>
+      <Frame title={t('gone')} list><Items items={data.eraseContents ? [t('goneAccount'), t('goneCases'), t('goneSupporterAndRecords')] : [t('goneAccount'), t('goneMessages'), t('goneSupporter')]} /></Frame>
+      <Frame title={t('stays')} list><Items items={[...(data.eraseContents ? [] : [t('staysCases'), t('staysRecords')]), t('staysSummary'), t('staysSupporterMessages'), t('staysOrganizationCases')]} /></Frame>
       {data.organizations.map((org) => (
-        <Organization key={org.id} org={org} chosen={successors[org.id]} onChoose={(id) => setSuccessors((s) => ({ ...s, [org.id]: id }))} />
+        <Organization key={org.id} org={org} eraseContents={data.eraseContents} chosen={successors[org.id]} onChoose={(id) => setSuccessors((s) => ({ ...s, [org.id]: id }))} />
       ))}
       <div className="flex flex-col gap-4">
         <label className="flex min-h-[56px] cursor-pointer items-center gap-4 rounded-tool border border-field px-4 py-2">

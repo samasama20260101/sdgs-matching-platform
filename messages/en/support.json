@@ -366,7 +366,7 @@
     "byIndicator": "Indicators you helped with",
     "records": "Records",
     "keepLabel": "How records are kept",
-    "keep": "These records contain only indicators and your affiliation at the time, not the content of requests. They stay even if your affiliation changes. If you leave samasama, they stay separated from your name, and you can no longer see them.",
+    "keep": "These records contain only indicators and your affiliation at the time. They stay even if your affiliation changes or you leave samasama. After you leave, they are kept separated from your name.",
     "noRecords": "No records yet.",
     "thanksArrived": "Thanks from the requester",
     "resolvedRecord": "{count, plural, =0 {A request was solved} one {A request was solved (# confirmed indicator)} other {A request was solved (# confirmed indicators)}}",
@@ -832,7 +832,7 @@
       "purpose": "Use requests and requesters' nicknames only to support them, and never share them",
       "sensitive": "Requests about life-threatening situations or violence, and requests from people under 18, can be read only by staff of organizations we have checked through an interview or a contract",
       "realName": "If you registered as an individual and offer to help a requester, your real name is shown to that requester",
-      "records": "Contribution records are kept as your own record. If you leave samasama, they stay separated from your name, and you can no longer see them",
+      "records": "Contribution records are kept as your own record. They stay after you leave samasama, separated from your name",
       "stop": "If you do not follow the terms, we may suspend your use"
     },
     "link": "Read the Terms for Supporters",

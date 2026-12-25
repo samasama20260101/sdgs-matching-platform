@@ -39,7 +39,7 @@ export default function IndicatorsPage() {
           {cases.map((c) => (
             <AdminItem
               key={c.id}
-              title={c.title}
+              title={c.title || '相談者が退会した相談'}
               facts={<><span>{c.displayId}</span><span>{SUBJECT_LABEL[c.subjectType] ?? c.subjectType}</span><Chip color={c.status === 'RESOLVED' ? 'leaf' : 'steel'}>{STATUS_LABEL[c.status] ?? c.status}</Chip>{c.consulteeWithdrawn && <span>相談者は退会</span>}</>}
               error={error?.id === c.id ? error.text : null}
               side={
@@ -53,7 +53,7 @@ export default function IndicatorsPage() {
                 </>
               }
             >
-              <Lead>{c.summary}</Lead>
+              <Lead>{c.summary || (c.consulteeWithdrawn ? '相談の内容は消しました。' : '')}</Lead>
               {c.proposed.length > 0 && (
                 <Rows label="確かめ待ちの指標">
                   {c.proposed.map((p) => (
