@@ -18,10 +18,21 @@
 --   前の版のアプリは p_erase_contents を渡さないので、v2_28 と同じくすべて消え、何も漏れない。
 --   アプリを先に出すと、流すまで退会だけができない(エラーになり、何も変わらない)。何度流しても同じ結果。
 -- 影響: 今ある行は書き換えない。v2_28 の退会で消した中身と記録は戻らない。
--- 戻し方: 前の版のアプリに戻してから、
---   DROP FUNCTION freeze_withdrawn_case() CASCADE; DROP FUNCTION refuse_writes_to_withdrawn_case() CASCADE;
---   DROP FUNCTION withdraw_person(uuid, jsonb, boolean); DROP FUNCTION withdraw_consultations(uuid[], uuid, boolean); のあと、v2_28 を流し直す。
---   この版で退会した人の相談の題・本文は残ったままになる(v2_28 はこれからの退会だけを消す)。
+--   これからは、退会した人の求めで、残した相談の中身を erase_withdrawn_case(相談の id) で消せる(手順は docs/operations.md §5.7)。
+-- 戻し方: **先に、残した題・本文を片付ける。** 前の版のアプリは、退会した相談の中身が DB にないことに頼っていて、
+--   残したまま戻すと、閉じた会社・地域に名前の残っているメンバーの「わたしの相談」と、声をかけたうえで選ばれた支援団体への
+--   コーディネーターの画面などで、題や本文が見えてしまう。
+--   1. あとで使うなら、API から読めない別の schema に写す(使わないなら、ここは飛ばす):
+--        CREATE SCHEMA withdrawn_backup;
+--        CREATE TABLE withdrawn_backup.cases AS SELECT * FROM cases WHERE consultee_withdrawn_at IS NOT NULL;
+--        同じように case_addenda・case_translations・case_suggestions・case_indicators・ratings も、case_id がこの相談のものを写す
+--   2. 消す: SELECT erase_withdrawn_case(id) FROM cases WHERE consultee_withdrawn_at IS NOT NULL;
+--   3. 前の版のアプリに戻す。戻すまでの間に退会した人の分があるので、2 をもう 1 回流す
+--   4. DROP FUNCTION freeze_withdrawn_case() CASCADE; DROP FUNCTION refuse_writes_to_withdrawn_case() CASCADE;
+--      DROP FUNCTION keep_withdrawn_offer_closed() CASCADE; DROP TRIGGER refuse_withdrawn_owner ON cases;
+--      DROP FUNCTION withdraw_person(uuid, jsonb, boolean); DROP FUNCTION withdraw_consultations(uuid[], uuid, boolean);
+--      DROP FUNCTION erase_withdrawn_case(uuid); DROP FUNCTION erase_case_contents(uuid[]); のあと、v2_28 を流し直す
+--      (record_case_resolution は、このままで困らない。元に戻すなら v2_14 を流し直す)
 -- ============================================================================
 
 BEGIN;
@@ -43,6 +54,10 @@ SET search_path = public
 AS $$
 BEGIN
   NEW.consultee_withdrawn_at := OLD.consultee_withdrawn_at;
+  -- 本人の求めで中身を消すとき(erase_withdrawn_case)だけは、その相談の変更を通す
+  IF current_setting('samasama.erasing_case', true) = OLD.id::text THEN
+    RETURN NEW;
+  END IF;
   NEW.title := OLD.title;
   NEW.description_free := OLD.description_free;
   NEW.intake_qna := OLD.intake_qna;
@@ -56,7 +71,7 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION freeze_withdrawn_case() IS '相談者が退会した相談の中身と印を、退会したときのまま凍らせる(#224)';
+COMMENT ON FUNCTION freeze_withdrawn_case() IS '相談者が退会した相談の中身と印を、退会したときのまま凍らせる。変えられるのは erase_withdrawn_case だけ(#224)';
 
 DROP TRIGGER IF EXISTS freeze_withdrawn_case ON cases;
 CREATE TRIGGER freeze_withdrawn_case BEFORE UPDATE ON cases
@@ -83,7 +98,7 @@ DECLARE
   t text;
 BEGIN
   -- 指標(case_indicators)は、退会したあとも運営が仕分けて足すので、運営が足す行だけは止めない
-  FOREACH t IN ARRAY ARRAY['messages', 'case_addenda', 'case_translations', 'case_suggestions', 'case_internal_notes', 'case_handover_codes', 'coordinator_nudges', 'offers', 'case_indicators'] LOOP
+  FOREACH t IN ARRAY ARRAY['messages', 'case_addenda', 'case_translations', 'case_suggestions', 'case_internal_notes', 'case_handover_codes', 'coordinator_nudges', 'offers', 'case_referrals', 'case_indicators'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS refuse_writes_to_erased_case ON %I', t);
     EXECUTE format('DROP TRIGGER IF EXISTS refuse_writes_to_withdrawn_case ON %I', t);
     EXECUTE format('CREATE TRIGGER refuse_writes_to_withdrawn_case BEFORE INSERT ON %I FOR EACH ROW %s EXECUTE FUNCTION refuse_writes_to_withdrawn_case()',
@@ -92,6 +107,91 @@ BEGIN
 END;
 $$;
 DROP FUNCTION IF EXISTS refuse_writes_to_erased_case();
+
+-- 申し出は行が残るので、退会と同時に走っていた「申し出直す」「取り下げる」が、言葉や理由を入れたり、待っている状態に戻したりしないようにする。
+-- 相談の行の鍵は待たない(退会は相談 → 申し出の順に鍵を取るので、待つと互いに止まる)。退会はその相談の申し出の行をすべて書き換えるので、
+-- 先に走っていた更新は退会が上書きし、あとから来た更新は退会が終わるのを待ってから、ここで印を見る
+CREATE OR REPLACE FUNCTION keep_withdrawn_offer_closed()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM cases WHERE id = OLD.case_id AND consultee_withdrawn_at IS NOT NULL) THEN
+    NEW.message := '';
+    NEW.withdrawal_reason := NULL;
+    NEW.status := OLD.status;
+    NEW.accepted_order := OLD.accepted_order;
+    NEW.declined_at := OLD.declined_at;
+    NEW.declined_by_user_id := OLD.declined_by_user_id;
+    NEW.withdrawn_at := OLD.withdrawn_at;
+    NEW.withdrawn_by_user_id := OLD.withdrawn_by_user_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+COMMENT ON FUNCTION keep_withdrawn_offer_closed() IS '相談者が退会した相談の申し出は、言葉を空のままにし、状態を変えない(#224)';
+
+DROP TRIGGER IF EXISTS keep_withdrawn_offer_closed ON offers;
+CREATE TRIGGER keep_withdrawn_offer_closed BEFORE UPDATE ON offers
+  FOR EACH ROW EXECUTE FUNCTION keep_withdrawn_offer_closed();
+
+-- 引き継ぎコードの受け取りと退会が重なっても、退会した人を相談の持ち主にしない(行の追加は v2_28 で止めている)。
+-- 変更は飛ばされ、API は「コードが違うか、期限が切れています」を返す。相談は、代理で登録した団体のもとに残る
+DROP TRIGGER IF EXISTS refuse_withdrawn_owner ON cases;
+CREATE TRIGGER refuse_withdrawn_owner BEFORE UPDATE OF owner_user_id ON cases
+  FOR EACH ROW WHEN (NEW.owner_user_id IS NOT NULL AND NEW.owner_user_id IS DISTINCT FROM OLD.owner_user_id)
+  EXECUTE FUNCTION refuse_rows_of_withdrawn_person();
+
+-- ---------------------------------------------------------------------------
+-- 相談の中身(題・本文・書き足し・訳・地域・分類・提案・評価の言葉)を消す。退会のとき(p_erase_contents)と、退会したあとに本人が求めたときの両方で使う。
+-- 行と、番号・状態・日時・指標の番号・解決の要約は残す。この版の関数の中からだけ呼ぶ
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION erase_case_contents(p_case_ids uuid[])
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  DELETE FROM case_addenda WHERE case_id = ANY (p_case_ids);
+  DELETE FROM case_translations WHERE case_id = ANY (p_case_ids);
+  DELETE FROM case_suggestions WHERE case_id = ANY (p_case_ids);
+  UPDATE case_indicators SET reason = NULL WHERE case_id = ANY (p_case_ids) AND reason IS NOT NULL;
+  UPDATE ratings SET comment = NULL WHERE case_id = ANY (p_case_ids) AND comment IS NOT NULL;
+  UPDATE cases
+  SET title = '', description_free = '', ai_sdg_suggestion = NULL, sensitive_reasons = '{}',
+      region_country = NULL, region_area = NULL, region_code = NULL, municipality_code = NULL,
+      intake_qna = (SELECT coalesce(jsonb_object_agg(key, value), '{}'::jsonb) FROM jsonb_each(CASE WHEN jsonb_typeof(intake_qna) = 'object' THEN intake_qna ELSE '{}'::jsonb END) WHERE key IN ('version', 'indicators', 'indicator_source'))
+  WHERE id = ANY (p_case_ids);
+END;
+$$;
+
+-- 退会した人から求められたときに、残した相談の中身を消す。運営が本人かを確かめてから SQL Editor で呼ぶ(docs/operations.md §5.7)。
+-- 返すもの: { ok, display_id } / { error: NOT_FOUND | NOT_WITHDRAWN }(error のときは何も変えない)。もう 1 回呼んでも同じ
+CREATE OR REPLACE FUNCTION erase_withdrawn_case(p_case_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  target cases%ROWTYPE;
+BEGIN
+  SELECT * INTO target FROM cases WHERE id = p_case_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('error', 'NOT_FOUND');
+  END IF;
+  IF target.consultee_withdrawn_at IS NULL THEN
+    RETURN jsonb_build_object('error', 'NOT_WITHDRAWN');
+  END IF;
+  PERFORM set_config('samasama.erasing_case', p_case_id::text, true);
+  PERFORM erase_case_contents(ARRAY[p_case_id]);
+  PERFORM set_config('samasama.erasing_case', '', true);
+  INSERT INTO audit_logs (action, target_table, target_id, metadata) VALUES ('case.erase_withdrawn', 'cases', p_case_id, jsonb_build_object('display_id', target.display_id));
+  RETURN jsonb_build_object('ok', true, 'display_id', target.display_id);
+END;
+$$;
+COMMENT ON FUNCTION erase_withdrawn_case(uuid) IS '相談者が退会した相談に残した中身を、本人の求めで消す(#224)';
 
 -- ---------------------------------------------------------------------------
 -- 相談者が退会した相談を閉じる。やりとりと、相談の行と表に入っている登録情報を消す。p_erase_contents のときは、題・本文などの中身も消す。
@@ -137,16 +237,7 @@ BEGIN
 
   -- 題・本文・地域・分類・提案・評価の言葉も消す
   IF p_erase_contents THEN
-    DELETE FROM case_addenda WHERE case_id = ANY (p_case_ids);
-    DELETE FROM case_translations WHERE case_id = ANY (p_case_ids);
-    DELETE FROM case_suggestions WHERE case_id = ANY (p_case_ids);
-    UPDATE case_indicators SET reason = NULL WHERE case_id = ANY (p_case_ids) AND reason IS NOT NULL;
-    UPDATE ratings SET comment = NULL WHERE case_id = ANY (p_case_ids) AND comment IS NOT NULL;
-    UPDATE cases
-    SET title = '', description_free = '', ai_sdg_suggestion = NULL, sensitive_reasons = '{}',
-        region_country = NULL, region_area = NULL, region_code = NULL, municipality_code = NULL,
-        intake_qna = (SELECT coalesce(jsonb_object_agg(key, value), '{}'::jsonb) FROM jsonb_each(CASE WHEN jsonb_typeof(intake_qna) = 'object' THEN intake_qna ELSE '{}'::jsonb END) WHERE key IN ('version', 'indicators', 'indicator_source'))
-    WHERE id = ANY (p_case_ids) AND consultee_withdrawn_at IS NULL;
+    PERFORM erase_case_contents(p_case_ids);
   END IF;
 
   UPDATE cases
@@ -363,7 +454,109 @@ BEGIN
 END;
 $$;
 
--- 中で使う関数は、だれからも直接は呼べない(withdraw_person は持ち主の権限で動くので呼べる)
+-- ---------------------------------------------------------------------------
+-- 解決の記録(v2_14 と同じ。対象の人の選び方だけ、解決したときに記録が付いた人を足す)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION record_case_resolution(p_case_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  target_case cases%ROWTYPE;
+  codes text[];
+  target_points bigint;
+  participant record;
+  existing_points bigint;
+  latest_codes text[];
+  has_resolved boolean;
+  inserted integer := 0;
+BEGIN
+  SELECT * INTO target_case FROM cases WHERE id = p_case_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('error', 'NOT_FOUND');
+  END IF;
+  IF target_case.status <> 'RESOLVED' THEN
+    RETURN jsonb_build_object('error', 'NOT_RESOLVED');
+  END IF;
+
+  SELECT COALESCE(array_agg(DISTINCT indicator_code ORDER BY indicator_code), '{}')
+  INTO codes
+  FROM case_indicators
+  WHERE case_id = p_case_id AND status = 'CONFIRMED';
+
+  target_points := COALESCE(cardinality(codes), 0) * GREATEST(target_case.affected_population, 1);
+
+  FOR participant IN
+    -- 同じ人が2つの立場で関わっていても1人として数える(団体の立場を優先)
+    SELECT DISTINCT ON (p.user_id) p.user_id, p.organization_id
+    FROM (
+      -- 個人の支え手
+      SELECT o.supporter_user_id AS user_id, NULL::uuid AS organization_id
+      FROM offers o
+      WHERE o.case_id = p_case_id AND o.status = 'ACCEPTED' AND o.supporter_kind = 'INDIVIDUAL'
+      UNION
+      -- 団体: 申し出を出した人
+      SELECT COALESCE(o.created_by_user_id, o.supporter_user_id), o.supporter_organization_id
+      FROM offers o
+      WHERE o.case_id = p_case_id AND o.status = 'ACCEPTED' AND o.supporter_kind = 'ORGANIZATION'
+      UNION
+      -- 団体: その団体としてやりとりに書いた人
+      SELECT m.sender_user_id, m.sender_organization_id
+      FROM messages m
+      JOIN offers o ON o.case_id = m.case_id AND o.supporter_organization_id = m.sender_organization_id AND o.status = 'ACCEPTED'
+      WHERE m.case_id = p_case_id AND m.message_type = 'USER' AND m.sender_organization_id IS NOT NULL
+      UNION
+      -- 解決したときに記録が付いた人。相談者が退会するとやりとりが消えるので、やりとりに書いただけの人はここからしか分からない
+      SELECT c.user_id, c.organization_id
+      FROM contributions c
+      WHERE c.case_id = p_case_id AND c.kind = 'RESOLVED'
+    ) p
+    WHERE p.user_id IS NOT NULL
+    ORDER BY p.user_id, p.organization_id NULLS LAST
+  LOOP
+    -- 退会した人の記録は、名前と切り離したときのままにする(足しも直しもしない)
+    CONTINUE WHEN EXISTS (SELECT 1 FROM users u WHERE u.id = participant.user_id AND u.withdrawn_at IS NOT NULL);
+
+    SELECT EXISTS (
+      SELECT 1 FROM contributions c WHERE c.user_id = participant.user_id AND c.case_id = p_case_id AND c.kind = 'RESOLVED'
+    ), COALESCE((
+      SELECT sum(c.points) FROM contributions c
+      WHERE c.user_id = participant.user_id AND c.case_id = p_case_id AND c.kind IN ('RESOLVED', 'CORRECTION')
+    ), 0)
+    INTO has_resolved, existing_points;
+
+    -- その人のこの相談の最新の指標(解決・訂正の行のうち、いちばん新しいもの)
+    SELECT c.indicator_codes INTO latest_codes
+    FROM contributions c
+    WHERE c.user_id = participant.user_id AND c.case_id = p_case_id AND c.kind IN ('RESOLVED', 'CORRECTION')
+    ORDER BY c.created_at DESC
+    LIMIT 1;
+
+    IF NOT has_resolved THEN
+      INSERT INTO contributions (user_id, organization_id, case_id, kind, indicator_codes, population, points)
+      VALUES (participant.user_id, participant.organization_id, p_case_id, 'RESOLVED', codes, GREATEST(target_case.affected_population, 1), target_points);
+      inserted := inserted + 1;
+    -- 点が同じでも、指標が入れ替わったら訂正の行を足す(画面は指標ごとの数を最新の行で数える。11/12)
+    ELSIF existing_points <> target_points OR latest_codes IS DISTINCT FROM codes THEN
+      INSERT INTO contributions (user_id, organization_id, case_id, kind, indicator_codes, population, points, note)
+      VALUES (participant.user_id, participant.organization_id, p_case_id, 'CORRECTION', codes, GREATEST(target_case.affected_population, 1),
+              target_points - existing_points, '運営が指標を確かめ直した');
+      inserted := inserted + 1;
+    END IF;
+  END LOOP;
+
+  RETURN jsonb_build_object('ok', true, 'rows', inserted, 'points', target_points, 'indicators', codes);
+END;
+$$;
+REVOKE ALL ON FUNCTION record_case_resolution(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION record_case_resolution(uuid) TO service_role;
+
+-- 中で使う関数は、だれからも直接は呼べない(withdraw_person と erase_withdrawn_case は持ち主の権限で動くので呼べる)
+REVOKE ALL ON FUNCTION keep_withdrawn_offer_closed() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION erase_case_contents(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION erase_withdrawn_case(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION erase_withdrawn_case(uuid) TO service_role;
 REVOKE ALL ON FUNCTION freeze_withdrawn_case() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION refuse_writes_to_withdrawn_case() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION withdraw_consultations(uuid[], uuid, boolean) FROM PUBLIC, anon, authenticated, service_role;

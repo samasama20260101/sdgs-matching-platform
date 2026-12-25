@@ -121,11 +121,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { data: entry } = await supabaseAdmin.from('directory_entries').select('id, visibility, name, phone').eq('id', parsed.data.entryId).maybeSingle()
   if (!entry || entry.visibility !== 'PUBLIC') return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const { error } = await supabaseAdmin.from('case_referrals').upsert(
+  const { data: saved, error } = await supabaseAdmin.from('case_referrals').upsert(
     { case_id: id, directory_entry_id: parsed.data.entryId, status: 'CONSENTED', consented_at: new Date().toISOString() },
     { onConflict: 'case_id,directory_entry_id' },
-  )
+  ).select('id').maybeSingle()
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  // 同時に退会していると、DB が行を入れない(migrations/v2_29)。運営に「伝えてよい」と知らせない
+  if (!saved) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   await notifyOps({ kind: 'REFERRAL_CONSENT', displayId: access.caseRow.display_id, caseId: id, entryName: entry.name as string, entryPhone: (entry.phone as string | null) ?? null }).catch(() => undefined)
   return NextResponse.json({ ok: true })
 }

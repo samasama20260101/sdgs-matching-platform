@@ -9,6 +9,7 @@ import Module from 'node:module'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { consulteeWithdrew, offerBlock, proxyCaseAccess, supporterCaseAccess, type CaseForVisibility, type SupporterFace } from '../../src/lib/domain/visibility'
+import { HANDOVER_CODE_LENGTH } from '../../src/lib/domain/handover'
 import { CURRENT_PRIVACY_VERSION, CURRENT_SUPPORTER_TERMS_VERSION, CURRENT_TERMS_VERSION } from '../../src/lib/validation/person'
 
 const STATUSES = ['OPEN', 'MATCHED', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const
@@ -52,6 +53,9 @@ const SECRETS = ['ひみつ', 'JP-43', '431010', '1.2.1', '家賃']
 type Row = Record<string, unknown>
 let db: Record<string, Row[]> = {}
 let writes: string[] = []
+// DB の trigger が、同時に退会した相談への書き込みを飛ばしたときの形(行が返らない)
+let writesSkipped = false
+let opsNotices = 0
 let aiCalls = 0
 
 function buildDb(o: { status: string; subject: 'PERSON' | 'COMPANY'; proxy: boolean; withdrawn: boolean }) {
@@ -105,6 +109,8 @@ function buildDb(o: { status: string; subject: 'PERSON' | 'COMPANY'; proxy: bool
     directory_entries: [{ ...entry, visibility: 'PUBLIC' }],
   }
   writes = []
+  writesSkipped = false
+  opsNotices = 0
   aiCalls = 0
 }
 
@@ -129,7 +135,7 @@ class Query {
   update() { return this.writing('update') }
   delete() { return this.writing('delete') }
   then(resolve: (v: { data: unknown; count: number; error: null }) => unknown) {
-    const rows = this.write ? [{ id: id(99) }] : (db[this.table] ?? []).filter((r) => this.filters.every((f) => f(r)))
+    const rows = this.write ? (writesSkipped ? [] : [{ id: id(99) }]) : (db[this.table] ?? []).filter((r) => this.filters.every((f) => f(r)))
     return Promise.resolve({ data: this.one ? rows[0] ?? null : rows, count: rows.length, error: null }).then(resolve)
   }
 }
@@ -144,6 +150,7 @@ const supabaseAdmin = {
 const STUBS: Record<string, unknown> = {
   'server-only': {},
   '@/lib/supabase/server': { supabaseAdmin },
+  '@/lib/server/opsNotify': { notifyOps: async () => { opsNotices += 1 } },
   '@/lib/ai/client': {
     isAiConfigured: () => true, isEmbeddingConfigured: () => false, generateEmbeddings: async () => ({ ok: false }),
     generateJson: async () => { aiCalls += 1; return { ok: false, code: 'REQUEST_FAILED' } },
@@ -247,6 +254,20 @@ test('印のない同じ相談では中身が返る(上のテストが空振り�
   db.offers = []
   await has('support/coordinator', 'coordinator', 'ひみつの県')
   await has('support/cases', 'pending', 'ひみつの題')
+})
+
+test('つなぎ先に伝えてよいと答えるのと退会が重なったら、運営に知らせない・引き継ぎは受け付けない', async () => {
+  for (const skipped of [true, false]) {
+    buildDb({ status: 'OPEN', subject: 'PERSON', proxy: false, withdrawn: false })
+    writesSkipped = skipped
+    const referral = await call('cases/[id]/referrals', 'POST', 'consultee', { json: { entryId: ENTRY } })
+    assert.deepEqual([referral.status, opsNotices], skipped ? [404, 0] : [200, 1])
+    db.case_handover_codes = [{ id: id(51), case_id: CASE, expires_at: '2099-01-01T00:00:00Z', used_at: null, failed_attempts: 0 }]
+    writes = []
+    const handover = await call('handover', 'POST', 'consultee', { json: { code: 'A'.repeat(HANDOVER_CODE_LENGTH) } })
+    assert.equal(handover.status, skipped ? 404 : 200, handover.text)
+    assert.equal(writes.includes('update case_handover_codes'), !skipped)
+  }
 })
 
 test('コーディネーターの一覧と朝のメールの件数に、退会した相談を入れない', async () => {

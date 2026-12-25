@@ -49,7 +49,9 @@ function split(body: string, flag: string): { always: string; erasing: string } 
   assert.ok(block, flag)
   return { always: body.replace(block, ''), erasing: inside }
 }
-const { always: consultations, erasing: consultationsErase } = split(functionBody('withdraw_consultations'), 'p_erase_contents')
+const { always: consultations, erasing: consultationsEraseCall } = split(functionBody('withdraw_consultations'), 'p_erase_contents')
+// 相談の中身を消す所は 1 つ。退会のときと、退会したあとに本人が求めたとき(erase_withdrawn_case)の両方で使う
+const consultationsErase = functionBody('erase_case_contents')
 const { always: person, erasing: personErase } = split(functionBody('withdraw_person'), 'erase_contents')
 const updateOf = (body: string, table: string) => [...body.matchAll(new RegExp(`UPDATE ${table}\\s+SET ([\\s\\S]*?);`, 'g'))].map((m) => m[1]).join('\n')
 const sets = (sql: string, column: string, value: string) => new RegExp(`(^|[\\s,])${column} = ${value}`).test(sql)
@@ -163,6 +165,25 @@ test('残すのは、残してよいと確かめて false を渡したときだ�
   const callers = (readdirSync(api, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => [f, readFileSync(join(api, f), 'utf8')] as const).filter(([, src]) => src.includes('startWithdraw('))
   assert.deepEqual(callers.map(([f]) => f).sort(), ['me/line/complete/route.ts', 'me/withdraw/route.ts'])
   for (const [f, src] of callers) assert.match(src, /startWithdraw\([^\n]*, erasesContents\(auth\.consents\)\)/, f)
+})
+
+test('退会したあとに本人が求めたら、退会のときと同じ範囲で中身を消せる', () => {
+  assert.equal(consultationsEraseCall.trim(), 'PERFORM erase_case_contents(p_case_ids);')
+  const onRequest = functionBody('erase_withdrawn_case')
+  assert.match(onRequest, /consultee_withdrawn_at IS NULL THEN\s+RETURN jsonb_build_object\('error', 'NOT_WITHDRAWN'\)/)
+  assert.match(onRequest, /PERFORM erase_case_contents\(ARRAY\[p_case_id\]\)/)
+  assert.match(withdrawal, /REVOKE ALL ON FUNCTION erase_withdrawn_case\(uuid\) FROM PUBLIC, anon, authenticated;\s+GRANT EXECUTE ON FUNCTION erase_withdrawn_case\(uuid\) TO service_role;/)
+  assert.match(withdrawal, /REVOKE ALL ON FUNCTION erase_case_contents\(uuid\[\]\) FROM PUBLIC, anon, authenticated, service_role;/)
+})
+
+test('退会したあとの相談に、行を足させない表・申し出を戻させない・退会した人を持ち主にさせない', () => {
+  const guarded = withdrawal.match(/FOREACH t IN ARRAY ARRAY\[([^\]]*)\] LOOP\s+EXECUTE format\('DROP TRIGGER IF EXISTS refuse_writes_to_erased_case/)![1].match(/\w+/g)!
+  // 評価・記録・連絡先の開示・要約は、相談の中身を書き込まないか、別の所で止めている
+  const open = ['ratings', 'contributions', 'supporter_badges', 'case_summaries', 'coordinator_recruits', 'contact_disclosures']
+  assert.deepEqual([...guarded, ...open].sort(), Object.keys(CASE_TABLES).sort())
+  const offerGuard = functionBody('keep_withdrawn_offer_closed')
+  assert.match(offerGuard, /NEW\.message := '';\s+NEW\.withdrawal_reason := NULL;\s+NEW\.status := OLD\.status;/)
+  assert.match(withdrawal, /CREATE TRIGGER refuse_withdrawn_owner BEFORE UPDATE OF owner_user_id ON cases/)
 })
 
 test('利用者の列は、消すか残すかをすべて決めてある', () => {
