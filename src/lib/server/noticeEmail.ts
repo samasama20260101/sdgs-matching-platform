@@ -183,3 +183,48 @@ export function buildCoordinatorMorningEmail(locale: string, sections: readonly 
   // 2 つ以上のチームに入っている人は、同じ相談を 2 度数えることがあるので、件名には一番多い担当の件数を書く
   return { subject: m.subject(Math.max(...shown.map((s) => s.fresh.total))), text: `${blocks.join('\n\n----\n\n')}\n\n${m.footer}\n` }
 }
+
+// ---------------------------------------------------------------------------
+// ログインのメールアドレスの変更(#241)。ほかのログインの方法で入り直した人の分だけ、アプリが送る。ほかの人の分は Auth が送る
+// (ops/supabase-auth/staging/supabase/templates の email-change-code.html・email-changed-notification.html と同じ文)。
+// 知らせのほうには、新しいアドレスを書かない(今のアドレスのメールを、ほかの人が見ていることがある)
+// ---------------------------------------------------------------------------
+const EMAIL_CHANGE_CODE: Record<string, { subject: string; body: (code: string) => string }> = {
+  ja: {
+    subject: '明日もsamasama のメールアドレス変更のコード',
+    body: (code) => `明日もsamasama のログインに使うメールアドレスを、このアドレスに変えるためのコードです。\n\n${code}\n\n10分間だけ使えます。心当たりがなければ、このメールは捨ててください。アドレスは変わりません。`,
+  },
+  en: {
+    subject: 'Code to change your samasama email',
+    body: (code) => `This is your code to change your samasama sign-in email to this address.\n\n${code}\n\nIt expires in 10 minutes. If you did not request it, you can ignore this email and nothing will change.`,
+  },
+  es: {
+    subject: 'Código para cambiar tu correo de samasama',
+    body: (code) => `Este es tu código para cambiar a esta dirección el correo con el que entras en samasama.\n\n${code}\n\nCaduca en 10 minutos. Si no lo pediste, puedes ignorar este correo y no cambiará nada.`,
+  },
+}
+
+export function buildEmailChangeCodeEmail(locale: string, code: string): { subject: string; text: string } {
+  const m = EMAIL_CHANGE_CODE[locale in EMAIL_CHANGE_CODE ? locale : 'ja']
+  return { subject: m.subject, text: `${m.body(code)}\n` }
+}
+
+const EMAIL_CHANGED: Record<string, { subject: string; body: string }> = {
+  ja: {
+    subject: '明日もsamasama のメールアドレスが変わりました',
+    body: '明日もsamasama のログインに使うメールアドレスが、別のアドレスに変わりました。これからは、このアドレスにログインのコードは届きません。\n\n心当たりがない場合は、次のページから運営にお知らせください。',
+  },
+  en: {
+    subject: 'Your samasama sign-in email was changed',
+    body: 'The email you use to sign in to samasama has been changed to a different address. Sign-in codes will no longer be sent here.\n\nIf you did not make this change, please contact us on this page.',
+  },
+  es: {
+    subject: 'Tu correo de samasama ha cambiado',
+    body: 'El correo con el que entras en samasama se cambió a otra dirección. Los códigos para entrar ya no llegarán aquí.\n\nSi no hiciste este cambio, avísanos desde esta página.',
+  },
+}
+
+export function buildEmailChangedEmail(locale: string, origin: string): { subject: string; text: string } {
+  const l = locale in EMAIL_CHANGED ? locale : 'ja'
+  return { subject: EMAIL_CHANGED[l].subject, text: `${EMAIL_CHANGED[l].body}\n${origin}${localePath(l, '/contact')}\n` }
+}

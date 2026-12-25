@@ -31,7 +31,8 @@ secret = "env(TURNSTILE_SECRET_KEY)"
 [auth.email]
 otp_length = 6
 otp_expiry = 600
-double_confirm_changes = false
+# 今のアドレスと新しいアドレスの両方のコードで確定する(#241)。v2 の画面は両方のコードを聞く
+double_confirm_changes = true
 
 # 文面のファイルは Staging と同じものを使う(パスは --workdir から)
 [auth.email.template.magic_link]
