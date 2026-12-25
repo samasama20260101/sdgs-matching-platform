@@ -112,12 +112,8 @@
     "whatYouWrote": "Reread what you wrote",
     "notifyMe": "Let me know when an offer arrives",
     "cancel": "Cancel this request",
-    "cancelConfirm": "If you cancel, you won't receive offers anymore. Cancel it?",
-    "cancelYes": "Cancel it",
-    "back": "Keep it",
     "notFound": "Request not found.",
     "loadFailed": "Couldn't load",
-    "cancelFailed": "Couldn't cancel",
     "nextOpen": "Waiting for offers from supporters. If we find support organizations that fit your request, they will appear below.",
     "togetherDone": "Supporters who worked with you",
     "cancelMatched": "End this request",
@@ -298,5 +294,22 @@
     "retry": "Try again",
     "sensitiveTitle": "In this trial, please do not write about illness, disability or being a victim of crime",
     "sensitiveBody": "Please also leave out medical treatment or medicine, criminal records, race and religion. All of these are information that needs special care. To try this out, use a made-up story or the sample text. You can write about them in a real request after you register."
+  },
+  "cancel": {
+    "lead": "If you cancel, you won't receive offers from supporters anymore.",
+    "reasonLabel": "Choose one reason for cancelling",
+    "reasonRequired": "Please choose one reason for cancelling.",
+    "reasons": {
+      "SOLVED_ELSEWHERE": "I solved it somewhere else",
+      "NO_MATCH": "I couldn't find a supporter who suited me",
+      "NO_REPLY": "I didn't get a reply",
+      "NOT_NOW": "I want to stop asking for help for now",
+      "OTHER": "Other"
+    },
+    "note": "More about the reason (optional)",
+    "whoReads": "Only the samasama team reads your reason. Supporters are only told “The request was cancelled”.",
+    "submit": "Cancel this request",
+    "back": "Back",
+    "failed": "Couldn't cancel. Please try again."
   }
 }

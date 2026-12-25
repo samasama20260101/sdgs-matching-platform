@@ -53,6 +53,8 @@ const SECRETS = ['ひみつ', 'JP-43', '431010', '1.2.1', '家賃']
 type Row = Record<string, unknown>
 let db: Record<string, Row[]> = {}
 let writes: string[] = []
+let updates: { table: string; values: Row }[] = []
+let inserts: { table: string; values: Row }[] = []
 // DB の trigger が、同時に退会した相談への書き込みを飛ばしたときの形(行が返らない)
 let writesSkipped = false
 let opsNotices = 0
@@ -68,7 +70,7 @@ function buildDb(o: { status: string; subject: 'PERSON' | 'COMPANY'; proxy: bool
     ai_sdg_suggestion: null, sensitive_reasons: [], is_sensitive: false, is_minor: false, affected_population: 1,
     region_country: 'JP', region_code: 'JP-43', municipality_code: '431010', locale: 'ja', entry_code: 'ひみつの店', suggestions_generated_at: null,
     created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-02T00:00:00Z', escalated_at: '2026-12-02T00:00:00Z', started_at: null, resolved_at: null, supporter_resolved_at: null,
-    consultee_withdrawn_at: o.withdrawn ? GONE_AT : null,
+    consultee_withdrawn_at: o.withdrawn ? GONE_AT : null, cancel_reason: 'NO_REPLY', cancel_reason_note: 'ひみつの取り消し',
   }
   const orgRow = (key: keyof typeof ORG, extra: Row = {}) => ({
     id: ORG[key], name: `団体${key}`, org_type: 'NPO', vetting_status: 'APPROVED', status: 'ACTIVE', application: { purpose: 'SUPPORT' },
@@ -110,6 +112,8 @@ function buildDb(o: { status: string; subject: 'PERSON' | 'COMPANY'; proxy: bool
     directory_entries: [{ ...entry, visibility: 'PUBLIC' }],
   }
   writes = []
+  updates = []
+  inserts = []
   writesSkipped = false
   opsNotices = 0
   withdrawArgs = null
@@ -132,9 +136,9 @@ class Query {
   single() { this.one = true; return this }
   maybeSingle() { this.one = true; return this }
   private writing(kind: string) { this.write = true; writes.push(`${kind} ${this.table}`); return this }
-  insert() { return this.writing('insert') }
+  insert(values: Row) { inserts.push({ table: this.table, values }); return this.writing('insert') }
   upsert() { return this.writing('upsert') }
-  update() { return this.writing('update') }
+  update(values: Row) { updates.push({ table: this.table, values }); return this.writing('update') }
   delete() { return this.writing('delete') }
   then(resolve: (v: { data: unknown; count: number; error: null }) => unknown) {
     const rows = this.write ? (writesSkipped ? [] : [{ id: id(99) }]) : (db[this.table] ?? []).filter((r) => this.filters.every((f) => f(r)))
@@ -207,7 +211,7 @@ test('支え手・団体のメンバー・コーディネーター・代理の�
       await post('cases/[id]/messages', { content: 'こんにちは' })
       await post('cases/[id]/messages/translate', { lang: 'ja' })
       await post('cases/[id]/addenda', { body: '書き足し' })
-      await post('cases/[id]/actions', { action: 'cancel' })
+      await post('cases/[id]/actions', { action: 'cancel', reason: 'OTHER', note: '取り消します' })
       await post('cases/[id]/referrals', { entryId: ENTRY })
       await post('cases/[id]/offers/[offerId]', { action: 'accept' })
       await post('support/cases/[id]/offer', { face, message: '手伝います' })
@@ -256,6 +260,46 @@ test('印のない同じ相談では中身が返る(上のテストが空振り�
   db.offers = []
   await has('support/coordinator', 'coordinator', 'ひみつの県')
   await has('support/cases', 'pending', 'ひみつの題')
+})
+
+// 取り消した理由(#241)は、退会していない相談でも、運営のほかには返さない。偽の DB は列を選ばず行ごと返すので、行をそのまま返す API があればここで分かる
+test('取り消した理由を、支え手・コーディネーター・相談者の API が返さない', async () => {
+  let answered = 0
+  for (const status of STATUSES) for (const kind of [{ subject: 'PERSON', proxy: false }, { subject: 'PERSON', proxy: true }, { subject: 'COMPANY', proxy: false }] as const) {
+    for (const { as, face } of [...VIEWERS, { as: 'corp' as const, face: orgFace('corp') }, { as: 'consultee' as const, face: '' }]) {
+      buildDb({ status, ...kind, withdrawn: false })
+      for (const path of ['cases', 'cases/[id]', 'cases/[id]/messages', 'cases/[id]/referrals', 'support/cases', 'support/cases/[id]', 'support/involved', 'support/nudges', 'support/contributions', 'support/coordinator', 'support/coordinator/cases/[id]']) {
+        const r = await call(path, 'GET', as, { query: `face=${face}&lang=ja&scope=all&involvement=all` })
+        if (r.status === 200) answered += 1
+        for (const s of ['ひみつの取り消し', 'NO_REPLY', 'cancel_reason', 'cancelReason']) assert.ok(!r.text.includes(s), `${status} ${as} ${path} が「${s}」を返した`)
+      }
+    }
+  }
+  assert.ok(answered > 100, `空振り: ${answered}`)
+})
+
+test('相談の取り消しは、理由を選んでいないと断る。支え手への知らせに理由を入れない', async () => {
+  const cancel = (json: Row) => {
+    buildDb({ status: 'MATCHED', subject: 'PERSON', proxy: false, withdrawn: false })
+    return call('cases/[id]/actions', 'POST', 'consultee', { json: { action: 'cancel', ...json } })
+  }
+  for (const json of [{}, { reason: null }, { reason: 'BECAUSE' }, { reason: ['OTHER'] }, { note: '書いただけ' }, { reason: 'OTHER', note: 'あ'.repeat(501) }, { reason: 'OTHER', note: 1 }]) {
+    const r = await cancel(json)
+    assert.deepEqual([r.status, JSON.parse(r.text).code], [400, 'CANCEL_REASON_REQUIRED'], JSON.stringify(json))
+    assert.deepEqual(writes, [])
+  }
+  for (const [note, saved] of [[undefined, null], ['  ', null], [' ほかの窓口で決まりました ', 'ほかの窓口で決まりました']] as const) {
+    const r = await cancel({ reason: 'SOLVED_ELSEWHERE', note })
+    assert.deepEqual([r.status, r.text], [200, '{"ok":true}'])
+    const { status, cancel_reason, cancel_reason_note } = updates.find((u) => u.table === 'cases')!.values
+    assert.deepEqual([status, cancel_reason, cancel_reason_note], ['CANCELLED', 'SOLVED_ELSEWHERE', saved])
+    const [notice] = inserts.filter((i) => i.table === 'messages')
+    assert.deepEqual(notice.values.content, '{"key":"cancelled","params":{}}')
+  }
+  // ほかの操作は、理由なしで通る
+  buildDb({ status: 'RESOLVED', subject: 'PERSON', proxy: false, withdrawn: false })
+  const thanks = await call('cases/[id]/actions', 'POST', 'consultee', { json: { action: 'thanks', thanks: ['quick_response'] } })
+  assert.equal(thanks.status, 200, thanks.text)
 })
 
 test('つなぎ先に伝えてよいと答えるのと退会が重なったら、運営に知らせない・引き継ぎは受け付けない', async () => {

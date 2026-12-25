@@ -14,13 +14,14 @@ import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { SupporterConsentPanel } from '@/components/support/SupporterConsent'
-import { Button, Chip, chipOff, chipOn, cx, ErrorNote, Facts, Frame, Heading, Lamps, Lead, SectionLabel, Spinner, Tip } from '@/components/app/ui'
+import { Button, Chip, chipOff, chipOn, cx, ErrorNote, Facts, Frame, Heading, Lamps, Lead, SectionLabel, spacingOf, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Thread } from '@/components/thread/Thread'
 import { Referrals } from '@/components/consult/Referrals'
 import type { ConsulteeCaseView, ConsulteeOffer } from '@/lib/server/consulteeView'
 import { caseTitle } from '@/lib/domain/intake'
 import { addendumDate } from '@/lib/domain/caseAddenda'
+import { CANCEL_NOTE_MAX_CHARS, CANCEL_REASONS, type CancelReason } from '@/lib/domain/cancelReason'
 import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
 
 type Payload = { case: ConsulteeCaseView; canDecide: boolean }
@@ -143,6 +144,52 @@ function ThanksWords({ words, onChange }: { words: ThanksWord[]; onChange: (next
   )
 }
 
+// 相談を取り消す(#241)。理由を 1 つ選んでもらう。文章は書かなくてもよい。初めはどれも選んでおかない(選び間違いを数えないため)
+function CancelPanel({ caseId, title, onBack, onDone }: { caseId: string; title: string; onBack: () => void; onDone: () => Promise<void> }) {
+  const t = useTranslations('consult.cancel')
+  const [reason, setReason] = useState<CancelReason | null>(null)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const cancel = async () => {
+    if (!reason) {
+      setError(t('reasonRequired'))
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      await apiFetch(`/api/cases/${caseId}/actions`, { method: 'POST', json: { action: 'cancel', reason, note } })
+      await onDone()
+    } catch {
+      setError(t('failed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Frame kind="alert" title={title}>
+      <Lead>{t('lead')}</Lead>
+      <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0">
+        <legend className={cx('p-0 text-body font-bold', spacingOf(t('reasonLabel')))}>{t('reasonLabel')}</legend>
+        {CANCEL_REASONS.map((r) => (
+          <label key={r} className="flex min-h-[48px] cursor-pointer items-center gap-4 text-body">
+            <input type="radio" name="cancel-reason" checked={reason === r} onChange={() => { setReason(r); setError(null) }} className="m-0 h-5 w-5 shrink-0 accent-night" />
+            {t(`reasons.${r}`)}
+          </label>
+        ))}
+      </fieldset>
+      <TextArea label={t('note')} compact maxLength={CANCEL_NOTE_MAX_CHARS} value={note} onChange={(e) => setNote(e.target.value)} />
+      <p className="m-0 text-note leading-[1.8] text-mist">{t('whoReads')}</p>
+      <ErrorNote>{error}</ErrorNote>
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
+        <Button variant="danger" disabled={busy} onClick={() => void cancel()}>{t('submit')}</Button>
+        <Button variant="outline" disabled={busy} onClick={onBack}>{t('back')}</Button>
+      </div>
+    </Frame>
+  )
+}
+
 // 代理の相談で、2段階認証がまだのとき(#229)。支える側の相談の画面と同じ案内を出す
 function NeedsSecondCheck() {
   const t = useTranslations('support')
@@ -176,15 +223,6 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
       await reload()
     } catch (e) {
       setError(tOffers(e instanceof ApiError && e.code === 'MAX_REACHED' ? 'full' : e instanceof ApiError && e.code === 'SUPPORTER_UNAVAILABLE' ? 'unavailable' : 'failed'))
-    }
-  }
-  const cancel = async () => {
-    try {
-      await apiFetch(`/api/cases/${id}/actions`, { method: 'POST', json: { action: 'cancel' } })
-      setCancelOpen(false)
-      await reload()
-    } catch {
-      setError(t('cancelFailed'))
     }
   }
 
@@ -278,13 +316,15 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
         {open && data.canDecide && !cancelOpen && <Button variant="quiet" onClick={() => setCancelOpen(true)}>{c.status === 'MATCHED' ? t('cancelMatched') : t('cancel')}</Button>}
       </div>
       {open && data.canDecide && cancelOpen && (
-        <Frame kind="alert" title={c.status === 'MATCHED' ? t('cancelMatched') : t('cancel')}>
-          <Lead>{t('cancelConfirm')}</Lead>
-          <div className="flex gap-4">
-            <Button variant="danger" onClick={() => void cancel()} className="flex-1">{t('cancelYes')}</Button>
-            <Button variant="outline" onClick={() => setCancelOpen(false)} className="flex-1">{t('back')}</Button>
-          </div>
-        </Frame>
+        <CancelPanel
+          caseId={c.id}
+          title={c.status === 'MATCHED' ? t('cancelMatched') : t('cancel')}
+          onBack={() => setCancelOpen(false)}
+          onDone={async () => {
+            setCancelOpen(false)
+            await reload()
+          }}
+        />
       )}
       <ErrorNote>{error ?? loadMessage}</ErrorNote>
     </>

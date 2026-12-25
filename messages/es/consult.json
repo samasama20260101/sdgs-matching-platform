@@ -112,12 +112,8 @@
     "whatYouWrote": "Releer lo que escribiste",
     "notifyMe": "Avisarme cuando llegue un ofrecimiento",
     "cancel": "Cancelar esta consulta",
-    "cancelConfirm": "Si la cancelas, ya no recibirás ofrecimientos. ¿Cancelarla?",
-    "cancelYes": "Cancelar",
-    "back": "Mantener",
     "notFound": "No encontramos la consulta.",
     "loadFailed": "No se pudo cargar",
-    "cancelFailed": "No se pudo cancelar",
     "nextOpen": "Esperando ofertas de apoyo. Si encontramos organizaciones de apoyo adecuadas para tu consulta, aparecerán abajo.",
     "togetherDone": "Apoyos que trabajaron contigo",
     "cancelMatched": "Terminar esta consulta",
@@ -298,5 +294,22 @@
     "retry": "Probar otra vez",
     "sensitiveTitle": "En esta prueba, no escribas sobre enfermedades, discapacidad o delitos sufridos",
     "sensitiveBody": "Tampoco escribas sobre tratamientos o medicinas, antecedentes penales, raza o religión. Son datos que requieren un cuidado especial. Para probar, usa una historia inventada o el texto de ejemplo. En una consulta real, después de registrarte, sí puedes escribirlo."
+  },
+  "cancel": {
+    "lead": "Si la cancelas, ya no recibirás ofrecimientos de quienes apoyan.",
+    "reasonLabel": "Elige un motivo para cancelar",
+    "reasonRequired": "Elige un motivo para cancelar.",
+    "reasons": {
+      "SOLVED_ELSEWHERE": "Lo resolví en otro lugar",
+      "NO_MATCH": "No encontré a nadie adecuado para apoyarme",
+      "NO_REPLY": "No recibí respuesta",
+      "NOT_NOW": "Por ahora prefiero dejar la consulta",
+      "OTHER": "Otro motivo"
+    },
+    "note": "Más detalles (opcional)",
+    "whoReads": "Solo el equipo de samasama lee el motivo. A quienes apoyan solo se les dice «La consulta se canceló».",
+    "submit": "Cancelar la consulta",
+    "back": "Volver",
+    "failed": "No se pudo cancelar. Inténtalo de nuevo."
   }
 }

@@ -1,6 +1,6 @@
 // 退会で消すもの・残すものの決め忘れを防ぐ(#224)。相談と利用者の列、相談に付く表は、ここで「残す」「消す」「登録情報だけ消す」のどれかに入れる。
 // 移行の SQL から今の列と表を集め、どれにも入っていないものがあれば落ちる。新しい列や表を足した人が、退会のときにどうするかを決める。
-// いちばん新しい退会の関数(migrations/v2_29)が、「消す」ものを本当に消し、「残す」ものに触っていないかも見る。
+// いちばん新しい退会の関数(migrations/v2_29。v2_30 が作り直したものは v2_30)が、「消す」ものを本当に消し、「残す」ものに触っていないかも見る。
 // 決まり(2026-12-25)。残した中身を運営のほかに見せないことは withdrawnCaseHidden.test.ts が見る。
 //   いつも: やりとりと、支え手が書いた文、登録情報を消し、相談の題・本文・地域などと社会貢献の記録は残す
 //   p_erase_contents のとき: 相談の題・本文なども消す(本人が選んだとき・今の規約に同意していないとき)
@@ -43,7 +43,12 @@ function tablesOnCases(): Set<string> {
 }
 
 const withdrawal = v2.findLast((sql) => /FUNCTION withdraw_person\(/.test(sql))!
-const functionBody = (name: string, sql = withdrawal) => sql.match(new RegExp(`CREATE OR REPLACE FUNCTION ${name}\\([\\s\\S]*?AS \\$\\$([\\s\\S]*?)\\$\\$;`))![1]
+// 関数は、いちばん後ろの移行が作ったものを見る(退会の関数の一部だけを、あとの移行が作り直すことがある。#241)
+const functionBody = (name: string) => {
+  const bodies = v2.flatMap((sql) => [...sql.matchAll(new RegExp(`CREATE OR REPLACE FUNCTION ${name}\\([\\s\\S]*?AS \\$\\$([\\s\\S]*?)\\$\\$;`, 'g'))].map((m) => m[1]))
+  assert.ok(bodies.length > 0, name)
+  return bodies.at(-1)!
+}
 // 「中身も消す」ときだけ動く所(IF … THEN 〜 END IF)と、いつも動く所に分ける
 function split(body: string, flag: string): { always: string; erasing: string } {
   const [block, inside] = body.match(new RegExp(`IF ${flag} THEN([\\s\\S]*?)END IF;`)) ?? []
@@ -61,12 +66,16 @@ const sets = (sql: string, column: string, value: string) => new RegExp(`(^|[\\s
 const CASE_CONTENTS: Record<string, string> = {
   title: "''", description_free: "''", ai_sdg_suggestion: 'NULL', sensitive_reasons: "'{}'",
   region_country: 'NULL', region_area: 'NULL', region_code: 'NULL', municipality_code: 'NULL',
+  // 取り消した理由の文章(#241)。本人が書いた相談の本文と同じに扱う
+  cancel_reason_note: 'NULL',
 }
 // いつも残す: 状態・日時・印・だれの相談かを指す内部の番号
 const CASE_KEPT = [
   'id', 'display_id', 'owner_user_id', 'assignee_user_id', 'subject_type', 'subject_organization_id', 'proxy_organization_id', 'proxy_by_user_id', 'proxy_consented_at',
   'status', 'visibility', 'urgency', 'is_sensitive', 'is_minor', 'locale', 'entry_channel', 'affected_population', 'consultee_withdrawn_at',
   'created_at', 'updated_at', 'started_at', 'resolved_at', 'supporter_resolved_at', 'escalated_at', 'suggestions_generated_at', 'messages_expire_at',
+  // 取り消すときに選んだ理由(5 つのうちの 1 つ。#241)
+  'cancel_reason',
 ]
 const CASE_ERASED: Record<string, string> = { entry_code: 'NULL' }
 // 登録情報だけ消す: 残す項目を選んで作り直す
@@ -204,6 +213,6 @@ test('退会したあとに書き換えさせない trigger は、相談の中�
     assert.match(guard, new RegExp(`NEW\\.${column} := OLD\\.${column};`), column)
   }
   // 利用者の側の trigger は v2_28 のまま
-  const personGuard = functionBody('keep_withdrawn_person_empty', v2.findLast((sql) => /FUNCTION keep_withdrawn_person_empty\(/.test(sql))!)
+  const personGuard = functionBody('keep_withdrawn_person_empty')
   for (const column of ['display_name', 'withdrawn_at', ...USER_ERASED]) assert.match(personGuard, new RegExp(`NEW\\.${column} := OLD\\.${column};`), column)
 })

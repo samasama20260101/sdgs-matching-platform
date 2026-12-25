@@ -9,6 +9,7 @@ import { Link } from '@/i18n/navigation'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { Details, Inset } from '@/components/admin/parts'
 import { jstTime as jst } from '@/lib/domain/jstDate'
+import type { CancelReason } from '@/lib/domain/cancelReason'
 import { Button, Chip, ErrorNote, Facts, Heading, Lead, Rows, SectionLabel, Spinner } from '@/components/app/ui'
 
 type AdminCase = {
@@ -46,6 +47,9 @@ type AdminCase = {
   escalatedAt: string | null
   supporterResolvedAt: string | null
   resolvedAt: string | null
+  // 相談者が取り消した理由(#241)。理由を聞く前の版で取り消した相談と、退会で取り下げた相談は null
+  cancelReason: CancelReason | null
+  cancelNote: string | null
 }
 type Payload = {
   case: AdminCase
@@ -61,6 +65,8 @@ const SOURCE: Record<string, string> = { SELF: '相談者', AI: 'AI', ADMIN: '�
 const INDICATOR_STATUS: Record<string, string> = { PROPOSED: '候補', CONFIRMED: '確定', REJECTED: '外した' }
 const OFFER_STATUS: Record<string, string> = { PENDING: '返事待ち', INVITED: '招待', ACCEPTED: '選ばれた', DECLINED: '見送り', WITHDRAWN: '取り下げ', EXPIRED: '期限切れ' }
 const REFERRAL_STATUS: Record<string, string> = { CONSENTED: '伝えてよい(まだ伝えていない)', CONTACTED: '伝えた', DONE: '済み', WITHDRAWN: '取り下げ' }
+// 相談者の画面の選択肢(messages の consult.cancel.reasons)と同じ言葉
+const CANCEL_REASON: Record<CancelReason, string> = { SOLVED_ELSEWHERE: 'ほかの所で解決した', NO_MATCH: '合う支え手が見つからなかった', NO_REPLY: '返事が来なかった', NOT_NOW: '今は相談をやめておきたい', OTHER: 'そのほか' }
 const LOCALE: Record<string, string> = { ja: '日本語', en: '英語', es: 'スペイン語' }
 
 function entryText(c: AdminCase) {
@@ -151,6 +157,14 @@ function Inner({ id }: { id: string }) {
             </div>
           ))}
         </Section>
+
+        {c.status === 'CANCELLED' && (c.cancelReason || !gone) && (
+          <Section title="相談者が取り消した理由">
+            <span className="text-body">{c.cancelReason ? CANCEL_REASON[c.cancelReason] : '記録がありません(理由を聞くようになる前に取り消した相談です)。'}</span>
+            {c.cancelNote && <p className="m-0 max-w-[720px] whitespace-pre-wrap text-lead leading-[1.8]">{c.cancelNote}</p>}
+            {c.cancelReason && <span className="text-note text-mist">読めるのは運営だけです。支え手には「相談が取り消されました」とだけ伝わっています。</span>}
+          </Section>
+        )}
 
         <Section title={`申し出 ${data.offers.length}件`}>
           {data.offers.length === 0 ? <Lead>まだありません。</Lead> : (
