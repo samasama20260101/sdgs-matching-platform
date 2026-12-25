@@ -1,6 +1,14 @@
 // 退会の決まり(純粋関数。利用規約 第7条3項・4項)。
 // ただ 1 人の管理の人になっている支援団体や会社・地域は、次の管理の人を選んでから退会する。
 // ほかにメンバーがいないときは、その登録を閉じて退会する
+import type { ConsentStatus } from '@/lib/domain/consents'
+
+// 退会するとき、相談の題・本文などと社会貢献の記録も消すか。今の規約に同意していない人には、
+// 前の規約の「退会したら個人情報を消す」の約束が効くので、残さない(#224、2026-12-25)
+export function erasesContents(consents: ConsentStatus): boolean {
+  return !consents.terms
+}
+
 export type WithdrawOrganization = {
   id: string
   name: string

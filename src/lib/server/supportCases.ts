@@ -108,7 +108,7 @@ function myOffer(offers: OfferRow[], rf: ResolvedFace): OfferRow | undefined {
 export type SupportCaseItem = {
   id: string
   locked: boolean
-  // 相談者が退会した相談(#224)。中身は DB に残っているので、title と、相談の中身が分かる欄は、ここで必ず空にして渡す
+  // 相談者が退会した相談(#224)。題・本文などは DB に残っているので、title と、相談の中身が分かる欄は、ここで必ず空にして渡す
   consulteeWithdrawn: boolean
   title: string | null
   // 分類した1つ目の指標(届けるときに AI が選んだもの。v2 の初めの相談は本人が選んだもの)。日本語以外の画面で、題をその訳に替えるために使う(caseTitle)

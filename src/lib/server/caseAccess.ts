@@ -40,7 +40,7 @@ export type CaseRow = {
   resolved_at: string | null
   supporter_resolved_at: string | null
   entry_code: string | null
-  // 相談者が退会した日時(#224)。中身は残っているが、読めるのは運営だけ(visibility.ts の consulteeWithdrew)
+  // 相談者が退会した日時(#224)。題・本文などは残っていても、読めるのは運営だけ(visibility.ts の consulteeWithdrew)
   consultee_withdrawn_at: string | null
 }
 

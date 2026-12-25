@@ -1,6 +1,6 @@
 import 'server-only'
 
-// 退会(v2.0)の本体。DB の withdraw_person(migrations/v2_29)が団体・相談・個人情報をまとめて片付け(相談の中身と社会貢献の記録は残す)、続けて Auth のアカウント(メール)と
+// 退会(v2.0)の本体。DB の withdraw_person(migrations/v2_29)が団体・相談・個人情報をまとめて片付け(やりとりは消し、相談の題・本文と社会貢献の記録は、今の規約に同意している人の分だけ残す)、続けて Auth のアカウント(メール)と
 // Storage のファイルを消す。/api/me/withdraw(LINE がつながっていない人・LINE に入れない人)と /api/me/line/complete(LINE に入り直した人)の両方から使う。
 // LINE の権限の取り消しは、withdraw_person が通ったあと・Auth のアカウントを消す前に呼び出し側が行う。
 // Auth と Storage で消し残したものは DB に印が残り、毎日の処理(retryWithdrawalLeftovers)が消し直す
@@ -17,10 +17,11 @@ import type { OpsCaseRef } from '@/lib/server/opsNotifyFormat'
 // 団体の id → 次の管理の人の organization_memberships.id
 export const successorsSchema = z.record(z.uuid(), z.uuid()).default({})
 
-export type WithdrawPreview = { openCases: number; organizations: WithdrawOrganization[] }
+// eraseContents = 相談の題・本文などと社会貢献の記録も消す(画面の「消えるもの・残るもの」が変わる)
+export type WithdrawPreview = { openCases: number; organizations: WithdrawOrganization[]; eraseContents: boolean }
 
 // 退会の画面に出すもの: 取り下げになる相談の数と、次の管理の人を選ぶ・閉じることになる団体
-export async function withdrawPreview(appUserId: string): Promise<WithdrawPreview> {
+export async function withdrawPreview(appUserId: string, eraseContents: boolean): Promise<WithdrawPreview> {
   const { data: mine, error } = await supabaseAdmin
     .from('organization_memberships')
     .select('role, organizations!inner(id, name, status, application)')
@@ -58,15 +59,16 @@ export async function withdrawPreview(appUserId: string): Promise<WithdrawPrevie
     .in('status', ['OPEN', 'MATCHED'])
     .or(closing.length > 0 ? `${own},subject_organization_id.in.(${closing.join(',')})` : own)
   if (cError) throw cError
-  return { openCases: count ?? 0, organizations }
+  return { openCases: count ?? 0, organizations, eraseContents }
 }
 
 // 退会したあとに知らせる相手: 次の管理の人と、申し出を選べる人がいなくなった代理の相談(運営)
 type WithdrawFollowUp = { newOwners: { membershipIds: string[]; userIds: string[] }; orphanedCases: OpsCaseRef[] }
 export type WithdrawStart = ({ ok: true } & WithdrawFollowUp) | { ok: false; code: 'LAST_OWNER' | 'FAILED' | 'SERVER'; detail?: string }
 
-export async function startWithdraw(appUserId: string, successors: Successors): Promise<WithdrawStart> {
-  const { data, error } = await supabaseAdmin.rpc('withdraw_person', { p_user_id: appUserId, p_successors: successors })
+// eraseContents は、呼ぶ側が src/lib/domain/withdraw.ts の erasesContents で決めて渡す
+export async function startWithdraw(appUserId: string, successors: Successors, eraseContents: boolean): Promise<WithdrawStart> {
+  const { data, error } = await supabaseAdmin.rpc('withdraw_person', { p_user_id: appUserId, p_successors: successors, p_erase_contents: eraseContents })
   if (error) {
     console.error('[withdraw] rpc:', error.code, error.message)
     return { ok: false, code: 'SERVER' }

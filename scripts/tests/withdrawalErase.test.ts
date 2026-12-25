@@ -1,11 +1,16 @@
 // 退会で消すもの・残すものの決め忘れを防ぐ(#224)。相談と利用者の列、相談に付く表は、ここで「残す」「消す」「登録情報だけ消す」のどれかに入れる。
 // 移行の SQL から今の列と表を集め、どれにも入っていないものがあれば落ちる。新しい列や表を足した人が、退会のときにどうするかを決める。
 // いちばん新しい退会の関数(migrations/v2_29)が、「消す」ものを本当に消し、「残す」ものに触っていないかも見る。
-// 相談の中身と社会貢献の記録は残す(2026-12-25 の会議で、消すから逆にした)。残した中身を運営のほかに見せないことは withdrawnCaseHidden.test.ts が見る
+// 決まりは 2 通り(2026-12-25)。残した中身を運営のほかに見せないことは withdrawnCaseHidden.test.ts が見る。
+//   いつも: やりとりと、支え手が書いた文、登録情報を消し、相談の題・本文・地域などと社会貢献の記録は残す
+//   p_erase_contents のとき(今の規約に同意していない人): 残すはずの中身と社会貢献の記録も消す
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { consentStatus } from '../../src/lib/domain/consents'
+import { erasesContents } from '../../src/lib/domain/withdraw'
+import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from '../../src/lib/validation/person'
 
 const DIR = join(__dirname, '../../migrations')
 const read = (f: string) => readFileSync(join(DIR, f), 'utf8').replace(/^\s*--.*$/gm, '')
@@ -38,14 +43,24 @@ function tablesOnCases(): Set<string> {
 
 const withdrawal = v2.findLast((sql) => /FUNCTION withdraw_person\(/.test(sql))!
 const functionBody = (name: string, sql = withdrawal) => sql.match(new RegExp(`CREATE OR REPLACE FUNCTION ${name}\\([\\s\\S]*?AS \\$\\$([\\s\\S]*?)\\$\\$;`))![1]
-const consultations = functionBody('withdraw_consultations')
-const person = functionBody('withdraw_person')
+// 「中身も消す」ときだけ動く所(IF … THEN 〜 END IF)と、いつも動く所に分ける
+function split(body: string, flag: string): { always: string; erasing: string } {
+  const [block, inside] = body.match(new RegExp(`IF ${flag} THEN([\\s\\S]*?)END IF;`)) ?? []
+  assert.ok(block, flag)
+  return { always: body.replace(block, ''), erasing: inside }
+}
+const { always: consultations, erasing: consultationsErase } = split(functionBody('withdraw_consultations'), 'p_erase_contents')
+const { always: person, erasing: personErase } = split(functionBody('withdraw_person'), 'erase_contents')
 const updateOf = (body: string, table: string) => [...body.matchAll(new RegExp(`UPDATE ${table}\\s+SET ([\\s\\S]*?);`, 'g'))].map((m) => m[1]).join('\n')
 const sets = (sql: string, column: string, value: string) => new RegExp(`(^|[\\s,])${column} = ${value}`).test(sql)
 
-// 相談の列。残す: 相談の中身と、状態・日時・印・だれの相談かを指す内部の番号
+// 相談の中身の列。残し、p_erase_contents のときだけ消す(値 = 消したあとの値)
+const CASE_CONTENTS: Record<string, string> = {
+  title: "''", description_free: "''", ai_sdg_suggestion: 'NULL', sensitive_reasons: "'{}'",
+  region_country: 'NULL', region_area: 'NULL', region_code: 'NULL', municipality_code: 'NULL',
+}
+// いつも残す: 状態・日時・印・だれの相談かを指す内部の番号
 const CASE_KEPT = [
-  'title', 'description_free', 'ai_sdg_suggestion', 'sensitive_reasons', 'region_country', 'region_area', 'region_code', 'municipality_code',
   'id', 'display_id', 'owner_user_id', 'assignee_user_id', 'subject_type', 'subject_organization_id', 'proxy_organization_id', 'proxy_by_user_id', 'proxy_consented_at',
   'status', 'visibility', 'urgency', 'is_sensitive', 'is_minor', 'locale', 'entry_channel', 'affected_population', 'consultee_withdrawn_at',
   'created_at', 'updated_at', 'started_at', 'resolved_at', 'supporter_resolved_at', 'escalated_at', 'suggestions_generated_at', 'messages_expire_at',
@@ -61,13 +76,21 @@ const INTAKE_KEPT = ['version', 'locale', 'indicators', 'indicator_texts', 'indi
 // proxy_display_name = 代理の登録で聞いた本人の呼び名 / photos = v1 の災害の相談の写真(location は disaster の中から消す)
 const INTAKE_ERASED = ['proxy_display_name', 'photos']
 
-// 相談に付く表。'KEEP' = 残す / 'DELETE' = 行ごと消す / 列の並び = 行は残し、その列(登録情報)だけ消す
-const CASE_TABLES: Record<string, 'DELETE' | 'KEEP' | string[]> = {
-  messages: ['sender_display_name_snapshot'],
+const INTAKE_KEPT_WHEN_ERASED = ['version', 'indicators', 'indicator_source']
+
+// 相談に付く表。'KEEP' = 残す / 'DELETE' = 行ごと消す / 列の並び = 行は残し、その列の文だけ消す
+type Rule = 'DELETE' | 'KEEP' | string[]
+const CASE_TABLES: Record<string, Rule> = {
+  // やりとりは通信の秘密なので残さない(message_translations は一緒に消える)。支え手が書いた文も消す
+  messages: 'DELETE', offers: ['message', 'withdrawal_reason'], coordinator_nudges: ['message'], case_referrals: ['note'],
   // 引き継ぎコードは使えなくする。v1 の内部メモは、支え手が氏名や連絡先を見ながら書いたもの
   case_handover_codes: 'DELETE', case_internal_notes: 'DELETE',
-  case_addenda: 'KEEP', case_translations: 'KEEP', case_suggestions: 'KEEP', offers: 'KEEP', coordinator_nudges: 'KEEP', case_referrals: 'KEEP', case_indicators: 'KEEP', ratings: 'KEEP',
+  case_addenda: 'KEEP', case_translations: 'KEEP', case_suggestions: 'KEEP', case_indicators: 'KEEP', ratings: 'KEEP',
   case_summaries: 'KEEP', contributions: 'KEEP', supporter_badges: 'KEEP', coordinator_recruits: 'KEEP', contact_disclosures: 'KEEP',
+}
+// p_erase_contents のときに、いつもの分に加えて消すもの。社会貢献の記録とありがとうは、退会した本人の分を withdraw_person が消す
+const CASE_TABLES_ERASED: Record<string, Rule> = {
+  case_addenda: 'DELETE', case_translations: 'DELETE', case_suggestions: 'DELETE', case_indicators: ['reason'], ratings: ['comment'],
 }
 const USER_ERASED = [
   'supporter_type', 'real_name', 'email', 'phone', 'organization_name', 'region_country', 'postal_code', 'prefecture', 'address_structured', 'bio', 'social_links',
@@ -82,17 +105,21 @@ const USER_KEPT = [
 const setColumns = (sql: string) => [...sql.matchAll(/(?:^|,)\s*(\w+) = /g)].map((m) => m[1])
 
 test('相談の列は、残すか消すかをすべて決めてある', () => {
-  assert.deepEqual([...columnsOf('cases')].sort(), [...CASE_KEPT, ...Object.keys(CASE_ERASED), ...Object.keys(CASE_PARTLY)].sort())
+  assert.deepEqual([...columnsOf('cases')].sort(), [...CASE_KEPT, ...Object.keys(CASE_CONTENTS), ...Object.keys(CASE_ERASED), ...Object.keys(CASE_PARTLY)].sort())
   const update = updateOf(consultations, 'cases')
   for (const [column, value] of Object.entries({ ...CASE_ERASED, ...CASE_PARTLY })) assert.ok(sets(update, column, value), column)
   // 残すと決めた列を書き換えていない
   const assigned = update.slice(0, update.lastIndexOf('WHERE'))
-  for (const column of CASE_KEPT.filter((c) => !CASE_STAMPED.includes(c))) assert.ok(!sets(assigned, column, ''), column)
+  for (const column of [...CASE_KEPT.filter((c) => !CASE_STAMPED.includes(c)), ...Object.keys(CASE_CONTENTS)]) assert.ok(!sets(assigned, column, ''), column)
+  // 中身も消すときは、相談の中身の列だけを消す
+  assert.deepEqual([...new Set(setColumns(updateOf(consultationsErase, 'cases')))].sort(), [...Object.keys(CASE_CONTENTS), 'intake_qna'].sort())
+  for (const [column, value] of Object.entries(CASE_CONTENTS)) assert.ok(sets(updateOf(consultationsErase, 'cases'), column, value), column)
 })
 
 test('相談フォームの項目(intake_qna)は、残すか消すかをすべて決めてある', () => {
-  const kept = consultations.match(/WHERE key IN \(([^)]*)\)/)![1].match(/\w+/g)!
-  assert.deepEqual(kept.sort(), [...INTAKE_KEPT].sort())
+  const kept = (sql: string) => sql.match(/WHERE key IN \(([^)]*)\)/)![1].match(/\w+/g)!.sort()
+  assert.deepEqual(kept(consultations), [...INTAKE_KEPT].sort())
+  assert.deepEqual(kept(consultationsErase), [...INTAKE_KEPT_WHEN_ERASED].sort())
   assert.match(consultations, /WHEN key = 'disaster' AND jsonb_typeof\(value\) = 'object' THEN value - 'location'/)
   // 今のコードが書き込む項目
   const src = join(__dirname, '../../src')
@@ -107,17 +134,35 @@ test('相談フォームの項目(intake_qna)は、残すか消すかをすべ�
 
 test('相談に付く表は、残すか消すかをすべて決めてある', () => {
   assert.deepEqual([...tablesOnCases()].sort(), Object.keys(CASE_TABLES).sort())
+  const matches = (sql: string, table: string, how: Rule) => {
+    if (how === 'DELETE') assert.match(sql, new RegExp(`DELETE FROM ${table} WHERE case_id = ANY \\(p_case_ids\\)`), table)
+    else assert.doesNotMatch(sql, new RegExp(`DELETE FROM ${table}\\b`), table)
+    if (Array.isArray(how)) for (const column of how) assert.ok(sets(updateOf(sql, table), column, "(NULL|'')"), `${table}.${column}`)
+  }
+  for (const [table, how] of Object.entries(CASE_TABLES)) matches(consultations, table, how)
+  for (const [table, how] of Object.entries(CASE_TABLES_ERASED)) matches(consultationsErase, table, how)
+  // 残すと決めた表には、いつもの退会では触らない。中身も消すときに触るのも、決めた表だけ
   for (const [table, how] of Object.entries(CASE_TABLES)) {
-    if (how === 'DELETE') assert.match(consultations, new RegExp(`DELETE FROM ${table} WHERE case_id = ANY \\(p_case_ids\\)`), table)
-    else assert.doesNotMatch(consultations + person, new RegExp(`DELETE FROM ${table}\\b`), table)
-    if (Array.isArray(how)) for (const column of how) assert.ok(sets(updateOf(consultations, table), column, 'NULL'), `${table}.${column}`)
+    const touched = new RegExp(`(UPDATE|DELETE FROM) ${table}\\b`)
+    if (how === 'KEEP') assert.doesNotMatch(consultations + person, touched, table)
+    if (!(table in CASE_TABLES_ERASED)) assert.doesNotMatch(consultationsErase, touched, table)
   }
-  // 残す表で書き換えてよいのは、申し出とつなぎ先の状態だけ
-  assert.deepEqual([...new Set(setColumns(updateOf(consultations, 'offers')))].sort(), ['declined_at', 'declined_by_user_id', 'status', 'updated_at'])
-  assert.deepEqual(setColumns(updateOf(consultations, 'case_referrals')), ['status'])
-  for (const table of ['case_addenda', 'case_translations', 'case_suggestions', 'coordinator_nudges', 'case_indicators', 'ratings', 'case_summaries', 'contributions', 'supporter_badges']) {
-    assert.doesNotMatch(consultations + person, new RegExp(`UPDATE ${table}\\b`), table)
-  }
+  assert.deepEqual([...personErase.matchAll(/(DELETE FROM|UPDATE) (\w+)/g)].map((m) => m[2]), ['contributions', 'supporter_badges', 'ratings'])
+})
+
+test('残すのは、残してよいと確かめて false を渡したときだけ', () => {
+  assert.match(withdrawal, /FUNCTION withdraw_person\(p_user_id uuid, p_successors jsonb DEFAULT '\{\}'::jsonb, p_erase_contents boolean DEFAULT true\)/)
+  assert.match(person, /erase_contents boolean := coalesce\(p_erase_contents, true\)/)
+  // 今の版の利用規約とプライバシーポリシーの両方に同意している人だけ残す。判定は API の関門と同じ consentStatus
+  const terms = { document: 'TERMS', version: CURRENT_TERMS_VERSION }
+  const privacy = { document: 'PRIVACY', version: CURRENT_PRIVACY_VERSION }
+  assert.equal(erasesContents(consentStatus([terms, privacy])), false)
+  for (const rows of [[], [terms], [privacy], [terms, { ...privacy, version: '2026-01-01' }]]) assert.equal(erasesContents(consentStatus(rows)), true)
+  // 退会を通す口は、どれも同じ判定を渡す(LINE に入り直した人も)
+  const api = join(__dirname, '../../src/app/api')
+  const callers = (readdirSync(api, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => [f, readFileSync(join(api, f), 'utf8')] as const).filter(([, src]) => src.includes('startWithdraw('))
+  assert.deepEqual(callers.map(([f]) => f).sort(), ['me/line/complete/route.ts', 'me/withdraw/route.ts'])
+  for (const [f, src] of callers) assert.match(src, /startWithdraw\([^\n]*, erasesContents\(auth\.consents\)\)/, f)
 })
 
 test('利用者の列は、消すか残すかをすべて決めてある', () => {
@@ -127,7 +172,7 @@ test('利用者の列は、消すか残すかをすべて決めてある', () =>
 
 test('退会したあとに書き換えさせない trigger は、相談の中身と、消した利用者の列をすべて守る', () => {
   const guard = functionBody('freeze_withdrawn_case')
-  for (const column of ['title', 'description_free', 'ai_sdg_suggestion', 'sensitive_reasons', 'region_country', 'region_area', 'region_code', 'municipality_code', 'consultee_withdrawn_at', ...Object.keys(CASE_ERASED), ...Object.keys(CASE_PARTLY)]) {
+  for (const column of ['consultee_withdrawn_at', ...Object.keys(CASE_CONTENTS), ...Object.keys(CASE_ERASED), ...Object.keys(CASE_PARTLY)]) {
     assert.match(guard, new RegExp(`NEW\\.${column} := OLD\\.${column};`), column)
   }
   // 利用者の側の trigger は v2_28 のまま

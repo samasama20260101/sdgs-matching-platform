@@ -1,27 +1,32 @@
 -- ============================================================================
 -- v2_29_withdrawal_keep_contents.sql(#224、2026-12-25)
--- 目的: 退会しても、相談の中身と社会貢献の記録を残す(2026-12-25 の会議で、v2_28 の「消す」を逆にした。
+-- 目的: 退会しても、相談の題・本文と社会貢献の記録を残す(2026-12-25 の会議で、v2_28 の「消す」を変えた。
 --   退会の多い地域や、解決できなかった相談の傾向を、あとで運営が見られるようにするため)。withdraw_person を作り直す。
---   残す: 個人として出した相談(と、ほかにメンバーがいなくなって閉じた会社・地域の相談)の題・本文・書き足し・やりとりと訳・地域・分類・
---         提案・申し出の言葉・評価の言葉。退会した人の contributions と supporter_badges
---   今までどおり消す: 本人の登録情報(users の呼び名・年齢・地域など、支え手の登録、知らせの設定、招待のアドレス)、
---         相談の行に入っている登録情報(下の withdraw_consultations)、相談者の側の文の送信者名、引き継ぎコード
---   今までどおり行う: 受付中・支援中の取り下げ、待っている申し出を断る、まだ伝えていないつなぎ先への連絡の取りやめ、
---         consultee_withdrawn_at の印。団体の引き継ぎと閉じ方は v2_28 と同じ
+--   対象の相談: 個人として出した相談と、ほかにメンバーがいなくなって閉じた会社・地域の相談。
+--   残す: 題・本文・書き足し・題と本文の訳・地域・分類・提案・評価の言葉。退会した人の contributions と supporter_badges
+--   消す(v2_28 と同じ): やりとり(messages と訳)、支え手が書いた文(申し出の言葉とやめた理由・声かけの言葉・つなぎ先への連絡のメモ)。
+--         やりとりは通信の秘密にあたり、本人の個別の同意がなければ残せない
+--   消す(v2_28 と同じ): 本人の登録情報(users の呼び名・年齢・地域など、支え手の登録、知らせの設定、招待のアドレス)、
+--         相談の行に入っている登録情報(下の withdraw_consultations)、引き継ぎコード
+--   行う(v2_28 と同じ): 受付中・支援中の取り下げ、待っている申し出を断る、まだ伝えていないつなぎ先への連絡の取りやめ、
+--         consultee_withdrawn_at の印。団体の引き継ぎと閉じ方
+--   p_erase_contents = true のときは、v2_28 と同じく、相談の題・本文なども社会貢献の記録も消す。
+--         今の規約に同意していない人の退会で使う(前の規約で「退会したら個人情報を消す」と約束した)。
+--         指定しないときも消す(残すのは、残してよいと確かめて false を渡したときだけ。消さずに残る誤りを起こさない)
 --   残した中身を読めるのは運営だけ。支え手に返さないのはアプリが守る(src/lib/domain/visibility.ts の WITHDRAWN)。
--- 実行場所と順番: v2_28 のあと。**この版のアプリを先に出してから流す**。前の版のアプリは、中身が DB に無いことに頼っていて、
---   先に流すと、退会した相談の最後の 1 通を支え手の一覧の API が返し、解決の要約で AI にも送ることがある。
---   新しい版のアプリは v2_28 のままの DB でも動く(列は足さない)。Staging で確かめてから本番
---   (本番は v2 のアプリを出す前なので、v2_01 からの続きで流してよい)。何度流しても同じ結果。
+-- 実行場所と順番: v2_28 のあと。Staging も本番も、**ほかの移行と同じく、アプリより先に流す**。
+--   前の版のアプリは p_erase_contents を渡さないので、v2_28 と同じくすべて消え、何も漏れない。
+--   アプリを先に出すと、流すまで退会だけができない(エラーになり、何も変わらない)。何度流しても同じ結果。
 -- 影響: 今ある行は書き換えない。v2_28 の退会で消した中身と記録は戻らない。
--- 戻し方: DROP FUNCTION freeze_withdrawn_case() CASCADE; DROP FUNCTION refuse_writes_to_withdrawn_case() CASCADE;
---   DROP FUNCTION withdraw_consultations(uuid[], uuid); のあと、v2_28 を流し直す。
---   この版で退会した人の相談の中身は残ったままになる(v2_28 はこれからの退会だけを消す)。
+-- 戻し方: 前の版のアプリに戻してから、
+--   DROP FUNCTION freeze_withdrawn_case() CASCADE; DROP FUNCTION refuse_writes_to_withdrawn_case() CASCADE;
+--   DROP FUNCTION withdraw_person(uuid, jsonb, boolean); DROP FUNCTION withdraw_consultations(uuid[], uuid, boolean); のあと、v2_28 を流し直す。
+--   この版で退会した人の相談の題・本文は残ったままになる(v2_28 はこれからの退会だけを消す)。
 -- ============================================================================
 
 BEGIN;
 
-COMMENT ON COLUMN cases.consultee_withdrawn_at IS '相談者が退会した日時。題・本文・やりとり・地域などは残るが、読めるのは運営だけ(やりとりは運営にも見せない)。支え手には「相談者が退会しました」とだけ見せる(#224)';
+COMMENT ON COLUMN cases.consultee_withdrawn_at IS '相談者が退会した日時。やりとりは消し、題・本文・地域などは残す(今の規約に同意していなかった人の相談は、どれも消す)。残ったものを読めるのは運営だけ。支え手には「相談者が退会しました」とだけ見せる(#224)';
 COMMENT ON TABLE pending_file_deletions IS '退会で消すと決まったが、まだ Storage に残っているファイル(閉じた団体の写真・v1 の災害の相談の写真)。アプリ(退会の API と毎日の処理)が消したら行を消す(#224)';
 
 -- ---------------------------------------------------------------------------
@@ -77,25 +82,25 @@ DO $$
 DECLARE
   t text;
 BEGIN
-  -- 指標(case_indicators)は、退会したあとも運営が仕分けて足すので、止めない
+  -- 指標(case_indicators)は、退会したあとも運営が仕分けて足すので、運営が足す行だけは止めない
   FOREACH t IN ARRAY ARRAY['messages', 'case_addenda', 'case_translations', 'case_suggestions', 'case_internal_notes', 'case_handover_codes', 'coordinator_nudges', 'offers', 'case_indicators'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS refuse_writes_to_erased_case ON %I', t);
     EXECUTE format('DROP TRIGGER IF EXISTS refuse_writes_to_withdrawn_case ON %I', t);
-    CONTINUE WHEN t = 'case_indicators';
-    EXECUTE format('CREATE TRIGGER refuse_writes_to_withdrawn_case BEFORE INSERT ON %I FOR EACH ROW EXECUTE FUNCTION refuse_writes_to_withdrawn_case()', t);
+    EXECUTE format('CREATE TRIGGER refuse_writes_to_withdrawn_case BEFORE INSERT ON %I FOR EACH ROW %s EXECUTE FUNCTION refuse_writes_to_withdrawn_case()',
+                   t, CASE WHEN t = 'case_indicators' THEN 'WHEN (NEW.source <> ''ADMIN'')' ELSE '' END);
   END LOOP;
 END;
 $$;
 DROP FUNCTION IF EXISTS refuse_writes_to_erased_case();
 
 -- ---------------------------------------------------------------------------
--- 相談者が退会した相談を閉じる。中身は残し、相談の行と表に入っている登録情報だけを消す。
+-- 相談者が退会した相談を閉じる。やりとりと、相談の行と表に入っている登録情報を消す。p_erase_contents のときは、題・本文などの中身も消す。
 -- 取り下げた(受付中・支援中だった)相談の数を返す。withdraw_person の中からだけ呼ぶ
 -- 相談に付く列や表を足したら、ここで消すか残すかを決める(scripts/tests/withdrawalErase.test.ts が、決めていない列と表を知らせる)
 -- ---------------------------------------------------------------------------
 DROP FUNCTION IF EXISTS erase_consultations(uuid[], uuid);
 
-CREATE OR REPLACE FUNCTION withdraw_consultations(p_case_ids uuid[], p_user_id uuid)
+CREATE OR REPLACE FUNCTION withdraw_consultations(p_case_ids uuid[], p_user_id uuid, p_erase_contents boolean)
 RETURNS integer
 LANGUAGE plpgsql
 SET search_path = public
@@ -119,14 +124,30 @@ BEGIN
   DELETE FROM case_handover_codes WHERE case_id = ANY (p_case_ids);
   DELETE FROM case_internal_notes WHERE case_id = ANY (p_case_ids);
 
-  -- 相談者の側の文から、送信者名(呼び名、v1 の氏名、引き継ぐ前に代わりに書いた担当者の名前)を消す。画面は「退会した人」
-  UPDATE messages SET sender_display_name_snapshot = NULL
-  WHERE case_id = ANY (p_case_ids) AND sender_role_snapshot IS DISTINCT FROM 'SUPPORTER' AND sender_display_name_snapshot IS NOT NULL;
+  -- やりとりと、支え手が相談者のことを書いた文を消す(message_translations は messages と一緒に消える)。行を残すものは、文だけを消す
+  DELETE FROM messages WHERE case_id = ANY (p_case_ids);
+  UPDATE offers SET message = '', withdrawal_reason = NULL WHERE case_id = ANY (p_case_ids);
+  UPDATE coordinator_nudges SET message = NULL WHERE case_id = ANY (p_case_ids) AND message IS NOT NULL;
+  UPDATE case_referrals SET note = NULL WHERE case_id = ANY (p_case_ids) AND note IS NOT NULL;
 
   UPDATE offers SET status = 'DECLINED', declined_at = now(), declined_by_user_id = p_user_id, updated_at = now()
   WHERE case_id = ANY (p_case_ids) AND status IN ('PENDING', 'INVITED');
   -- 運営がまだ伝えていないつなぎ先には、もう伝えない
   UPDATE case_referrals SET status = 'WITHDRAWN' WHERE case_id = ANY (p_case_ids) AND status = 'CONSENTED';
+
+  -- 題・本文・地域・分類・提案・評価の言葉も消す
+  IF p_erase_contents THEN
+    DELETE FROM case_addenda WHERE case_id = ANY (p_case_ids);
+    DELETE FROM case_translations WHERE case_id = ANY (p_case_ids);
+    DELETE FROM case_suggestions WHERE case_id = ANY (p_case_ids);
+    UPDATE case_indicators SET reason = NULL WHERE case_id = ANY (p_case_ids) AND reason IS NOT NULL;
+    UPDATE ratings SET comment = NULL WHERE case_id = ANY (p_case_ids) AND comment IS NOT NULL;
+    UPDATE cases
+    SET title = '', description_free = '', ai_sdg_suggestion = NULL, sensitive_reasons = '{}',
+        region_country = NULL, region_area = NULL, region_code = NULL, municipality_code = NULL,
+        intake_qna = (SELECT coalesce(jsonb_object_agg(key, value), '{}'::jsonb) FROM jsonb_each(CASE WHEN jsonb_typeof(intake_qna) = 'object' THEN intake_qna ELSE '{}'::jsonb END) WHERE key IN ('version', 'indicators', 'indicator_source'))
+    WHERE id = ANY (p_case_ids) AND consultee_withdrawn_at IS NULL;
+  END IF;
 
   UPDATE cases
   SET -- intake_qna は、残すと決めた項目だけを残す(ここに無い項目は消える)。
@@ -152,17 +173,23 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- 退会(団体・個人情報の扱いは v2_28 と同じ)。p_successors は、ただ 1 人の管理の人になっている団体の id → 次の管理の人の organization_memberships.id
+-- p_erase_contents は、相談の題・本文などと社会貢献の記録も消すか。残すのは false を渡したときだけ
 -- 返すもの: { ok, cancelled_cases, new_owner_user_ids, orphaned_cases: [{ caseId, displayId }] }
 --   / { ok, already } / { error: NOT_FOUND | NOT_PERSON | LAST_OWNER, organization_ids }(error のときは何も変えない)
 -- 届いた招待を探すのに auth.users のメールアドレスを読むので、SECURITY DEFINER にする(呼べるのは service_role だけ)
 -- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION withdraw_person(p_user_id uuid, p_successors jsonb DEFAULT '{}'::jsonb)
+-- 引数の違う前の形が残ると、どちらを呼ぶか決まらなくなる
+DROP FUNCTION IF EXISTS withdraw_person(uuid, jsonb);
+
+CREATE OR REPLACE FUNCTION withdraw_person(p_user_id uuid, p_successors jsonb DEFAULT '{}'::jsonb, p_erase_contents boolean DEFAULT true)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
+  -- NULL を渡されたときも消す
+  erase_contents boolean := coalesce(p_erase_contents, true);
   target users%ROWTYPE;
   person_emails text[];
   org record;
@@ -243,10 +270,10 @@ BEGIN
   INSERT INTO audit_logs (actor_user_id, organization_id, action, target_table, target_id, metadata)
   SELECT p_user_id, id, 'organization.close', 'organizations', id, '{"reason":"last_member_withdrew"}' FROM unnest(closing) AS id;
 
-  -- 2. 個人として出した相談と、閉じた会社・地域の相談を、中身を残したまま閉じる
+  -- 2. 個人として出した相談と、閉じた会社・地域の相談を閉じる
   cancelled_count := withdraw_consultations(ARRAY(
     SELECT id FROM cases WHERE (subject_type = 'PERSON' AND owner_user_id = p_user_id) OR subject_organization_id = ANY (closing)
-  ), p_user_id);
+  ), p_user_id, erase_contents);
 
   -- 閉じた団体が代理で登録し、まだ本人に引き継いでいない相談は、本人の相談なので消さない。
   -- 申し出を選べる人がいなくなるので、運営に回す(コーディネーターの一覧に出る印を付け、アプリが運営に知らせる)
@@ -281,15 +308,19 @@ BEGIN
   PERFORM stop_supporting(p_user_id, id) FROM unnest(closing) AS id;
   PERFORM stop_supporting(p_user_id, NULL);
 
-  --    この人が書いた文から名前を消す。続いている会社・地域の相談の側で書いた文は、その会社・地域の名前にする
-  --    (この退会で閉じた会社・地域の相談は、個人の相談と同じく名前を残さない)
+  --    残る文から名前を消す。会社・地域の相談の側で書いた文は、その会社・地域の名前にする
   UPDATE messages m
   SET sender_display_name_snapshot = CASE WHEN m.sender_role_snapshot = 'SUPPORTER' OR m.message_type = 'SYSTEM' THEN NULL
-        ELSE (SELECT o.name FROM cases c JOIN organizations o ON o.id = c.subject_organization_id WHERE c.id = m.case_id AND c.consultee_withdrawn_at IS NULL) END
+        ELSE (SELECT o.name FROM cases c JOIN organizations o ON o.id = c.subject_organization_id WHERE c.id = m.case_id) END
   WHERE m.sender_user_id = p_user_id;
 
-  -- 5. 本人の登録・設定・連絡先。社会貢献の記録(contributions)とありがとう(supporter_badges)、評価の言葉(ratings)は残す。
-  --    記録が指すのは users の番号だけで、その行の名前などは下で消す
+  -- 5. 本人の登録・設定・連絡先。社会貢献の記録(contributions)とありがとう(supporter_badges)、評価の言葉(ratings)は、
+  --    中身も消すときだけ消す。残した記録が指すのは users の番号だけで、その行の名前などは下で消す
+  IF erase_contents THEN
+    DELETE FROM contributions WHERE user_id = p_user_id;
+    DELETE FROM supporter_badges WHERE supporter_user_id = p_user_id;
+    UPDATE ratings SET comment = NULL WHERE rater_user_id = p_user_id AND comment IS NOT NULL;
+  END IF;
   DELETE FROM supporter_profiles WHERE user_id = p_user_id;
   DELETE FROM notification_prefs WHERE user_id = p_user_id;
   DELETE FROM push_subscriptions WHERE user_id = p_user_id;
@@ -335,8 +366,8 @@ $$;
 -- 中で使う関数は、だれからも直接は呼べない(withdraw_person は持ち主の権限で動くので呼べる)
 REVOKE ALL ON FUNCTION freeze_withdrawn_case() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION refuse_writes_to_withdrawn_case() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION withdraw_consultations(uuid[], uuid) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION withdraw_person(uuid, jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION withdraw_person(uuid, jsonb) TO service_role;
+REVOKE ALL ON FUNCTION withdraw_consultations(uuid[], uuid, boolean) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION withdraw_person(uuid, jsonb, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION withdraw_person(uuid, jsonb, boolean) TO service_role;
 
 COMMIT;
