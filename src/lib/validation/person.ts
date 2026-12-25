@@ -8,9 +8,9 @@ export const DISPLAY_NAME_MAX = 20
 
 // 規約 3 冊(src/content/legal/)の版。施行日で付け、確定するまでは -draft を付け、案を直すたびに -draft2 のように番号を上げる。変えると、次に入ったときに同意し直してもらう。
 // 確定の日にやることは docs/operations.md §4.1
-export const CURRENT_TERMS_VERSION = '2027-01-04-draft2'
-export const CURRENT_PRIVACY_VERSION = '2027-01-04-draft2'
-export const CURRENT_SUPPORTER_TERMS_VERSION = '2027-01-04-draft2'
+export const CURRENT_TERMS_VERSION = '2027-01-04-draft3'
+export const CURRENT_PRIVACY_VERSION = '2027-01-04-draft3'
+export const CURRENT_SUPPORTER_TERMS_VERSION = '2027-01-04-draft3'
 
 // 支え手向け利用規約への同意。18歳以上で、住んでいる国の成人の年齢に達していることの申告と一緒にもらう(同意だけでは受け付けない)
 export const supporterConsentShape = { acceptSupporterTerms: z.literal(true), declareAdult: z.literal(true) }

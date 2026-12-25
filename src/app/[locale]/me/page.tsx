@@ -21,7 +21,7 @@ import type { MeOrganizationFace, MePerson } from '@/lib/client/meTypes'
 import { Invitations } from '@/components/support/Invitations'
 import { MfaGate } from '@/components/app/MfaGate'
 import { LineLoginButton } from '@/components/app/LineLoginButton'
-import { EmailChange } from '@/components/app/EmailChange'
+import { EmailChange, LINE_ROW_ID } from '@/components/app/EmailChange'
 import { supabase } from '@/lib/supabase/client'
 import { useStoredValue } from '@/lib/client/storedValue'
 import { LINE_ENABLED, startLineReauth, useOfferLineLogin } from '@/lib/client/lineLogin'
@@ -183,7 +183,7 @@ function TextSizeRow() {
 }
 
 // ログインの方法。メールアドレスは本人がここで変えられる(#155)。
-// 電話番号の SMS で入り直した人は /me?email=change に着くので、変える欄を開いておく(ログインの画面の「メールアドレスが使えなくなった方」)
+// ほかの方法(SMS・Google・LINE)でログインし直した人は /me?email=change に着くので、変える欄を開いておく(ログインの画面の「メールアドレスが使えなくなった方」)
 // LINE から戻ったときの知らせ(lineNoticeOf)。クエリは useSearchParams で読む。/auth/line から画面の中の移動で
 // 戻ると、最初の描画のときの window.location はまだ前の URL のことがあるため。ハッシュ(Supabase の error_code)は
 // 外から戻ったときだけ付くので、window から読む
@@ -244,7 +244,7 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
             : null
 
   return (
-    <li className="flex flex-col gap-2 py-2">
+    <li id={LINE_ROW_ID} className="flex flex-col gap-2 py-2">
       <div className="flex min-h-[40px] items-center justify-between gap-4 text-body">
         <span>LINE</span>
         {linked ? (
@@ -277,12 +277,15 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
 }
 
 // mfaRow: 2段階認証の行(支援団体のメンバーだけ)。ログインの方法の最後に並べる
-function LoginMethodsSection({ email, loginMethods, residenceCountry, onChanged, mfaRow }: { email: string | null; loginMethods: string[]; residenceCountry: string; onChanged: () => Promise<void>; mfaRow: ReactNode }) {
+function LoginMethodsSection({ email, supporterMember, phoneVerified, loginMethods, residenceCountry, onChanged, mfaRow }: { email: string | null; supporterMember: boolean; phoneVerified: boolean; loginMethods: string[]; residenceCountry: string; onChanged: () => Promise<void>; mfaRow: ReactNode }) {
   const t = useTranslations('app.me')
   // セッションを読んでから描くので、サーバーの描画と食い違わない
   const [open, setOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('email') === 'change')
+  // LineRow が「LINE をつなぐ」を出す条件と同じ
+  const offerLine = useOfferLineLogin(residenceCountry)
+  const canAddLine = LINE_ENABLED && offerLine && !loginMethods.includes(LINE_PROVIDER)
   return (
-    <SettingSection title={t('loginMethods')} tip={<Tip label={t('loginMethodsTipLabel')}>{t('loginMethodsTip')}</Tip>}>
+    <SettingSection title={t('loginMethods')} tip={<Tip label={t('loginMethodsTipLabel')}>{t('loginMethodsTip')}{phoneVerified && <><br />{t('loginMethodsTipPhone')}</>}</Tip>}>
       <Rows>
         <li className="flex flex-col gap-1 py-2">
           <div className="flex min-h-[40px] items-center justify-between gap-4 text-body">
@@ -291,7 +294,7 @@ function LoginMethodsSection({ email, loginMethods, residenceCountry, onChanged,
           </div>
           {/* LINE だけで入っている人はメールアドレスがない。招待と知らせのメールのために登録を勧める(#181) */}
           {!email && <p className="m-0 text-note leading-[1.7] text-mist">{t('noEmailNote')}</p>}
-          <EmailChange current={email} open={open} onOpenChange={setOpen} onChanged={onChanged} />
+          <EmailChange current={email} supporterMember={supporterMember} canAddLine={canAddLine} open={open} onOpenChange={setOpen} onChanged={onChanged} />
         </li>
         <Suspense fallback={null}>
           <LineRow loginMethods={loginMethods} residenceCountry={residenceCountry} />
@@ -353,6 +356,8 @@ export default function MePage() {
           <NotificationsSection hasEmail={Boolean(me.email)} />
           <LoginMethodsSection
             email={me.email}
+            supporterMember={isSupporterMember(me.faces.organizations)}
+            phoneVerified={me.faces.individual?.phoneVerified ?? false}
             loginMethods={me.loginMethods}
             residenceCountry={me.person.country}
             onChanged={refresh}

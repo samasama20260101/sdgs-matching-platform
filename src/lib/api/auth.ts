@@ -43,16 +43,26 @@ export function getBearerToken(request: Request) {
   return authHeader.replace('Bearer ', '').trim()
 }
 
-// トークンの中の aal(2段階認証を済ませたか)。署名は呼び出し側で supabaseAdmin.auth.getUser により確かめたあとに読む
-export function readTokenAal(token: string): 'aal1' | 'aal2' {
+// トークンの中身。署名は呼び出し側で supabaseAdmin.auth.getUser により確かめたあとに読む
+function tokenPayload(token: string): Record<string, unknown> {
   try {
     const payload = token.split('.')[1]
-    if (!payload) return 'aal1'
-    const json = JSON.parse(Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')) as { aal?: unknown }
-    return json.aal === 'aal2' ? 'aal2' : 'aal1'
+    if (!payload) return {}
+    const json: unknown = JSON.parse(Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'))
+    return json && typeof json === 'object' ? json as Record<string, unknown> : {}
   } catch {
-    return 'aal1'
+    return {}
   }
+}
+
+// 2段階認証を済ませたか
+export function readTokenAal(token: string): 'aal1' | 'aal2' {
+  return tokenPayload(token).aal === 'aal2' ? 'aal2' : 'aal1'
+}
+
+// どの方法でいつ入ったか(読み方は src/lib/domain/accountEmail.ts の checkRelogin)
+export function readTokenAmr(token: string): unknown {
+  return tokenPayload(token).amr
 }
 
 function json(status: number, error: string, code?: string) {

@@ -15,7 +15,7 @@ import { logAdminCaseView } from '@/lib/server/caseViewLog'
 
 const patchSchema = z.object({ sensitive: z.literal(true) }).strict()
 
-const CASE_COLUMNS = 'id, display_id, title, status, subject_type, subject_organization_id, proxy_organization_id, description_free, intake_qna, urgency, is_minor, is_sensitive, sensitive_reasons, region_country, region_code, municipality_code, locale, entry_channel, entry_code, created_at, escalated_at, supporter_resolved_at, resolved_at, ai_sdg_suggestion, consultee_withdrawn_at'
+const CASE_COLUMNS = 'id, display_id, title, status, subject_type, subject_organization_id, proxy_organization_id, description_free, intake_qna, urgency, is_minor, is_sensitive, sensitive_reasons, region_country, region_code, municipality_code, locale, entry_channel, entry_code, created_at, escalated_at, supporter_resolved_at, resolved_at, ai_sdg_suggestion, consultee_withdrawn_at, cancel_reason, cancel_reason_note'
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -99,6 +99,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       escalatedAt: c.escalated_at,
       supporterResolvedAt: c.supporter_resolved_at,
       resolvedAt: c.resolved_at,
+      // 相談者が取り消した理由(#241)。返すのはこの API だけ
+      cancelReason: c.cancel_reason,
+      cancelNote: c.cancel_reason_note,
     },
     offers: offerRows.map((o) => ({
       id: o.id,

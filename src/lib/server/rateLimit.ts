@@ -3,21 +3,15 @@
 // お問い合わせのように、数えられないことを理由に人を断りたくない所は whenUncountable に true を渡す
 import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/server'
+import { keyedHash } from '@/lib/server/keyedHash'
 
 export type RateLimit = { bucket: string; windowSeconds: number; max: number }
-
-async function keyHash(key: string): Promise<string> {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-  const cryptoKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(`rate-limit:${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const signature = await crypto.subtle.sign('HMAC', cryptoKey, new TextEncoder().encode(key))
-  return Array.from(new Uint8Array(signature), (b) => b.toString(16).padStart(2, '0')).join('')
-}
 
 export async function allowedByRateLimit(limit: RateLimit, key: string, whenUncountable = false): Promise<boolean> {
   try {
     const { data, error } = await supabaseAdmin.rpc('hit_rate_limit', {
       p_bucket: limit.bucket,
-      p_key_hash: await keyHash(key),
+      p_key_hash: await keyedHash('rate-limit', key),
       p_window_seconds: limit.windowSeconds,
       p_max: limit.max,
     })

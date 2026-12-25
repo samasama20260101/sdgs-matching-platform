@@ -7,6 +7,8 @@
 #
 # わざと書いていないもの
 # - 送信(auth.email.smtp): 本番にはもう Cloudflare Email Sending の設定が入っている(2026-12-23 の diff で、Staging と違うのはなし)
+# - メールの 1 時間の上限(auth.rate_limit.email_sent): 送信(smtp)を書いていないと CLI が送らない。Supabase の画面(Authentication → Rate Limits)で
+#   300 以上にしてあるかを、切り替えの前に見る(docs/operations.md §2.5)
 # - Google(auth.external.google): 本番用のクライアントが要る(#183)。できるまでは画面のボタンも出さない。足し方は docs/operations.md §2.4
 # - LINE(custom:line): config push では扱えないので ops/supabase-auth/line-provider.mjs で入れる
 project_id = "sdgs-production"
@@ -31,7 +33,10 @@ secret = "env(TURNSTILE_SECRET_KEY)"
 [auth.email]
 otp_length = 6
 otp_expiry = 600
-double_confirm_changes = false
+# 今のアドレスと新しいアドレスの両方のコードで確定する(#241)。v2 の画面は両方のコードを聞く
+double_confirm_changes = true
+# double_confirm_changes は、これも true のときだけ働く(理由は staging の config.toml)
+enable_confirmations = true
 
 # 文面のファイルは Staging と同じものを使う(パスは --workdir から)
 [auth.email.template.magic_link]

@@ -10,10 +10,14 @@ import { postSystemMessage } from '@/lib/server/systemMessages'
 import { sanitizeThanks, type ThanksWord } from '@/lib/domain/offers'
 import { summarizeResolvedCase } from '@/lib/server/caseKnowledge'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
+import { parseCancelReason } from '@/lib/domain/cancelReason'
 
 const schema = z.object({
   action: z.enum(['cancel', 'confirmResolved', 'notYet', 'thanks']),
   thanks: z.array(z.string()).optional(),
+  // 取り消す理由(cancel のときは必須)と、書かなくてもよい文章。parseCancelReason で確かめる
+  reason: z.unknown().optional(),
+  note: z.unknown().optional(),
 })
 
 function fail(status: number, error: string, code?: string) {
@@ -64,7 +68,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (parsed.data.action === 'cancel') {
     if (!['OPEN', 'MATCHED'].includes(c.status)) return fail(409, 'この相談はもう取り消せません', 'NOT_ACTIVE')
-    const { error } = await supabaseAdmin.from('cases').update({ status: 'CANCELLED', updated_at: new Date().toISOString() }).eq('id', id).in('status', ['OPEN', 'MATCHED'])
+    const why = parseCancelReason(parsed.data.reason, parsed.data.note)
+    // reason がないのは、理由を聞く前の版の画面を開いたままの人
+    if (!why) return fail(400, parsed.data.reason === undefined ? '画面が新しくなりました。ページを読み直してから、もう一度取り消してください' : '取り消す理由を1つ選んでください', 'CANCEL_REASON_REQUIRED')
+    // 理由を読めるのは運営だけ(/admin/cases/[id])。相談者・支え手に返す API では読まない(#241)
+    const { error } = await supabaseAdmin.from('cases').update({ status: 'CANCELLED', cancel_reason: why.reason, cancel_reason_note: why.note, updated_at: new Date().toISOString() }).eq('id', id).in('status', ['OPEN', 'MATCHED'])
     if (error) return fail(500, 'サーバーエラーが発生しました')
     await supabaseAdmin.from('offers').update({ status: 'DECLINED', declined_at: new Date().toISOString(), declined_by_user_id: userId }).eq('case_id', id).in('status', ['PENDING', 'INVITED'])
     await postSystemMessage(id, userId, 'cancelled')

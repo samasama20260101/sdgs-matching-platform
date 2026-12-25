@@ -41,7 +41,7 @@ function CheckRow({ checked, onChange, children }: { checked: boolean; onChange:
 function Organization({ org, eraseContents, chosen, onChoose }: { org: WithdrawOrganization; eraseContents: boolean; chosen: string | undefined; onChoose: (membershipId: string) => void }) {
   const t = useTranslations('app.withdraw')
   if (org.members.length === 0) {
-    return <Frame kind="alert" title={t('closeTitle', { name: org.name })}><Lead>{org.supporter ? t('closeSupport') : t(eraseContents ? 'closeConsultErase' : 'closeConsult', { name: org.name })}</Lead></Frame>
+    return <Frame kind="alert" title={t('closeTitle', { name: org.name })}><Lead>{org.supporter ? t('closeSupport', { name: org.name }) : t(eraseContents ? 'closeConsultErase' : 'closeConsult', { name: org.name })}</Lead></Frame>
   }
   const title = t('successorTitle', { name: org.name })
   return (
