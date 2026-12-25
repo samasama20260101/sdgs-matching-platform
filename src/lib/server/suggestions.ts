@@ -15,6 +15,7 @@ import { maskPii } from '@/lib/pii'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { caseBodyForAi, type SubjectType } from '@/lib/domain/intake'
 import { pickGeneralWindow, generalWindowRule, type GeneralWindowRule } from '@/lib/domain/generalWindows'
+import { consulteeWithdrew } from '@/lib/domain/visibility'
 import { loadAddenda } from './caseAddenda'
 import { localGovCategoriesFor, municipalityCodesOf, shortWardName } from '@/lib/domain/localGovWindows'
 import {
@@ -84,6 +85,7 @@ type CaseRow = {
   locale: string | null
   municipality_code: string | null
   suggestions_generated_at: string | null
+  consultee_withdrawn_at: string | null
 }
 
 function toCandidate(r: CandidateRow): SuggestCandidate {
@@ -250,12 +252,13 @@ export async function municipalityContextFor(code: string | null): Promise<Pick<
 export async function generateSuggestions(caseId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from('cases')
-    .select('id, status, subject_type, region_country, region_code, municipality_code, intake_qna, is_minor, urgency, description_free, locale, suggestions_generated_at')
+    .select('id, status, subject_type, region_country, region_code, municipality_code, intake_qna, is_minor, urgency, description_free, locale, suggestions_generated_at, consultee_withdrawn_at')
     .eq('id', caseId)
     .single()
   if (error) throw error
   const c = data as CaseRow
-  if (c.suggestions_generated_at || c.status !== 'OPEN') return false
+  // 相談者が退会した相談は、中身が残っていても AI に送らない(#224)
+  if (c.suggestions_generated_at || c.status !== 'OPEN' || consulteeWithdrew(c)) return false
 
   // 書き足し(#193)も合わせて AI に見せる
   const [context, addenda] = await Promise.all([municipalityContextFor(c.municipality_code), loadAddenda(caseId)])

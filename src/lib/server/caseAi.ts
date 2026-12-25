@@ -13,6 +13,7 @@ import { maskPii } from '@/lib/pii'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { caseBodyForAi, optionsFor, raiseWithAi, type SubjectType } from '@/lib/domain/intake'
 import { normalizeReasons } from '@/lib/domain/sensitivity'
+import { consulteeWithdrew } from '@/lib/domain/visibility'
 import { buildClassifyPrompt, classificationRecordFor, classificationSchema, parseClassification, type CaseClassification } from '@/lib/ai/prompts/classifyCase'
 import { loadAddenda } from './caseAddenda'
 
@@ -44,11 +45,12 @@ export async function classifyConsultation(subject: SubjectType, body: string, t
 export async function reclassifyCase(caseId: string): Promise<boolean> {
   const { data: c, error } = await supabaseAdmin
     .from('cases')
-    .select('id, subject_type, description_free, intake_qna, ai_sdg_suggestion, urgency, sensitive_reasons')
+    .select('id, subject_type, description_free, intake_qna, ai_sdg_suggestion, urgency, sensitive_reasons, consultee_withdrawn_at')
     .eq('id', caseId)
     .single()
   if (error) throw error
-  if (c.ai_sdg_suggestion) return false
+  // 相談者が退会した相談は、中身が残っていても AI に送らない(#224)
+  if (c.ai_sdg_suggestion || consulteeWithdrew(c)) return false
 
   const subject = c.subject_type as SubjectType
   const intake = (c.intake_qna ?? {}) as Record<string, unknown> & { indicators?: string[]; since?: string | null; wish?: string | null }

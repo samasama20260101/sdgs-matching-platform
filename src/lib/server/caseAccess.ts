@@ -7,7 +7,7 @@ import 'server-only'
 // 代理登録の団体のメンバーは、読むのが支える側の人なので、支える側と同じ関門を通す(visibility.ts の proxyCaseAccess、#229)
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { canSupportNow, loadFaces, type Faces } from '@/lib/faces'
-import { proxyCaseAccess, supporterCaseAccess, type SupporterFace } from '@/lib/domain/visibility'
+import { consulteeWithdrew, proxyCaseAccess, supporterCaseAccess, type SupporterFace } from '@/lib/domain/visibility'
 import { requireMfaForSensitive } from './mfaPolicy'
 
 export const CASE_COLUMNS =
@@ -40,7 +40,7 @@ export type CaseRow = {
   resolved_at: string | null
   supporter_resolved_at: string | null
   entry_code: string | null
-  // 相談者が退会して中身を消した日時(#224)。題と本文は空で、支え手には「相談者が退会しました」とだけ見せる
+  // 相談者が退会した日時(#224)。中身は残っているが、読めるのは運営だけ(visibility.ts の consulteeWithdrew)
   consultee_withdrawn_at: string | null
 }
 
@@ -95,11 +95,12 @@ export async function loadCase(caseId: string): Promise<CaseRow | null> {
 // 相談に入れるか(相談した側 / 選ばれた支え手)。支え手の側は、選ばれていることに加えて、
 // 見える範囲の決まり(visibility.ts)を通す: 団体の承認と状態、個人の支え手の登録の状態、機微な相談の2段階認証(aal)。
 // これを通さないと、止めた団体や 2段階認証をしていない人が、選ばれた相談のやりとりを読めてしまう。
-// 支え手向け利用規約に同意していない人も、読み書きともここで止める(#229)
+// 支え手向け利用規約に同意していない人も、読み書きともここで止める(#229)。
+// 相談者が退会した相談は、選ばれていた支え手にも、閉じた会社・地域に残っていた人にも、入れない相談として返す(#224)
 export async function resolveCaseAccess(viewer: CaseViewer, caseId: string): Promise<CaseAccess | CaseBlocked | null> {
   const { appUser: { id: userId }, aal, consents } = viewer
   const caseRow = await loadCase(caseId)
-  if (!caseRow) return null
+  if (!caseRow || consulteeWithdrew(caseRow)) return null
   const orgIds = await activeOrgIds(userId)
 
   if (caseRow.subject_type === 'PERSON' && caseRow.owner_user_id === userId) {

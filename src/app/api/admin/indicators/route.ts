@@ -38,11 +38,12 @@ export async function GET(request: Request) {
     cases: (cases ?? []).map((c) => ({
       id: c.id,
       displayId: c.display_id,
-      title: c.consultee_withdrawn_at ? '相談者が退会した相談' : c.title,
+      title: c.title,
+      consulteeWithdrawn: c.consultee_withdrawn_at !== null,
       status: c.status,
       subjectType: c.subject_type,
       // 相談の時点の AI の要約は作らなくなった(#134)ので、本文の書き出しを出す
-      summary: c.consultee_withdrawn_at ? '相談者が退会したので、題と本文は消しました。' : (c.description_free as string).slice(0, 200),
+      summary: (c.description_free as string).slice(0, 200),
       proposed: (proposed ?? []).filter((p) => p.case_id === c.id).map((p) => ({ code: p.indicator_code, text: text(c.subject_type as string, p.indicator_code as string), source: p.source, confidence: p.confidence, reason: p.reason })),
       confirmed: (confirmed ?? []).filter((p) => p.case_id === c.id).map((p) => ({ code: p.indicator_code, text: text(c.subject_type as string, p.indicator_code as string) })),
     })),

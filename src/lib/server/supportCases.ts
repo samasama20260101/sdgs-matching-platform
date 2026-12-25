@@ -108,7 +108,7 @@ function myOffer(offers: OfferRow[], rf: ResolvedFace): OfferRow | undefined {
 export type SupportCaseItem = {
   id: string
   locked: boolean
-  // 相談者が退会した相談(#224)。このとき title と、相談の中身が分かる欄は空にして渡す
+  // 相談者が退会した相談(#224)。中身は DB に残っているので、title と、相談の中身が分かる欄は、ここで必ず空にして渡す
   consulteeWithdrawn: boolean
   title: string | null
   // 分類した1つ目の指標(届けるときに AI が選んだもの。v2 の初めの相談は本人が選んだもの)。日本語以外の画面で、題をその訳に替えるために使う(caseTitle)
@@ -169,10 +169,10 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
     const involved = Boolean(mine && ['PENDING', 'INVITED', 'ACCEPTED'].includes(mine.status))
     const access: Access = supporterCaseAccess(c, rf.face, { involved, supporting: mine?.status === 'ACCEPTED', requireMfaForSensitive: requireMfaForSensitive() })
     if (access === 'NONE') return []
-    // 退会した人の相談は、中身がないので 2段階認証を求めない。分かることは「退会した」だけにする
-    const gone = c.consultee_withdrawn_at !== null
-    const locked = access === 'LOCKED' && !gone
-    const hidden = locked || gone
+    const gone = access === 'WITHDRAWN'
+    const locked = access === 'LOCKED'
+    // 中身を渡してよいのは FULL だけ
+    const hidden = access !== 'FULL'
     const block = offerBlock(c, rf.face, { alreadyOffered: Boolean(mine && mine.status !== 'WITHDRAWN' && mine.status !== 'DECLINED'), phoneVerified: rf.phoneVerified, requireMfaForSensitive: requireMfaForSensitive() })
     return [{
       id: c.id,
@@ -273,7 +273,7 @@ export async function findCases(rf: ResolvedFace, filters: FindFilters): Promise
     const m = caseMatch(c, face)
     return [c.id, { area: m.area, region: m.region && !rf.nationwide }]
   }))
-  const items = (await decorate(rows, rf, Date.now())).map((i) => ({ ...i, match: i.locked ? null : matchById.get(i.id) ?? null }))
+  const items = (await decorate(rows, rf, Date.now())).map((i) => ({ ...i, match: i.locked || i.consulteeWithdrawn ? null : matchById.get(i.id) ?? null }))
   // 見えない相談は decorate で落ちるので、続きの位置は並べた相談の数で返す
   return { items, hasMore: offset + page.length < ranked.length, nextOffset: offset + page.length }
 }
@@ -289,18 +289,20 @@ export async function involvedCases(rf: ResolvedFace): Promise<SupportCaseItem[]
   const { data, error: cErr } = await supabaseAdmin.from('cases').select(CASE_COLUMNS).in('id', ids).order('updated_at', { ascending: false })
   if (cErr) throw cErr
   const items = await decorate((data ?? []) as CaseRow[], rf, Date.now())
-  // やりとりを読めるのは選ばれた(ACCEPTED)支え手だけ(caseAccess.ts と同じ)。申し出中・招かれただけの相談には付けない
-  const readable = items.filter((i) => !i.locked && i.myOfferStatus === 'ACCEPTED').map((i) => i.id)
+  // やりとりを読めるのは選ばれた(ACCEPTED)支え手だけ(caseAccess.ts と同じ)。申し出中・招かれただけの相談と、相談者が退会した相談には付けない
+  const readable = items.filter((i) => !i.locked && !i.consulteeWithdrawn && i.myOfferStatus === 'ACCEPTED').map((i) => i.id)
   const last = await lastMessagesFor(readable)
   return items.map((i) => ({ ...i, lastMessage: readable.includes(i.id) ? last.get(i.id) ?? null : null }))
 }
 
+// 相談を 1 件開く。caseRow(本文などの入った行)を返すのは、中身を見せてよいときだけ。
+// 2段階認証がまだの相談と、相談者が退会した相談では null なので、これを通す API(詳細・申し出・声かけ・提案など)は中身を返せない
 export async function loadSupportCase(rf: ResolvedFace, caseId: string) {
   const { data, error } = await supabaseAdmin.from('cases').select(CASE_COLUMNS).eq('id', caseId).maybeSingle<CaseRow>()
   if (error) throw error
   if (!data) return null
   const [item] = await decorate([data], rf, Date.now())
-  if (!item || item.locked) return item ? { item, caseRow: null, mine: null } : null
+  if (!item || item.locked || item.consulteeWithdrawn) return item ? { item, caseRow: null, mine: null } : null
   const { data: offers } = await supabaseAdmin
     .from('offers')
     .select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, message, invited_by_offer_id, created_at')
