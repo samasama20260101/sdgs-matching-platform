@@ -66,16 +66,14 @@ const sets = (sql: string, column: string, value: string) => new RegExp(`(^|[\\s
 const CASE_CONTENTS: Record<string, string> = {
   title: "''", description_free: "''", ai_sdg_suggestion: 'NULL', sensitive_reasons: "'{}'",
   region_country: 'NULL', region_area: 'NULL', region_code: 'NULL', municipality_code: 'NULL',
-  // 取り消した理由の文章(#241)。本人が書いた相談の本文と同じに扱う
-  cancel_reason_note: 'NULL',
+  // 取り消すときに選んだ理由と、書いた文章(#241)
+  cancel_reason: 'NULL', cancel_reason_note: 'NULL',
 }
 // いつも残す: 状態・日時・印・だれの相談かを指す内部の番号
 const CASE_KEPT = [
   'id', 'display_id', 'owner_user_id', 'assignee_user_id', 'subject_type', 'subject_organization_id', 'proxy_organization_id', 'proxy_by_user_id', 'proxy_consented_at',
   'status', 'visibility', 'urgency', 'is_sensitive', 'is_minor', 'locale', 'entry_channel', 'affected_population', 'consultee_withdrawn_at',
   'created_at', 'updated_at', 'started_at', 'resolved_at', 'supporter_resolved_at', 'escalated_at', 'suggestions_generated_at', 'messages_expire_at',
-  // 取り消すときに選んだ理由(5 つのうちの 1 つ。#241)
-  'cancel_reason',
 ]
 const CASE_ERASED: Record<string, string> = { entry_code: 'NULL' }
 // 登録情報だけ消す: 残す項目を選んで作り直す

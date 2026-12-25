@@ -288,6 +288,8 @@ test('相談の取り消しは、理由を選んでいないと断る。支え�
     assert.deepEqual([r.status, JSON.parse(r.text).code], [400, 'CANCEL_REASON_REQUIRED'], JSON.stringify(json))
     assert.deepEqual(writes, [])
   }
+  // 理由を聞く前の版の画面からは、読み直しを頼む
+  assert.match(JSON.parse((await cancel({})).text).error, /読み直して/)
   for (const [note, saved] of [[undefined, null], ['  ', null], [' ほかの窓口で決まりました ', 'ほかの窓口で決まりました']] as const) {
     const r = await cancel({ reason: 'SOLVED_ELSEWHERE', note })
     assert.deepEqual([r.status, r.text], [200, '{"ok":true}'])

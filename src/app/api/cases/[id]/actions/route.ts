@@ -69,7 +69,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (parsed.data.action === 'cancel') {
     if (!['OPEN', 'MATCHED'].includes(c.status)) return fail(409, 'この相談はもう取り消せません', 'NOT_ACTIVE')
     const why = parseCancelReason(parsed.data.reason, parsed.data.note)
-    if (!why) return fail(400, '取り消す理由を1つ選んでください', 'CANCEL_REASON_REQUIRED')
+    // reason がないのは、理由を聞く前の版の画面を開いたままの人
+    if (!why) return fail(400, parsed.data.reason === undefined ? '画面が新しくなりました。ページを読み直してから、もう一度取り消してください' : '取り消す理由を1つ選んでください', 'CANCEL_REASON_REQUIRED')
     // 理由を読めるのは運営だけ(/admin/cases/[id])。相談者・支え手に返す API では読まない(#241)
     const { error } = await supabaseAdmin.from('cases').update({ status: 'CANCELLED', cancel_reason: why.reason, cancel_reason_note: why.note, updated_at: new Date().toISOString() }).eq('id', id).in('status', ['OPEN', 'MATCHED'])
     if (error) return fail(500, 'サーバーエラーが発生しました')
