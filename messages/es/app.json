@@ -339,7 +339,7 @@
     "staysRecords": "Tus registros de contribución (lo que hiciste como apoyo)",
     "staysSummary": "Los resúmenes de consultas resueltas (sin mostrar de quién eran; solo puede leerlos nuestro equipo)",
     "staysSupporterMessages": "Los mensajes que enviaste como apoyo en consultas de otras personas (pueden leerlos quien hizo la consulta y quienes la apoyan; aparecen como «Persona que se dio de baja»)",
-    "staysOrganizationCases": "Las consultas hechas como empresa o comunidad con otros miembros (continúan)",
+    "staysOrganizationCases": "Las consultas hechas como empresa o comunidad con otros miembros (sus miembros y quienes las apoyan pueden seguir leyéndolas)",
     "openCases": "{count, plural, one {Hay # consulta} other {Hay # consultas}} en curso. Si te das de baja, se retiran, y a quien te apoya solo se le avisa de que la persona se dio de baja.",
     "successorTitle": "Quién administrará {name}",
     "successorLead": "Eres la única persona que la administra. Elige quién se hará cargo. Le avisaremos después de tu baja.",

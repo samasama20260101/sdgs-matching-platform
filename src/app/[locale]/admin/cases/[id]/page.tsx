@@ -140,7 +140,7 @@ function Inner({ id }: { id: string }) {
         </div>
 
         <Section title="書いた内容">
-          {gone && <Lead>相談者は {jst(gone)} に退会しました。{erased ? '相談の内容とやりとりは消しました。' : 'やりとりは消しました。残っている内容を読めるのは、運営だけです。'}</Lead>}
+          {gone && <Lead>相談者は {jst(gone)} に退会しました。{erased ? '相談の内容とやりとりは消しました。' : 'やりとりは消しました。残っている内容は、運営だけが読めます。'}</Lead>}
           <p className="m-0 max-w-[720px] whitespace-pre-wrap text-lead leading-[1.8]">{c.description}</p>
           <Details rows={[['いつから', c.since], ['どうしたいか', c.wish]]} />
           {/* 提案が 0 件だったときに相談者が書き足したもの(#193)。古い順 */}
