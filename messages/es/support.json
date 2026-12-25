@@ -366,7 +366,7 @@
     "byIndicator": "Indicadores en los que ayudaste",
     "records": "Registros",
     "keepLabel": "Cómo se guardan los registros",
-    "keep": "Estos registros se mantienen aunque cambies de organización. No se guarda el contenido de las consultas (solo los indicadores y tu organización de entonces). Todo se borra si te das de baja.",
+    "keep": "Estos registros solo incluyen los indicadores y tu organización de entonces, no el contenido de las consultas. Se mantienen aunque cambies de organización. Si te das de baja, se conservan separados de tu nombre y ya no podrás verlos.",
     "noRecords": "Todavía no hay registros.",
     "thanksArrived": "Agradecimiento de quien consultó",
     "resolvedRecord": "{count, plural, =0 {Se resolvió una consulta} one {Se resolvió una consulta (# indicador confirmado)} other {Se resolvió una consulta (# indicadores confirmados)}}",
@@ -832,7 +832,7 @@
       "purpose": "Usa las consultas y los apodos de quienes consultan solo para apoyar y no los compartas nunca",
       "sensitive": "Las consultas sobre peligro para la vida o violencia, y las de menores de 18 años, solo las puede leer el personal de organizaciones que hemos verificado con una entrevista o un contrato",
       "realName": "Si te registraste a título individual y ofreces apoyo a quien consulta, tu nombre real se muestra a esa persona",
-      "records": "Los registros de contribución quedan a tu nombre. Se borran todos si te das de baja",
+      "records": "Los registros de contribución quedan a tu nombre. Si te das de baja, se conservan separados de tu nombre y ya no podrás verlos",
       "stop": "Si no cumples las condiciones, podemos suspender el uso"
     },
     "link": "Leer las Condiciones para personas de apoyo",

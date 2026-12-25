@@ -93,8 +93,8 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
           <LineIcon name="warn" size={20} className="mt-1 shrink-0 text-coral" />{t('openCases', { count: data.openCases })}
         </p>
       )}
-      <Frame title={t('gone')} list><Items items={[t('gone1'), t('gone2'), t('gone3')]} /></Frame>
-      <Frame title={t('stays')} list><Items items={[t('stays1'), t('stays2'), t('stays3')]} /></Frame>
+      <Frame title={t('gone')} list><Items items={[t('gone1'), t('gone2')]} /></Frame>
+      <Frame title={t('stays')} list><Items items={[t('stays1'), t('stays2'), t('stays3'), t('stays4'), t('stays5')]} /></Frame>
       {data.organizations.map((org) => (
         <Organization key={org.id} org={org} chosen={successors[org.id]} onChoose={(id) => setSuccessors((s) => ({ ...s, [org.id]: id }))} />
       ))}
