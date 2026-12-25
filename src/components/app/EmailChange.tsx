@@ -127,7 +127,7 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
   const reloginErrorText = (e: ApiError) => {
     if (e.code === 'CODE_WRONG') return ts('codeWrong')
     if (e.code === 'SAME') return t('emailSame')
-    if (e.code === 'LOGIN_TOO_OLD') return te('reloginTooOld', { minutes: RELOGIN_FRESH_MINUTES })
+    if (e.code === 'LOGIN_TOO_OLD' && state.confirmedBy) return te('reloginTooOld', { minutes: RELOGIN_FRESH_MINUTES, method: te(`methods.${state.confirmedBy}`) })
     return errorText(e.code === 'TAKEN' || e.code === 'TOO_MANY' || e.code === 'INVALID' ? e.code : e.code === 'MFA_REQUIRED' ? 'NEEDS_MFA' : 'FAILED')
   }
 
@@ -288,10 +288,10 @@ function LostEmail({ state, supporterMember, canAddLine, onUseRelogin }: { state
           {guide === 'RELOGIN' && (
             <>
               <Lead>{te('lostRelogin', { methods: names(state.ready) })}</Lead>
-              {state.ready.includes('PHONE') && <Lead>{te('lostReloginPhone')}</Lead>}
               <Lead>{state.ready.length > 1 ? te('lostReloginCannotAny') : te('lostReloginCannot', { methods: names(state.ready) })}</Lead>
               {contact}
               <Lead>{te('lostReloginCan', { methods: names(state.ready), minutes: RELOGIN_FRESH_MINUTES })}</Lead>
+              {state.ready.includes('PHONE') && <Lead>{te('lostReloginPhone')}</Lead>}
               <Button variant="outline" onClick={relogin}>{te('signOutAndRelogin')}</Button>
             </>
           )}
