@@ -65,6 +65,8 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
+  // コードを送り直したか。新しいアドレスのコードから入れる道は、送り直しても届かない人にだけ出す
+  const [resent, setResent] = useState(false)
   // ログインし直したことで確かめたので、新しいアドレスのコードだけで変える
   const [onlyNew, setOnlyNew] = useState(() => new URLSearchParams(window.location.search).get('email') === 'change')
   // 読めないときは、今のアドレスでも確かめる側にする
@@ -227,14 +229,14 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
       <Button type="submit" variant="night" disabled={busy}>{index + 1 < steps.length ? te('next') : current ? t('confirmEmailChange') : t('addEmail')}</Button>
       <div className="flex flex-col items-start">
         {canResend ? (
-          <Button variant="quiet" disabled={cooldown > 0 || busy} onClick={() => void send(sent.to)}>
+          <Button variant="quiet" disabled={cooldown > 0 || busy} onClick={() => { setResent(true); void send(sent.to) }}>
             {cooldown > 0 ? ts('resendIn', { seconds: cooldown }) : te('resend')}
           </Button>
         ) : (
           <Button variant="quiet" className="text-left" disabled={busy} onClick={() => startOver()}>{te('restart')}</Button>
         )}
         {/* 今のアドレスにコードが届かないとき(Auth の設定が false に戻っていて、前にやめた分の印だけが残っているなど)に、ここで止まらないように */}
-        {canResend && asksCurrent && <Button variant="quiet" className="text-left" disabled={busy} onClick={() => { setSent({ to: sent.to, progress: startEmailChange(false) }); setCode(''); setError(null) }}>{te('newFirst')}</Button>}
+        {canResend && asksCurrent && resent && <Button variant="quiet" className="text-left" disabled={busy} onClick={() => { setSent({ to: sent.to, progress: startEmailChange(false) }); setCode(''); setError(null) }}>{te('newFirst')}</Button>}
         {canResend && !asksCurrent && <Button variant="quiet" disabled={busy} onClick={() => startOver()}>{te('fixAddress')}</Button>}
         {asksCurrent && lost}
         {cancel}
