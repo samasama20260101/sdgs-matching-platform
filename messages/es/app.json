@@ -357,7 +357,7 @@
     "toLine": "Ir a conectar LINE",
     "lostContact": "Escribe al equipo de samasama y cuéntanos que no puedes ver los correos de tu dirección actual. Incluye un correo donde puedas recibir la respuesta. Si no podemos confirmar que eres tú, no podremos cambiar la dirección. Si cierras la sesión, quizá no puedas volver a entrar, así que no la cierres hasta que te respondamos.",
     "sentNewFirst": "Escribe el código de 6 cifras que enviamos a la nueva dirección {email}.",
-    "newFirst": "¿No llega el código? Escribe primero el de la nueva dirección",
+    "newFirst": "Introducir primero el código de la nueva dirección",
     "restartNeeded": "No pudimos cambiar la dirección. Empieza de nuevo y pide otros códigos.",
     "lostReloginCannotAny": "Si no puedes entrar de ninguna de estas formas, no cierres la sesión. Escribe al equipo de samasama y cuéntanos que no puedes ver los correos de tu dirección actual. Incluye un correo donde puedas recibir la respuesta. Si no podemos confirmar que eres tú, no podremos cambiar la dirección.",
     "lostReloginCan": "Si puedes entrar con {methods}, cierra la sesión con el botón de abajo y vuelve a entrar. Antes de {minutes} minutos, abre otra vez «Cambiar correo» y haz el cambio.",
