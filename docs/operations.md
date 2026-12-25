@@ -291,10 +291,10 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 
 文は Word の 1 段落を 1 つの文字列のまま置く。「1　」(半角の数字と全角の空白)で始まると項、「・」で始まる行は箇条書きになり、表は `columns` と `rows` で書く(読み取りは `src/lib/domain/legalText.ts`)。ほかの 2 冊の名前と条の番号・お問い合わせフォーム・URL は、画面で自動でリンクになる。日本語だけを置く。
 
-2026-12-25 の時点では、読み合わせのあとの案を載せていて、版は `2027-01-04-draft2`(確定の前に案を直したら、`-draft3` のように番号を上げる)。**確定の日にやること:**
+2026-12-25 の時点では、読み合わせのあとの案を載せていて、版は `2027-01-04-draft3`(確定の前に案を直したら、`-draft4` のように番号を上げる)。**確定の日にやること:**
 
 1. `src/content/legal/` の文を直す。項を足す・消すときは番号を振り直し、3 冊の中でその項を指している所(「第6条4項」など)も直す。施行日が変わるときは、3 つのファイルの `dates`・`closing` と、次の版の日付も直す
-2. `src/lib/validation/person.ts` の `CURRENT_*_VERSION` を 3 つとも `2027-01-04` にする(`-draft2` などを外す)。Staging で案に同意した人にも、もう一度同意の画面が出る
+2. `src/lib/validation/person.ts` の `CURRENT_*_VERSION` を 3 つとも `2027-01-04` にする(`-draft3` などを外す)。Staging で案に同意した人にも、もう一度同意の画面が出る
 3. 確定した Word(変更履歴をすべて反映した形)の本文と、データの文を、空白を除いて突き合わせ、差が 0 になるのを確かめる
 4. 文に合わせて、同意の画面の要点(`messages/<言語>/app.json` の `consent`・`support.json` の `terms`)と、Google アナリティクスを使う画面の一覧(`src/lib/domain/analytics.ts`。ポリシー第8条の表と同じにする)を確かめる
 5. `npm run test:units` を通す(番号の続き・リンク先の条・作業用の書き込みの残り・版と施行日の一致は `scripts/tests/legalText.test.ts` が見る)
