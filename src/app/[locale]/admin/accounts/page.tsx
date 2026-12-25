@@ -53,7 +53,7 @@ function MemberRow({ org, member }: { org: Org; member: Member }) {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <span className="flex flex-col gap-1">
           <span className="text-body font-bold">{member.displayName || '—'}</span>
-          <Facts><span>{member.displayId}</span><span>{member.role === 'OWNER' ? '管理者' : 'メンバー'}</span>{member.suspended && <Chip color="coral">停止中</Chip>}</Facts>
+          <Facts><span>{member.displayId}</span><span>{member.role === 'OWNER' ? '管理者' : '一般メンバー'}</span>{member.suspended && <Chip color="coral">停止中</Chip>}</Facts>
         </span>
         {!open && !member.suspended && <Button variant="outline" onClick={() => { setDone(false); setOpen(true) }}>メールアドレスを変える</Button>}
       </div>
