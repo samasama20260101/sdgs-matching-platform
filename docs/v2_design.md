@@ -66,8 +66,9 @@
 | `v2_27_translate_consent.sql` | やりとりの訳の同意(`users.translate_consent_at`)(2026-12-23、#188・#190) |
 | `v2_28_withdrawal_erase.sql` | 退会(`withdraw_person(p_user_id, p_successors)`)を規約の改定案の約束どおりに作り直す。相談者が退会した印 `cases.consultee_withdrawn_at`、Auth のアカウントを消し終えた印 `users.auth_deleted_at`、Storage から消すファイルの控え `pending_file_deletions`、消したあとに中身を書き戻させない trigger(2026-12-23、#224) |
 | `v2_29_withdrawal_keep_contents.sql` | 退会しても、相談の題・本文と社会貢献の記録を残すように `withdraw_person(p_user_id, p_successors, p_erase_contents, p_erase_records)` を作り直す。やりとりは今までどおり消す。相談の内容は、本人が選べば消す。今の規約に同意していない人の分は、すべて消す。退会した人の求めで消す `erase_withdrawn_case` も足す。残した相談は、退会したときのまま凍らせる(2026-12-25、#224) |
-| `v2_30_case_cancel_reason.sql` | 相談を取り消した理由(`cases.cancel_reason`・`cancel_reason_note`)。理由のない取り消しも DB は通し、断るのは API(前の版のアプリを壊さないため)。退会では、文章は題・本文と同じに扱い、選んだ理由は残す(`freeze_withdrawn_case`・`erase_case_contents` を作り直す)(2026-12-25、#241) |
-| `v2_31_email_change_state.sql` | メールアドレスの変更で、Auth が今のアドレスのコードを待っているかを返す `email_change_waits_for_current`(サーバーだけが呼べる)(2026-12-25、#241) |
+| `v2_30_case_cancel_reason.sql` | 相談を取り消した理由(`cases.cancel_reason`・`cancel_reason_note`)。理由のない取り消しも DB は通し、断るのは API(前の版のアプリを壊さないため)。退会では、選んだ理由も文章も題・本文と同じに扱う(`freeze_withdrawn_case`・`erase_case_contents` を作り直す)(2026-12-25、#241) |
+| `v2_31_email_change_state.sql` | メールアドレスの変更で、Auth が今のアドレスのコードを待っているかを返す `email_change_waits_for_current`(サーバーだけが呼べる)と、支え手が確かめた電話番号をいつから使っているか(`supporter_profiles.phone_key`・`phone_key_at`。番号そのものは持たず HMAC だけ)(2026-12-25、#241) |
+| `v2_32_keep_login_identity.sql` | ログインのアドレスの元になっている identity は、利用者が残っている間は外せない(`auth.identities` の trigger `keep_login_identity`)(2026-12-25、#241) |
 | `v2_90_drop_pii.sql`(未作成) | 規約とポリシーの施行のあとで、相談者の氏名・電話・住所・性別・生年月日の列を消す |
 
 Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を取り込んだ(`scripts/import-directory-entries.mts`、データは directory-data の出力)。
@@ -118,7 +119,7 @@ Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を�
 - 題・本文が DB に残っているので、見せないことはアプリが守る。支え手の側の口が中身を返さないこと・AI に送らないことは `scripts/tests/withdrawnCaseHidden.test.ts` が見る(中身のある表を読むファイルが増えると落ちるので、止め方を決めて足す)
 - 退会したあとに、走っていた処理が相談の中身を書き換えたり、消した呼び名・本名を書き戻したりしないよう、DB の trigger が止める(書き込みはエラーにせず飛ばす)。運営による指標の仕分けだけは、退会したあともできる
 - 退会した支え手の社会貢献の記録は、あとで運営が指標を直しても直さない(名前と切り離したときのままにする)。相談者が退会した相談でも、残っている支え手の記録は直す
-- 相談を取り消した理由は、選んだ理由(番号)を残し、任意の文章は題・本文と同じに扱う(残すときは残し、消すときは消す)。どちらも読めるのは運営だけ(2026-12-25、#241)
+- 相談を取り消した理由は、選んだ理由(番号)も任意の文章も、題・本文と同じに扱う(残すときは残し、消すときは消す)。どちらも読めるのは運営だけ(2026-12-25、#241)
 - 退会した人から求められたら、残した相談の中身も消す(`erase_withdrawn_case`。手順は `docs/operations.md` §5.7)
 - 題・本文に本人が書いた名前や住所は、消さずに残る
 - Auth のアカウントと Storage のファイルは SQL では消せないので、アプリが消して印を付ける。消せなかったものは毎日の処理が消し直す

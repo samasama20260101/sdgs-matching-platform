@@ -180,29 +180,41 @@ Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今ま�
 
 ### 2.5 メールアドレスの変更を、両方のコードで確かめる(#241)
 
-本人が「わたし」でメールアドレスを変えるとき、今のアドレスと新しいアドレスの両方に別のコードを送り、両方がそろって確定する。確かめるのは Supabase Auth(`double_confirm_changes = true`)。決まりは `src/lib/domain/accountEmail.ts`。
+本人が「わたし」でメールアドレスを変えるとき、今のアドレスと新しいアドレスの両方に別のコードを送り、両方がそろって確定する。確かめるのは Supabase Auth。決まりは `src/lib/domain/accountEmail.ts`。守りは 3 つで、どれが欠けても成り立たない:
+
+- `double_confirm_changes = true`(両方のコードを求める)
+- `enable_confirmations = true`(これが `true` のときだけ、上の設定が働く。`/auth/v1/settings` では、逆の意味の `mailer_autoconfirm` として見える)
+- ログインのアドレスの元になっている identity は、利用者が残っている間は外せない(`v2_32`)
+
+`enable_confirmations = true` にすると、**Auth が 1 時間に送るメールの数の上限(`auth.rate_limit.email_sent`、全員の合計)も働く**。CLI の既定は 2 通なので、必ず一緒に上げる(Staging は 300)。初めての人のログインは、確かめのメール(ログインのコードと同じ文面)で今までどおり入れる。Google・LINE の人には影響しない。
 
 **入れる順番(環境ごと)。画面が先、Auth の設定があと。** 逆にすると、前の画面は 1 つ目のコードだけで「変えました」と出すのに、アドレスは変わらない。
 
-1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31`)。`v2_30`(取り消す理由)を流す前にアプリを出すと、相談を取り消せない。前の版のアプリは、`v2_30` のあともそのまま取り消せる
+1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できない(`v2_31`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)
 2. アプリを出す。新しい画面は、Auth の設定が古いままでもメールアドレスを変えられる(そのあいだは今までどおり、新しいアドレスのコードだけで確定する)
-3. Auth の設定を入れる。`ops/supabase-auth/<環境>` で先に `config diff` を見て、変わるのが `auth.email.double_confirm_changes` と `auth.email.template.email_change` だけなのを確かめてから push する。**文面の中身は diff に出ない**ので、`login-code.html` と `email-changed-notification.html` が変わっていないことを git で見る
-4. 確かめる: 確認用のアカウントで変える。今のアドレスと新しいアドレスに、違う文面で別のコードが届く。今のアドレスのコードだけ・新しいアドレスのコードだけでは変わらない。変わったあと、今までのアドレスに知らせが届く。LINE で入り直した人は、新しいアドレスのコードだけで変えられ、今までのアドレスに知らせが届く
+3. Auth の設定を入れる。`ops/supabase-auth/<環境>` で先に `config diff` を見て、変わるのが `auth.email.double_confirm_changes`・`auth.email.enable_confirmations`・`auth.rate_limit.email_sent`・`auth.email.template.email_change` だけなのを確かめてから push する。**文面の中身は diff に出ない**ので、`login-code.html` と `email-changed-notification.html` が変わっていないことを git で見る
+   - 本番の `config.toml` には送信(smtp)を書いていないので、`email_sent` は CLI では流れない。**push の前に** Supabase の画面(Authentication → Rate Limits)で、1 時間のメールの数を 300 以上にする
+4. 設定が入ったかを確かめる。`false` と出ればよい(`true` なら、両方のコードを求める設定が働いていない。すぐ 3 を見直す)。反映は数十秒遅れる
 
-`v2_31` を流していなくても変えられる(画面が新しいアドレスのコードから先に聞く)。
+   ```bash
+   curl -s -H "apikey: $(gh variable get NEXT_PUBLIC_SUPABASE_ANON_KEY --env <staging か production>)" https://<ref>.supabase.co/auth/v1/settings | jq .mailer_autoconfirm
+   ```
+5. 画面で確かめる: 初めてのアドレスでログインのコードが届き、入れる。確認用のアカウントで変える。今のアドレスと新しいアドレスに、違う文面で別のコードが届く。今のアドレスのコードだけ・新しいアドレスのコードだけでは変わらない。変わったあと、今までのアドレスに知らせが届く。LINE でログインし直した人は、新しいアドレスのコードだけで変えられ、今までのアドレスに知らせが届く。LINE をつないで外せる
 
 今のアドレスのメールを見られない人(画面の「今のアドレスのメールが見られない方」が、当てはまる 1 つを出す):
 
 | その人 | 行き先 |
 |---|---|
-| 追加して 7 日以上たった Google・LINE、または確かめて 7 日以上たった電話番号(個人の支え手)がある | ログアウトしてその方法で入り直し、30 分以内に、新しいアドレスのコードだけで変える(`/api/me/email`)。記録は `audit_logs` の `person.email_change_by_relogin` |
+| 追加して 7 日以上たった Google・LINE、または使い始めて 7 日以上たった電話番号(個人の支え手)がある | ログアウトしてその方法でログインし直し、30 分以内に、新しいアドレスのコードだけで変える(`/api/me/email`)。記録は `audit_logs` の `person.email_change_by_relogin` |
 | 支援団体のメンバー | お問い合わせ。運営が団体の管理者に本人か確かめてから、運営の画面で変える |
 | 方法を追加したばかり | 7 日たつまで待つ。お問い合わせも出す |
 | どれもない(メールだけの相談者など) | ログインできているうちに「わたし」で LINE を追加してもらう。お問い合わせも出すが、**本人と確かめる手がかりがなければ、運営は変えない** |
 
-入り直した人へのコードと知らせのメールは、Auth でなくアプリが送る(Workers の `send_email`)。Workers でない環境(手元・Vercel)では送れず、画面に「送れませんでした」と出る。
+電話番号をいつから使っているかは `supporter_profiles.phone_key_at`(`v2_31`)で見る。`v2_31` より前に確かめた人と、サーバーの鍵(`SUPABASE_SERVICE_ROLE_KEY`)を替えたあとの人は、その人がメールアドレスを変える欄を開いたときから 7 日を数え直す。
 
-**戻すとき**: `double_confirm_changes = false` にして push する。画面のデプロイは要らない。
+ログインし直した人へのコードと知らせのメールは、Auth でなくアプリが送る(Workers の `send_email`)。Workers でない環境(手元・Vercel)では送れず、画面に「送れませんでした」と出る。
+
+**戻すとき**: `double_confirm_changes = false` だけを push する(`enable_confirmations` と `email_sent` はそのまま)。画面のデプロイは要らない。戻す前に変更を途中でやめた人には、画面が「今のアドレスに届いたコード」を聞くことがあるが、コードは届かない。その人は、同じ画面の「コードが届かない方は、新しいアドレスのコードを先に」で終えられる。
 
 ## 3. ローカル開発
 
@@ -372,7 +384,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 - 本番と同じ形の作り物のデータに `v2_01`〜`v2_24` を手元の Postgres 17 で通しで流し、24 本で 1 秒、エラーなし。出来上がりの形は Staging と同じ。もう 1 回流しても同じ結果
 - 2026-12-23 に、本番と同じ形の作り物のデータへ `v2_01`〜`v2_28` を手元の Postgres 17 で通しで流した。28 本で 2 秒、エラーなし。役割・相談・申し出・団体の件数は移行の前後で合い、もう 1 回流しても表・関数・トリガーの形は同じ。手元に pgvector がないので、`v2_18` と `v2_23` のベクトルの型と索引だけは仮のものに置き換えた(この 2 本は Staging で本物を流してある)。退会(`v2_28`)は、作り物のデータで、消えるもの・残るものを確かめた。番号が増えたら、流し直して確かめる
 - 2026-12-25 に、`v2_29` までの 29 本を同じやり方で 2 回通して流した。エラーなし、件数と表・関数・トリガーの形は 2 回とも同じ。退会(`v2_29`)は、同意していない人・「相談の内容も消す」を選んだ人・選ばない人の 3 通りで、消えるもの・残るものを確かめた
-- 2026-12-25 に、`v2_31` までの 31 本を同じやり方で 2 回通して流した。エラーなし、表・関数・トリガーの形は 2 回とも同じ。取り消した理由(`v2_30`)は、理由のない取り消し(前の版のアプリ)が通ること、退会で文章が題・本文と同じに残る・消えることを確かめた
+- 2026-12-25 に、`v2_32` までの 32 本を同じやり方で 2 回通して流した。エラーなし、表・関数・トリガーの形は 2 回とも同じ。取り消した理由(`v2_30`)は、理由のない取り消し(前の版のアプリ)が通ること、退会で題・本文と同じに残る・消えることを確かめた。`v2_32` の通すもの・断るものは `scripts/tests/loginIdentity.test.ts` が毎回確かめる
 - 掲載台帳の取り込み(17,872 行)と埋め込み(1,788 行)は Staging で流してあり、合わせて数分。DB は 80 MB ほど増える
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
@@ -399,7 +411,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_31` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない)
+4. `migrations/v2_01`〜`v2_32` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
@@ -445,7 +457,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 | 1 | v1 を止める: Vercel の Production に `MAINTENANCE_MODE=true` を入れて再デプロイ | `https://app.samasama.site/api/health` が `maintenance: true` |
 | 2 | DB を移す: §5.5 の手順 1〜7(件数 → 写し → `v2_01` から最後まで → 確かめ → 掲載台帳 → 埋め込み) | §5.5 の確かめの件数が合う |
 | 3 | コーディネーターの本契約の年額を DB に入れる(§5.3.1) | `coordinator_plans` の `ANNUAL` に値がある |
-| 4 | Auth を v2 にする: `config diff` で変わる項目を見てから `config push --workdir ops/supabase-auth/production`(captcha は `false` のまま)。LINE を使うなら `line-provider.mjs` を本番の値で流す | もう一度 `config diff` をして、書いた項目の差がない。**文面の中身は diff に出ない**ので、6 で届いたメールを目で見る |
+| 4 | Auth を v2 にする: `config diff` で変わる項目を見てから `config push --workdir ops/supabase-auth/production`(captcha は `false` のまま)。先に Supabase の画面で 1 時間のメールの数を 300 以上にする(§2.5)。LINE を使うなら `line-provider.mjs` を本番の値で流す | もう一度 `config diff` をして、書いた項目の差がない。`/auth/v1/settings` の `mailer_autoconfirm` が `false`(§2.5)。**文面の中身は diff に出ない**ので、6 で届いたメールを目で見る |
 | 5 | `CF_PRODUCTION_DEPLOY` を `true` にし、dev → main の PR をマージする(代表か岡本さんが GitHub の画面で) | Actions の production のデプロイが成功。Vercel も main を拾って出し直すが、`MAINTENANCE_MODE` のままなので表には出ない |
 | 6 | DNS を替える前に確かめる: `https://samasama-app-production.samasama.workers.dev/api/maintenance-bypass?token=<値>&redirect=/` を開き、下の「確かめること」の 1〜5 を見る | 全部通る |
 | 7 | DNS を替える: Cloudflare の samasama.site の `app` を、同じレコードのまま `AAAA` `100::`(プロキシ済み)に書き換える(消して作り直さない。消すと、その間に引いた人が 30 分ほど開けなくなる)。前の値(CNAME の向き先・TTL)は控えておく | `curl -sI https://app.samasama.site/` の `server` が `cloudflare` |
@@ -495,7 +507,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
    SELECT erase_withdrawn_case('<相談の id>');
    ```
 
-   `ok` が返れば、題・本文・書き足し・訳・地域・分類・提案・評価の言葉・取り消した理由の文章が消えている(選んだ理由の番号は残る)。`NOT_WITHDRAWN` は退会していない相談で、何も変わらない。消したことは `audit_logs`(`case.erase_withdrawn`)に残る
+   `ok` が返れば、題・本文・書き足し・訳・地域・分類・提案・評価の言葉・取り消した理由が消えている。`NOT_WITHDRAWN` は退会していない相談で、何も変わらない。消したことは `audit_logs`(`case.erase_withdrawn`)に残る
 5. 消したことを返信する。番号・状態・日時・指標と、だれの相談か分からない形の要約は残ることも伝える
 
 ## 6. メンテナンスモード
