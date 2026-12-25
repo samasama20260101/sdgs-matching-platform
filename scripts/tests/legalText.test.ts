@@ -79,6 +79,6 @@ for (const { path, doc, version } of DOCS) {
   test(`${path}: 作業用の書き込みが残っておらず、版と施行日がそろう`, () => {
     for (const s of allStrings(doc)) assert.doesNotMatch(s, /【|】|改定案|読み合わせ|・・・/)
     const [, y, m, d] = /^施行日：(\d+)年(\d+)月(\d+)日$/m.exec(doc.dates.join('\n')) ?? []
-    assert.equal(version.replace(/-draft$/, ''), `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`)
+    assert.equal(version.replace(/-draft\d*$/, ''), `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`)
   })
 }
