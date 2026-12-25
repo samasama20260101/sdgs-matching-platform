@@ -26,7 +26,7 @@ export type OrganizationToLeave = {
 }
 
 // 退会の画面に出す団体: 次の管理の人を選ぶ団体(ただ 1 人の管理の人)と、閉じることになる団体(ほかにメンバーがいない)だけ。
-// 同じ決まりを DB の withdraw_person(migrations/v2_28)でも確かめる
+// 同じ決まりを DB の withdraw_person(migrations/v2_29)でも確かめる
 export function organizationsToSettle(organizations: readonly OrganizationToLeave[]): WithdrawOrganization[] {
   return organizations.flatMap(({ id, name, supporter, myRole, others }) => {
     const usable = others.filter((m) => m.usable)

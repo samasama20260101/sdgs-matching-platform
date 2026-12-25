@@ -1,6 +1,6 @@
 import 'server-only'
 
-// 退会(v2.0)の本体。DB の withdraw_person(migrations/v2_28)が団体・相談・記録・個人情報をまとめて片付け、続けて Auth のアカウント(メール)と
+// 退会(v2.0)の本体。DB の withdraw_person(migrations/v2_29)が団体・相談・個人情報をまとめて片付け(相談の中身と社会貢献の記録は残す)、続けて Auth のアカウント(メール)と
 // Storage のファイルを消す。/api/me/withdraw(LINE がつながっていない人・LINE に入れない人)と /api/me/line/complete(LINE に入り直した人)の両方から使う。
 // LINE の権限の取り消しは、withdraw_person が通ったあと・Auth のアカウントを消す前に呼び出し側が行う。
 // Auth と Storage で消し残したものは DB に印が残り、毎日の処理(retryWithdrawalLeftovers)が消し直す
