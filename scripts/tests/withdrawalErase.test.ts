@@ -1,15 +1,16 @@
 // 退会で消すもの・残すものの決め忘れを防ぐ(#224)。相談と利用者の列、相談に付く表は、ここで「残す」「消す」「登録情報だけ消す」のどれかに入れる。
 // 移行の SQL から今の列と表を集め、どれにも入っていないものがあれば落ちる。新しい列や表を足した人が、退会のときにどうするかを決める。
 // いちばん新しい退会の関数(migrations/v2_29)が、「消す」ものを本当に消し、「残す」ものに触っていないかも見る。
-// 決まりは 2 通り(2026-12-25)。残した中身を運営のほかに見せないことは withdrawnCaseHidden.test.ts が見る。
+// 決まり(2026-12-25)。残した中身を運営のほかに見せないことは withdrawnCaseHidden.test.ts が見る。
 //   いつも: やりとりと、支え手が書いた文、登録情報を消し、相談の題・本文・地域などと社会貢献の記録は残す
-//   p_erase_contents のとき(今の規約に同意していない人): 残すはずの中身と社会貢献の記録も消す
+//   p_erase_contents のとき: 相談の題・本文なども消す(本人が選んだとき・今の規約に同意していないとき)
+//   p_erase_records のとき: 社会貢献の記録も消す(今の規約に同意していないとき)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { consentStatus } from '../../src/lib/domain/consents'
-import { erasesContents } from '../../src/lib/domain/withdraw'
+import { withdrawErasure } from '../../src/lib/domain/withdraw'
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from '../../src/lib/validation/person'
 
 const DIR = join(__dirname, '../../migrations')
@@ -52,7 +53,7 @@ function split(body: string, flag: string): { always: string; erasing: string } 
 const { always: consultations, erasing: consultationsEraseCall } = split(functionBody('withdraw_consultations'), 'p_erase_contents')
 // 相談の中身を消す所は 1 つ。退会のときと、退会したあとに本人が求めたとき(erase_withdrawn_case)の両方で使う
 const consultationsErase = functionBody('erase_case_contents')
-const { always: person, erasing: personErase } = split(functionBody('withdraw_person'), 'erase_contents')
+const { always: person, erasing: personErase } = split(functionBody('withdraw_person'), 'erase_records')
 const updateOf = (body: string, table: string) => [...body.matchAll(new RegExp(`UPDATE ${table}\\s+SET ([\\s\\S]*?);`, 'g'))].map((m) => m[1]).join('\n')
 const sets = (sql: string, column: string, value: string) => new RegExp(`(^|[\\s,])${column} = ${value}`).test(sql)
 
@@ -153,18 +154,24 @@ test('相談に付く表は、残すか消すかをすべて決めてある', ()
 })
 
 test('残すのは、残してよいと確かめて false を渡したときだけ', () => {
-  assert.match(withdrawal, /FUNCTION withdraw_person\(p_user_id uuid, p_successors jsonb DEFAULT '\{\}'::jsonb, p_erase_contents boolean DEFAULT true\)/)
+  assert.match(withdrawal, /FUNCTION withdraw_person\(p_user_id uuid, p_successors jsonb DEFAULT '\{\}'::jsonb, p_erase_contents boolean DEFAULT true, p_erase_records boolean DEFAULT true\)/)
   assert.match(person, /erase_contents boolean := coalesce\(p_erase_contents, true\)/)
-  // 今の版の利用規約とプライバシーポリシーの両方に同意している人だけ残す。判定は API の関門と同じ consentStatus
+  assert.match(person, /erase_records boolean := coalesce\(p_erase_records, true\)/)
+  // 今の版の利用規約とプライバシーポリシーの両方に同意している人だけ残す(判定は API の関門と同じ consentStatus)。
+  // その人が「相談の内容も消す」を選んだら相談の内容だけを消し、社会貢献の記録は残す
   const terms = { document: 'TERMS', version: CURRENT_TERMS_VERSION }
   const privacy = { document: 'PRIVACY', version: CURRENT_PRIVACY_VERSION }
-  assert.equal(erasesContents(consentStatus([terms, privacy])), false)
-  for (const rows of [[], [terms], [privacy], [terms, { ...privacy, version: '2026-01-01' }]]) assert.equal(erasesContents(consentStatus(rows)), true)
+  const agreed = consentStatus([terms, privacy])
+  assert.deepEqual(withdrawErasure(agreed, false), { contents: false, records: false })
+  assert.deepEqual(withdrawErasure(agreed, true), { contents: true, records: false })
+  for (const rows of [[], [terms], [privacy], [terms, { ...privacy, version: '2026-01-01' }]]) {
+    for (const chosen of [true, false]) assert.deepEqual(withdrawErasure(consentStatus(rows), chosen), { contents: true, records: true })
+  }
   // 退会を通す口は、どれも同じ判定を渡す(LINE に入り直した人も)
   const api = join(__dirname, '../../src/app/api')
   const callers = (readdirSync(api, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => [f, readFileSync(join(api, f), 'utf8')] as const).filter(([, src]) => src.includes('startWithdraw('))
   assert.deepEqual(callers.map(([f]) => f).sort(), ['me/line/complete/route.ts', 'me/withdraw/route.ts'])
-  for (const [f, src] of callers) assert.match(src, /startWithdraw\([^\n]*, erasesContents\(auth\.consents\)\)/, f)
+  for (const [f, src] of callers) assert.match(src, /startWithdraw\([^\n]*, withdrawErasure\(auth\.consents, (body\.data|state)\.eraseContents\)\)/, f)
 })
 
 test('退会したあとに本人が求めたら、退会のときと同じ範囲で中身を消せる', () => {

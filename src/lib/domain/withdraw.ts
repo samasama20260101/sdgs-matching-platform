@@ -3,10 +3,13 @@
 // ほかにメンバーがいないときは、その登録を閉じて退会する
 import type { ConsentStatus } from '@/lib/domain/consents'
 
-// 退会するとき、相談の題・本文などと社会貢献の記録も消すか。今の規約に同意していない人には、
-// 前の規約の「退会したら個人情報を消す」の約束が効くので、残さない(#224、2026-12-25)
-export function erasesContents(consents: ConsentStatus): boolean {
-  return !consents.terms
+// 退会するときに、残すはずのものも消すか(#224、2026-12-25)。contents = 相談の題・本文など / records = 社会貢献の記録とありがとう
+export type WithdrawErasure = { contents: boolean; records: boolean }
+
+// 今の規約に同意していない人には、前の規約の「退会したら個人情報を消す」の約束が効くので、どちらも残さない。
+// 同意している人は、相談の内容だけを、本人が退会の画面で選んだとおりにする(chosen = 「相談の内容も消す」)
+export function withdrawErasure(consents: ConsentStatus, chosen: boolean): WithdrawErasure {
+  return consents.terms ? { contents: chosen, records: false } : { contents: true, records: true }
 }
 
 export type WithdrawOrganization = {

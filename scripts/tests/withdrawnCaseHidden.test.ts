@@ -56,6 +56,7 @@ let writes: string[] = []
 // DB の trigger が、同時に退会した相談への書き込みを飛ばしたときの形(行が返らない)
 let writesSkipped = false
 let opsNotices = 0
+let withdrawArgs: Record<string, unknown> | null = null
 let aiCalls = 0
 
 function buildDb(o: { status: string; subject: 'PERSON' | 'COMPANY'; proxy: boolean; withdrawn: boolean }) {
@@ -111,6 +112,7 @@ function buildDb(o: { status: string; subject: 'PERSON' | 'COMPANY'; proxy: bool
   writes = []
   writesSkipped = false
   opsNotices = 0
+  withdrawArgs = null
   aiCalls = 0
 }
 
@@ -142,10 +144,10 @@ class Query {
 const supabaseAdmin = {
   from: (table: string) => new Query(table),
   rpc: async (name: string, args: Record<string, unknown>) => ({
-    data: name === 'hit_rate_limit' ? true : name === 'case_last_messages' ? db.messages.filter((m) => (args.p_case_ids as string[]).includes(m.case_id as string)) : [],
+    data: name === 'withdraw_person' ? { ok: Boolean(withdrawArgs = args) } : name === 'hit_rate_limit' ? true : name === 'case_last_messages' ? db.messages.filter((m) => (args.p_case_ids as string[]).includes(m.case_id as string)) : [],
     error: null,
   }),
-  auth: { getUser: async (token: string) => ({ data: { user: { id: JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString()).sub } }, error: null }) },
+  auth: { admin: { deleteUser: async () => ({ error: null }) }, getUser: async (token: string) => ({ data: { user: { id: JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString()).sub } }, error: null }) },
 }
 const STUBS: Record<string, unknown> = {
   'server-only': {},
@@ -267,6 +269,26 @@ test('つなぎ先に伝えてよいと答えるのと退会が重なったら�
     const handover = await call('handover', 'POST', 'consultee', { json: { code: 'A'.repeat(HANDOVER_CODE_LENGTH) } })
     assert.equal(handover.status, skipped ? 404 : 200, handover.text)
     assert.equal(writes.includes('update case_handover_codes'), !skipped)
+  }
+})
+
+test('退会の API: 未同意・「相談の内容も消す」を選んだ・選ばない、の 3 通りで、DB に消すものを伝える', async () => {
+  for (const [agreed, eraseContents, contents, records] of [[true, false, false, false], [true, true, true, false], [false, false, true, true], [false, true, true, true]]) {
+    buildDb({ status: 'OPEN', subject: 'PERSON', proxy: false, withdrawn: false })
+    const me = db.users.find((u) => u.id === USER.consultee)!
+    if (!agreed) me.user_consents = [{ document: 'TERMS', version: '2026-01-01' }, { document: 'PRIVACY', version: '2026-01-01' }]
+    const preview = JSON.parse((await call('me/withdraw', 'GET', 'consultee')).text)
+    assert.deepEqual([preview.eraseAll, preview.consultations], [!agreed, 1])
+    const r = await call('me/withdraw', 'POST', 'consultee', { json: { confirm: true, eraseContents } })
+    assert.equal(r.status, 200, r.text)
+    assert.deepEqual([withdrawArgs?.p_erase_contents, withdrawArgs?.p_erase_records], [contents, records])
+  }
+  // 選んだかどうかが分からない・boolean でないときは断る(LINE に入り直す前の口も)
+  for (const eraseContents of [undefined, null, 'true', 1]) {
+    buildDb({ status: 'OPEN', subject: 'PERSON', proxy: false, withdrawn: false })
+    assert.equal((await call('me/withdraw', 'POST', 'consultee', { json: { confirm: true, eraseContents } })).status, 400)
+    assert.equal((await call('me/line/reauth', 'POST', 'consultee', { json: { action: 'withdraw', eraseContents } })).status, 400)
+    assert.equal(withdrawArgs, null)
   }
 })
 

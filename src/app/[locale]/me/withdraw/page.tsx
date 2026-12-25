@@ -18,14 +18,23 @@ import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
 import { Button, choiceOff, choiceOn, cx, ErrorNote, Frame, Heading, Lead, Spinner } from '@/components/app/ui'
 
-// eraseContents = 今の規約に同意していない人。相談の内容と社会貢献の記録も消えるので、「消えるもの・残るもの」を変える
-type Preview = { openCases: number; organizations: WithdrawOrganization[]; eraseContents: boolean }
+// eraseAll = 今の規約に同意していない人。相談の内容も社会貢献の記録もすべて消えるので、選んでもらわない
+type Preview = { openCases: number; consultations: number; organizations: WithdrawOrganization[]; eraseAll: boolean }
 
 function Items({ items }: { items: string[] }) {
   return (
     <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
       {items.map((text) => <li key={text} className="py-3 text-body leading-[1.7]">{text}</li>)}
     </ul>
+  )
+}
+
+function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: string }) {
+  return (
+    <label className="flex min-h-[56px] cursor-pointer items-center gap-4 rounded-tool border border-field px-4 py-2">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-6 w-6 shrink-0 accent-night" />
+      <span className="text-body">{children}</span>
+    </label>
   )
 }
 
@@ -56,6 +65,7 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
   const fetcher = useCallback(() => apiFetch<Preview>('/api/me/withdraw'), [])
   const { data, error: loadError } = useLoad(fetcher)
   const [successors, setSuccessors] = useState<Successors>({})
+  const [eraseChosen, setEraseChosen] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [noLine, setNoLine] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -64,6 +74,7 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
   if (loadError) return <Lead>{t('loadFailed')}</Lead>
   if (!data) return <Spinner />
 
+  const eraseContents = data.eraseAll || eraseChosen
   const missing = withoutSuccessor(data.organizations, successors).length > 0
   const ready = !missing && confirmed && !busy
   const run = async (work: () => Promise<void>) => {
@@ -77,7 +88,7 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
     }
   }
   const withdraw = (skipLine: boolean) => run(async () => {
-    await apiFetch('/api/me/withdraw', { method: 'POST', json: { confirm: true, skipLine, successors } })
+    await apiFetch('/api/me/withdraw', { method: 'POST', json: { confirm: true, eraseContents, skipLine, successors } })
     await signOut()
     router.replace('/')
   })
@@ -94,18 +105,22 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
           <LineIcon name="warn" size={20} className="mt-1 shrink-0 text-coral" />{t('openCases', { count: data.openCases })}
         </p>
       )}
-      <Frame title={t('gone')} list><Items items={data.eraseContents ? [t('goneAccount'), t('goneCases'), t('goneSupporterAndRecords')] : [t('goneAccount'), t('goneMessages'), t('goneSupporter')]} /></Frame>
-      <Frame title={t('stays')} list><Items items={[...(data.eraseContents ? [] : [t('staysCases'), t('staysRecords')]), t('staysSummary'), t('staysSupporterMessages'), t('staysOrganizationCases')]} /></Frame>
+      {!data.eraseAll && data.consultations > 0 && (
+        <Frame title={t('choiceTitle', { count: data.consultations })}>
+          <Lead>{t('choiceLead')}</Lead>
+          <CheckRow checked={eraseChosen} onChange={setEraseChosen}>{t('choice')}</CheckRow>
+          <span className="text-note leading-[1.7] text-mist">{t('choiceNote')}</span>
+        </Frame>
+      )}
+      <Frame title={t('gone')} list><Items items={[t('goneAccount'), t(eraseContents ? 'goneCases' : 'goneMessages'), t(data.eraseAll ? 'goneSupporterAndRecords' : 'goneSupporter')]} /></Frame>
+      <Frame title={t('stays')} list><Items items={[...(eraseContents || data.consultations === 0 ? [] : [t('staysCases')]), ...(data.eraseAll ? [] : [t('staysRecords')]), t('staysSummary'), t('staysSupporterMessages'), t('staysOrganizationCases')]} /></Frame>
       {data.organizations.map((org) => (
-        <Organization key={org.id} org={org} eraseContents={data.eraseContents} chosen={successors[org.id]} onChoose={(id) => setSuccessors((s) => ({ ...s, [org.id]: id }))} />
+        <Organization key={org.id} org={org} eraseContents={eraseContents} chosen={successors[org.id]} onChoose={(id) => setSuccessors((s) => ({ ...s, [org.id]: id }))} />
       ))}
       <div className="flex flex-col gap-4">
-        <label className="flex min-h-[56px] cursor-pointer items-center gap-4 rounded-tool border border-field px-4 py-2">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="h-6 w-6 shrink-0 accent-night" />
-          <span className="text-body">{t('confirm')}</span>
-        </label>
+        <CheckRow checked={confirmed} onChange={setConfirmed}>{t('confirm')}</CheckRow>
         {lineLinked && <Lead>{tMe('withdrawLineNote')}</Lead>}
-        <Button variant="danger" disabled={!ready} onClick={() => void (lineLinked ? run(() => startLineReauth('withdraw', successors)) : withdraw(false))}>{submitText}</Button>
+        <Button variant="danger" disabled={!ready} onClick={() => void (lineLinked ? run(() => startLineReauth({ action: 'withdraw', eraseContents, successors })) : withdraw(false))}>{submitText}</Button>
         {lineLinked && !noLine && <Button variant="quiet" className="self-start" onClick={() => setNoLine(true)}>{tMe('withdrawNoLine')}</Button>}
         {lineLinked && noLine && (
           <div className="flex flex-col gap-4 border-t border-line pt-4">

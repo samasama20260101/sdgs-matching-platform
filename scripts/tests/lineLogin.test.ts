@@ -85,8 +85,16 @@ assert.equal(deauthorizeOutcome(500), 'failed')
 async function main() {
   const key = 'test-key'
   const now = 1_800_000_000
-  const token = await signLineReauthState({ uid: 'user-1', action: 'withdraw', exp: now + 600 }, key)
-  assert.deepEqual(await verifyLineReauthState(token, key, now), { uid: 'user-1', action: 'withdraw', exp: now + 600 })
+  const token = await signLineReauthState({ uid: 'user-1', action: 'withdraw', eraseContents: true, exp: now + 600 }, key)
+  assert.deepEqual(await verifyLineReauthState(token, key, now), { uid: 'user-1', action: 'withdraw', eraseContents: true, exp: now + 600 })
+  // 「相談の内容も消す」を選んだかを、LINE へ行って戻るあいだ運ぶ(#224)。選んだかが分からない退会は通さない
+  const kept = await signLineReauthState({ uid: 'user-1', action: 'withdraw', eraseContents: false, exp: now + 600 }, key)
+  assert.deepEqual(await verifyLineReauthState(kept, key, now), { uid: 'user-1', action: 'withdraw', eraseContents: false, exp: now + 600 })
+  for (const eraseContents of [undefined, 'true', 1, null]) {
+    assert.equal(await verifyLineReauthState(await signLineReauthState({ uid: 'user-1', action: 'withdraw', eraseContents: eraseContents as never, exp: now + 600 }, key), key, now), null)
+  }
+  const unlink = await signLineReauthState({ uid: 'user-1', action: 'unlink', exp: now + 600 }, key)
+  assert.deepEqual(await verifyLineReauthState(unlink, key, now), { uid: 'user-1', action: 'unlink', exp: now + 600 })
   // 期限切れ
   assert.equal(await verifyLineReauthState(token, key, now + 601), null)
   // 別の鍵(別の環境・チャネル)

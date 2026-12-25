@@ -121,7 +121,7 @@ function Inner({ id }: { id: string }) {
   const c = data.case
   // 相談者が退会した相談。中身は読めるが、これからすること(機微の変更・つなぎ先への連絡・自動の分類)の説明と操作は出さない(#224)
   const gone = c.consulteeWithdrawnAt
-  // 退会のときに題と本文も消した相談(今の規約に同意していなかった人)
+  // 退会のときに題と本文も消した相談(本人が消すと選んだか、今の規約に同意していなかった)
   const erased = gone !== null && c.title === ''
   const country = c.country && c.country !== 'JP' ? new Intl.DisplayNames(['ja'], { type: 'region' }).of(c.country) ?? c.country : null
   return (
