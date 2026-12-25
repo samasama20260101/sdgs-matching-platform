@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import Module from 'node:module'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { advanceEmailChange, checkRelogin, lostEmailGuide, METHOD_SETTLED_DAYS, RELOGIN_FRESH_MINUTES, reloginMethods, startEmailChange, type ReloginInput } from '../../src/lib/domain/accountEmail'
+import { advanceEmailChange, checkRelogin, codeToRecheck, lostEmailGuide, METHOD_SETTLED_DAYS, RELOGIN_FRESH_MINUTES, reloginMethods, startEmailChange, type ReloginInput } from '../../src/lib/domain/accountEmail'
 import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION } from '../../src/lib/validation/person'
 
 const NOW = Date.now()
@@ -71,7 +71,7 @@ test('「今のアドレスのメールが見られない方」の案内は、�
   assert.equal(guide({ waiting: ['LINE'], supporterMember: true }), 'MEMBER')
   assert.equal(guide({ waiting: ['LINE'] }), 'WAIT')
   assert.equal(guide({ canAddLine: true }), 'ADD_LINE')
-  assert.equal(guide({}), 'CONTACT')
+  assert.equal(guide({}), 'CANNOT')
 })
 
 test('画面の順番: 今のアドレス → 新しいアドレス。設定が古いままでも、送ったかどうかを読めなくても、詰まらない', () => {
@@ -88,6 +88,26 @@ test('画面の順番: 今のアドレス → 新しいアドレス。設定が�
   assert.deepEqual(fallback, { steps: ['NEW', 'CURRENT'], index: 1 })
   assert.equal(advanceEmailChange(fallback as typeof both, true), 'DONE')
   assert.equal(advanceEmailChange(fallback as typeof both, false), 'FAILED')
+})
+
+test('コードが違ったときは、2 通送ったときだけ、どちらのアドレスのコードかを見直してもらう', () => {
+  const both = startEmailChange(true)
+  assert.equal(codeToRecheck(both), 'CURRENT')
+  assert.equal(codeToRecheck(advanceEmailChange(both, false) as typeof both), 'NEW')
+  assert.equal(codeToRecheck(startEmailChange(false)), null, '1 通だけの人に、もう 1 通の話をしない')
+})
+
+test('お問い合わせを案内するのは支援団体のメンバーだけ。本人と確かめられない人には、退会して登録し直すことを案内する', () => {
+  const src = readFileSync(join(process.cwd(), 'src/components/app/EmailChange.tsx'), 'utf8')
+  const shown = src.slice(src.indexOf("{guide === 'CONFIRMED'"))
+  assert.equal(shown.match(/\{contact\}/g)?.length, 2)
+  assert.match(shown, /\{supporterMember \? \((?:(?!\) : \()[\s\S])*\{contact\}/)
+  assert.match(shown, /guide === 'MEMBER' && \([^)]*lostMember[^/]*\/Lead>\s*\{contact\}/)
+  for (const locale of ['ja', 'en', 'es']) {
+    const t = JSON.parse(readFileSync(join(process.cwd(), `messages/${locale}/app.json`), 'utf8')).emailChange as Record<string, string>
+    assert.deepEqual(Object.keys(t).filter((k) => k.startsWith('lostContact')), [], locale)
+    assert.ok(t.lostCannotWithoutLine.includes('{rejoin}'), locale)
+  }
 })
 
 // Auth の決まりをまねた偽物で、画面の進め方をどの設定・どの順番でも最後まで行けることを確かめる
