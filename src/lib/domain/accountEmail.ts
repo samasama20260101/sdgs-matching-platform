@@ -8,7 +8,8 @@
 //   - 前から追加してある、ほかのログインの方法(Google・LINE・個人の支え手が確かめた電話番号の SMS)でログインし直した人:
 //     新しいアドレスのコードだけで変えられる(利用規約 第2条3項の約束。/api/me/email。変えてよいかは、下の checkRelogin だけで判定する)
 //   - 支援団体のメンバー: 運営が団体の管理の人に本人か確かめてから、運営の画面で変える(下の adminEmailChangeBlocker で判定)
-//   - そのほかの人: ログインできているうちに LINE を追加してもらう。お問い合わせも出すが、本人と確かめる手がかりがなければ、運営も変えない
+//   - そのほかの人: ログインできているうちに LINE を追加してもらう。LINE も使わない人は、本人と確かめる方法がないので変えられない(利用規約 第2条3項)。
+//     お問い合わせは案内せず、退会して登録し直すことを案内する(2026-12-25 に代表と決めた)
 //   画面でどれを案内するかは lostEmailGuide
 import { isSupporterPurpose } from './publicSupporter'
 import { LINE_PROVIDER } from './lineLogin'
@@ -175,14 +176,14 @@ export type LostEmailGuide =
   | 'WAIT'
   // ログインできているうちに LINE を追加する
   | 'ADD_LINE'
-  // LINE の入口を出していない人。お問い合わせだけ
-  | 'CONTACT'
+  // LINE の入口を出していない人。変えられないので、退会して登録し直す
+  | 'CANNOT'
 export function lostEmailGuide(input: ReloginMethods & { confirmedBy: ReloginMethod | null; supporterMember: boolean; canAddLine: boolean }): LostEmailGuide {
   if (input.confirmedBy) return 'CONFIRMED'
   if (input.ready.length > 0) return 'RELOGIN'
   if (input.supporterMember) return 'MEMBER'
   if (input.waiting.length > 0) return 'WAIT'
-  return input.canAddLine ? 'ADD_LINE' : 'CONTACT'
+  return input.canAddLine ? 'ADD_LINE' : 'CANNOT'
 }
 
 // ---------------------------------------------------------------------------
@@ -206,4 +207,10 @@ export function advanceEmailChange({ steps, index }: EmailChangeProgress, finish
   if (index + 1 < steps.length) return { steps, index: index + 1 }
   const missing = (['CURRENT', 'NEW'] as const).find((s) => !steps.includes(s))
   return missing ? { steps: [...steps, missing], index: index + 1 } : 'FAILED'
+}
+
+// コードが違ったときに、どちらのアドレスのコードかを見直してもらうか。2 通は件名が同じで取り違えやすい。
+// 1 通しか送っていないときは null(ログインのコードと同じ文を出す)
+export function codeToRecheck({ steps, index }: EmailChangeProgress): EmailChangeStep | null {
+  return steps.length > 1 ? steps[index] : null
 }

@@ -15,7 +15,7 @@ import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { useStoredValue } from '@/lib/client/storedValue'
 import { LAST_LOGIN_KEY } from '@/lib/domain/lineLogin'
-import { advanceEmailChange, emailChangeError, lostEmailGuide, METHOD_SETTLED_DAYS, normalizeEmail, RELOGIN_FRESH_MINUTES, startEmailChange, type EmailChangeError, type EmailChangeProgress, type ReloginMethod, type ReloginMethods } from '@/lib/domain/accountEmail'
+import { advanceEmailChange, codeToRecheck, emailChangeError, lostEmailGuide, METHOD_SETTLED_DAYS, normalizeEmail, RELOGIN_FRESH_MINUTES, startEmailChange, type EmailChangeError, type EmailChangeProgress, type ReloginMethod, type ReloginMethods } from '@/lib/domain/accountEmail'
 import { Button, ErrorNote, Lead, SectionLabel, Spinner, StepBar, TextField } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { useSession } from '@/components/app/SessionProvider'
@@ -133,6 +133,8 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
 
   const verify = async () => {
     if (!sent) return
+    const recheck = codeToRecheck(sent.progress)
+    const wrongText = recheck === 'CURRENT' ? te('codeWrongCurrent') : recheck === 'NEW' ? te('codeWrongNew') : ts('codeWrong')
     const token = code.replace(/\s/g, '')
     if (!/^\d{6,8}$/.test(token)) {
       setError(ts('codeInvalid'))
@@ -150,7 +152,7 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
       const { data, error: e } = await supabase.auth.verifyOtp({ email: asked === 'CURRENT' && current ? current : sent.to, token, type: 'email_change' })
       if (e) {
         if ((e.status ?? 0) >= 500) startOver(te('restartNeeded'))
-        else setError(e.status === 429 ? ts('tooMany') : ts('codeWrong'))
+        else setError(e.status === 429 ? ts('tooMany') : wrongText)
         return
       }
       // 変え終えるとセッションが返る。片方だけ確かめたときは返らない
@@ -165,7 +167,7 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
     } catch (e) {
       // コードを確かめたあとで変えられなかった。コードはもう使えないので、送る所に戻す
       if (e instanceof ApiError && (e.code === 'RESTART' || e.code === 'TAKEN')) startOver(e.code === 'TAKEN' ? t('emailTaken') : te('restartNeeded'))
-      else setError(e instanceof ApiError ? reloginErrorText(e) : ts('codeWrong'))
+      else setError(e instanceof ApiError ? reloginErrorText(e) : wrongText)
     } finally {
       setBusy(false)
     }
@@ -180,7 +182,7 @@ function EmailChangeForm({ current, supporterMember, canAddLine, onClose, onDone
 
   const box = 'my-2 flex flex-col gap-4 rounded-tool bg-kinari p-4'
   const title = <SectionLabel>{current ? t('changeEmail') : t('addEmail')}</SectionLabel>
-  const cancel = <Button variant="quiet" onClick={onClose}>{t('cancel')}</Button>
+  const cancel = <Button variant="quiet" onClick={onClose}>{current ? te('stopChange') : t('cancel')}</Button>
   // 今のアドレスのメールを見られない人へ
   const lost = current && !viaRelogin && (
     <LostEmail state={state} supporterMember={supporterMember} canAddLine={canAddLine} onUseRelogin={() => { startOver(); setOnlyNew(true) }} />
@@ -269,6 +271,7 @@ function LostEmail({ state, supporterMember, canAddLine, onUseRelogin }: { state
     row?.querySelector('button')?.focus({ preventScroll: true })
   }
 
+  // お問い合わせを案内するのは、運営が本人か確かめられる支援団体のメンバーだけ
   const contact = <ButtonLink href="/contact" variant="quiet">{te('toContact')}</ButtonLink>
   // 電話番号は「追加」でなく「登録」なので、文を分ける
   const waitingLogins = state.waiting.filter((m) => m !== 'PHONE')
@@ -288,30 +291,48 @@ function LostEmail({ state, supporterMember, canAddLine, onUseRelogin }: { state
           {guide === 'RELOGIN' && (
             <>
               <Lead>{te('lostRelogin', { methods: names(state.ready) })}</Lead>
-              <Lead>{state.ready.length > 1 ? te('lostReloginCannotAny') : te('lostReloginCannot', { methods: names(state.ready) })}</Lead>
-              {contact}
+              {supporterMember ? (
+                <>
+                  <Lead>{state.ready.length > 1 ? te('lostReloginCannotAny') : te('lostReloginCannot', { methods: names(state.ready) })}</Lead>
+                  {contact}
+                </>
+              ) : (
+                <>
+                  <Lead>{te('lostCannotRelogin', { methods: names(state.ready) })}</Lead>
+                  <Lead>{te('lostRejoin')}</Lead>
+                </>
+              )}
               <Lead>{te('lostReloginCan', { methods: names(state.ready), minutes: RELOGIN_FRESH_MINUTES })}</Lead>
               {state.ready.includes('PHONE') && <Lead>{te('lostReloginPhone')}</Lead>}
               <Button variant="outline" onClick={relogin}>{te('signOutAndRelogin')}</Button>
             </>
           )}
-          {guide === 'MEMBER' && <Lead>{te('lostMember')}</Lead>}
+          {guide === 'MEMBER' && (
+            <>
+              <Lead>{te('lostMember')}</Lead>
+              {contact}
+            </>
+          )}
           {guide === 'WAIT' && (
             <>
               {waitingLogins.length > 0 && <Lead>{te('lostWait', { methods: names(waitingLogins), days: METHOD_SETTLED_DAYS })}</Lead>}
               {state.waiting.includes('PHONE') && <Lead>{te('lostWaitPhone', { days: METHOD_SETTLED_DAYS })}</Lead>}
-              <Lead>{te('lostContactUrgent')}</Lead>
             </>
           )}
           {guide === 'ADD_LINE' && (
             <>
               <Lead>{te('lostAddLine', { days: METHOD_SETTLED_DAYS })}</Lead>
+              <Lead>{te('lostAddLineAfter', { days: METHOD_SETTLED_DAYS })}</Lead>
               <Button variant="outline" onClick={toLine}>{te('toLine')}</Button>
-              <Lead>{te('lostContactWithoutLine')}</Lead>
+              <Lead>{te('lostCannotWithoutLine', { rejoin: te('lostRejoin') })}</Lead>
             </>
           )}
-          {guide === 'CONTACT' && <Lead>{te('lostContact')}</Lead>}
-          {guide !== 'CONFIRMED' && guide !== 'RELOGIN' && contact}
+          {guide === 'CANNOT' && (
+            <>
+              <Lead>{te('lostCannot')}</Lead>
+              <Lead>{te('lostRejoin')}</Lead>
+            </>
+          )}
         </div>
       )}
     </>
