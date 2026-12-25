@@ -47,8 +47,8 @@
         "body": "Solo compartimos tu apodo y tu consulta cuando eliges que la contactemos. Nunca compartimos tus datos de contacto."
       },
       "records": {
-        "title": "Qué se conserva y qué se borra",
-        "body": "Si te das de baja, borramos tu apodo, edad, zona y datos de acceso, y los mensajes de las consultas que hiciste a título personal. El título, el contenido y la zona de tus consultas se borran si eliges «Borrar también lo que escribí» al darte de baja. Si no lo eliges, se conservan separados de tu nombre y solo puede leerlos nuestro equipo. También se quedan los nombres y otros datos que escribiste en el texto. Tus registros de contribución se conservan separados de tu nombre. También se conservan los mensajes que enviaste como apoyo y las consultas de una empresa o comunidad con otros miembros. Las consultas resueltas se conservan como un resumen que no muestra de quién eran."
+        "title": "Qué se borra y qué se conserva si te das de baja",
+        "body": "Se borra: tu apodo, edad, zona y datos de acceso, y los mensajes entre tú y quienes te apoyaron en las consultas que hiciste a título personal.\nTú eliges: el título, el contenido y la zona de tus consultas. Se borran si eliges «Borrar también lo que escribí» al darte de baja. Si no lo eliges, se conservan separados de tu apodo y solo puede leerlos nuestro equipo. También se quedan los nombres y otros datos que escribiste en el texto.\nSe conserva: tus registros de contribución, los resúmenes de consultas resueltas (sin mostrar de quién eran), los mensajes que enviaste como apoyo y las consultas de una empresa o comunidad con otros miembros."
       }
     },
     "terms": "Términos de uso",
@@ -325,16 +325,16 @@
     "title": "Darse de baja",
     "lead": "No se puede deshacer. Tampoco podrás ver ya lo que se conserva.",
     "choiceTitle": "{count, plural, one {# consulta que escribiste} other {# consultas que escribiste}}",
-    "choiceLead": "Si no eliges «Borrar también lo que escribí» aquí abajo, lo que escribiste se conserva sin tu apodo y nuestro equipo lo usa para mejorar el servicio. Solo puede leerlo nuestro equipo. También se quedan los nombres y otros datos que escribiste en el texto.",
+    "choiceLead": "Si no eliges «Borrar también lo que escribí», lo que escribiste se conserva, separado del apodo que registraste. Solo puede leerlo nuestro equipo, que lo usa para mejorar el servicio. Los nombres y otros datos que escribiste en el texto se quedan como están.",
     "choice": "Borrar también lo que escribí",
-    "choiceNote": "Después de tu baja, quizá no podamos saber qué consultas eran tuyas y no podamos borrarlas. Si no quieres que se conserven, elige «Borrar también lo que escribí» aquí arriba.",
+    "choiceNote": "Si nos pides borrarlas después de tu baja, quizá no podamos saber qué consultas eran tuyas y no podamos borrarlas. Si no quieres que se conserven, elige ahora «Borrar también lo que escribí».",
     "gone": "Qué se borra",
     "goneAccount": "El apodo, la edad y la zona que registraste, y tus datos de acceso",
-    "goneMessages": "Los mensajes de las consultas que hiciste a título personal",
+    "goneMessages": "Los mensajes entre tú y quienes te apoyaron en las consultas que hiciste a título personal",
     "goneSupporter": "Tu registro como persona de apoyo",
     "goneCases": "Las consultas que hiciste a título personal y sus mensajes",
     "goneSupporterAndRecords": "Tu registro como persona de apoyo y tus registros de contribución",
-    "stays": "Qué se conserva (separado de tu nombre)",
+    "stays": "Qué se conserva (separado del apodo que registraste)",
     "staysCases": "El título, el contenido y la zona de tus consultas (solo puede leerlos nuestro equipo)",
     "staysRecords": "Tus registros de contribución (lo que hiciste como apoyo)",
     "staysSummary": "Los resúmenes de consultas resueltas (sin mostrar de quién eran; solo puede leerlos nuestro equipo)",

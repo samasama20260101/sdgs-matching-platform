@@ -28,7 +28,7 @@ function ConsentSummary() {
         {CONSENT_POINTS.map((key) => (
           <li key={key} className="flex flex-col gap-1 py-4">
             <FieldName>{t(`points.${key}.title`)}</FieldName>
-            <span className="text-body leading-[1.7] text-pretty text-ink-soft">{t(`points.${key}.body`)}</span>
+            <span className="text-body leading-[1.7] text-pretty whitespace-pre-line text-ink-soft">{t(`points.${key}.body`)}</span>
           </li>
         ))}
       </ul>

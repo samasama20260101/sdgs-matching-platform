@@ -47,8 +47,8 @@
         "body": "We share your nickname and request only when you choose “Have us contact them”. We never share your contact details."
       },
       "records": {
-        "title": "What stays and what is deleted",
-        "body": "When you leave, we delete your nickname, age, area and login information, and the messages on requests you made as an individual. The title, details and area of your requests are deleted if you choose “Also delete what I wrote” when you leave. If you do not, they stay separated from your name, and only our team can read them. Names and other details you wrote in the text also stay. Your contribution records stay, separated from your name. Messages you sent to others as a supporter, and requests of a company or community that has other members, also stay. Resolved requests are kept as a summary that does not show whose request it was."
+        "title": "What is deleted and what stays when you leave",
+        "body": "Deleted: your nickname, age, area and login information, and the messages between you and supporters on requests you made as an individual.\nYou choose: the title, details and area of your requests. They are deleted if you choose “Also delete what I wrote” when you leave. If you do not, they stay, separated from your nickname, and only our team can read them. Names and other details you wrote in the text also stay.\nKept: your contribution records, summaries of resolved requests (without showing whose they were), messages you sent to others as a supporter, and requests of a company or community that has other members."
       }
     },
     "terms": "Terms of Use",
@@ -325,16 +325,16 @@
     "title": "Leave the service",
     "lead": "This cannot be undone. You will no longer be able to see what stays, either.",
     "choiceTitle": "{count, plural, one {# request} other {# requests}} you wrote",
-    "choiceLead": "If you do not choose “Also delete what I wrote” below, what you wrote stays without your nickname, and our team uses it to improve the service. Only our team can read it. Names and other details you wrote in the text also stay.",
+    "choiceLead": "If you do not choose “Also delete what I wrote”, what you wrote stays, separated from the nickname you registered. Only our team can read it, and we use it to improve the service. Names and other details you wrote in the text stay as they are.",
     "choice": "Also delete what I wrote",
-    "choiceNote": "After you leave, we may not be able to tell which requests were yours, so we may not be able to delete them. If you do not want them to stay, choose “Also delete what I wrote” above.",
+    "choiceNote": "If you ask us to delete it after you leave, we may not be able to tell which requests were yours, so we may not be able to delete them. If you do not want them to stay, choose “Also delete what I wrote” now.",
     "gone": "What is deleted",
     "goneAccount": "The nickname, age and area you registered, and your login information",
-    "goneMessages": "Messages on requests you made as an individual",
+    "goneMessages": "Messages between you and supporters on requests you made as an individual",
     "goneSupporter": "Your supporter registration",
     "goneCases": "Requests you made as an individual, and their messages",
     "goneSupporterAndRecords": "Your supporter registration and contribution records",
-    "stays": "What stays (separated from your name)",
+    "stays": "What stays (separated from the nickname you registered)",
     "staysCases": "The title, details and area of your requests (only our team can read them)",
     "staysRecords": "Your contribution records (what you did as a supporter)",
     "staysSummary": "Summaries of resolved requests (without showing whose they were; only our team can read them)",
