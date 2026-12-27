@@ -62,6 +62,9 @@ Codex / ClaudeCode がこのプロジェクトで作業するときに必ず読�
 - 災害SOS(2026-09-16 に受付終了)の画面と処理は v2.0 で外した。再開するときは v1(main の履歴)から取り出して v2 の形で作り直す。
 - 支え手は 1 件の相談に 3 者まで(`src/lib/domain/offers.ts`、DB の `accept_sos_offer`)。最初に選ばれた 1 者が中心。中心は相談者の同意を得てほかの支え手を招く(招かれた申し出は INVITED)。
 - **支援団体の申し出の `offers.supporter_user_id` は「受け持つメンバー」**(#118)。管理の人と本人が替えられ、知らせ(選ばれた・新しいやりとり)とありがとうの宛先になる(`src/lib/domain/caseMember.ts` の `offerMemberUserId`)。申し出た人は `created_by_user_id` に残る。相談とやりとりは受け持つメンバーに限らず、支援団体の今いるメンバー全員が読める。
+- **申し出の取り下げは DB の `withdraw_offer` と `withdraw_waiting_offers` だけで行う**(`migrations/v2_36`)。相談の行に鍵をかけ、支え手がいなくなったあとの後始末(受付中に戻す・`escalated_at` を外して知らせ直す)を `settle_unsupported_cases` の 1 か所で行う。`offers` を直接 `WITHDRAWN` にしない。`escalated_at` を外すのはここだけ。
+- **団体を離れた人の担当(`cases.assignee_user_id`)と受け持ち(`offers.supporter_user_id`)は、所属の行の trigger(`migrations/v2_37`)が、いちばん前からいる管理の人に替える。** 管理でなくなった人が出した招待も取り消す。所属を変える処理を足しても、API では書かない。
+- **利用者が「送る」で行を足す API は `src/lib/server/submission.ts` の `insertOnce` を通す**(返事が届かずに押し直されても 2 件にしない)。画面は `useSubmission` で同じ印を付ける。前に受けた送信かは、回数の上限や状態で断る前に見る。知らせなどの続きの処理は 1 回目だけ行う。
 - 解決したときの社会貢献の記録は DB の `record_case_resolution` だけで付ける(手で確定・14 日の自動・運営が指標を直したとき、すべて同じ関数)。
 - 画面の横スクロール化は、右端が切れて見えるとユーザーに却下されたことがある。
 - **文字の大きさは役割の名前で書く**(`text-body` など 6 つ。`globals.css` の `--size-*` と `--text-*`。`text-[13px]` と書かない)。同じ名前でも相談する側と支える側で大きさが変わり、「わたし」で選ぶ倍率も掛かる。運営の画面は支える側と同じ大きさ。単体テスト(`scripts/tests/textSize.test.ts`)が、px の指定と、数字の名前(`text-t13` など。#219 で消した)を見つけると落ちる。
