@@ -7,7 +7,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { todayInTokyo } from '@/lib/domain/age'
 import { CONTRACT_PLANS } from '@/lib/domain/coordinator'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
-import { withdrawOffersOfEndedContracts } from '@/lib/server/offerStanding'
+import { withdrawOffersOfUnableOrganizations } from '@/lib/server/offerStanding'
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v)
 const period = { startsOn: day, endsOn: day }
@@ -79,7 +79,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
     }
     // 終えた・期間を過去に縮めた団体の、まだ選ばれていない申し出を取り下げる。失敗しても毎日の処理で拾う
-    if (p.action === 'END' || p.action === 'CHANGE_PERIOD') await withdrawOffersOfEndedContracts([contract.organization_id as string]).catch((e: unknown) => console.error('[api/admin/coordinators/:id] offers:', e))
+    if (p.action === 'END' || p.action === 'CHANGE_PERIOD') await withdrawOffersOfUnableOrganizations([contract.organization_id as string]).catch((e: unknown) => console.error('[api/admin/coordinators/:id] offers:', e))
   }
   await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.appUser.id, organization_id: contract.organization_id, action: 'admin.coordinator_contract', target_table: 'coordinator_contracts', target_id: targetId, metadata: { ...p, from: contract.status } })
   return NextResponse.json({ ok: true })
