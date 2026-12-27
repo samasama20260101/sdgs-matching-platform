@@ -54,7 +54,12 @@
     "yourTurn": "{count, plural, one {# consulta espera tu respuesta} other {# consultas esperan tu respuesta}}",
     "invitedToCase": "El apoyo principal te invitó",
     "replyTo": "Responder a {name}",
-    "reply": "Escribir una respuesta"
+    "reply": "Escribir una respuesta",
+    "overdue": "Lleva más de los 3 días hábiles orientativos",
+    "messageFrom": "Mensaje de {name} · {time}",
+    "messageOnly": "Mensaje de quien consulta · {time}",
+    "replyGuideTitle": "Cuándo responder",
+    "replyGuide": "Procura responder a los mensajes de quien consulta en un plazo de 3 días hábiles. Si no puedes responder enseguida, di al menos cuándo podrás hacerlo."
   },
   "find": {
     "title": "Buscar consultas",

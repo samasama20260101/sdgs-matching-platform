@@ -58,7 +58,7 @@
 | アカウント | samasama 名義(`wrangler.jsonc` の `account_id`) |
 | Worker | `samasama-app-staging`(dev)/ `samasama-app-production`(main) |
 | 仕組み | OpenNext(`@opennextjs/cloudflare`)が `.open-next/worker.js` を作り、`worker/index.ts` がそれを包んで Cron Triggers を足す |
-| 毎日の自動処理 | `wrangler.jsonc` の `triggers.crons`(UTC 17:00 = JST 2:00)→ `worker/index.ts` の `CRON_ROUTES` → `/api/cron/*` を `CRON_SECRET` 付きで内部から呼ぶ |
+| 毎日の自動処理 | `wrangler.jsonc` の `triggers.crons`(JST 2:00・8:00 と、8:00〜20:00 の毎時。§9)→ `worker/index.ts` の `CRON_ROUTES` → `/api/cron/*` を `CRON_SECRET` 付きで内部から呼ぶ |
 | 写真の変換 | Images binding(`IMAGES`)。Workers の外では sharp(`src/lib/images/reencode.ts`) |
 | 埋め込み | Workers AI binding(`AI`、`@cf/baai/bge-m3`。#198 の 5)。鍵は要らない。Workers の外(Vercel・手元の `next dev`)では使わず、提案の候補は指標の重なりだけで引く。掲載台帳の行は §5.4 |
 | デプロイ | `.github/workflows/deploy-cloudflare.yml`。dev への push で Staging、main への push で本番。リポジトリの変数 `CF_STAGING_DEPLOY` / `CF_PRODUCTION_DEPLOY` が `true` のときだけ動く(本番は切り替えの日まで止めておく) |
@@ -91,6 +91,7 @@
 | `DISCORD_OPS_WEBHOOK_URL` | 運営への知らせのうち相談のこと(新しい相談・つなぎ先の同意・申し出のない相談)。Discord の「新着sos」の Webhook。番号・主体・印・分野・選んだもの・入口・言語・国と、運営の相談の画面(`/admin/cases/<id>`)へのリンクを載せる。本文・呼び名・都道府県より細かい地域は載せず、機微と18歳未満の相談は選んだものも載せない(`src/lib/server/opsNotifyFormat.ts`)。リンクの先頭は `APP_ORIGIN`。本番以外は先頭に `[Staging]` が付く。未設定なら送らない |
 | `DISCORD_OPS_APPLICATION_WEBHOOK_URL` | 団体の申し込みの知らせ(団体名・種類・地域と、審査の画面のその団体へのリンク `/admin/vetting#ORG-…`)。Discord の「サポーター申請」の Webhook。未設定なら `DISCORD_OPS_WEBHOOK_URL` に流す |
 | `NOTIFY_FROM_EMAIL` と バインディング `EMAIL` | 利用者への知らせのメール(本人がオンにしたときだけ。件名と本文に中身を書かない)。支援団体への知らせは、団体の連絡先のメール(`organizations.contact_email`)にも送る(#229。支えられる団体だけ・やりとりの 1 通ごとは送らない。`src/lib/server/organizationContact.ts`)。Cloudflare Email Sending の `send_email` バインディングで送るので鍵は要らない(2026-11-26 に Resend から移した、#166)。差出人は `wrangler.jsonc` の vars(`明日もsamasama <no-reply@samasama.site>`)で、バインディングも同じアドレスに限定している。どちらかがなければ送らない。送れるのは取引のメールだけ(Cloudflare の規約でお知らせの一斉配信は不可)。Workers Paid に月 3,000 通まで込み(アカウント単位、超えると 1,000 通 0.35 USD) |
+| `BULK_MAIL_TEST_TO`(本番のほか) | まとめて送るメール(返事のリマインド・お知らせのメール、#241)を、本番でない環境で送ってよい宛先。カンマ区切りで、`+` の別名は同じ人とみなす。**入れなければ、本番のほかではだれにも送らない**(Staging の DB に実在の人のアドレスがあっても届かない)。本番(`APP_ENV=production`)では見ない。Secret で入れ、値をリポジトリに書かない |
 | `APP_ORIGIN` | 知らせのメールに書くアプリの URL(既定 https://app.samasama.site) |
 | `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2段階認証を外す(既定は要る) |
 | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `true` で「Google で続ける」を出す(Supabase に Google の設定が要る)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-11-10 から `true`、本番は未設定)。Google の設定は `ops/supabase-auth/staging` |
@@ -190,7 +191,7 @@ Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今ま�
 
 **入れる順番(環境ごと)。画面が先、Auth の設定があと。** 逆にすると、前の画面は 1 つ目のコードだけで「変えました」と出すのに、アドレスは変わらない。
 
-1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できない(`v2_31`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)
+1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33` → `v2_34`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できず(`v2_31`)、支える側のホームとやりとりの一覧が開かない(`v2_34`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)
 2. アプリを出す。新しい画面は、Auth の設定が古いままでもメールアドレスを変えられる(そのあいだは今までどおり、新しいアドレスのコードだけで確定する)
 3. Auth の設定を入れる。`ops/supabase-auth/<環境>` で先に `config diff` を見て、変わるのが `auth.email.double_confirm_changes`・`auth.email.enable_confirmations`・`auth.rate_limit.email_sent`・`auth.email.template.email_change` だけなのを確かめてから push する。**文面の中身は diff に出ない**ので、`login-code.html` と `email-changed-notification.html` が変わっていないことを git で見る
    - 本番の `config.toml` には送信(smtp)を書いていないので、`email_sent` は CLI では流れない。**push の前に** Supabase の画面(Authentication → Rate Limits)で、1 時間のメールの数を 300 以上にする
@@ -385,6 +386,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 - 2026-12-23 に、本番と同じ形の作り物のデータへ `v2_01`〜`v2_28` を手元の Postgres 17 で通しで流した。28 本で 2 秒、エラーなし。役割・相談・申し出・団体の件数は移行の前後で合い、もう 1 回流しても表・関数・トリガーの形は同じ。手元に pgvector がないので、`v2_18` と `v2_23` のベクトルの型と索引だけは仮のものに置き換えた(この 2 本は Staging で本物を流してある)。退会(`v2_28`)は、作り物のデータで、消えるもの・残るものを確かめた。番号が増えたら、流し直して確かめる
 - 2026-12-25 に、`v2_29` までの 29 本を同じやり方で 2 回通して流した。エラーなし、件数と表・関数・トリガーの形は 2 回とも同じ。退会(`v2_29`)は、同意していない人・「相談の内容も消す」を選んだ人・選ばない人の 3 通りで、消えるもの・残るものを確かめた
 - 2026-12-25 に、`v2_32` までの 32 本を同じやり方で 2 回通して流した。エラーなし、表・関数・トリガーの形は 2 回とも同じ。取り消した理由(`v2_30`)は、理由のない取り消し(前の版のアプリ)が通ること、退会で題・本文と同じに残る・消えることを確かめた。`v2_32` の通すもの・断るものは `scripts/tests/loginIdentity.test.ts` が毎回確かめる
+- 2026-12-27 に、`v2_34` までの 34 本を同じやり方で 2 回通して流した。エラーなし、件数と表・関数・トリガーの形は 2 回とも同じ。`v2_34` の数え方と、2 通送らないことは `scripts/tests/replyAndNewsMailDb.test.ts` が毎回確かめる
 - 掲載台帳の取り込み(17,872 行)と埋め込み(1,788 行)は Staging で流してあり、合わせて数分。DB は 80 MB ほど増える
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
@@ -411,7 +413,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_33` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう
+4. `migrations/v2_01`〜`v2_34` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
@@ -563,8 +565,10 @@ Supabase Realtime の直接購読は使わない(機微な情報が多く、設�
 
 ## 9. 定期処理と監視
 
-- cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`、毎日 JST 8:00 に `/api/cron/coordinator-mail`(コーディネーターの朝のメール、#212)。`wrangler.jsonc` の `triggers.crons` と `worker/index.ts` の `CRON_ROUTES` の両方に書く。Vercel では動かさない(2026-12-23 に `vercel.json` から外した。切り替えのあとに 2 か所で動いて、朝のメールが 2 通届くのを防ぐ)。切り替えまでの本番(v1)は、main の `vercel.json` で動いている。結果は Workers Logs の `[cron]` の行で見る。
+- cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`、毎日 JST 8:00 に `/api/cron/coordinator-mail`(コーディネーターの朝のメール、#212)、JST 8:00〜20:00 の毎時に `/api/cron/reply-reminders`(返事のリマインド)と `/api/cron/news-mail`(送りきれなかったお知らせのメールの続き)(#241)。`wrangler.jsonc` の `triggers.crons` と `worker/index.ts` の `CRON_ROUTES` の両方に書く。Vercel では動かさない(2026-12-23 に `vercel.json` から外した。切り替えのあとに 2 か所で動いて、朝のメールが 2 通届くのを防ぐ)。切り替えまでの本番(v1)は、main の `vercel.json` で動いている。結果は Workers Logs の `[cron]` の行で見る。
 - `CRON_SECRET` を変えるときは `npx wrangler secret put CRON_SECRET --env <環境>`(デプロイし直さなくてよい)。次の日のログで `status=200` を確かめる。`CRON_SECRET` がないと、その環境の毎日の処理は動かない。
+- 返事のリマインド(#241)は、送った・失敗した件数だけを Workers Logs に出す。1 日に送れる数の上限に当たった分(`E_DAILY_LIMIT_EXCEEDED`)は次の毎時に送り直し、届いたか分からない分は送り直さない。
+- お知らせのメールの送り具合は `news_mail_recipients` の `state` で見る(`PENDING` = まだ、`SENDING` のまま 5 分以上 = 途中で止まり届いたか分からない)。**行を消したり `PENDING` に戻したりしない**(2 通目が届く)。
 - `/api/health` は `{ ok, maintenance, timestamp }` を返す(メンテナンス中も動く)。
 
 ## 10. AI アシスタント(Codex・Claude)に頼むとき

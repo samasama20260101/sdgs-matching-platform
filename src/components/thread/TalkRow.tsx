@@ -8,11 +8,16 @@ import { Link } from '@/i18n/navigation'
 import { Chip, Facts } from '@/components/app/ui'
 import { talkTurn, type LastMessage, type TalkSide } from '@/lib/domain/talk'
 
-export function shortTime(iso: string, locale: string): string {
+function shortTime(iso: string, locale: string): string {
   const d = new Date(iso)
   const now = new Date()
   const sameDay = d.toDateString() === now.toDateString()
   return new Intl.DateTimeFormat(locale, sameDay ? { hour: '2-digit', minute: '2-digit' } : { month: 'numeric', day: 'numeric' }).format(d)
+}
+
+// 「12月18日(金) 16:20」
+export function messageTime(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
 }
 
 // mark: こちらが返す番の印を行に付ける。枠で分けて出す画面では付けない

@@ -8,8 +8,12 @@ import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { senderForBinding, type Mailbox } from '@/lib/domain/mailbox'
 import { buildNewOwnerEmail, buildNoticeEmail, buildNudgeEmail, buildCoordinatorMorningEmail, type MorningSection } from './noticeEmail'
+import { buildReplyReminderEmail } from './buttonEmail'
+import type { ReplyCounts } from '@/lib/domain/replyReminder'
 import { mapInBatches } from '@/lib/concurrency'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
+import { bulkMailAllows, mailFailure, type MailResult } from '@/lib/domain/bulkMail'
+import { getDeployEnv } from '@/lib/deployEnv'
 
 const NOTIFY_CONCURRENCY = 5
 
@@ -17,7 +21,7 @@ export type NoticeKind = 'NEW_OFFER' | 'NEW_MESSAGE' | 'RESOLVE_REPORTED' | 'CHO
 
 // wrangler.jsonc の send_email。@cloudflare/workers-types を足さずに使う分だけ書く
 interface SendEmailBinding {
-  send(message: { from: string | Mailbox; to: string; subject: string; text: string }): Promise<{ messageId: string }>
+  send(message: { from: string | Mailbox; to: string; subject: string; text: string; html?: string }): Promise<{ messageId: string }>
 }
 
 async function emailBinding(): Promise<SendEmailBinding | null> {
@@ -29,26 +33,37 @@ async function emailBinding(): Promise<SendEmailBinding | null> {
   }
 }
 
-export type Mail = { subject: string; text: string }
+export type Mail = { subject: string; text: string; html?: string }
+// send は送れたかを返す。deliver は、送れなかったときに、あとで送り直してよいか(RETRY)まで返す
+export type Mailer = { origin: string; send: (to: string, mail: Mail) => Promise<boolean>; deliver: (to: string, mail: Mail) => Promise<MailResult> }
 
-// 送り口。差出人かバインディングがない環境では null。send は送れたかを返す
-export async function openMailer(): Promise<{ origin: string; send: (to: string, mail: Mail) => Promise<boolean> } | null> {
+// 送り口。差出人かバインディングがない環境では null
+export async function openMailer(): Promise<Mailer | null> {
   const from = senderForBinding(process.env.NOTIFY_FROM_EMAIL)
   const binding = from ? await emailBinding() : null
   if (!from || !binding) return null
-  return {
-    origin: process.env.APP_ORIGIN ?? 'https://app.samasama.site',
-    send: (to, mail) => binding.send({ from, to, subject: mail.subject, text: mail.text }).then(() => true).catch((e: unknown) => {
+  const deliver = (to: string, mail: Mail): Promise<MailResult> =>
+    binding.send({ from, to, subject: mail.subject, text: mail.text, ...(mail.html ? { html: mail.html } : {}) }).then(() => 'SENT' as const).catch((e: unknown) => {
       const code = (e as { code?: unknown })?.code
       console.error('[notify] send failed', code ?? '', e instanceof Error ? e.message : e)
-      return false
-    }),
+      return mailFailure(code)
+    })
+  return {
+    origin: process.env.APP_ORIGIN ?? 'https://app.samasama.site',
+    send: async (to, mail) => (await deliver(to, mail)) === 'SENT',
+    deliver,
   }
 }
 
+// まとめて送るメール(返事のリマインド・お知らせ)を、この宛先に送ってよいか。本番のほかでは、試しの宛先だけ
+export const mayReceiveBulkMail = (to: string) => bulkMailAllows(to, getDeployEnv(), process.env.BULK_MAIL_TEST_TO)
+
+// 送る直前に宛先ごとに呼ぶ。送る処理を返せば送り、null を返せば送らない(1 日 1 通まで・本番のほかの宛先の制限など)
+export type SendGate = (to: string, userId: string | null) => Promise<((mail: Mail) => Promise<boolean>) | null>
+
 // optIn: 本人が「メール」をオンにしている人だけに送る(利用者への知らせ)。朝のメールは所属ごとの設定で決めるので、呼ぶ側で絞る。
 // 返すのは送れたアドレス(団体の連絡先に同じものを 2 通送らないために使う。organizationContact.ts)
-async function sendMails(userIds: string[], optIn: boolean, build: (locale: string, origin: string, userId: string) => Mail | null): Promise<string[]> {
+async function sendMails(userIds: string[], optIn: boolean, build: (locale: string, origin: string, userId: string) => Mail | null, gate?: SendGate): Promise<string[]> {
   const ids = [...new Set(userIds.filter(Boolean))]
   const mailer = ids.length > 0 ? await openMailer() : null
   if (!mailer) return []
@@ -65,13 +80,20 @@ async function sendMails(userIds: string[], optIn: boolean, build: (locale: stri
     if (!mail) return null
     const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(u.auth_user_id as string)
     const to = authUser.user?.email
-    return to && (await mailer.send(to, mail)) ? to : null
+    if (!to) return null
+    const send = gate ? await gate(to, u.id as string) : (m: Mail) => mailer.send(to, m)
+    return send && (await send(mail)) ? to : null
   })
   return sent.filter((to): to is string => to !== null)
 }
 
 export async function notifyUsers(userIds: string[], kind: NoticeKind): Promise<string[]> {
   return sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin))
+}
+
+// 返事のリマインド(#241)。本人が「メール」をオンにしている支え手だけ。送ってよいかと記録は gate(replyReminders.ts)が持つ
+export async function notifyReplyWaiting(counts: ReadonlyMap<string, ReplyCounts>, gate: SendGate): Promise<void> {
+  await sendMails([...counts.keys()], true, (locale, origin, userId) => buildReplyReminderEmail(locale, counts.get(userId)!, origin), gate)
 }
 
 // コーディネーターから声がかかった支援団体のメンバーへ(#212)。相談の番号とコーディネーターの団体名だけで、相談の内容は書かない

@@ -54,7 +54,12 @@
     "yourTurn": "{count, plural, one {# request is waiting for your reply} other {# requests are waiting for your reply}}",
     "invitedToCase": "The lead supporter invited you",
     "replyTo": "Reply to {name}",
-    "reply": "Write a reply"
+    "reply": "Write a reply",
+    "overdue": "Waiting longer than our 3-business-day guideline",
+    "messageFrom": "Message from {name} · {time}",
+    "messageOnly": "Message from the requester · {time}",
+    "replyGuideTitle": "When to reply",
+    "replyGuide": "Please try to reply to messages from requesters within 3 business days. If you cannot answer right away, please at least say when you expect to be able to."
   },
   "find": {
     "title": "Find requests",

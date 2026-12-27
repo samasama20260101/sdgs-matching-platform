@@ -54,7 +54,12 @@
     "yourTurn": "あなたの返事を待っている相談 {count}件",
     "invitedToCase": "中心の支え手から招かれています",
     "replyTo": "{name}さんに返事を書く",
-    "reply": "返事を書く"
+    "reply": "返事を書く",
+    "overdue": "返事の目安の3営業日を過ぎています",
+    "messageFrom": "{name}さんのメッセージ・{time}",
+    "messageOnly": "相談者のメッセージ・{time}",
+    "replyGuideTitle": "返事の目安",
+    "replyGuide": "相談者のメッセージには、3営業日以内を目安に返事をお願いします。すぐに答えられないときは、いつごろ答えられるかだけでも伝えてください。"
   },
   "find": {
     "title": "相談をさがす",

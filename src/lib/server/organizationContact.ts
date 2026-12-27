@@ -6,13 +6,15 @@ import 'server-only'
 //   - やりとりの 1 通ごとの知らせ(NEW_MESSAGE)は送らない。まとめて送る仕組みがなく、部署のアドレスに何通も届いてしまう
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { consulteeOrganizationId, contactAddress } from '@/lib/domain/organizationContact'
+import type { ReplyCounts } from '@/lib/domain/replyReminder'
+import { buildReplyReminderEmail } from './buttonEmail'
 import { buildNoticeEmail, buildNudgeEmail, type ContactOf } from './noticeEmail'
-import { consulteeUserIds, notifyNudged, notifyUsers, openMailer, type Mail, type NoticeKind } from './notifyUser'
+import { consulteeUserIds, notifyNudged, notifyUsers, openMailer, type Mail, type NoticeKind, type SendGate } from './notifyUser'
 import { organizationsAbleToSupport } from './offerStanding'
 
 type ContactNoticeKind = Exclude<NoticeKind, 'NEW_MESSAGE'>
 
-async function sendToContact(organizationId: string | null, alreadySent: readonly string[], build: (locale: string, origin: string, contactOf: ContactOf) => Mail): Promise<void> {
+async function sendToContact(organizationId: string | null, alreadySent: readonly string[], build: (locale: string, origin: string, contactOf: ContactOf) => Mail, gate?: SendGate): Promise<void> {
   if (!organizationId) return
   const mailer = await openMailer()
   if (!mailer) return
@@ -27,7 +29,8 @@ async function sendToContact(organizationId: string | null, alreadySent: readonl
     .eq('organization_id', organizationId).eq('status', 'ACTIVE').eq('role', 'OWNER')
     .order('joined_at', { ascending: true }).limit(1).maybeSingle()
   const locale = (owner?.users as unknown as { locale?: string } | null)?.locale ?? 'ja'
-  await mailer.send(to, build(locale, mailer.origin, { id: organizationId, name: org?.name as string }))
+  const send = gate ? await gate(to, null) : (mail: Mail) => mailer.send(to, mail)
+  await send?.(build(locale, mailer.origin, { id: organizationId, name: org?.name as string }))
 }
 
 // メンバーへの知らせが失敗しても、連絡先には送る
@@ -52,4 +55,9 @@ export async function notifyConsultees(caseId: string, kind: ContactNoticeKind):
 
 export function notifyNudgedWithContact(userIds: string[], nudge: Parameters<typeof notifyNudged>[1]): Promise<void> {
   return withContact(notifyNudged(userIds, nudge), nudge.organizationId, (locale, origin, org) => buildNudgeEmail(locale, nudge, origin, org))
+}
+
+// 返事のリマインド(#241)。その団体が受け持つ相談の件数を送る。メンバーと同じアドレスに 2 通送らないことは gate(1 つの宛先に 1 日 1 通)が守る
+export function notifyReplyWaitingToContact(organizationId: string, counts: ReplyCounts, gate: SendGate): Promise<void> {
+  return sendToContact(organizationId, [], (locale, origin, org) => buildReplyReminderEmail(locale, counts, origin, org), gate)
 }

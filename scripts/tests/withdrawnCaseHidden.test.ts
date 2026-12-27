@@ -374,7 +374,7 @@ const READERS: Record<string, string> = {
   'app/api/cases/[id]/messages/translate/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/offers/[offerId]/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/referrals/route.ts': 'resolveCaseAccess',
   'lib/server/messages.ts': 'resolveCaseAccess を通った相談だけ', 'lib/server/consulteeView.ts': 'resolveCaseAccess を通った相談だけ',
   // supporterCaseAccess(decorate・loadSupportCase)が WITHDRAWN にして、中身の行を渡さない
-  'lib/server/supportCases.ts': '判定の本体', 'lib/server/coordinator.ts': 'supporterCaseAccess・loadSupportCase',
+  'lib/server/supportCases.ts': '判定の本体', 'lib/server/replyWaits.ts': 'supporterCaseAccess。番号と宛先だけ', 'lib/server/coordinator.ts': 'supporterCaseAccess・loadSupportCase',
   'app/api/support/cases/[id]/invite/route.ts': 'loadSupportCase', 'app/api/support/cases/[id]/member/route.ts': 'loadSupportCase', 'app/api/support/cases/[id]/offer/route.ts': 'loadSupportCase',
   'app/api/support/cases/[id]/report/route.ts': 'loadSupportCase', 'app/api/support/coordinator/cases/[id]/recruit/route.ts': 'loadSupportCase。返すのは番号だけ',
   // consulteeWithdrew で先に除く・呼ぶ側が見せてよい相談の id だけを渡す

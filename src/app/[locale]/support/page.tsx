@@ -14,7 +14,7 @@ import { CaseFacts, CaseHero, CaseRow, supportCaseHref } from '@/components/supp
 import { FacePicker, useFace } from '@/components/support/useFace'
 import { regionText, useSupportCaseTitle, useWaitingText } from '@/components/support/caseText'
 import { Invitations } from '@/components/support/Invitations'
-import { shortTime, TalkRow } from '@/components/thread/TalkRow'
+import { messageTime, TalkRow } from '@/components/thread/TalkRow'
 import { waitingLabel } from '@/lib/domain/schedule'
 import { sortTalks, talkTurn } from '@/lib/domain/talk'
 import { coordinatorHref } from '@/components/coordinator/CoordinatorPage'
@@ -39,7 +39,6 @@ function Home() {
   const locale = useLocale()
   const tCard = useTranslations('support.card')
   const tCoordinator = useTranslations('support.coordinator')
-  const tRow = useTranslations('app.talkRow')
   const titleOf = useSupportCaseTitle()
   const waitingText = useWaitingText()
   const { options, current, choose } = useFace()
@@ -69,7 +68,8 @@ function Home() {
   const nudgedIds = new Set(nudges.map((n) => n.item.id))
   const visible = sortTalks((involved ?? []).filter((c) => !c.locked), 'SUPPORTER')
   const isTurn = (c: SupportCaseItem) => c.myOfferStatus === 'INVITED' || (c.status === 'MATCHED' && talkTurn(c.lastMessage, 'SUPPORTER') === 'mine')
-  const turn = visible.filter(isTurn)
+  // 返事の目安を過ぎた相談を先に出す
+  const turn = visible.filter(isTurn).sort((a, b) => Number(b.replyWait?.overdue ?? false) - Number(a.replyWait?.overdue ?? false))
   const others = visible.filter((c) => !isTurn(c))
   if (options.length === 0) {
     return (
@@ -87,10 +87,11 @@ function Home() {
     const href = supportCaseHref(c, face)
     if (c.myOfferStatus === 'INVITED' || !c.lastMessage) return { key: c.id, href, headline: titleOf(c), details: t('invitedToCase'), action: tCard('read') }
     const who = c.lastMessage.senderName
+    // 日時は、返事を待っている最初のメッセージのもの(返事の目安は、そこから数える)
+    const time = messageTime(c.replyWait?.since ?? c.lastMessage.at, locale)
     return {
-      key: c.id, href, headline: c.lastMessage.preview,
-      details: <><span>{[who ?? tRow('formerUser'), shortTime(c.lastMessage.at, locale)].join(' ・ ')}</span><span>{titleOf(c)}</span></>,
-      action: who ? t('replyTo', { name: who }) : t('reply'),
+      key: c.id, href, headline: titleOf(c), details: who ? t('messageFrom', { name: who, time }) : t('messageOnly', { time }),
+      action: who ? t('replyTo', { name: who }) : t('reply'), notice: c.replyWait?.overdue ? t('overdue') : undefined,
     }
   })
   const candidates = fresh.filter((c) => !nudgedIds.has(c.id) && !c.locked)
@@ -101,6 +102,12 @@ function Home() {
   return (
     <>
       {turnItems.length > 0 && <TurnBand label={t('yourTurn', { count: turnItems.length })} who={name} items={turnItems} />}
+      {turn.some((c) => c.replyWait) && (
+        <section className="flex flex-col gap-2">
+          <SectionLabel>{t('replyGuideTitle')}</SectionLabel>
+          <p className="m-0 text-body leading-[1.7]">{t('replyGuide')}</p>
+        </section>
+      )}
       {hero && <CaseHero item={hero} face={face} />}
       <Invitations />
       <FacePicker options={options} current={current} onChoose={choose} />
