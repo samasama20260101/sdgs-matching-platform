@@ -258,14 +258,14 @@ function Org({ id }: { id: string }) {
       setError(e instanceof ApiError && e.code === 'ALREADY' ? t('alreadyInvited') : t('inviteFailed'))
     }
   }
-  const cancelInvite = async (invitationId: string) => {
+  const cancelInvite = async (invitationId: string, email: string) => {
     setError(null)
     setNotice(null)
     try {
       await apiFetch(`/api/support/orgs/${id}/invitations/${invitationId}`, { method: 'DELETE' })
-      setNotice(t('inviteCancelled'))
+      setNotice(t('inviteCancelled', { email }))
     } catch {
-      setError(t('changeFailed'))
+      setError(t('inviteCancelFailed', { email }))
     }
     // 取り消せなかったときも読み直す(もう受けられていた・期限が切れていたことがある)
     await reload()
@@ -337,7 +337,7 @@ function Org({ id }: { id: string }) {
                     <span className="min-w-0 flex-1 basis-[160px] break-all text-body">{i.email}</span>
                     <span className="flex items-center gap-4">
                       <span className="text-body text-mist">{t(`role.${i.role}`)}</span>
-                      <Button tone="support" variant="quiet" className="min-w-[44px]" aria-label={`${i.email}: ${t('cancelInvite')}`} onClick={() => void cancelInvite(i.id)}>{t('cancelInvite')}</Button>
+                      <Button tone="support" variant="quiet" className="min-w-[44px]" aria-label={`${i.email}: ${t('cancelInvite')}`} onClick={() => void cancelInvite(i.id, i.email)}>{t('cancelInvite')}</Button>
                     </span>
                   </li>
                 ))}
