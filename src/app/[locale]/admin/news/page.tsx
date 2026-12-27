@@ -5,6 +5,7 @@
 // 2026-10-21 レビュー(運営者・操作設計・安全の 3 観点)を反映: 状態ごとの操作ボタン、毎回の確認、
 // 未保存の変更の保護、保存中・AI 作成中の切り替え禁止、本物と同じ見え方の確認。
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase/client'
 import {
@@ -175,6 +176,7 @@ export default function AdminNewsPage() {
     const [savingAction, setSavingAction] = useState<'draft' | 'publish' | 'apply' | 'unpublish' | null>(null)
     // 公開の画面(メールでも送るかを選ぶ。#241)を開いている
     const [publishing, setPublishing] = useState(false)
+    const actionsRef = useRef<HTMLDivElement>(null)
     const editorRef = useRef<HTMLElement>(null)
     // 見え方の確認で出すリンクカードの情報(URL ごとに 1 回だけ取る)
     const [previews, setPreviews] = useState<PreviewMap>({})
@@ -569,8 +571,12 @@ export default function AdminNewsPage() {
     }
 
     const closePublishPanel = (mailResult: string | null) => {
-        setPublishing(false)
-        if (mailResult) setNotice(`${JST_TIME.format(new Date())} 公開しました。${mailResult}`)
+        flushSync(() => {
+            setPublishing(false)
+            if (mailResult) setNotice(`${JST_TIME.format(new Date())} 公開しました。${mailResult}`)
+        })
+        // 送った人数は編集欄のいちばん下に出る。パソコンの幅では画面の外になるので、そこまで動かす
+        actionsRef.current?.scrollIntoView({ block: 'center' })
     }
 
     const handlePublish = () => {
@@ -918,7 +924,7 @@ export default function AdminNewsPage() {
                             )}
 
                             {/* 操作欄(状態ごとに押すものを決める。スマホの幅では画面の下に固定)。結果はボタンのすぐ上に出す */}
-                            <div className="sticky bottom-0 z-10 -mx-6 flex flex-col gap-2 border-t border-line bg-paper px-6 py-2 max-[22.5rem]:-mx-4 max-[22.5rem]:px-4 desk:static desk:mx-0 desk:gap-4 desk:px-0 desk:py-4">
+                            <div ref={actionsRef} className="sticky bottom-0 z-10 -mx-6 flex flex-col gap-2 border-t border-line bg-paper px-6 py-2 max-[22.5rem]:-mx-4 max-[22.5rem]:px-4 desk:static desk:mx-0 desk:gap-4 desk:px-0 desk:py-4">
                                 {/* 状態は、パソコンの幅では編集欄の頭に出ているので繰り返さない */}
                                 <Facts className={cx(!isDirty && 'desk:hidden')}>
                                     <span className="desk:hidden">
