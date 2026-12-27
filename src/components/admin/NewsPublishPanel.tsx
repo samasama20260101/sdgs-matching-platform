@@ -26,7 +26,7 @@ export function mailResultText(m: NewsMailing): string {
   return [
     `${m.sent}人にメールを送りました。`,
     m.pending > 0 && `まだ送れていない${m.pending}人には、朝8時から夜8時まで1時間ごとに、自動で続きを送ります。1日に送れる数の上限に達したときは、残りの人に翌日送ります。`,
-    m.uncertain > 0 && `ほかに、メールが届いたか分からない人が${m.uncertain}人います。同じメールが2通届くのを防ぐため、この人には送り直しません。`,
+    m.uncertain > 0 && `ほかに、メールが届いたか分からない人が${m.uncertain}人います。同じメールが2通届くのを防ぐため、送り直しはしません。`,
     m.pending + m.uncertain > 0 && '操作は要りません。',
   ].filter(Boolean).join('')
 }
@@ -91,7 +91,7 @@ export function NewsPublishPanel({ post, published, publish, publishError, onBac
     } catch (e) {
       console.error(e)
       // 409・503 は、送れない理由をサーバーが返す。ほかは途中で止まったとき
-      setError(e instanceof ApiError && (e.status === 409 || e.status === 503) ? e.message : `お知らせは公開できましたが、メールを${count}人に送りきる前にエラーになりました。「メールを送る」を押すと、まだ送っていない人にだけ送ります。`)
+      setError(e instanceof ApiError && (e.status === 409 || e.status === 503) ? e.message : `お知らせは公開できましたが、メールの送信が途中で止まりました。送る相手は全部で${count}人です。「メールを送る」を押すと、まだ送っていない人にだけ送ります。`)
     } finally {
       setBusy(null)
     }

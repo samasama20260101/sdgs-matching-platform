@@ -43,8 +43,8 @@ export async function POST(request: Request, { params }: Params) {
     if (error) throw error
     if (!post) return fail(404, 'お知らせが見つかりません')
     if (post.status !== 'PUBLISHED') return fail(409, '公開してからでないと、メールは送れません')
-    if (!isMailableNews(post.category as NewsCategory)) return fail(409, '公開しましたが、メールは送っていません。メールで送れるのは、種別が「お知らせ」か「メンテナンス」のものだけです。')
-    if (!(await openMailer())) return fail(503, '公開しましたが、メールは送っていません。メールを送る仕組みの設定が済んでいないため、メールを送れません。開発の担当者に連絡してください。')
+    if (!isMailableNews(post.category as NewsCategory)) return fail(409, '公開しましたが、メールは送っていません。メールで送れるのは、種別が「お知らせ」か「メンテナンス」のものだけです。メールでも送りたいときは、種別を「お知らせ」にした記事を新しく書いてください。')
+    if (!(await openMailer())) return fail(503, '公開しましたが、メールは送っていません。メールを送る仕組みの設定が済んでいないためです。開発の担当者に連絡してください。')
     if (!(await loadNewsMailing(id))) {
       const queued = await queueNewsMail(id, audience, auth.appUser.id)
       if (queued === 0) return fail(409, 'メールを送る相手がいません。「送らない」を選んで公開してください')
