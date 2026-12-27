@@ -11,7 +11,7 @@ import type { MeResponse } from '@/lib/client/meTypes'
 import { usePathname, useRouter } from '@/i18n/navigation'
 import { isAppLocale } from '@/i18n/routing'
 import { modeForPath, type AppMode } from '@/lib/client/appMode'
-import { LOCALE_RESTORED_KEY } from '@/lib/client/locale'
+import { canRestoreLocale, LOCALE_RESTORED_KEY, samePagePath } from '@/lib/client/locale'
 import { clearTabRecords, signOutEverywhere, signOutHere } from '@/lib/client/signOut'
 import { useStoredValue } from '@/lib/client/storedValue'
 import { canSupportAtAge } from '@/lib/domain/age'
@@ -76,7 +76,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   // 本人が選んだ言語に合わせる(セッションのあいだ1回だけ。そのあとは画面の切り替えを優先する)
   useEffect(() => {
-    if (state.status !== 'ready') return
+    if (state.status !== 'ready' || !canRestoreLocale(pathname)) return
     const preferred = state.me.person.locale
     if (!isAppLocale(preferred) || preferred === locale) return
     try {
@@ -85,7 +85,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } catch {
       return
     }
-    router.replace(pathname, { locale: preferred })
+    router.replace(samePagePath(pathname), { locale: preferred })
   }, [state, locale, pathname, router])
 
   const canSupport = state.status === 'ready'

@@ -4,7 +4,8 @@
 // 困りごとの候補を選ぶ段はない(#133、2026-11-17 運営了承)。分類はサービスの側で、届けるときに AI が裏で行う(src/app/api/cases/route.ts)。
 // 会社・地域として相談するときは、届ける前に「どの会社・地域として届けるか」を選ぶ(なければその場で登録)段を足す。
 // 会社・地域の登録もログインも先に求めない(何が得られるか分からないうちに登録する人はいない。2026-11-17 岡本さん)。
-// ログインしていない人は、届けるところでログインへ進む。書いた内容は端末(sessionStorage)に預け、戻ってきたら続きから出す
+// ログインしていない人は、届けるところでログインへ進む。書いた内容は書くたびに端末(sessionStorage)に預け、戻ってきたら続きから出す。
+// 言語を切り替えると画面が作り直されるので、ログインへ進むときだけでなく書くたびに預ける
 import { useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { usePathname, useRouter } from '@/i18n/navigation'
@@ -60,13 +61,22 @@ export function WriteFlow({
   const pathname = usePathname()
   // ログインから戻ってきたときの下書き。ログイン済みで会社・地域の相談なら、届ける会社・地域を選ぶ段から続ける
   const [draft] = useState(() => readDraft(subject))
-  const [step, setStep] = useState<1 | 2>(draft && signedIn && organizationStep ? 2 : 1)
+  const [step, setStep] = useState<1 | 2>(draft?.words.trim() && signedIn && organizationStep ? 2 : 1)
   const [words, setWords] = useState(draft?.words ?? '')
   const [since, setSince] = useState(draft?.since ?? '')
   const [wish, setWish] = useState(draft?.wish ?? '')
   const resumed = draft !== null && signedIn
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // ログインしている人の文は端末に置かない(言語の切り替えもログインの往復もない)
+  const edit = (changed: Partial<Omit<ConsultDraft, 'subject'>>) => {
+    const next = { subject, words, since, wish, ...changed }
+    setWords(next.words)
+    setSince(next.since)
+    setWish(next.wish)
+    if (!signedIn) writeDraft(next)
+  }
 
   const urgentWords = detectUrgency([words, since, wish].join('\n'))
   const ready = words.trim().length > 0
@@ -130,12 +140,12 @@ export function WriteFlow({
           </div>
           {/* 書く欄をこの画面でいちばん大きく取る(#219) */}
           <div className="flex flex-col gap-2">
-            <TextArea label={t('words')} rows={10} value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => setWords(e.target.value)} />
+            <TextArea label={t('words')} rows={10} value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => edit({ words: e.target.value })} />
             <span className="self-end text-note text-mist">{t('charCount', { count: words.length })}</span>
           </div>
           {urgentWords && <HeavyWordsNotice />}
-          <TextField label={t('since')} hint={t('optional')} value={since} maxLength={EXTRA_MAX} onChange={(e) => setSince(e.target.value)} />
-          <TextField label={t('wish')} hint={t('optional')} value={wish} maxLength={EXTRA_MAX} onChange={(e) => setWish(e.target.value)} />
+          <TextField label={t('since')} hint={t('optional')} value={since} maxLength={EXTRA_MAX} onChange={(e) => edit({ since: e.target.value })} />
+          <TextField label={t('wish')} hint={t('optional')} value={wish} maxLength={EXTRA_MAX} onChange={(e) => edit({ wish: e.target.value })} />
           {!signedIn && <p className="m-0 text-note leading-[1.7] text-mist">{t('loginToSendNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
           {organizationStep ? (
