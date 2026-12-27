@@ -22,6 +22,7 @@ import { safeNext } from '@/lib/domain/safeNext'
 import { normalizePhone } from '@/lib/domain/accountEmail'
 import { isLineOnly, LINE_PROVIDER } from '@/lib/domain/lineLogin'
 import { useOfferLineLogin } from '@/lib/client/lineLogin'
+import { startOAuthLogin } from '@/lib/client/oauthLogin'
 import { offersGoogle } from '@/lib/domain/googleLogin'
 import { setGoogleTried, useGoogleLoginMode } from '@/lib/client/googleLogin'
 import { GoogleLogin } from '@/components/app/GoogleLogin'
@@ -107,21 +108,15 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
     setError(null)
     // ログアウトしてもブラウザの Google のログインは残るので、毎回アカウントを選ぶ画面を出す
     // (出さないと前の Google アカウントで自動的に入り、別のアカウントに替えられない)
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: callbackUrl(), queryParams: { prompt: 'select_account' } },
-    })
-    if (oauthError) setError(t('sendFailed'))
+    const moved = await startOAuthLogin({ provider: 'google', redirectTo: callbackUrl(), queryParams: { prompt: 'select_account' } })
+    if (!moved) setError(t('sendFailed'))
   }
 
   // LINE から受け取るのは LINE の内部の ID だけ(scope は openid。メールアドレスは受け取らない)
   const line = async () => {
     setError(null)
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: LINE_PROVIDER,
-      options: { redirectTo: callbackUrl('line') },
-    })
-    if (oauthError) setError(t('sendFailed'))
+    const moved = await startOAuthLogin({ provider: LINE_PROVIDER, redirectTo: callbackUrl('line') })
+    if (!moved) setError(t('sendFailed'))
   }
 
   const social = (offerGoogle || offerLine) && !sentTo

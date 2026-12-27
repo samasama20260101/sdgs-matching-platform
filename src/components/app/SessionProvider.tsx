@@ -58,6 +58,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setState({ status: 'anonymous' })
       return
     }
+    // ログインした直後は、読み終わるまでログインの画面を出さない
+    setState((prev) => (prev.status === 'anonymous' ? { status: 'loading' } : prev))
     try {
       const me = await apiFetch<MeResponse>('/api/me')
       if (ticket !== loadingRef.current) return
@@ -78,11 +80,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
+  // 保存してあるセッションから読み直す
+  const refresh = useCallback(() => supabase.auth.getSession().then(({ data }) => {
+    setSession(data.session)
+    return load(data.session)
+  }), [load])
+
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      void load(data.session)
-    })
+    void refresh()
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next)
       if (event === 'SIGNED_IN' && (next?.user.id ?? null) === loadedUserRef.current) return
@@ -91,14 +96,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
     })
     return () => sub.subscription.unsubscribe()
-  }, [load])
+  }, [load, refresh])
 
   // 開いているあいだに規約が変わった(API が同意を求めた)ときは、読み直して同意の画面を出す
   useEffect(() => {
-    const onOutdated = () => void load(session)
+    const onOutdated = () => void refresh()
     window.addEventListener(CONSENT_OUTDATED_EVENT, onOutdated)
     return () => window.removeEventListener(CONSENT_OUTDATED_EVENT, onOutdated)
-  }, [load, session])
+  }, [refresh])
 
   // 本人が選んだ言語に合わせる(セッションのあいだ1回だけ。そのあとは画面の切り替えを優先する)
   useEffect(() => {
@@ -135,7 +140,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     mode: shownMode,
     canSupport,
     setMode,
-    refresh: () => load(session),
+    refresh,
     signOut: async () => {
       await supabase.auth.signOut()
       try {
@@ -145,7 +150,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
       setState({ status: 'anonymous' })
     },
-  }), [state, session, shownMode, canSupport, setMode, load])
+  }), [state, session, shownMode, canSupport, setMode, refresh])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

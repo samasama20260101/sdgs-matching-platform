@@ -7,6 +7,7 @@ import { isAppLocale, locales, type SupportedLocale } from "@/i18n/routing";
 import "../globals.css";
 import { Analytics } from "@/components/app/Analytics";
 import { SessionProvider } from "@/components/app/SessionProvider";
+import { dropUrlTokensScript } from "@/lib/domain/authReturn";
 import { textSizeBootScript } from "@/lib/domain/textSize";
 
 // OGP用のロケール表記（BCP47 → Open Graph形式）。非公開ロケール分も保持しておく。
@@ -102,6 +103,7 @@ export default async function LocaleLayout({
     // suppressHydrationWarning: 文字の大きさの属性は、描画の前に <head> のスクリプトが <html> に付ける(サーバーの HTML にはない)
     <html lang={locale} className={fontClassesFor(locale)} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: dropUrlTokensScript() }} />
         <script dangerouslySetInnerHTML={{ __html: textSizeBootScript() }} />
       </head>
       <body className="antialiased font-body">

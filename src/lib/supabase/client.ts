@@ -11,7 +11,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: true,
+    // URL に付いたセッションは受け取らない。ログインの往復は src/lib/client/oauthLogin.ts が受け持つ
+    detectSessionInUrl: false,
   },
 })
 
