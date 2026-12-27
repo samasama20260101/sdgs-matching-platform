@@ -19,10 +19,12 @@ import { supporterIdFromUrl, supporterPageUrl, type SupporterTileData } from '@/
 import { formatNewsDate } from '@/lib/news/format'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminTabs, Inset } from '@/components/admin/parts'
+import { NewsPublishPanel } from '@/components/admin/NewsPublishPanel'
 import { ButtonAnchor } from '@/components/app/ButtonLink'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Button, buttonClass, Card, Chip, cx, ErrorNote, Facts, FieldName, Heading, Rows, Segmented, SelectField, Spinner, TextArea, TextField, Tip } from '@/components/app/ui'
 import { hasUnresolvedPlaceholder, parseNewsBody } from '@/lib/news/bodyBlocks'
+import { isMailableNews } from '@/lib/domain/newsMail'
 
 type FormState = {
     category: NewsCategory
@@ -171,6 +173,8 @@ export default function AdminNewsPage() {
     const [formError, setFormError] = useState<string | null>(null)
     // 押したボタン(「…しています」をそのボタンにだけ出す)
     const [savingAction, setSavingAction] = useState<'draft' | 'publish' | 'apply' | 'unpublish' | null>(null)
+    // 公開の画面(メールでも送るかを選ぶ。#241)を開いている
+    const [publishing, setPublishing] = useState(false)
     const editorRef = useRef<HTMLElement>(null)
     // 見え方の確認で出すリンクカードの情報(URL ごとに 1 回だけ取る)
     const [previews, setPreviews] = useState<PreviewMap>({})
@@ -470,14 +474,14 @@ export default function AdminNewsPage() {
         }
     }
 
-    // 保存の本体。押したボタン(action)で、送る状態と結果の文言が決まる
+    // 保存の本体。押したボタン(action)で、送る状態と結果の文言が決まる。保存できたかを返す
     type SaveAction = 'draft' | 'publish' | 'apply' | 'unpublish'
-    const save = async (action: SaveAction, publishedAtOverride?: string) => {
+    const save = async (action: SaveAction, publishedAtOverride?: string): Promise<boolean> => {
         setFormError(null)
         setNotice(null)
         setNoticeLink(null)
-        if (!form.title.trim()) { setFormError('タイトルを入力してください'); return }
-        if (!form.body.trim() && !form.external_url.trim()) { setFormError('本文か外部リンクのどちらかは必要です'); return }
+        if (!form.title.trim()) { setFormError('タイトルを入力してください'); return false }
+        if (!form.body.trim() && !form.external_url.trim()) { setFormError('本文か外部リンクのどちらかは必要です'); return false }
         const status: NewsStatus = action === 'publish' || action === 'apply' ? 'PUBLISHED' : 'DRAFT'
         const requestId = selectedId
         const sentForm = publishedAtOverride !== undefined ? { ...form, published_at: publishedAtOverride } : form
@@ -485,7 +489,7 @@ export default function AdminNewsPage() {
         setSavingAction(action)
         try {
             const headers = await authHeader()
-            if (!headers) return
+            if (!headers) return false
             const res = await fetch(requestId ? `/api/admin/news/${requestId}` : '/api/admin/news', {
                 method: requestId ? 'PATCH' : 'POST',
                 headers: { ...headers, 'Content-Type': 'application/json' },
@@ -519,6 +523,7 @@ export default function AdminNewsPage() {
             setNotice(message[action])
             setNoticeLink(status === 'PUBLISHED' ? `/news/${saved.id}` : null)
             setFlashId(saved.id)
+            return true
         } catch (err) {
             const message = err instanceof Error ? err.message : '保存できませんでした'
             // 新規作成で通信が途中で切れた場合、サーバー側では作られていることがある。一覧を読み直して二重登録を防ぐ
@@ -528,6 +533,7 @@ export default function AdminNewsPage() {
             } else {
                 setFormError(`保存できませんでした。サイトの状態は変わっていません(${message})`)
             }
+            return false
         } finally {
             setSaving(false)
             setSavingAction(null)
@@ -549,7 +555,26 @@ export default function AdminNewsPage() {
 
     const handleSaveDraft = () => save('draft')
 
+    // 運営からの連絡は、メールでも送るかを選ぶ画面を開く。試しに送るメールは保存した記事から作るので、先に下書き保存しておく
+    const openPublishPanel = async () => {
+        if ((savedStatus === null || isDirty) && !(await save('draft'))) return
+        setNotice(null)
+        setPublishing(true)
+        window.scrollTo({ top: 0 })
+    }
+
+    const publishFromPanel = async (): Promise<boolean> => {
+        const date = confirmPublishDate()
+        return date === null ? false : save('publish', date)
+    }
+
+    const closePublishPanel = (mailResult: string | null) => {
+        setPublishing(false)
+        if (mailResult) setNotice(`${JST_TIME.format(new Date())} 公開しました。${mailResult}`)
+    }
+
     const handlePublish = () => {
+        if (isMailableNews(form.category)) { void openPublishPanel(); return }
         if (!window.confirm('この記事をサイトに公開します。お知らせ一覧ページにすぐ出ます。いいですか?')) return
         const date = confirmPublishDate()
         if (date === null) return
@@ -620,12 +645,22 @@ export default function AdminNewsPage() {
             title="お知らせ"
             tip="お知らせ一覧ページに出す記事を書いて公開します。公開中の記事が新しい順に並びます。"
             // 編集中の主ボタンは「公開」「更新」なので、こちらは 2 番目に下げる
-            tools={<Button variant={editing ? 'outline' : 'night'} onClick={startNew} disabled={busy || loading}>新しいお知らせを書く</Button>}
+            tools={publishing ? undefined : <Button variant={editing ? 'outline' : 'night'} onClick={startNew} disabled={busy || loading}>新しいお知らせを書く</Button>}
             canLeave={() => !isDirty || window.confirm(DISCARD_MESSAGE)}
         >
             <ErrorNote>{error}</ErrorNote>
 
-            {loading ? <Spinner /> : (
+            {loading ? <Spinner /> : publishing && selectedId ? (
+                <NewsPublishPanel
+                    key={selectedId}
+                    post={{ id: selectedId, title: savedForm.title, body: savedForm.body }}
+                    published={savedStatus === 'PUBLISHED'}
+                    publish={publishFromPanel}
+                    publishError={formError}
+                    onBack={() => closePublishPanel(null)}
+                    onDone={closePublishPanel}
+                />
+            ) : (
                 // 編集中だけ、パソコンの幅で左に一覧・右に編集欄を並べる
                 <div className={cx('grid grid-cols-[minmax(0,1fr)] gap-8', editing && 'desk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')}>
                     {/* ── 一覧 ── */}

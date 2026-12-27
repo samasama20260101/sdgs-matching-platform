@@ -8,6 +8,8 @@ import { optionsFor } from '@/lib/domain/intake'
 import { caseAreaGoals, isAreaSubject, type AreaSubject } from '@/lib/domain/supportAreas'
 import type { LastMessage } from '@/lib/domain/talk'
 import { lastMessagesFor } from './lastMessages'
+import { openReplyWaits } from './replyWaits'
+import { isReplyOverdue } from '@/lib/domain/replyReminder'
 import { CASE_COLUMNS, type CaseRow, type OfferRow } from './caseAccess'
 import { caseMatch, rankCases, type CaseMatch } from '@/lib/domain/caseRanking'
 
@@ -132,6 +134,8 @@ export type SupportCaseItem = {
   myOfferStatus: OfferRow['status'] | null
   // 関わっている相談の一覧(やりとり・ホーム)でだけ入れる
   lastMessage?: LastMessage | null
+  // こちらの返事を待っている相談(#241)。since = 待っている最初のメッセージの時刻 / overdue = 返事の目安の 3 営業日を過ぎた
+  replyWait?: { since: string; overdue: boolean } | null
   createdAt: string
   canOffer: boolean
   // 申し出られない理由(画面の案内の出し分け)。申し出られるなら null
@@ -291,8 +295,15 @@ export async function involvedCases(rf: ResolvedFace): Promise<SupportCaseItem[]
   const items = await decorate((data ?? []) as CaseRow[], rf, Date.now())
   // やりとりを読めるのは選ばれた(ACCEPTED)支え手だけ(caseAccess.ts と同じ)。申し出中・招かれただけの相談と、相談者が退会した相談には付けない
   const readable = items.filter((i) => !i.locked && !i.consulteeWithdrawn && i.myOfferStatus === 'ACCEPTED').map((i) => i.id)
-  const last = await lastMessagesFor(readable)
-  return items.map((i) => ({ ...i, lastMessage: readable.includes(i.id) ? last.get(i.id) ?? null : null }))
+  const [last, waits] = await Promise.all([lastMessagesFor(readable), openReplyWaits(readable)])
+  const now = new Date()
+  const waitOf = (caseId: string) => {
+    const wait = waits.find((w) => w.case_id === caseId && (rf.face.kind === 'INDIVIDUAL'
+      ? w.supporter_kind === 'INDIVIDUAL' && w.supporter_user_id === rf.face.userId
+      : w.supporter_kind === 'ORGANIZATION' && w.supporter_organization_id === rf.face.organizationId))
+    return wait ? { since: wait.waiting_since, overdue: isReplyOverdue(wait.waiting_since, now) } : null
+  }
+  return items.map((i) => (readable.includes(i.id) ? { ...i, lastMessage: last.get(i.id) ?? null, replyWait: waitOf(i.id) } : { ...i, lastMessage: null, replyWait: null }))
 }
 
 // 相談を 1 件開く。caseRow(本文などの入った行)を返すのは、中身を見せてよいときだけ。

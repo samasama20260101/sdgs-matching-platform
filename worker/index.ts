@@ -14,6 +14,8 @@ export const CRON_ROUTES: Record<string, string[]> = {
   '0 17 * * *': ['/api/cron/auto-close-cases'],
   // JST 8:00 コーディネーターへの朝のメール(#212)
   '0 23 * * *': ['/api/cron/coordinator-mail'],
+  // JST 8:00〜20:00 の毎時 支え手への返事のリマインドと、お知らせのメールの送り残し(#241)
+  '0 23,0-11 * * *': ['/api/cron/reply-reminders', '/api/cron/news-mail'],
 }
 
 export default {

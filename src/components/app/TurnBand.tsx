@@ -8,10 +8,8 @@ import { TomoshibiDot } from './LineIcon'
 import { ButtonLink } from './ButtonLink'
 import { cx, Frame, NightBand } from './ui'
 
-export type TurnItem = { key: string; href: string; headline: string; details: ReactNode; action: string }
-
-// 相手の言葉のように短い見出しは大きく出す。長い題を同じ大きさで出すと、スマホで 4 行を超える
-const SHORT_HEADLINE = 24
+// notice: 題の上の黄色の札(返事の目安を過ぎた、#241)。支える側だけ
+export type TurnItem = { key: string; href: string; headline: string; details: ReactNode; action: string; notice?: string }
 
 export function TurnBand({ label, who, items }: { label: string; who: string; items: readonly TurnItem[] }) {
   return (
@@ -24,7 +22,8 @@ export function TurnBand({ label, who, items }: { label: string; who: string; it
       {items.map((item, i) => (
         <div key={item.key} className={cx('flex flex-col gap-4', i > 0 && 'border-t border-night-line pt-6')}>
           <div className="flex flex-col gap-2">
-            <h2 className={cx('m-0 font-bold text-pretty', i > 0 ? 'text-lead leading-[1.6]' : item.headline.length <= SHORT_HEADLINE ? 'text-title leading-[1.5]' : 'text-head leading-[1.6]')}>{item.headline}</h2>
+            {item.notice && <span className="self-start rounded-md bg-tomoshibi px-2 py-1 text-note font-bold text-ink">{item.notice}</span>}
+            <h2 className={cx('m-0 font-bold text-pretty', 'leading-[1.6]', i > 0 ? 'text-lead' : 'text-head')}>{item.headline}</h2>
             {item.details && <div className="flex flex-col text-body leading-[1.7] text-on-night">{item.details}</div>}
           </div>
           <ButtonLink href={item.href} variant={i > 0 ? 'lightOutline' : 'light'} className="desk:self-start">{item.action}</ButtonLink>

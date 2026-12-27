@@ -154,6 +154,10 @@ OPEN / MATCHED → CANCELLED     相談者が取り消し
 
 毎日 JST 8:00 に `/api/cron/coordinator-mail` が、担当の相談に申し出のないものが増えたコーディネーターへ、件数だけをメールで知らせる(#212)。
 
+毎日 JST 8:00〜20:00 の毎時に、次の 2 つが動く(#241)。
+- `/api/cron/reply-reminders`: 相談者のメッセージに支え手の返事がないとき、24 時間で 1 回、3 営業日を過ぎたら 1 日 1 回、件数だけをメールで知らせる。営業日は土日・日本の祝日・12/29〜1/3 を除き、受けた日の次の営業日から数える
+- `/api/cron/news-mail`: 運営が送ったお知らせのメールのうち、送りきれなかった分の続きを送る
+
 ## 10. AI の使い方と安全対策
 
 AI は `src/lib/ai/client.ts` だけから呼ぶ。提供元は Anthropic(Claude Haiku の系統の最新。#198、`docs/operations.md` §2.2)だけで、支援団体の提案の候補を相談の意味で引く埋め込みは Cloudflare Workers AI(`@cf/baai/bge-m3`、Worker の AI binding。#198 の 5)。伏せた相談文を渡す先は、この 2 つだけ(OpenAI・xAI には送らない)。本番(main)は v1 のまま Google Gemini(`gemini-2.5-flash`、有料 API)。使う場所は 3 つだけ。

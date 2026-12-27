@@ -1,7 +1,7 @@
 // 知らせのメールの文面(純粋関数)。相談の中身・相手の名前・団体の名前を入れない(例外: 連絡先のメールと、次の管理者へのメールには、宛先の団体自身の名前だけを入れる)。件名は言語ごとに1つだけ
 import type { NoticeKind } from './notifyUser'
 
-const SUBJECT: Record<string, string> = {
+export const SUBJECT: Record<string, string> = {
   ja: '明日もsamasama からのお知らせ',
   en: 'A notice from samasama',
   es: 'Un aviso de samasama',
@@ -13,7 +13,7 @@ const BODY: Record<string, string> = {
   es: 'Tienes un aviso nuevo. Abre la app para verlo.',
 }
 
-const FOOTER: Record<string, string> = {
+export const FOOTER: Record<string, string> = {
   ja: 'このメールを止めるときは、アプリの「わたし」→「お知らせの受け取り方」でメールをオフにしてください。',
   en: 'To stop these emails, turn off email in Me → Notifications in the app.',
   es: 'Para dejar de recibir estos correos, desactiva el correo en Yo → Avisos dentro de la app.',
@@ -28,7 +28,7 @@ const CONTACT_BODY: Record<string, (name: string) => string> = {
   en: (name) => `samasama is a service that puts people who need help in touch with support organizations and others.\nThere is a new notice for ${name}, which is registered with samasama. Please forward this email to the people at ${name} who use the service. They can sign in on this page to check it.`,
   es: (name) => `samasama es un servicio para quienes piden ayuda: los pone en contacto con organizaciones de apoyo y otras entidades.\nHay un aviso nuevo para ${name}, que está registrada en samasama. Por favor, reenvíe este correo a las personas de ${name} que usan el servicio. Pueden entrar en esta página para verlo.`,
 }
-const CONTACT_FOOTER: Record<string, { stop: (name: string) => string; ask: string }> = {
+export const CONTACT_FOOTER: Record<string, { stop: (name: string) => string; ask: string }> = {
   ja: {
     stop: (name) => `このメールは、「${name}」の連絡先として登録されたアドレスに送っています。止めたいときは、「明日もsamasama」で「${name}」の管理者になっている方に、次のページで連絡先のメールアドレスを消すよう伝えてください。`,
     ask: '管理者が分からないときは、お問い合わせのページから運営にご連絡ください。',
@@ -57,7 +57,7 @@ export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: strin
   return { subject: SUBJECT[l], text: `${contactOf ? CONTACT_BODY[l](contactOf.name) : BODY[l]}\n\n${origin}${localePath(l, path)}\n\n${footerFor(l, origin, contactOf)}\n` }
 }
 
-const localePath = (locale: string, path: string) => (locale === 'ja' ? path : `/${locale}${path}`)
+export const localePath = (locale: string, path: string) => (locale === 'ja' ? path : `/${locale}${path}`)
 
 // ---------------------------------------------------------------------------
 // ただ 1 人の管理者が退会し、次の管理者に選ばれた人へ(#224)。役割が変わる知らせなので、メールをオフにしていても送る。
