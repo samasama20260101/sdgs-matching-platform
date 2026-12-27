@@ -59,7 +59,7 @@
     "messageFrom": "Message from {name} · {time}",
     "messageOnly": "Message from the requester · {time}",
     "replyGuideTitle": "When to reply",
-    "replyGuide": "Please try to reply to messages from requesters within 3 business days. If you cannot answer right away, please at least say when you expect to be able to."
+    "replyGuide": "Please try to reply to messages from requesters within 3 business days. If you cannot answer right away, it is fine to just say when you expect to reply."
   },
   "find": {
     "title": "Find requests",

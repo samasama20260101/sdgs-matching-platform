@@ -70,26 +70,26 @@ const REPLY: Record<string, ReplyText> = {
   },
   en: {
     waiting: (n) => (n === 1 ? '1 request is waiting for your reply.' : `${n} requests are waiting for your reply.`),
-    overdue: (m, n) => (m < n ? `${m} of them ${m === 1 ? 'has' : 'have'} been waiting longer than 3 business days, our guideline for replying.` : `${n > 1 ? 'All of them have' : 'It has'} been waiting longer than 3 business days, our guideline for replying.`),
+    overdue: (m, n) => (m < n ? `${m} of them ${m === 1 ? 'has' : 'have'} been waiting longer than 3 business days, our guideline for replying.` : `${n > 2 ? 'All of them have' : n === 2 ? 'Both have' : 'It has'} been waiting longer than 3 business days, our guideline for replying.`),
     guide: 'Please try to reply within 3 business days.',
     button: 'Write a reply in the app',
-    tip: 'If you cannot answer right away, please at least say when you expect to be able to.',
-    daily: 'While any request has been waiting longer than 3 business days, this email is sent once a day.',
+    tip: 'If you cannot answer right away, it is fine to just say when you expect to reply.',
+    daily: 'This email is sent once a day as long as any request has been waiting longer than 3 business days.',
     service: 'samasama is a service that puts people who need help in touch with support organizations and others.',
     forward: (name) => `Please forward this email to the people at ${name} who use the service.`,
-    contactTip: 'For the person replying: if you cannot answer right away, please at least tell the requester when you expect to be able to.',
+    contactTip: 'For the person replying: if you cannot answer right away, it is fine to just tell the requester when you expect to reply.',
     contactButton: 'Sign in and reply',
   },
   es: {
     waiting: (n) => (n === 1 ? '1 consulta espera tu respuesta.' : `${n} consultas esperan tu respuesta.`),
-    overdue: (m, n) => (m < n ? `${m} de ellas ${m === 1 ? 'lleva' : 'llevan'} más de 3 días hábiles esperando, el plazo orientativo para responder.` : `${n > 1 ? 'Todas llevan' : 'Lleva'} más de 3 días hábiles esperando, el plazo orientativo para responder.`),
+    overdue: (m, n) => (m < n ? `${m} de ellas ${m === 1 ? 'lleva' : 'llevan'} esperando más de 3 días hábiles, el plazo orientativo para responder.` : `${n > 1 ? 'Todas llevan' : 'Lleva'} esperando más de 3 días hábiles, el plazo orientativo para responder.`),
     guide: 'Procura responder en un plazo de 3 días hábiles.',
     button: 'Escribir una respuesta en la app',
-    tip: 'Si no puedes responder enseguida, di al menos cuándo podrás hacerlo.',
+    tip: 'Si no puedes responder enseguida, basta con decir cuándo crees que podrás hacerlo.',
     daily: 'Mientras haya consultas con más de 3 días hábiles de espera, este correo llega una vez al día.',
     service: 'samasama es un servicio para quienes piden ayuda: los pone en contacto con organizaciones de apoyo y otras entidades.',
     forward: (name) => `Por favor, reenvíe este correo a las personas de ${name} que usan el servicio.`,
-    contactTip: 'Para quien responda: si no puede hacerlo enseguida, diga al menos a quien consulta cuándo podrá.',
+    contactTip: 'Para quien responda: si no puede hacerlo enseguida, basta con indicar cuándo cree que podrá responder a la persona que hizo la consulta.',
     contactButton: 'Entrar y responder',
   },
 }
@@ -98,7 +98,7 @@ const REPLY: Record<string, ReplyText> = {
 const CONTACT_WAITING: Record<string, (name: string, n: number) => string> = {
   ja: (name, n) => `このサービスに登録されている「${name}」に、返事を待っている相談が${n}件あります。`,
   en: (name, n) => (n === 1 ? `1 request is waiting for a reply from ${name}, which is registered with samasama.` : `${n} requests are waiting for a reply from ${name}, which is registered with samasama.`),
-  es: (name, n) => (n === 1 ? `1 consulta espera una respuesta de ${name}, que está registrada en samasama.` : `${n} consultas esperan una respuesta de ${name}, que está registrada en samasama.`),
+  es: (name, n) => (n === 1 ? `1 consulta espera una respuesta de ${name}, organización registrada en samasama.` : `${n} consultas esperan una respuesta de ${name}, organización registrada en samasama.`),
 }
 
 // contactOf: 支援団体の連絡先のメールに送るときの、その団体
