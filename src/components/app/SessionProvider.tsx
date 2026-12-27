@@ -1,29 +1,22 @@
 'use client'
 
 // ログイン状態と「わたし」(/api/me)を全画面で共有する。1人1アカウントで「相談する / 支える」を切り替える(盤 03・04)。
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { useLocale } from 'next-intl'
 import { supabase } from '@/lib/supabase/client'
-import { apiFetch, ApiError, CONSENT_OUTDATED_EVENT } from '@/lib/client/api'
+import { apiFetch, CONSENT_OUTDATED_EVENT } from '@/lib/client/api'
+import { createMeLoader, type ReadyMe, type SessionState } from '@/lib/client/meLoader'
 import type { MeResponse } from '@/lib/client/meTypes'
 import { usePathname, useRouter } from '@/i18n/navigation'
 import { isAppLocale } from '@/i18n/routing'
 import { modeForPath, type AppMode } from '@/lib/client/appMode'
-import { LOCALE_RESTORED_KEY } from '@/lib/client/locale'
+import { canRestoreLocale, LOCALE_RESTORED_KEY, samePagePath } from '@/lib/client/locale'
+import { clearTabRecords, signOutEverywhere, signOutHere } from '@/lib/client/signOut'
 import { useStoredValue } from '@/lib/client/storedValue'
 import { canSupportAtAge } from '@/lib/domain/age'
 
 export type Mode = AppMode
-
-type ReadyMe = Extract<MeResponse, { onboarded: true }>
-
-type SessionState =
-  | { status: 'loading' }
-  | { status: 'anonymous' }
-  | { status: 'suspended' }
-  | { status: 'needsOnboarding'; email: string | null }
-  | { status: 'ready'; me: ReadyMe }
 
 type SessionContextValue = {
   state: SessionState
@@ -32,7 +25,8 @@ type SessionContextValue = {
   canSupport: boolean
   setMode: (mode: Mode) => void
   refresh: () => Promise<void>
-  signOut: () => Promise<void>
+  // keepDraft: 書いた相談を届けるために、別の方法・別のアカウントで入り直すとき。ほかでは書きかけの相談も消す
+  signOut: (options?: { keepDraft?: boolean }) => Promise<void>
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null)
@@ -47,62 +41,42 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const locale = useLocale()
   const router = useRouter()
   const pathname = usePathname()
-  const loadingRef = useRef(0)
-  // 最後に読んだ人。タブに戻るたびに Supabase が SIGNED_IN を出し直すので、同じ人なら /api/me を読み直さない
-  const loadedUserRef = useRef<string | null | undefined>(undefined)
+  const [loader] = useState(() => createMeLoader<Session>({
+    readSession: async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession()
+        setSession(data.session)
+        return { session: data.session, unreadable: isAuthRetryableFetchError(error) }
+      } catch {
+        return { session: null, unreadable: true }
+      }
+    },
+    fetchMe: () => apiFetch<MeResponse>('/api/me'),
+    endSession: () => signOutHere((options) => supabase.auth.signOut(options)),
+    onState: setState,
+  }))
 
-  const load = useCallback(async (current: Session | null) => {
-    const ticket = ++loadingRef.current
-    loadedUserRef.current = current?.user.id ?? null
-    if (!current) {
-      setState({ status: 'anonymous' })
-      return
-    }
-    try {
-      const me = await apiFetch<MeResponse>('/api/me')
-      if (ticket !== loadingRef.current) return
-      setState(me.onboarded ? { status: 'ready', me } : { status: 'needsOnboarding', email: me.email })
-    } catch (error) {
-      if (ticket !== loadingRef.current) return
-      if (error instanceof ApiError && error.code === 'SUSPENDED') {
-        setState({ status: 'suspended' })
-        return
-      }
-      if (error instanceof ApiError && error.status === 401) {
-        await supabase.auth.signOut()
-        setState({ status: 'anonymous' })
-        return
-      }
-      console.error('[session] me:', error)
-      setState({ status: 'anonymous' })
-    }
-  }, [])
+  const { refresh } = loader
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      void load(data.session)
-    })
+    void refresh()
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next)
-      if (event === 'SIGNED_IN' && (next?.user.id ?? null) === loadedUserRef.current) return
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED' || event === 'MFA_CHALLENGE_VERIFIED') {
-        void load(next)
-      }
+      loader.onAuthEvent(event, next)
     })
     return () => sub.subscription.unsubscribe()
-  }, [load])
+  }, [loader, refresh])
 
   // 開いているあいだに規約が変わった(API が同意を求めた)ときは、読み直して同意の画面を出す
   useEffect(() => {
-    const onOutdated = () => void load(session)
+    const onOutdated = () => void refresh()
     window.addEventListener(CONSENT_OUTDATED_EVENT, onOutdated)
     return () => window.removeEventListener(CONSENT_OUTDATED_EVENT, onOutdated)
-  }, [load, session])
+  }, [refresh])
 
   // 本人が選んだ言語に合わせる(セッションのあいだ1回だけ。そのあとは画面の切り替えを優先する)
   useEffect(() => {
-    if (state.status !== 'ready') return
+    if (state.status !== 'ready' || !canRestoreLocale(pathname)) return
     const preferred = state.me.person.locale
     if (!isAppLocale(preferred) || preferred === locale) return
     try {
@@ -111,7 +85,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } catch {
       return
     }
-    router.replace(pathname, { locale: preferred })
+    router.replace(samePagePath(pathname), { locale: preferred })
   }, [state, locale, pathname, router])
 
   const canSupport = state.status === 'ready'
@@ -135,17 +109,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     mode: shownMode,
     canSupport,
     setMode,
-    refresh: () => load(session),
-    signOut: async () => {
-      await supabase.auth.signOut()
-      try {
-        window.sessionStorage.removeItem(LOCALE_RESTORED_KEY)
-      } catch {
-        // なにもしない
-      }
-      setState({ status: 'anonymous' })
+    refresh,
+    signOut: async ({ keepDraft = false } = {}) => {
+      await signOutEverywhere((options) => supabase.auth.signOut(options))
+      clearTabRecords(keepDraft)
+      await loader.load(null)
     },
-  }), [state, session, shownMode, canSupport, setMode, load])
+  }), [state, session, shownMode, canSupport, setMode, refresh, loader])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

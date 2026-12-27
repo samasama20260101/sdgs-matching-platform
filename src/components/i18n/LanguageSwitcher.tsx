@@ -7,7 +7,7 @@ import { LineIcon } from '@/components/app/LineIcon';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { localeLabels, locales, type AppLocale } from '@/i18n/routing';
-import { rememberChosenLocale } from '@/lib/client/locale';
+import { rememberChosenLocale, samePagePath } from '@/lib/client/locale';
 import { supabase } from '@/lib/supabase/client';
 
 // onNight: 紺の面の上に置くとき
@@ -45,7 +45,7 @@ export function LanguageSwitcher({ onNight = false }: { onNight?: boolean } = {}
     setOpen(false);
     if (nextLocale === locale) return;
     rememberChosenLocale(nextLocale);
-    router.replace(pathname, { locale: nextLocale });
+    router.replace(samePagePath(pathname), { locale: nextLocale });
 
     // ログイン中なら本人の言語として残す(知らせと訳の言語に使う)
     void supabase.auth.getSession().then(({ data: { session } }) => {

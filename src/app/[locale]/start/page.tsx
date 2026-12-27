@@ -14,6 +14,7 @@ import { useRouter } from '@/i18n/navigation'
 import { isAppLocale, withLocalePath } from '@/i18n/routing'
 import { useSession } from '@/components/app/SessionProvider'
 import { AppHeader } from '@/components/app/AppShell'
+import { SessionTrouble } from '@/components/app/RequireMe'
 import { Button, ErrorNote, Heading, Lead, Screen, SectionLabel, Spinner, StepBar, TextField, Tip } from '@/components/app/ui'
 import { ConsentFields, NO_CONSENT } from '@/components/app/ConsentPanel'
 import { draftToPayload, emptyProfileDraft, profileDraftErrors, ProfileFields, type ProfileDraft } from '@/components/app/ProfileFields'
@@ -22,6 +23,7 @@ import { safeNext } from '@/lib/domain/safeNext'
 import { normalizePhone } from '@/lib/domain/accountEmail'
 import { isLineOnly, LINE_PROVIDER } from '@/lib/domain/lineLogin'
 import { useOfferLineLogin } from '@/lib/client/lineLogin'
+import { startOAuthLogin } from '@/lib/client/oauthLogin'
 import { offersGoogle } from '@/lib/domain/googleLogin'
 import { setGoogleTried, useGoogleLoginMode } from '@/lib/client/googleLogin'
 import { GoogleLogin } from '@/components/app/GoogleLogin'
@@ -107,21 +109,15 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
     setError(null)
     // ログアウトしてもブラウザの Google のログインは残るので、毎回アカウントを選ぶ画面を出す
     // (出さないと前の Google アカウントで自動的に入り、別のアカウントに替えられない)
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: callbackUrl(), queryParams: { prompt: 'select_account' } },
-    })
-    if (oauthError) setError(t('sendFailed'))
+    const moved = await startOAuthLogin({ provider: 'google', redirectTo: callbackUrl(), queryParams: { prompt: 'select_account' } })
+    if (!moved) setError(t('sendFailed'))
   }
 
   // LINE から受け取るのは LINE の内部の ID だけ(scope は openid。メールアドレスは受け取らない)
   const line = async () => {
     setError(null)
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: LINE_PROVIDER,
-      options: { redirectTo: callbackUrl('line') },
-    })
-    if (oauthError) setError(t('sendFailed'))
+    const moved = await startOAuthLogin({ provider: LINE_PROVIDER, redirectTo: callbackUrl('line') })
+    if (!moved) setError(t('sendFailed'))
   }
 
   const social = (offerGoogle || offerLine) && !sentTo
@@ -307,7 +303,7 @@ function ReturningEmailUser({ onRestart }: { onRestart: () => void }) {
       const lineAccessToken = data.session?.provider_token ?? undefined
       await apiFetch('/api/me/discard-new', { method: 'POST', json: lineAccessToken ? { lineAccessToken } : {} })
       onRestart()
-      await signOut()
+      await signOut({ keepDraft: true })
     } catch {
       setError(t('saveFailed'))
       setBusy(false)
@@ -371,7 +367,7 @@ function ProfileStep({ onDone, onRestartWithEmail }: { onDone: () => void; onRes
       <ConsentFields value={consent} onChange={setConsent} />
       <ErrorNote>{error}</ErrorNote>
       <Button variant="night" disabled={busy} onClick={() => void submit()}>{t('finish')}</Button>
-      <Button variant="quiet" className="self-start" onClick={() => void signOut()}>{t('useAnotherAccount')}</Button>
+      <Button variant="quiet" className="self-start" onClick={() => void signOut({ keepDraft: true })}>{t('useAnotherAccount')}</Button>
     </div>
   )
 }
@@ -401,6 +397,8 @@ function StartInner() {
         <StepBar label={state.status === 'needsOnboarding' ? t('step2') : t('step1')} step={state.status === 'needsOnboarding' ? 2 : 1} total={2} />
         {state.status === 'loading' || state.status === 'ready' ? (
           <Spinner />
+        ) : state.status === 'unavailable' ? (
+          <SessionTrouble />
         ) : state.status === 'needsOnboarding' ? (
           <ProfileStep onDone={() => router.replace(afterLogin ?? next)} onRestartWithEmail={() => { setLinkLineAfter(true); setAfterLogin(LINK_LINE_PATH) }} />
         ) : phoneMode ? (
