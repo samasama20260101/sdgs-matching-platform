@@ -417,6 +417,8 @@
     "alreadyInvited": "Already invited",
     "inviteFailed": "Couldn't invite",
     "pendingInvites": "{count} invitations waiting for a reply",
+    "cancelInvite": "Cancel",
+    "inviteCancelled": "Invitation cancelled",
     "lastOwner": "You can't remove the last admin. Make someone else an admin first",
     "changeFailed": "Couldn't change",
     "notFound": "Support organization not found.",

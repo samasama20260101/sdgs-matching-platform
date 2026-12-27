@@ -258,6 +258,18 @@ function Org({ id }: { id: string }) {
       setError(e instanceof ApiError && e.code === 'ALREADY' ? t('alreadyInvited') : t('inviteFailed'))
     }
   }
+  const cancelInvite = async (invitationId: string) => {
+    setError(null)
+    setNotice(null)
+    try {
+      await apiFetch(`/api/support/orgs/${id}/invitations/${invitationId}`, { method: 'DELETE' })
+      setNotice(t('inviteCancelled'))
+    } catch {
+      setError(t('changeFailed'))
+    }
+    // 取り消せなかったときも読み直す(もう受けられていた・期限が切れていたことがある)
+    await reload()
+  }
   const change = async (membershipId: string, body: { role: string } | { remove: true }) => {
     setError(null)
     try {
@@ -316,7 +328,22 @@ function Org({ id }: { id: string }) {
             </SelectField>
           </div>
           <Button tone="support" variant="night" disabled={!email.trim()} onClick={() => void invite()}>{t('sendInvite')}</Button>
-          {data.invitations.length > 0 && <span className="text-note text-mist">{t('pendingInvites', { count: data.invitations.length })}</span>}
+          {data.invitations.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <span className="text-note text-mist">{t('pendingInvites', { count: data.invitations.length })}</span>
+              <Rows>
+                {data.invitations.map((i) => (
+                  <li key={i.id} className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+                    <span className="min-w-0 flex-1 basis-[160px] break-all text-body">{i.email}</span>
+                    <span className="flex items-center gap-4">
+                      <span className="text-body text-mist">{t(`role.${i.role}`)}</span>
+                      <Button tone="support" variant="quiet" className="min-w-[44px]" aria-label={`${i.email}: ${t('cancelInvite')}`} onClick={() => void cancelInvite(i.id)}>{t('cancelInvite')}</Button>
+                    </span>
+                  </li>
+                ))}
+              </Rows>
+            </div>
+          )}
         </FormSection>
       )}
       {notice && <span className="text-body text-leaf-ink">{notice}</span>}

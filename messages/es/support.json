@@ -417,6 +417,8 @@
     "alreadyInvited": "Ya está invitada",
     "inviteFailed": "No se pudo invitar",
     "pendingInvites": "{count} invitaciones esperando respuesta",
+    "cancelInvite": "Cancelar",
+    "inviteCancelled": "Invitación cancelada",
     "lastOwner": "No puedes quitar a la última persona que administra. Nombra antes a otra",
     "changeFailed": "No se pudo cambiar",
     "notFound": "No encontramos la organización de apoyo.",

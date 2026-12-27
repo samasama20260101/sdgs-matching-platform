@@ -38,7 +38,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     supabaseAdmin.from('organizations').select('id, display_id, name, org_type, vetting_status, bio, contact_email, population, remote_ok, languages, region_country, prefecture, application, photo_path, issue_areas, social_links').eq('id', id).single(),
     supabaseAdmin.from('supporter_service_areas').select('region_code, is_nationwide').eq('organization_id', id),
     supabaseAdmin.from('organization_memberships').select('id, role, status, joined_at, user_id, users!organization_memberships_user_id_fkey(display_name)').eq('organization_id', id).in('status', ['ACTIVE', 'SUSPENDED']).order('joined_at', { ascending: true }),
-    role === 'MEMBER' ? Promise.resolve({ data: [], error: null }) : supabaseAdmin.from('organization_invitations').select('id, email, role, created_at, expires_at').eq('organization_id', id).eq('status', 'PENDING'),
+    role === 'MEMBER' ? Promise.resolve({ data: [], error: null }) : supabaseAdmin.from('organization_invitations').select('id, email, role, created_at, expires_at').eq('organization_id', id).eq('status', 'PENDING').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true }),
   ])
   const failed = orgRes.error ?? areasRes.error ?? membersRes.error ?? invitesRes.error
   if (failed) {
