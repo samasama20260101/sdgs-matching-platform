@@ -12,6 +12,7 @@ import { usePathname, useRouter } from '@/i18n/navigation'
 import { isAppLocale } from '@/i18n/routing'
 import { modeForPath, type AppMode } from '@/lib/client/appMode'
 import { LOCALE_RESTORED_KEY } from '@/lib/client/locale'
+import { signOutEverywhere } from '@/lib/client/signOut'
 import { useStoredValue } from '@/lib/client/storedValue'
 import { canSupportAtAge } from '@/lib/domain/age'
 
@@ -109,7 +110,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setMode,
     refresh,
     signOut: async () => {
-      await supabase.auth.signOut()
+      await signOutEverywhere((options) => supabase.auth.signOut(options))
       try {
         window.sessionStorage.removeItem(LOCALE_RESTORED_KEY)
       } catch {
