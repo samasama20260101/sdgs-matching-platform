@@ -69,7 +69,7 @@ function EntryInner() {
   const tools = (onNight: boolean) => (
     <div className="flex shrink-0 items-center desk:gap-2">
       <LanguageSwitcher onNight={onNight} />
-      {state.status === 'anonymous' && <Link href="/start" className={cx('inline-flex min-h-[44px] items-center whitespace-nowrap text-body font-bold no-underline', onNight ? 'text-white' : 'text-night')}>{tShell('login')}</Link>}
+      {(state.status === 'anonymous' || state.status === 'unavailable') && <Link href="/start" className={cx('inline-flex min-h-[44px] items-center whitespace-nowrap text-body font-bold no-underline', onNight ? 'text-white' : 'text-night')}>{tShell('login')}</Link>}
     </div>
   )
   return (

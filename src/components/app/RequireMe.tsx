@@ -1,7 +1,7 @@
 'use client'
 
 // ログインとはじめの質問が済んだ人だけに中身を出す。済んでいなければ /start へ案内する
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter, usePathname } from '@/i18n/navigation'
 import { useSession, useReadyMe } from './SessionProvider'
@@ -15,6 +15,25 @@ import { loginPathFor } from '@/lib/domain/safeNext'
 type ReadyMe = NonNullable<ReturnType<typeof useReadyMe>>
 
 const WITHDRAW_PATH = '/me/withdraw'
+
+// ログインはしているが、サーバーか通信の都合で「わたし」を読めなかったとき。読み直すか、ログアウトしてやり直せる
+export function SessionTrouble() {
+  const { refresh, signOut } = useSession()
+  const t = useTranslations('app.gate')
+  const [busy, setBusy] = useState(false)
+  const retry = async () => {
+    setBusy(true)
+    await refresh()
+    setBusy(false)
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <p role="alert" className="m-0 text-body leading-[1.7] text-ink">{t('loadFailed')}</p>
+      <Button variant="night" disabled={busy} onClick={() => void retry()}>{t('retry')}</Button>
+      <Button variant="quiet" className="self-start" onClick={() => void signOut()}>{t('signOut')}</Button>
+    </div>
+  )
+}
 
 export function RequireMe({ children, admin = false }: { children: (me: ReadyMe) => ReactNode; admin?: boolean }) {
   const { state, signOut } = useSession()
@@ -44,6 +63,7 @@ export function RequireMe({ children, admin = false }: { children: (me: ReadyMe)
       </Screen>
     )
   }
+  if (state.status === 'unavailable') return <Screen><div className="pt-16"><SessionTrouble /></div></Screen>
   if (state.status !== 'ready') return <Screen><Spinner /></Screen>
 
   const me = state.me
@@ -80,6 +100,7 @@ export function OptionalMe({ children }: { children: (me: ReadyMe | null) => Rea
       </Screen>
     )
   }
+  if (state.status === 'unavailable') return <Screen><div className="pt-16"><SessionTrouble /></div></Screen>
   // セッションが分かるまで中身を出さない(下書きを端末から読むのは、ブラウザで描くときだけにする)
   if (state.status === 'loading' || isAdmin) return <Screen><Spinner /></Screen>
   if (state.status === 'ready') {

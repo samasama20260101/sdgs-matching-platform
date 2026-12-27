@@ -1,11 +1,12 @@
 'use client'
 
 // ログイン状態と「わたし」(/api/me)を全画面で共有する。1人1アカウントで「相談する / 支える」を切り替える(盤 03・04)。
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { useLocale } from 'next-intl'
 import { supabase } from '@/lib/supabase/client'
-import { apiFetch, ApiError, CONSENT_OUTDATED_EVENT } from '@/lib/client/api'
+import { apiFetch, CONSENT_OUTDATED_EVENT } from '@/lib/client/api'
+import { createMeLoader, type ReadyMe, type SessionState } from '@/lib/client/meLoader'
 import type { MeResponse } from '@/lib/client/meTypes'
 import { usePathname, useRouter } from '@/i18n/navigation'
 import { isAppLocale } from '@/i18n/routing'
@@ -15,15 +16,6 @@ import { useStoredValue } from '@/lib/client/storedValue'
 import { canSupportAtAge } from '@/lib/domain/age'
 
 export type Mode = AppMode
-
-type ReadyMe = Extract<MeResponse, { onboarded: true }>
-
-type SessionState =
-  | { status: 'loading' }
-  | { status: 'anonymous' }
-  | { status: 'suspended' }
-  | { status: 'needsOnboarding'; email: string | null }
-  | { status: 'ready'; me: ReadyMe }
 
 type SessionContextValue = {
   state: SessionState
@@ -47,56 +39,31 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const locale = useLocale()
   const router = useRouter()
   const pathname = usePathname()
-  const loadingRef = useRef(0)
-  // 最後に読んだ人。タブに戻るたびに Supabase が SIGNED_IN を出し直すので、同じ人なら /api/me を読み直さない
-  const loadedUserRef = useRef<string | null | undefined>(undefined)
-
-  const load = useCallback(async (current: Session | null) => {
-    const ticket = ++loadingRef.current
-    loadedUserRef.current = current?.user.id ?? null
-    if (!current) {
-      setState({ status: 'anonymous' })
-      return
-    }
-    // ログインした直後は、読み終わるまでログインの画面を出さない
-    setState((prev) => (prev.status === 'anonymous' ? { status: 'loading' } : prev))
-    try {
-      const me = await apiFetch<MeResponse>('/api/me')
-      if (ticket !== loadingRef.current) return
-      setState(me.onboarded ? { status: 'ready', me } : { status: 'needsOnboarding', email: me.email })
-    } catch (error) {
-      if (ticket !== loadingRef.current) return
-      if (error instanceof ApiError && error.code === 'SUSPENDED') {
-        setState({ status: 'suspended' })
-        return
+  const [loader] = useState(() => createMeLoader<Session>({
+    readSession: async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession()
+        setSession(data.session)
+        return { session: data.session, unreadable: isAuthRetryableFetchError(error) }
+      } catch {
+        return { session: null, unreadable: true }
       }
-      if (error instanceof ApiError && error.status === 401) {
-        await supabase.auth.signOut()
-        setState({ status: 'anonymous' })
-        return
-      }
-      console.error('[session] me:', error)
-      setState({ status: 'anonymous' })
-    }
-  }, [])
+    },
+    fetchMe: () => apiFetch<MeResponse>('/api/me'),
+    endSession: async () => { await supabase.auth.signOut() },
+    onState: setState,
+  }))
 
-  // 保存してあるセッションから読み直す
-  const refresh = useCallback(() => supabase.auth.getSession().then(({ data }) => {
-    setSession(data.session)
-    return load(data.session)
-  }), [load])
+  const { refresh } = loader
 
   useEffect(() => {
     void refresh()
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next)
-      if (event === 'SIGNED_IN' && (next?.user.id ?? null) === loadedUserRef.current) return
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED' || event === 'MFA_CHALLENGE_VERIFIED') {
-        void load(next)
-      }
+      loader.onAuthEvent(event, next)
     })
     return () => sub.subscription.unsubscribe()
-  }, [load, refresh])
+  }, [loader, refresh])
 
   // 開いているあいだに規約が変わった(API が同意を求めた)ときは、読み直して同意の画面を出す
   useEffect(() => {
@@ -148,9 +115,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // なにもしない
       }
-      setState({ status: 'anonymous' })
+      await loader.load(null)
     },
-  }), [state, session, shownMode, canSupport, setMode, refresh])
+  }), [state, session, shownMode, canSupport, setMode, refresh, loader])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

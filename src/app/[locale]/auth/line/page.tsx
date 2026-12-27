@@ -9,6 +9,7 @@ import { apiFetch, ApiError } from '@/lib/client/api'
 import { takeSuccessors } from '@/lib/client/lineLogin'
 import { useRouter } from '@/i18n/navigation'
 import { useSession } from '@/components/app/SessionProvider'
+import { SessionTrouble } from '@/components/app/RequireMe'
 import { Button, Lead, Screen, Spinner } from '@/components/app/ui'
 
 export default function LineReauthPage() {
@@ -20,7 +21,8 @@ export default function LineReauthPage() {
   const startedRef = useRef(false)
 
   useEffect(() => {
-    if (startedRef.current || state.status === 'loading') return
+    // 読めていないあいだは待つ(ここで離れると、1 回しか使えないコードを捨ててしまう)
+    if (startedRef.current || state.status === 'loading' || state.status === 'unavailable') return
     startedRef.current = true
     const query = new URLSearchParams(window.location.search)
     const code = query.get('code')
@@ -61,6 +63,8 @@ export default function LineReauthPage() {
             <Lead>{failure}</Lead>
             <Button variant="night" onClick={() => router.replace('/me')}>{t('backToMe')}</Button>
           </>
+        ) : state.status === 'unavailable' ? (
+          <SessionTrouble />
         ) : (
           <Spinner />
         )}

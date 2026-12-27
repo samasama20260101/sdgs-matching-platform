@@ -14,6 +14,7 @@ import { useRouter } from '@/i18n/navigation'
 import { isAppLocale, withLocalePath } from '@/i18n/routing'
 import { useSession } from '@/components/app/SessionProvider'
 import { AppHeader } from '@/components/app/AppShell'
+import { SessionTrouble } from '@/components/app/RequireMe'
 import { Button, ErrorNote, Heading, Lead, Screen, SectionLabel, Spinner, StepBar, TextField, Tip } from '@/components/app/ui'
 import { ConsentFields, NO_CONSENT } from '@/components/app/ConsentPanel'
 import { draftToPayload, emptyProfileDraft, profileDraftErrors, ProfileFields, type ProfileDraft } from '@/components/app/ProfileFields'
@@ -396,6 +397,8 @@ function StartInner() {
         <StepBar label={state.status === 'needsOnboarding' ? t('step2') : t('step1')} step={state.status === 'needsOnboarding' ? 2 : 1} total={2} />
         {state.status === 'loading' || state.status === 'ready' ? (
           <Spinner />
+        ) : state.status === 'unavailable' ? (
+          <SessionTrouble />
         ) : state.status === 'needsOnboarding' ? (
           <ProfileStep onDone={() => router.replace(afterLogin ?? next)} onRestartWithEmail={() => { setLinkLineAfter(true); setAfterLogin(LINK_LINE_PATH) }} />
         ) : phoneMode ? (

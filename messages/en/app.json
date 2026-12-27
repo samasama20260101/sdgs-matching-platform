@@ -21,6 +21,8 @@
   },
   "gate": {
     "suspended": "This account can't be used right now. Please contact us through the contact form.",
+    "loadFailed": "We couldn't load your account. Please wait a moment and try again.",
+    "retry": "Try again",
     "signOut": "Sign out",
     "notAdmin": "Only the samasama team can use this page."
   },
