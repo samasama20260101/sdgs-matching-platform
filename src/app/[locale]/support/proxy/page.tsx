@@ -6,6 +6,7 @@ import { Suspense, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
+import { useSubmission } from '@/lib/client/submission'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { Button, CheckRow, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
@@ -27,6 +28,7 @@ function Inner() {
   const [region, setRegion] = useState(NO_REGION)
   const [words, setWords] = useState('')
   const [consent, setConsent] = useState(false)
+  const submitOnce = useSubmission()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<{ id: string; code: string; expiresAt: string } | null>(null)
@@ -44,7 +46,7 @@ function Inner() {
           setBusy(true)
           setError(null)
           try {
-            setDone(await apiFetch('/api/support/proxy', { method: 'POST', json: { face, displayName: name, isMinor: minor, ...regionPayload(region), words, locale, consent: true } }))
+            setDone(await submitOnce((submissionId) => apiFetch('/api/support/proxy', { method: 'POST', submissionId, json: { face, displayName: name, isMinor: minor, ...regionPayload(region), words, locale, consent: true } })))
           } catch (e) {
             // 断られた理由が分かるときは、それを出す(「登録できませんでした」だけでは何をすればよいか分からない。11/11 代表の Staging メモ 3)
             setError(e instanceof ApiError && e.code === 'NOT_ALLOWED' ? t('notApproved') : t('failed'))

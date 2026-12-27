@@ -10,6 +10,7 @@ import { contactDecision } from '@/lib/domain/turnstile'
 import { clientIpFrom } from '@/lib/rateLimitKey'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { allowedByRateLimit } from '@/lib/server/rateLimit'
+import { findSubmitted, insertOnce, submissionKeyOf } from '@/lib/server/submission'
 import { verifyTurnstile } from '@/lib/server/turnstile'
 import { after, NextResponse } from 'next/server'
 
@@ -65,6 +66,19 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: `お問い合わせ内容は${MAX_MESSAGE_LENGTH}文字以内で入力してください` }, { status: 400 })
     }
 
+    const serverError = (e: unknown) => {
+        console.error('[contact]', e)
+        return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+    }
+    // 返事が届かずに押し直されたお問い合わせには、1 回目の結果を返す。ボットよけと回数の上限より先に見る(受け付け済みなので、断らず、数えもしない)
+    const submissionKey = await submissionKeyOf(request, 'inquiry', userId, userId ? { email, category, message } : { name, email, organization, category, message })
+    try {
+        const first = await findSubmitted('inquiries', submissionKey)
+        if (first) return NextResponse.json({ ok: true, display_id: first.display_id })
+    } catch (e) {
+        return serverError(e)
+    }
+
     let unchecked = false
     if (!userId) {
         const refused = () => NextResponse.json({ error: '送信の確認ができませんでした', code: 'CAPTCHA_FAILED' }, { status: 403 })
@@ -81,9 +95,9 @@ export async function POST(request: Request) {
         } else if (!(await allowedByRateLimit(PER_DAY, 'all', true))) return tooMany()
     }
 
-    const { data, error } = await supabaseAdmin
-        .from('inquiries')
-        .insert([{
+    let submitted
+    try {
+        submitted = await insertOnce('inquiries', {
             display_id: '',  // トリガーで自動採番
             user_id: userId,
             role,
@@ -93,14 +107,12 @@ export async function POST(request: Request) {
             phone: null,
             category,
             message,
-        }])
-        .select('display_id')
-        .single()
-
-    if (error) {
-        console.error('[contact] insert error:', error)
-        return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+        }, submissionKey)
+    } catch (e) {
+        return serverError(e)
     }
+    const { row: data, repeated } = submitted
+    if (repeated) return NextResponse.json({ ok: true, display_id: data.display_id })
 
     // 運営への知らせは返事のあとで(返事を待たせない)
     after(() => notifyOps({ kind: 'NEW_INQUIRY', displayId: data.display_id, category, member: userId !== null, unchecked })

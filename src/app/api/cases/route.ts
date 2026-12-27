@@ -24,6 +24,7 @@ import { classificationRecordFor } from '@/lib/ai/prompts/classifyCase'
 import { generateSuggestions } from '@/lib/server/suggestions'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { listMyCases } from '@/lib/server/myCases'
+import { findSubmitted, insertOnce, submissionKeyOf } from '@/lib/server/submission'
 
 // 開いている相談(受付中・支援中)は 1 人 3 件まで(v1 と同じ)。本番だけ 24 時間に 10 件まで(取り消した分も数える)
 const MAX_ACTIVE_CASES = 3
@@ -41,6 +42,10 @@ const createSchema = z.object({
 function serverError(where: string, error: unknown) {
   console.error(`[api/cases] ${where}:`, error)
   return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+}
+
+function received(c: { id: string; display_id: string; urgency: string | null }) {
+  return NextResponse.json({ id: c.id, displayId: c.display_id, urgent: c.urgency === 'High' })
 }
 
 export async function GET(request: Request) {
@@ -94,6 +99,14 @@ export async function POST(request: Request) {
     ? await activeQuery.eq('subject_organization_id', organization.id)
     : await activeQuery.eq('owner_user_id', auth.appUser.id).eq('subject_type', 'PERSON')
   if (countError) return serverError('count', countError)
+  // 返事が届かずに押し直された相談には、1 回目の結果を返す。数えたあとに見る(1 回目の相談が数に入っているのに、上限で断らない)
+  const submissionKey = await submissionKeyOf(request, 'case', auth.appUser.id, input)
+  try {
+    const first = await findSubmitted('cases', submissionKey)
+    if (first) return received(first)
+  } catch (e) {
+    return serverError('submission', e)
+  }
   if ((activeCount ?? 0) >= MAX_ACTIVE_CASES) {
     return NextResponse.json({ error: '開いている相談は3件までです', code: 'ACTIVE_LIMIT' }, { status: 429 })
   }
@@ -126,9 +139,9 @@ export async function POST(request: Request) {
   const options = new Map(optionsFor(input.subjectType).map((o) => [o.id, o.text]))
   const entryCode = sanitizeEntryCode(input.entryCode)
 
-  const { data: created, error: insertError } = await supabaseAdmin
-    .from('cases')
-    .insert({
+  let submitted
+  try {
+    submitted = await insertOnce('cases', {
       owner_user_id: auth.appUser.id,
       assignee_user_id: auth.appUser.id,
       subject_type: input.subjectType,
@@ -161,10 +174,12 @@ export async function POST(request: Request) {
       entry_code: entryCode,
       // 分類の記録。分類できなかった相談は null のままにし、毎日の処理が分類し直す(断られた相談は断りの記録を残し、分類し直さない。#198)
       ai_sdg_suggestion: classificationRecordFor(classified, new Date()),
-    })
-    .select('id, display_id')
-    .single()
-  if (insertError) return serverError('insert', insertError)
+    }, submissionKey)
+  } catch (e) {
+    return serverError('insert', e)
+  }
+  const { row: created, repeated } = submitted
+  if (repeated) return received(created)
 
   const aiIndicators = classified.ok ? classified.indicators.filter((i) => indicatorIds.includes(i.id)) : []
   if (aiIndicators.length > 0) {
@@ -196,5 +211,5 @@ export async function POST(request: Request) {
     country: person.region_country ?? 'JP',
   }).catch((e) => console.error('[api/cases] notify:', e)))
 
-  return NextResponse.json({ id: created.id, displayId: created.display_id, urgent: assessment.urgency === 'High' })
+  return received(created)
 }

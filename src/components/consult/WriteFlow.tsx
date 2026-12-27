@@ -10,6 +10,7 @@ import { useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { usePathname, useRouter } from '@/i18n/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
+import { newSubmissionId } from '@/lib/client/submission'
 import { detectUrgency } from '@/lib/urgency'
 import { DESCRIPTION_MAX, EXTRA_MAX, type SubjectType } from '@/lib/domain/intake'
 import { HeavyWordsNotice } from './HeavyWordsNotice'
@@ -65,13 +66,15 @@ export function WriteFlow({
   const [words, setWords] = useState(draft?.words ?? '')
   const [since, setSince] = useState(draft?.since ?? '')
   const [wish, setWish] = useState(draft?.wish ?? '')
+  // 押し直しても、ログインや言語の切り替えで画面が作り直されても、届くまで同じ印で送る
+  const [submissionId] = useState(() => draft?.submissionId ?? newSubmissionId())
   const resumed = draft !== null && signedIn
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // ログインしている人の文は端末に置かない(言語の切り替えもログインの往復もない)
-  const edit = (changed: Partial<Omit<ConsultDraft, 'subject'>>) => {
-    const next = { subject, words, since, wish, ...changed }
+  const edit = (changed: Partial<Omit<ConsultDraft, 'subject' | 'submissionId'>>) => {
+    const next = { subject, words, since, wish, submissionId, ...changed }
     setWords(next.words)
     setSince(next.since)
     setWish(next.wish)
@@ -88,6 +91,7 @@ export function WriteFlow({
     try {
       const res = await apiFetch<{ id: string }>('/api/cases', {
         method: 'POST',
+        submissionId,
         json: {
           subjectType: subject,
           subjectOrganizationId: organizationId,
@@ -110,7 +114,7 @@ export function WriteFlow({
 
   // 届けるところでログインへ進む。書いた内容を預け、ログインのあとはこの画面(クエリも含む)に戻る
   const goLogin = () => {
-    writeDraft({ subject, words, since, wish })
+    writeDraft({ subject, words, since, wish, submissionId })
     router.push(loginPathFor(pathname, window.location.search))
   }
 

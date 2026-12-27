@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ApiError, apiFetch } from '@/lib/client/api'
+import { useSubmission } from '@/lib/client/submission'
 import { useReadyMe, useSession } from '@/components/app/SessionProvider'
 import { Button, cx, ErrorNote, Lead, SectionLabel } from '@/components/app/ui'
 import { mergeThread, threadPollAfter } from '@/lib/domain/thread'
@@ -40,6 +41,7 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
   const [messages, setMessages] = useState<Message[] | null>(null)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
+  const submitOnce = useSubmission()
   const [busy, setBusy] = useState(false)
   const [showTranslation, setShowTranslation] = useState(false)
   const [translating, setTranslating] = useState(false)
@@ -92,7 +94,7 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
     setBusy(true)
     setError(null)
     try {
-      await apiFetch(`/api/cases/${caseId}/messages`, { method: 'POST', json: { content } })
+      await submitOnce((submissionId) => apiFetch(`/api/cases/${caseId}/messages`, { method: 'POST', submissionId, json: { content } }))
       setDraft('')
       await load('new')
       endRef.current?.scrollIntoView({ behavior: 'smooth' })

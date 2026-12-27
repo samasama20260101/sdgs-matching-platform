@@ -10,6 +10,7 @@ import { isThreadOpen, listThread, MESSAGE_MAX, postUserMessage } from '@/lib/se
 import { locales } from '@/i18n/routing'
 import { chosenSupporterUserIds, consulteeUserIds, notifyUsers } from '@/lib/server/notifyUser'
 import { parseThreadAfter } from '@/lib/domain/thread'
+import { findSubmitted, submissionKeyOf } from '@/lib/server/submission'
 
 const schema = z.object({ content: z.string().transform((v) => v.trim()).pipe(z.string().min(1).max(MESSAGE_MAX)) })
 
@@ -44,9 +45,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const access = await resolveCaseAccess(auth, id)
     if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
     if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    // 返事が届かずに押し直された文には、1 回目の結果を返す(そのあいだに相談が終わっていても)
+    const submissionKey = await submissionKeyOf(request, 'message', auth.appUser.id, { caseId: id, ...parsed.data })
+    const first = await findSubmitted('messages', submissionKey)
+    if (first) return NextResponse.json({ id: first.id })
     // やりとりは、支え手を選んで「一緒に進める」ようになってから(受付中は申し出のメッセージだけ)
     if (access.caseRow.status !== 'MATCHED') return NextResponse.json({ error: 'いまはメッセージを送れません', code: 'NOT_MATCHED' }, { status: 409 })
-    const messageId = await postUserMessage(access, auth.appUser.id, parsed.data.content)
+    const { id: messageId, repeated } = await postUserMessage(access, auth.appUser.id, parsed.data.content, submissionKey)
+    if (repeated) return NextResponse.json({ id: messageId })
     const sender = auth.appUser.id
     // 1 通ごとの知らせなので、団体の連絡先のメールには送らない(organizationContact.ts)
     after(async () => {

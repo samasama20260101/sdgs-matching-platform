@@ -74,6 +74,8 @@ const CASE_KEPT = [
   'id', 'display_id', 'owner_user_id', 'assignee_user_id', 'subject_type', 'subject_organization_id', 'proxy_organization_id', 'proxy_by_user_id', 'proxy_consented_at',
   'status', 'visibility', 'urgency', 'is_sensitive', 'is_minor', 'locale', 'entry_channel', 'affected_population', 'consultee_withdrawn_at',
   'created_at', 'updated_at', 'started_at', 'resolved_at', 'supporter_resolved_at', 'escalated_at', 'suggestions_generated_at', 'messages_expire_at',
+  // 同じ送信を 2 回受けないための HMAC。元の印と鍵がないと何も分からない
+  'submission_key',
 ]
 const CASE_ERASED: Record<string, string> = { entry_code: 'NULL' }
 // 登録情報だけ消す: 残す項目を選んで作り直す

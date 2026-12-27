@@ -5,12 +5,24 @@ import { NextResponse, after } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { requireFace } from '@/lib/server/supportAuth'
 import { assessIntake, optionsFor, provisionalTitle } from '@/lib/domain/intake'
-import { newHandoverCode } from '@/lib/server/handover'
+import { issueHandoverCode } from '@/lib/server/handover'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { classifyConsultation } from '@/lib/server/caseAi'
 import { classificationRecordFor } from '@/lib/ai/prompts/classifyCase'
 import { municipalityAllowed } from '@/lib/server/municipalities'
 import { proxyCaseSchema } from '@/lib/validation/proxy'
+import { findSubmitted, insertOnce, submissionKeyOf } from '@/lib/server/submission'
+
+// コードはここで返す(DB にはハッシュしかない)。保存できなかったコードは渡さない: 画面は失敗と出し、押し直すと同じ相談のコードを保存し直して返す
+async function registered(c: { id: string; display_id: string }, userId: string, submissionKey: string | null) {
+  try {
+    const { code, expiresAt } = await issueHandoverCode(c.id, userId, submissionKey)
+    return NextResponse.json({ id: c.id, displayId: c.display_id, code, expiresAt })
+  } catch (e) {
+    console.error('[api/support/proxy] handover', e)
+    return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  }
+}
 
 export async function POST(request: Request) {
   const parsed = proxyCaseSchema.safeParse(await request.json().catch(() => null))
@@ -31,6 +43,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   }
   const orgId = auth.rf.face.organizationId
+  // 返事が届かずに押し直された登録には、1 回目の結果を返す
+  const submissionKey = await submissionKeyOf(request, 'proxy', auth.userId, input)
+  try {
+    const first = await findSubmitted('cases', submissionKey)
+    if (first) return registered(first, auth.userId, submissionKey)
+  } catch (e) {
+    console.error('[api/support/proxy] submission', e)
+    return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  }
   const classified = await classifyConsultation('PERSON', input.words)
   if (!classified.ok) console.error(`[api/support/proxy] classification unavailable (${classified.code}); treating as sensitive`)
   const assessment = assessIntake({
@@ -44,35 +65,39 @@ export async function POST(request: Request) {
   const texts = new Map(optionsFor('PERSON').map((o) => [o.id, o.text]))
   const now = new Date().toISOString()
 
-  const { data: created, error } = await supabaseAdmin.from('cases').insert({
-    owner_user_id: null,
-    assignee_user_id: auth.userId,
-    proxy_organization_id: orgId,
-    proxy_by_user_id: auth.userId,
-    proxy_consented_at: now,
-    subject_type: 'PERSON',
-    title: (classified.ok && classified.title) || provisionalTitle('PERSON', indicatorIds, input.words),
-    description_free: input.words,
-    urgency: assessment.urgency,
-    status: 'OPEN',
-    visibility: 'LISTED',
-    intake_qna: { version: 4, indicators: indicatorIds, indicator_texts: indicatorIds.map((id) => texts.get(id) ?? id), indicator_source: 'AI', proxy_display_name: input.displayName, locale: input.locale },
-    region_country: input.country,
-    region_code: input.regionCode ?? null,
-    municipality_code: input.municipalityCode ?? null,
-    locale: input.locale,
-    is_minor: assessment.isMinor,
-    is_sensitive: assessment.isSensitive,
-    sensitive_reasons: assessment.sensitiveReasons,
-    affected_population: 1,
-    entry_channel: 'PROXY',
-    // 分類できなかった相談は null(毎日の処理が分類し直す)。断られた相談は断りの記録(#198)
-    ai_sdg_suggestion: classificationRecordFor(classified, new Date()),
-  }).select('id, display_id').single()
-  if (error) {
-    console.error('[api/support/proxy]', error)
+  let submitted
+  try {
+    submitted = await insertOnce('cases', {
+      owner_user_id: null,
+      assignee_user_id: auth.userId,
+      proxy_organization_id: orgId,
+      proxy_by_user_id: auth.userId,
+      proxy_consented_at: now,
+      subject_type: 'PERSON',
+      title: (classified.ok && classified.title) || provisionalTitle('PERSON', indicatorIds, input.words),
+      description_free: input.words,
+      urgency: assessment.urgency,
+      status: 'OPEN',
+      visibility: 'LISTED',
+      intake_qna: { version: 4, indicators: indicatorIds, indicator_texts: indicatorIds.map((id) => texts.get(id) ?? id), indicator_source: 'AI', proxy_display_name: input.displayName, locale: input.locale },
+      region_country: input.country,
+      region_code: input.regionCode ?? null,
+      municipality_code: input.municipalityCode ?? null,
+      locale: input.locale,
+      is_minor: assessment.isMinor,
+      is_sensitive: assessment.isSensitive,
+      sensitive_reasons: assessment.sensitiveReasons,
+      affected_population: 1,
+      entry_channel: 'PROXY',
+      // 分類できなかった相談は null(毎日の処理が分類し直す)。断られた相談は断りの記録(#198)
+      ai_sdg_suggestion: classificationRecordFor(classified, new Date()),
+    }, submissionKey)
+  } catch (e) {
+    console.error('[api/support/proxy]', e)
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   }
+  const { row: created, repeated } = submitted
+  if (repeated) return registered(created, auth.userId, submissionKey)
   const aiIndicators = classified.ok ? classified.indicators.filter((i) => indicatorIds.includes(i.id)) : []
   if (aiIndicators.length > 0) {
     const { error: ciError } = await supabaseAdmin.from('case_indicators').insert(
@@ -80,9 +105,6 @@ export async function POST(request: Request) {
     )
     if (ciError) console.error('[api/support/proxy] case_indicators', ciError)
   }
-  const handover = newHandoverCode()
-  const { error: hError } = await supabaseAdmin.from('case_handover_codes').insert({ case_id: created.id, code_hash: handover.hash, expires_at: handover.expiresAt, created_by_user_id: auth.userId })
-  if (hError) console.error('[api/support/proxy] handover', hError)
   await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.userId, organization_id: orgId, action: 'case.proxy_register', target_table: 'cases', target_id: created.id, metadata: { display_id: created.display_id } })
   after(async () => {
     const { data: proxyOrg } = await supabaseAdmin.from('organizations').select('name').eq('id', orgId).maybeSingle()
@@ -104,6 +126,5 @@ export async function POST(request: Request) {
       country: input.country,
     }).catch(() => undefined)
   })
-  // コードはここで1回だけ返す(DB にはハッシュしかない)
-  return NextResponse.json({ id: created.id, displayId: created.display_id, code: handover.code, expiresAt: handover.expiresAt })
+  return registered(created, auth.userId, submissionKey)
 }

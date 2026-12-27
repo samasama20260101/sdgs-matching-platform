@@ -3,6 +3,7 @@ import 'server-only'
 // やりとり(相談する側と、選ばれた支え手だけ)。中身は DB にだけ置き、知らせには書かない
 import { supabaseAdmin } from '@/lib/supabase/server'
 import type { CaseAccess } from './caseAccess'
+import { insertOnce } from './submission'
 
 export const MESSAGE_MAX = 2000
 const READ_ONLY_STATUSES = new Set(['RESOLVED', 'CLOSED', 'CANCELLED'])
@@ -91,7 +92,8 @@ export async function listThread(access: CaseAccess, userId: string, lang: strin
   })
 }
 
-export async function postUserMessage(access: CaseAccess, userId: string, content: string) {
+// submissionKey が同じ文がもう入っていれば、入れずにその文を返す(repeated)
+export async function postUserMessage(access: CaseAccess, userId: string, content: string, submissionKey: string | null): Promise<{ id: string; repeated: boolean }> {
   // 送る人の呼び名・言語と、画面に出す名前(団体名・個人の支え手の本名・会社と地域の団体名)を並べて読む
   const nameQuery = access.role === 'SUPPORTER' && access.organizationId
     ? supabaseAdmin.from('organizations').select('name').eq('id', access.organizationId).maybeSingle()
@@ -112,22 +114,17 @@ export async function postUserMessage(access: CaseAccess, userId: string, conten
   if (access.role === 'SUPPORTER' && access.organizationId) organizationName = found?.name ?? null
   else if (access.role === 'SUPPORTER') displayName = found?.real_name ?? displayName
   else if (access.caseRow.subject_organization_id) displayName = found?.name ?? displayName
-  const { data, error } = await supabaseAdmin
-    .from('messages')
-    .insert({
-      case_id: access.caseRow.id,
-      sender_user_id: userId,
-      sender_organization_id: access.role === 'SUPPORTER' ? access.organizationId : null,
-      sender_display_name_snapshot: displayName,
-      sender_organization_name_snapshot: organizationName,
-      sender_role_snapshot: access.role === 'SUPPORTER' ? 'SUPPORTER' : 'CONSULTEE',
-      content,
-      message_type: 'USER',
-      original_language: me.locale as string,
-    })
-    .select('id')
-    .single()
-  if (error) throw error
-  await supabaseAdmin.from('cases').update({ updated_at: new Date().toISOString() }).eq('id', access.caseRow.id)
-  return data.id as string
+  const { row, repeated } = await insertOnce('messages', {
+    case_id: access.caseRow.id,
+    sender_user_id: userId,
+    sender_organization_id: access.role === 'SUPPORTER' ? access.organizationId : null,
+    sender_display_name_snapshot: displayName,
+    sender_organization_name_snapshot: organizationName,
+    sender_role_snapshot: access.role === 'SUPPORTER' ? 'SUPPORTER' : 'CONSULTEE',
+    content,
+    message_type: 'USER',
+    original_language: me.locale as string,
+  }, submissionKey)
+  if (!repeated) await supabaseAdmin.from('cases').update({ updated_at: new Date().toISOString() }).eq('id', access.caseRow.id)
+  return { id: row.id, repeated }
 }

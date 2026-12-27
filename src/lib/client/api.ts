@@ -3,6 +3,7 @@
 // ブラウザから API を呼ぶ唯一の入口。ログイン中なら Bearer を付ける(DB はブラウザから直接読まない。operations.md §7)
 import { supabase } from '@/lib/supabase/client'
 import { isConsentOutdatedCode } from '@/lib/domain/consents'
+import { SUBMISSION_HEADER } from '@/lib/domain/submission'
 
 // 画面を開いているあいだに規約が変わったとき、SessionProvider がこれを受けて /api/me を読み直し、同意の画面を出す
 export const CONSENT_OUTDATED_EVENT = 'samasama:consent-outdated'
@@ -18,14 +19,16 @@ export async function accessToken(): Promise<string | null> {
   return data.session?.access_token ?? null
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+// submissionId: 同じ送信を 2 回受けないための印(useSubmission が作る)
+export async function apiFetch<T>(path: string, { json, submissionId, ...init }: RequestInit & { json?: unknown; submissionId?: string } = {}): Promise<T> {
   const token = await accessToken()
   const headers = new Headers(init.headers)
   if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (submissionId) headers.set(SUBMISSION_HEADER, submissionId)
   let body = init.body
-  if (init.json !== undefined) {
+  if (json !== undefined) {
     headers.set('Content-Type', 'application/json')
-    body = JSON.stringify(init.json)
+    body = JSON.stringify(json)
   }
   const response = await fetch(path, { ...init, headers, body })
   const text = await response.text()
