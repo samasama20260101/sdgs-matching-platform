@@ -55,6 +55,8 @@ function isWorkday(day: number): boolean {
 // 日本の祝日・振替休日か(YYYY-MM-DD)
 export const isJapaneseHoliday = (ymd: string) => isHoliday(Date.parse(`${ymd}T00:00:00Z`) / DAY_MS)
 export const isBusinessDay = (ymd: string) => isWorkday(Date.parse(`${ymd}T00:00:00Z`) / DAY_MS)
+// その時刻が、日本時間で営業日か
+export const isBusinessDayAt = (at: Date) => isWorkday(dayInJapan(at))
 
 // from を受けた日の次の営業日を 1 日目として、count 日目が終わる時刻(日本時間の次の日の 0 時)
 export function businessDaysEnd(from: Date, count: number): Date {

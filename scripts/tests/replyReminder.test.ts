@@ -11,7 +11,7 @@ import { buildNewsEmail, buildReplyReminderEmail } from '../../src/lib/server/bu
 const at = (s: string) => new Date(`${s}+09:00`)
 const wait = (since: string, firstReminded = false): ReplyWait => ({ offerId: `o-${since}`, messageId: `m-${since}`, since: at(since).toISOString(), firstReminded })
 
-test('24 時間で 1 回、3 営業日を過ぎたら毎日', () => {
+test('24 時間で 1 回、3 営業日を過ぎたら営業日ごと', () => {
   // 2026-12-14 は月曜。目安は 12/17(木)まで
   const since = '2026-12-14T10:00:00'
   const plan = (now: string, reminded = false) => planReplyReminder([wait(since, reminded)], at(now))
@@ -19,7 +19,17 @@ test('24 時間で 1 回、3 営業日を過ぎたら毎日', () => {
   assert.deepEqual(plan('2026-12-15T10:00:00'), { waiting: 1, overdue: 0, firstReminders: [wait(since)] })
   assert.equal(plan('2026-12-15T11:00:00', true), null)
   assert.equal(plan('2026-12-17T20:00:00', true), null)
-  for (const day of ['2026-12-18T08:00:00', '2026-12-19T08:00:00']) assert.deepEqual(plan(day, true), { waiting: 1, overdue: 1, firstReminders: [] })
+  for (const day of ['2026-12-18T08:00:00', '2026-12-21T08:00:00', '2026-12-28T08:00:00', '2027-01-04T08:00:00']) assert.deepEqual(plan(day, true), { waiting: 1, overdue: 1, firstReminders: [] })
+})
+
+test('土日・祝日・年末年始には送らず、次の営業日の最初の回にまとめて送る', () => {
+  // 12/19 土・12/20 日・1/11 成人の日・12/29〜1/3 年末年始。日付は日本時間で見る(1/3 23:30 はまだ休み)
+  const overdue = wait('2026-12-14T10:00:00', true)
+  for (const day of ['2026-12-19T08:00:00', '2026-12-20T20:00:00', '2026-12-29T08:00:00', '2027-01-01T12:00:00', '2027-01-03T23:30:00', '2027-01-11T08:00:00']) assert.equal(planReplyReminder([overdue], at(day)), null, day)
+  // 金曜の昼に受けた分の 24 時間の知らせは、土曜でなく月曜の朝
+  const friday = wait('2026-12-18T12:00:00')
+  assert.equal(planReplyReminder([friday], at('2026-12-19T12:00:00')), null)
+  assert.deepEqual(planReplyReminder([friday], at('2026-12-21T08:00:00')), { waiting: 1, overdue: 0, firstReminders: [friday] })
 })
 
 test('件数は、待っている相談をすべて数える', () => {

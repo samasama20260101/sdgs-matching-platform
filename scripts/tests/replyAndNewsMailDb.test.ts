@@ -158,19 +158,21 @@ function supportedCase() {
 }
 const EVERYONE = ['office@example.com', emailOf(HELPER), emailOf(MEMBER)].sort()
 
-test('リマインド: 24 時間で 1 回、3 営業日を過ぎたら 1 日 1 回。同じ日に何度動いても 1 通', { skip }, async () => {
+test('リマインド: 24 時間で 1 回、3 営業日を過ぎたら営業日ごとに 1 回。同じ日に何度動いても 1 通', { skip }, async () => {
   supportedCase()
   assert.deepEqual(await remind('2026-12-15T09:00:00'), [])
   assert.deepEqual(await remind('2026-12-15T10:00:00'), EVERYONE)
   for (const again of ['2026-12-15T10:00:00', '2026-12-15T20:00:00', '2026-12-16T08:00:00', '2026-12-17T20:00:00']) assert.deepEqual(await remind(again), [], again)
   assert.deepEqual(await remind('2026-12-18T08:00:00'), EVERYONE)
   assert.deepEqual(await remind('2026-12-18T09:00:00'), [])
-  assert.deepEqual(await remind('2026-12-19T08:00:00'), EVERYONE)
+  // 土日は送らない。次に送るのは月曜
+  for (const weekend of ['2026-12-19T08:00:00', '2026-12-20T08:00:00']) assert.deepEqual(await remind(weekend), [], weekend)
+  assert.deepEqual(await remind('2026-12-21T08:00:00'), EVERYONE)
   // 返事を書いたら止まる。次のメッセージは、また 24 時間から
-  say('SUPPORTER', '2026-12-19 12:00')
-  assert.deepEqual(await remind('2026-12-20T08:00:00'), [])
-  say('CONSULTEE', '2026-12-20 09:00')
-  assert.deepEqual(await remind('2026-12-21T09:00:00'), EVERYONE)
+  say('SUPPORTER', '2026-12-21 12:00')
+  assert.deepEqual(await remind('2026-12-22T08:00:00'), [])
+  say('CONSULTEE', '2026-12-22 09:00')
+  assert.deepEqual(await remind('2026-12-23T09:00:00'), EVERYONE)
   // やりとりを消したら(退会)、知らせた記録も消える
   ok('DELETE FROM messages')
   assert.equal(ok('SELECT count(*) FROM reply_reminders'), '0')
