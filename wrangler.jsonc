@@ -63,7 +63,9 @@
         "AI_ANTHROPIC_MODEL_FAMILY": "haiku",
         "AI_ANTHROPIC_SUGGEST_MODEL_FAMILY": "sonnet",
         "AI_ANTHROPIC_EFFORT": "low",
-        "AI_EMBEDDING_MODEL": "@cf/baai/bge-m3"
+        "AI_EMBEDDING_MODEL": "@cf/baai/bge-m3",
+        // LINE でログイン(#181)。本番のチャネル「明日もsamasama」。シークレットは Secret の LINE_LOGIN_CHANNEL_SECRET(切り替えの日に入れる)
+        "LINE_LOGIN_CHANNEL_ID": "2013448738"
       },
       "images": { "binding": "IMAGES" },
       "ai": { "binding": "AI" },
