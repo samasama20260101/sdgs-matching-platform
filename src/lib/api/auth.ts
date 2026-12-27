@@ -3,6 +3,7 @@ import 'server-only'
 import type { User } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
+import { tokenCheckOf } from '@/lib/domain/authCheck'
 import { consentStatus, type ConsentStatus } from '@/lib/domain/consents'
 
 // v2.0: 1人1アカウント。ロールは「人」(相談する・支える)と「運営」の2つだけ。
@@ -74,7 +75,11 @@ export async function requireAuthUser(request: Request): Promise<{ token: string
   const token = getBearerToken(request)
   if (!token) return json(401, 'Unauthorized')
   const { data: { user }, error } = await supabaseAdmin.auth.getUser(token)
-  if (error || !user) return json(401, 'Invalid token')
+  if (error || !user) {
+    if (tokenCheckOf(error) === 'refused') return json(401, 'Invalid token')
+    console.error('[auth] token check unavailable:', error)
+    return json(503, 'ログインを確かめられませんでした', 'AUTH_UNAVAILABLE')
+  }
   return { token, authUser: user, aal: readTokenAal(token) }
 }
 
