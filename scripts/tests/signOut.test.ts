@@ -3,7 +3,8 @@
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { createClient } from '@supabase/supabase-js'
-import { signOutEverywhere, signOutHere } from '../../src/lib/client/signOut'
+import { DRAFT_STORAGE_KEY } from '../../src/lib/domain/consultDraft'
+import { clearTabRecords, signOutEverywhere, signOutHere } from '../../src/lib/client/signOut'
 
 mock.method(console, 'warn', () => undefined)
 
@@ -56,4 +57,14 @@ test('この端末だけのログアウトは、ほかの端末に触らない',
   await signOutHere(signOut)
   assert.deepEqual(scopes, ['local'])
   assert.equal(stored.has(KEY), false)
+})
+
+test('ログアウトすると書きかけの相談をタブに残さない。入り直す流れでは残す', () => {
+  const tab = new Map<string, string>()
+  Object.assign(globalThis, { window: { sessionStorage: { removeItem: (k: string) => void tab.delete(k) } } })
+  tab.set(DRAFT_STORAGE_KEY, '{}')
+  clearTabRecords(true)
+  assert.equal(tab.has(DRAFT_STORAGE_KEY), true)
+  clearTabRecords(false)
+  assert.equal(tab.has(DRAFT_STORAGE_KEY), false)
 })

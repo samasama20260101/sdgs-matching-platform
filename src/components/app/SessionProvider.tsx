@@ -12,7 +12,7 @@ import { usePathname, useRouter } from '@/i18n/navigation'
 import { isAppLocale } from '@/i18n/routing'
 import { modeForPath, type AppMode } from '@/lib/client/appMode'
 import { LOCALE_RESTORED_KEY } from '@/lib/client/locale'
-import { signOutEverywhere, signOutHere } from '@/lib/client/signOut'
+import { clearTabRecords, signOutEverywhere, signOutHere } from '@/lib/client/signOut'
 import { useStoredValue } from '@/lib/client/storedValue'
 import { canSupportAtAge } from '@/lib/domain/age'
 
@@ -25,7 +25,8 @@ type SessionContextValue = {
   canSupport: boolean
   setMode: (mode: Mode) => void
   refresh: () => Promise<void>
-  signOut: () => Promise<void>
+  // keepDraft: 書いた相談を届けるために、別の方法・別のアカウントで入り直すとき。ほかでは書きかけの相談も消す
+  signOut: (options?: { keepDraft?: boolean }) => Promise<void>
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null)
@@ -109,13 +110,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     canSupport,
     setMode,
     refresh,
-    signOut: async () => {
+    signOut: async ({ keepDraft = false } = {}) => {
       await signOutEverywhere((options) => supabase.auth.signOut(options))
-      try {
-        window.sessionStorage.removeItem(LOCALE_RESTORED_KEY)
-      } catch {
-        // なにもしない
-      }
+      clearTabRecords(keepDraft)
       await loader.load(null)
     },
   }), [state, session, shownMode, canSupport, setMode, refresh, loader])

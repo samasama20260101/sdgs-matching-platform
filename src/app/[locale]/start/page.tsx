@@ -303,7 +303,7 @@ function ReturningEmailUser({ onRestart }: { onRestart: () => void }) {
       const lineAccessToken = data.session?.provider_token ?? undefined
       await apiFetch('/api/me/discard-new', { method: 'POST', json: lineAccessToken ? { lineAccessToken } : {} })
       onRestart()
-      await signOut()
+      await signOut({ keepDraft: true })
     } catch {
       setError(t('saveFailed'))
       setBusy(false)
@@ -367,7 +367,7 @@ function ProfileStep({ onDone, onRestartWithEmail }: { onDone: () => void; onRes
       <ConsentFields value={consent} onChange={setConsent} />
       <ErrorNote>{error}</ErrorNote>
       <Button variant="night" disabled={busy} onClick={() => void submit()}>{t('finish')}</Button>
-      <Button variant="quiet" className="self-start" onClick={() => void signOut()}>{t('useAnotherAccount')}</Button>
+      <Button variant="quiet" className="self-start" onClick={() => void signOut({ keepDraft: true })}>{t('useAnotherAccount')}</Button>
     </div>
   )
 }
