@@ -519,14 +519,13 @@
       "notFoundTitle": "This support organization page was not found",
       "notFoundLead": "The support organization is no longer listed, or the URL is wrong.",
       "ctaConsult": "Write a request",
+      "offerNote": "Offers of support come from organizations that fit your request, not necessarily this one.",
       "issueAreasTitle": "Social issues we work on",
       "issueAreasFor": {
         "PERSON": "Requests from individuals",
         "COMPANY": "Requests from companies",
         "COMMUNITY": "Requests from communities"
-      },
-      "ctaTitle": "If you want to ask this support organization for help",
-      "ctaBody": "When you write a request, support organizations that fit it send you offers (not necessarily this one). You choose who to talk to."
+      }
     },
     "loadFailed": "We could not load the list of support organizations. Please try again later.",
     "joinTitle": "Would you like to help?",

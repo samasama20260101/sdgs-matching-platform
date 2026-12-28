@@ -79,6 +79,8 @@ test('短くするために消してはいけない文が、開かなくても�
     'src/components/consult/WriteFlow.tsx': ['consult.write.noPersonalInfo', 'consult.write.noPersonalInfoOrg'],
     // 相談の内容を漏らさないこと・年齢の申告・同意(支え手向け利用規約 前文・第1条7項)
     'src/components/support/SupporterConsent.tsx': ['support.terms.points.purpose', 'support.terms.adult', 'support.terms.agree'],
+    // 「相談を書く」を団体の名前のすぐ下に置くので、この団体から申し出が届くとは限らないこと
+    'src/app/[locale]/supporters/[id]/page.tsx': ['app.supporters.detail.offerNote'],
   }
   for (const [file, keys] of Object.entries(kept)) {
     const shown = new Set(now.get(file)?.found.map((f) => f.key))

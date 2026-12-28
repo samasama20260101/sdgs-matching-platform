@@ -500,8 +500,6 @@
     "resolved": "{count} resueltas",
     "thanks": "{count} agradecimientos",
     "showMore": "Ver más ({count})",
-    "joinTitle": "¿Quieres apoyar?",
-    "joinBody": "Las organizaciones de apoyo pueden leer las consultas después de solicitarlo, tener una entrevista con nuestro equipo y ser aprobadas. Las personas también pueden apoyar consultas de empresas y comunidades.",
     "joinCta": "Registrarse para apoyar",
     "consultCta": "Escribir una consulta",
     "detail": {
@@ -518,11 +516,10 @@
       "thanksCount": "{count} veces",
       "website": "Sitio web",
       "line": "LINE: {id}",
-      "ctaTitle": "Si quieres consultar a esta organización de apoyo",
-      "ctaBody": "Cuando escribes una consulta, las organizaciones de apoyo que encajan te envían ofrecimientos (no necesariamente esta). Tú eliges con quién hablar.",
       "notFoundTitle": "No encontramos la página de esta organización de apoyo",
       "notFoundLead": "La organización de apoyo ya no aparece o la URL no es correcta.",
       "ctaConsult": "Escribir una consulta",
+      "offerNote": "Los ofrecimientos de apoyo llegan de organizaciones que encajan con tu consulta, no necesariamente de esta.",
       "issueAreasTitle": "Temas sociales en los que trabajamos",
       "issueAreasFor": {
         "PERSON": "Consultas de personas",
@@ -530,6 +527,8 @@
         "COMMUNITY": "Consultas de comunidades"
       }
     },
-    "loadFailed": "No pudimos cargar la lista de organizaciones de apoyo. Inténtalo de nuevo más tarde."
+    "loadFailed": "No pudimos cargar la lista de organizaciones de apoyo. Inténtalo de nuevo más tarde.",
+    "joinTitle": "¿Quieres apoyar?",
+    "joinBody": "Las organizaciones de apoyo pueden leer las consultas después de solicitarlo, tener una entrevista con nuestro equipo y ser aprobadas. Las personas también pueden apoyar consultas de empresas y comunidades."
   }
 }
