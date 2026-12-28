@@ -9,7 +9,6 @@
 # - 送信(auth.email.smtp): 本番にはもう Cloudflare Email Sending の設定が入っている(2026-12-23 の diff で、Staging と違うのはなし)
 # - メールの 1 時間の上限(auth.rate_limit.email_sent): 送信(smtp)を書いていないと CLI が送らない。Supabase の画面(Authentication → Rate Limits)で
 #   300 以上にしてあるかを、切り替えの前に見る(docs/operations.md §2.5)
-# - Google(auth.external.google): 本番用のクライアントが要る(#183)。できるまでは画面のボタンも出さない。足し方は docs/operations.md §2.4
 # - LINE(custom:line): config push では扱えないので ops/supabase-auth/line-provider.mjs で入れる
 project_id = "sdgs-production"
 
@@ -55,6 +54,15 @@ content_path = "../staging/supabase/templates/email-change-code.html"
 enabled = true
 subject = "明日もsamasama のメールアドレスが変わりました / Your sign-in email was changed"
 content_path = "../staging/supabase/templates/email-changed-notification.html"
+
+[auth.external.google]
+# 「Google で続ける」(#183)。GCP のプロジェクト samasama-app-production の OAuth クライアント samasama-app-production(2026-12-28 に作成・公開)。
+# クライアント ID は秘密ではないので直接書く。画面の NEXT_PUBLIC_GOOGLE_CLIENT_ID をこの client_id と同じにする(違うと Supabase が断る)。
+# skip_nonce_check は false のままにする(使い回しのトークンを断るため)。シークレットの置き場所は docs/operations.md §2.4
+enabled = true
+client_id = "233254565928-q2p1lkibgn9q00kv8fdds0bakgpsmeuj.apps.googleusercontent.com"
+secret = "env(GOOGLE_OAUTH_CLIENT_SECRET)"
+skip_nonce_check = false
 
 [auth.sms]
 enabled = true
