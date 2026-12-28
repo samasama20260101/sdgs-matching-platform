@@ -68,7 +68,7 @@ before(() => {
     CREATE TABLE users (id uuid PRIMARY KEY, role text DEFAULT 'PERSON', display_name text, real_name text, is_suspended boolean DEFAULT false, withdrawn_at timestamptz, age_years integer DEFAULT 40, age_base_date date DEFAULT '2026-12-01');
     CREATE TABLE organizations (id uuid PRIMARY KEY, name text);
     CREATE TABLE cases (id uuid PRIMARY KEY, is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false);
-    CREATE TABLE contributions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, case_id uuid, organization_id uuid, kind text, indicator_codes text[] DEFAULT '{}', created_at timestamptz DEFAULT now())`)
+    CREATE TABLE contributions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, case_id uuid, organization_id uuid, kind text, recruitment_application_id uuid, indicator_codes text[] DEFAULT '{}', created_at timestamptz DEFAULT now())`)
   // 2 回流しても同じ
   db.migrate('v2_40_record_publications.sql')
   db.migrate('v2_40_record_publications.sql')
@@ -113,8 +113,8 @@ test('公開するまで、番号もページもない。公開すると見ら�
 test('公開ページと API と URL に、本人・団体・相談・日付・載せない指標が出ない', { skip }, async () => {
   const token = await published()
   const { findPublishedRecord } = (await import(join(process.cwd(), 'src/lib/server/recordPublications.ts'))) as { findPublishedRecord: (t: string) => Promise<unknown> }
-  // 渡すのは 3 つの項目だけ。伏せる相談(機微・18歳未満)と命や暴力などの指標は、件数だけに入る
-  assert.deepEqual(await findPublishedRecord(token), { resolvedCases: 3, thanks: 1, indicators: [{ code: '4.4.1', count: 1 }] })
+  // 渡すのは 4 つの項目だけ。伏せる相談(機微・18歳未満)と命や暴力などの指標は、件数だけに入る
+  assert.deepEqual(await findPublishedRecord(token), { resolvedCases: 3, thanks: 1, helped: 0, indicators: [{ code: '4.4.1', count: 1 }] })
   const text = (await html(token))!
   const meta = JSON.stringify(await (await page()).generateMetadata({ params: Promise.resolve({ locale: 'ja', token }) }))
   assert.match(text, /4\.4\.1/)
@@ -125,6 +125,18 @@ test('公開ページと API と URL に、本人・団体・相談・日付・�
   // 公開ページは、本人が見ても、ほかの人が見ても同じ
   me = OTHER
   assert.equal(await html(token), text)
+})
+
+test('手伝いだけの人も公開できる。公開ページには回数だけが出て、団体も日付も出ない。取り消すと、公開したページも見られなくなる', { skip }, async () => {
+  ok(`DELETE FROM contributions; INSERT INTO contributions (user_id, kind, recruitment_application_id, created_at) VALUES ('${ME}', 'HELPED', '${id(31)}', '2026-12-20T03:00:00Z'), ('${ME}', 'HELPED', '${id(32)}', '2026-12-21T03:00:00Z'), ('${OTHER}', 'HELPED', '${id(33)}', now())`)
+  const token = await published()
+  const text = (await html(token))!
+  assert.match(text, /support\.record\.times\{&quot;count&quot;:2\}/)
+  for (const s of [ME, id(31), id(32), '2026', '見本くらし', 'support.record.resolved', 'support.record.howCounted']) assert.ok(!text.includes(s), s)
+  ok(`INSERT INTO contributions (user_id, kind, recruitment_application_id) VALUES ('${ME}', 'CORRECTION', '${id(31)}'), ('${ME}', 'CORRECTION', '${id(32)}')`)
+  assert.equal(await html(token), null)
+  assert.equal((await state()).hasRecord, false)
+  assert.equal((await publish()).status, 409)
 })
 
 test('退会・利用の停止・18歳未満への変更で公開が止まり、元に戻しても前の URL は生き返らない', { skip }, async () => {

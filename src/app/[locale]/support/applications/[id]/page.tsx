@@ -1,19 +1,21 @@
 'use client'
 
-// 支える｜自分の応募 1 件(#242)。今の状態・団体に伝えた内容(渡した写し。プライバシーポリシー 第9条2項)・取り下げ
+// 支える｜自分の応募 1 件(#242)。今の状態・団体に伝えた内容(渡した写し。プライバシーポリシー 第9条2項)・取り下げ・参加が決まったあとのやりとり
 import { use, useCallback, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
+import { ButtonLink } from '@/components/app/ButtonLink'
 import { Button, ErrorNote, Heading, Opened, Spinner } from '@/components/app/ui'
 import { BackLink, FormSection } from '@/components/support/formParts'
 import { FactTable, RecruitmentFacts, useCopyRows } from '@/components/support/recruit'
+import { RecruitmentThread } from '@/components/support/RecruitmentThread'
 import type { ApplicationView } from '@/lib/domain/recruitment'
 import type { RecruitmentItem, SharedCopy } from '@/lib/server/recruitments'
 
-type Mine = { id: string; view: ApplicationView; canWithdraw: boolean; canCancel: boolean; shared: SharedCopy; photo: boolean; recruitment: Omit<RecruitmentItem, 'taken'> }
+type Mine = { id: string; view: ApplicationView; canWithdraw: boolean; canCancel: boolean; talk: boolean; erased: boolean; shared: SharedCopy; photo: boolean; recruitment: Omit<RecruitmentItem, 'taken'> }
 
 function Application({ id }: { id: string }) {
   const t = useTranslations('support.recruit')
@@ -43,9 +45,12 @@ function Application({ id }: { id: string }) {
         <Heading sentence size={2}>{data.recruitment.title}</Heading>
         <span className="text-body text-mist">{data.recruitment.organizationName}</span>
       </div>
-      <p role="status" className={data.view === 'CONFIRMED' ? 'm-0 rounded-tool bg-leaf-soft px-4 py-3 text-lead font-bold text-leaf-ink' : 'm-0 rounded-tool bg-kinari px-4 py-3 text-lead font-bold'}>{t(`view.${data.view}`)}</p>
+      <p role="status" className={data.view === 'CONFIRMED' || data.view === 'ATTENDED' ? 'm-0 rounded-tool bg-leaf-soft px-4 py-3 text-lead font-bold text-leaf-ink' : 'm-0 rounded-tool bg-kinari px-4 py-3 text-lead font-bold'}>{t(`view.${data.view}`)}</p>
+      {(data.view === 'ABSENT' || data.view === 'REVOKED') && <ButtonLink href="/contact" variant="quiet" className="self-start">{t('mine.wrong')}</ButtonLink>}
       <ErrorNote>{error}</ErrorNote>
       <RecruitmentFacts r={data.recruitment} people={false} />
+      {data.erased && <p className="m-0 text-body leading-[1.7] text-mist">{t('mine.erased')}</p>}
+      {data.talk && <FormSection label={t('talk.title')}><RecruitmentThread applicationId={id} /></FormSection>}
       {data.shared.name !== null && (
         <FormSection label={t('mine.shared')}>
           <FactTable rows={[[t('shared.name'), data.shared.name], [t('shared.photo'), data.photo && t('shared.photoNow')], ...copyRows(data.shared)]} />

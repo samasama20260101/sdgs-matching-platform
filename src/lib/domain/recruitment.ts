@@ -1,5 +1,5 @@
 // 手伝いの募集と応募の決まり(純粋関数、#242。支え手向け利用規約 第5条・第5条の2)。画面と API で同じ物を使う。
-// 値の範囲と、応募できるかの決まりは、DB(migrations/v2_45)でも同じ形で守る。どちらかを変えるときは両方を直す
+// 値の範囲と、応募・確定できるかの決まりは、DB(migrations/v2_45・v2_46)でも同じ形で守る。どちらかを変えるときは両方を直す
 export const RECRUITMENT_TITLE_MAX = 60
 export const RECRUITMENT_BODY_MAX = 1000
 export const RECRUITMENT_PLACE_MAX = 200
@@ -102,12 +102,12 @@ export const waitingCount = (c: ApplicationCounts): number => c.APPLIED ?? 0
 
 // 応募した本人に見せる、応募の今
 //   WAITING 返事待ち / CONFIRMED 参加が決まった / DECLINED 選ばれなかった / UNANSWERED 返事のないまま終わった / WITHDRAWN 取り下げた
+//   ATTENDED 来てくれたと団体が確定し、記録に加わった / ABSENT 来なかったと確定した / REVOKED 運営が手伝いの記録を取り消した
 //   LEFT 自分から参加をやめた / REMOVED 団体が参加を取り消した / STOPPED 募集が中止になった / ENDED 応募が取り消しになった(利用停止などで支えられなくなった)
-export type ApplicationView = 'WAITING' | 'CONFIRMED' | 'DECLINED' | 'UNANSWERED' | 'WITHDRAWN' | 'LEFT' | 'REMOVED' | 'STOPPED' | 'ENDED'
-export function applicationView(a: { status: ApplicationStatus; cancelledBy: 'PERSON' | 'ORGANIZATION' | 'SYSTEM' | null }, r: { status: RecruitmentStatus; heldOn: string }, today: string): ApplicationView {
+export type ApplicationView = 'WAITING' | 'CONFIRMED' | 'DECLINED' | 'UNANSWERED' | 'WITHDRAWN' | 'ATTENDED' | 'ABSENT' | 'REVOKED' | 'LEFT' | 'REMOVED' | 'STOPPED' | 'ENDED'
+export function applicationView(a: { status: ApplicationStatus; cancelledBy: 'PERSON' | 'ORGANIZATION' | 'SYSTEM' | null }, r: { status: RecruitmentStatus; heldOn: string }, today: string, revoked = false): ApplicationView {
   if (a.status === 'APPLIED') return r.heldOn < today ? 'UNANSWERED' : 'WAITING'
-  // 来た・来なかったの確定は v2_46 で足す。それまでは、参加が決まったままに見せる
-  if (a.status === 'ATTENDED' || a.status === 'ABSENT') return 'CONFIRMED'
+  if (a.status === 'ATTENDED' && revoked) return 'REVOKED'
   if (a.status !== 'CANCELLED') return a.status
   if (a.cancelledBy === 'PERSON') return 'LEFT'
   if (r.status === 'CANCELLED') return 'STOPPED'
@@ -122,6 +122,19 @@ export function applicantShown(a: { status: ApplicationStatus; decidedAt: string
 }
 // 顔写真は、写しに入れず、今載せている物を見せる(支え手向け利用規約 第1条12項)
 export const applicantPhotoShown = (status: ApplicationStatus): boolean => status === 'APPLIED' || status === 'CONFIRMED' || status === 'ATTENDED'
+
+// 団体が「来てくれた・来なかった」を確定できるか。日を決めた手伝いは当日から、期限までの手伝いは参加が決まったあといつでも
+export const canSettle = (r: { dateKind: RecruitmentDateKind; heldOn: string }, today: string): boolean => r.dateKind === 'UNTIL' || r.heldOn <= today
+
+// 参加が決まった人と団体のやりとり。OPEN 書ける / READ 読めるだけ(取り消しになった・来なかった) / NONE ない。
+// 参加が決まる前・退会した人の応募・90 日の片付けが済んだ募集では、あるかどうかも教えない(DB の refuse_closed_recruitment_message と同じ決まり)
+export const RECRUITMENT_MESSAGE_MAX = 2000
+export type TalkState = 'OPEN' | 'READ' | 'NONE'
+export function talkState(a: { status: ApplicationStatus; decidedAt: string | null; withdrawn: boolean; erased: boolean }): TalkState {
+  if (a.withdrawn || a.erased) return 'NONE'
+  if (a.status === 'CONFIRMED' || a.status === 'ATTENDED') return 'OPEN'
+  return a.status === 'ABSENT' || (a.status === 'CANCELLED' && a.decidedAt !== null) ? 'READ' : 'NONE'
+}
 
 // 本人の得意なことと、団体の取り組む社会課題が、1 つでも重なるか("COMPANY:4" の形。supportAreas.ts)
 export const matchesSkills = (skillAreas: readonly string[], issueAreas: readonly string[]): boolean => skillAreas.some((a) => issueAreas.includes(a))

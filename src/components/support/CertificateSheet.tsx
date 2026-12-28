@@ -44,6 +44,8 @@ export function CertificateSheet({ record, name, showOrganizations, issuedAt, to
       : members > 0 ? [{ label: tCertificate('asMember'), count: members }] : []),
   ]
   const issuer = recordIssuer(locale)
+  // 手伝いだけの人(#242)には、相談の数・その数え方を載せない。手伝いが 0 回の人には、手伝いのことを何も載せない
+  const helpOnly = record.resolvedCases === 0 && record.helped > 0
   return (
     <div ref={frame} className="overflow-hidden border border-line-strong" style={{ height: size.height || undefined }}>
       {/* 紙の大きさと余白。この画面を開いているあいだだけ効かせる */}
@@ -55,12 +57,13 @@ export function CertificateSheet({ record, name, showOrganizations, issuedAt, to
         </div>
         <h2>{tCertificate('sheetTitle')}</h2>
         <div className="certificate-name"><span>{tCertificate('sheetName')}</span><strong>{name}</strong></div>
-        <p>{tCertificate('intro')}</p>
+        <p>{tCertificate(helpOnly ? 'introHelped' : record.helped > 0 ? 'introBoth' : 'intro')}</p>
         <table>
           <tbody>
-            <tr className="certificate-total"><th scope="row">{t('resolved')}</th><td>{t('cases', { count: record.resolvedCases })}</td></tr>
+            {!helpOnly && <tr className="certificate-total"><th scope="row">{t('resolved')}</th><td>{t('cases', { count: record.resolvedCases })}</td></tr>}
             {parts.map((p, i) => <tr key={i} className="certificate-part"><th scope="row">{p.label}</th><td>{t('cases', { count: p.count })}</td></tr>)}
-            <tr className="certificate-total"><th scope="row">{tCertificate('thanks')}</th><td>{t('times', { count: record.thanks })}</td></tr>
+            {!(helpOnly && record.thanks === 0) && <tr className="certificate-total"><th scope="row">{tCertificate('thanks')}</th><td>{t('times', { count: record.thanks })}</td></tr>}
+            {record.helped > 0 && <tr className="certificate-total"><th scope="row">{t('helped')}</th><td>{t('times', { count: record.helped })}</td></tr>}
             <tr className="certificate-total"><th scope="row">{tCertificate('period')}</th><td>{record.from === record.to ? month(record.from) : tCertificate('fromTo', { from: month(record.from), to: month(record.to) })}</td></tr>
           </tbody>
         </table>
@@ -84,9 +87,10 @@ export function CertificateSheet({ record, name, showOrganizations, issuedAt, to
             <ul>
               <li>{tCertificate('asOfIssue')}</li>
               <li>{tCertificate('nameNote')}</li>
-              <li>{t('howCounted')}</li>
-              <li>{t('indicatorNote')}</li>
-              <li>{t('ownMethod', { issuer })}</li>
+              {!helpOnly && <li>{t('howCounted')}</li>}
+              {record.helped > 0 && <li>{t('helpedCounted')}</li>}
+              {!helpOnly && <li>{t('indicatorNote')}</li>}
+              {!helpOnly && <li>{t('ownMethod', { issuer })}</li>}
               {token && <li>{tCertificate('checkOnline')} {recordUrl(token, locale)}</li>}
             </ul>
           </section>

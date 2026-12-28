@@ -3,14 +3,14 @@
 // 規約に同意し直していない人にも返す(同意の画面で公開を止められるように)
 import { NextResponse } from 'next/server'
 import { requireActiveAppUser } from '@/lib/api/auth'
-import { hasResolvedRecord } from '@/lib/server/contributions'
+import { hasOwnRecord } from '@/lib/server/contributions'
 import { publicationToken } from '@/lib/server/recordPublications'
 
 export async function GET(request: Request) {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: true })
   if ('response' in auth) return auth.response
   try {
-    const [hasRecord, token] = await Promise.all([hasResolvedRecord(auth.appUser.id), publicationToken(auth.appUser.id)])
+    const [hasRecord, token] = await Promise.all([hasOwnRecord(auth.appUser.id), publicationToken(auth.appUser.id)])
     return NextResponse.json({ hasRecord, token })
   } catch (e) {
     console.error('[api/me/record]', e)

@@ -40,7 +40,7 @@ for (const locale of ['ja', 'en', 'es'] as const) {
 for (const locale of ['ja', 'en', 'es']) {
   const base = buildNoticeEmail(locale, 'CHOSEN', ORIGIN)
   const page = '/support/org/1/recruitments/2'
-  for (const [mail, to] of [[buildNoticeEmail(locale, 'RECRUIT_DECIDED', ORIGIN), '/support/applications'], [buildNoticeEmail(locale, 'RECRUIT_APPLIED', ORIGIN, undefined, page), page], [buildNoticeEmail(locale, 'RECRUIT_CANCELLED', ORIGIN, undefined, page), page]] as const) {
+  for (const [mail, to] of [[buildNoticeEmail(locale, 'RECRUIT_DECIDED', ORIGIN), '/support/applications'], [buildNoticeEmail(locale, 'RECRUIT_APPLIED', ORIGIN, undefined, page), page], [buildNoticeEmail(locale, 'RECRUIT_CANCELLED', ORIGIN, undefined, page), page], [buildNoticeEmail(locale, 'RECRUIT_MESSAGE', ORIGIN, undefined, page), page]] as const) {
     assert.equal(mail.subject, base.subject)
     assert.equal(mail.text.replace(`${ORIGIN}${locale === 'ja' ? '' : `/${locale}`}${to}\n`, `${ORIGIN}${locale === 'ja' ? '' : `/${locale}`}/support\n`), base.text)
     assert.ok(mail.text.includes(`${to}\n`), mail.text)

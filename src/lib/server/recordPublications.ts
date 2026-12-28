@@ -6,7 +6,7 @@ import 'server-only'
 import { randomBytes } from 'node:crypto'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { canSupportAtAge, currentAge, todayInTokyo } from '@/lib/domain/age'
-import { isRecordToken, publicRecord, type PublicRecord } from '@/lib/domain/contributionRecord'
+import { hasRecord, isRecordToken, publicRecord, type PublicRecord } from '@/lib/domain/contributionRecord'
 import { loadContributions, loadOpenCaseIds } from './contributions'
 
 export async function publicationToken(userId: string): Promise<string | null> {
@@ -43,5 +43,5 @@ export async function findPublishedRecord(token: string): Promise<PublicRecord |
   if (!canSupportAtAge(currentAge(user.age_years as number | null, user.age_base_date as string | null, todayInTokyo()))) return null
   const rows = await loadContributions(userId)
   const record = publicRecord(rows, await loadOpenCaseIds(rows))
-  return record.resolvedCases > 0 ? record : null
+  return hasRecord(record) ? record : null
 }

@@ -34,8 +34,15 @@ test('閉じているとき、募集と応募の API はすべて 403', async ()
     'GET admin/recruitments', 'PATCH admin/recruitments/[id]',
     'GET support/orgs/[id]/recruitments', 'POST support/orgs/[id]/recruitments', 'GET support/orgs/[id]/recruitments/[rid]', 'PATCH support/orgs/[id]/recruitments/[rid]', 'PATCH support/orgs/[id]/recruitments/[rid]/applications/[aid]',
     'GET support/recruit-applications', 'GET support/recruit-applications/[id]', 'PATCH support/recruit-applications/[id]', 'GET support/recruit-applications/[id]/photo',
+    'GET support/recruit-applications/[id]/messages', 'POST support/recruit-applications/[id]/messages', 'GET support/recruit-applications/talks',
     'GET support/recruitments', 'GET support/recruitments/[id]', 'POST support/recruitments/[id]/application',
   ].sort())
+})
+
+test('Staging は wrangler.jsonc で開け、本番の設定には書かない(本番は Secret で開ける。docs/operations.md §5.9)', () => {
+  const [staging, production] = readFileSync(join(process.cwd(), 'wrangler.jsonc'), 'utf8').split('"production": {')
+  assert.match(staging, /"RECRUITMENTS_OPEN": "true"/)
+  assert.doesNotMatch(production, /"RECRUITMENTS_OPEN"/)
 })
 
 test('設定を読むのはサーバーだけで、画面は /api/me の値を使う', () => {

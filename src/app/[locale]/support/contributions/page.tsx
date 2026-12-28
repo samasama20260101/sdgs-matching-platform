@@ -1,7 +1,7 @@
 'use client'
 
 // わたしの社会貢献(盤 30)。11/12 の定例で、関わった解決した相談の数(m)をいちばん大きく出し、
-// 指標ごとの数から「世界の中で見る」へつなぐ形にした。その数だけを紺の面に置く(#219)。人口を掛けるスコアは出さない。ありがとうは別に数える
+// 指標ごとの数から「世界の中で見る」へつなぐ形にした。その数だけを紺の面に置く(#219)。人口を掛けるスコアは出さない。ありがとうと、手伝いに参加した回数(#242。1 回以上あるときだけ)は別に数える
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { fetchContributions } from '@/lib/client/contributions'
@@ -66,6 +66,12 @@ function Contributions() {
             ))}
           </ul>
         </li>
+        {data.helped > 0 && (
+          <li className="flex min-h-[56px] items-center justify-between gap-4 py-2">
+            <span>{t('helped')}</span>
+            <span className="text-title font-light leading-none tabular-nums">{t('helpedTimes', { count: data.helped })}</span>
+          </li>
+        )}
       </Rows>
       {Object.keys(s.byIndicator).length > 0 && (
         <section className="flex flex-col gap-4">
@@ -93,7 +99,7 @@ function Contributions() {
       <section className="flex flex-col gap-4">
         <SectionLabel>{t('share.title')}</SectionLabel>
         {!data.certificate && <Lead>{t('share.empty')}</Lead>}
-        <PublicationContents />
+        <PublicationContents helped={data.helped > 0} />
         <Rows>
           <PublicationRow />
           {data.certificate ? <LinkRow href="/support/contributions/certificate" note={t('share.certificateNote')}>{t('share.certificate')}</LinkRow> : (
@@ -110,8 +116,8 @@ function Contributions() {
           <Rows>
             {data.records.map((r, i) => (
               <li key={i} className="flex flex-col gap-1 py-4">
-                <span className="text-body">{r.kind === 'THANKS' ? t('thanksArrived') : t('resolvedRecord', { count: r.indicatorCount })}</span>
-                <Facts><span>{formatNewsDate(r.at, locale)}</span><span>{r.organization ? t('asMemberOf', { name: r.organization }) : t('asIndividual')}</span></Facts>
+                <span className="text-body">{r.kind === 'THANKS' ? t('thanksArrived') : r.kind === 'HELPED' ? t('helpedRecord', { name: r.organization ?? '' }) : t('resolvedRecord', { count: r.indicatorCount })}</span>
+                <Facts><span>{formatNewsDate(r.at, locale)}</span>{r.kind !== 'HELPED' && <span>{r.organization ? t('asMemberOf', { name: r.organization }) : t('asIndividual')}</span>}</Facts>
               </li>
             ))}
           </Rows>

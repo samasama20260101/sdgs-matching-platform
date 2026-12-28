@@ -11,12 +11,15 @@ import { THANKS_WORDS } from './offers'
 // 指標は運営が確定したものだけを数える。相談したこと・申し出の数・返信の速さは数えない。
 // 複数の団体・人で解決した相談は、世界全体の数では1回だけ数え、関わった人にはそれぞれ1件の参加として残る。
 
-export type ContributionKind = 'RESOLVED' | 'THANKS' | 'CORRECTION'
+// HELPED = 手伝いの募集に参加した(団体が確定した。#242)。解決した相談の数にも、指標の数にも足さない(支え手向け利用規約 第6条2項・3項)
+export type ContributionKind = 'RESOLVED' | 'THANKS' | 'CORRECTION' | 'HELPED'
 
 export type ContributionRow = {
   kind: ContributionKind
   indicator_codes: string[]
   case_id: string | null
+  // 手伝いの記録(HELPED)と、その取り消し(CORRECTION)が指す応募
+  recruitment_application_id?: string | null
   created_at: string
 }
 
@@ -51,6 +54,12 @@ export function summarizeContributions(rows: ContributionRow[], now: Date): Reco
   summary.resolvedCases = resolvedAt.size
   summary.growth = growthSince([...resolvedAt.values()], now)
   return summary
+}
+
+// 手伝いの記録の行。運営が取り消した(同じ応募に CORRECTION の行がある)ものは除く
+export function helpedRows<T extends Pick<ContributionRow, 'kind' | 'recruitment_application_id'>>(rows: readonly T[]): T[] {
+  const revoked = new Set(rows.filter((r) => r.kind === 'CORRECTION').map((r) => r.recruitment_application_id))
+  return rows.filter((r) => r.kind === 'HELPED' && !revoked.has(r.recruitment_application_id))
 }
 
 // 解決した時刻の並びから、この30日・この365日に増えた数を数える(時刻が読めないものは数えない)

@@ -12,7 +12,7 @@ import { useWhenText } from '@/components/support/recruit'
 import { teamApi, TeamPage, teamPage } from '@/components/support/recruitTeam'
 import type { RecruitmentItem } from '@/lib/server/recruitments'
 
-type Item = Pick<RecruitmentItem, 'id' | 'title' | 'dateKind' | 'heldOn' | 'startsAt' | 'endsAt' | 'capacity' | 'phase' | 'taken'> & { waiting: number }
+type Item = Pick<RecruitmentItem, 'id' | 'title' | 'dateKind' | 'heldOn' | 'startsAt' | 'endsAt' | 'capacity' | 'phase' | 'taken'> & { waiting: number; unsettled: number }
 
 function List({ id }: { id: string }) {
   const t = useTranslations('support.recruit')
@@ -30,6 +30,7 @@ function List({ id }: { id: string }) {
               <span className="flex flex-col">
                 <span className="wrap-anywhere font-bold">{r.title}</span>
                 <span>{t('team.summary', { waiting: r.waiting, taken: r.taken, capacity: r.capacity })}</span>
+                {r.unsettled > 0 && <span className="text-coral">{t('team.unsettled', { count: r.unsettled })}</span>}
               </span>
             </LinkRow>
           ))}

@@ -25,9 +25,12 @@ export default async function RecordPage({ params }: PageProps) {
   const record = await findPublishedRecord(token)
   if (!record) notFound()
   const [t, tSdgs] = await Promise.all([getTranslations({ locale, namespace: 'support.record' }), getTranslations({ locale, namespace: 'sdgs' })])
+  // 手伝いだけの人(#242)には、相談の数・指標・その数え方を出さない。手伝いが 0 回の人には、手伝いのことを何も出さない
+  const helpOnly = record.resolvedCases === 0 && record.helped > 0
   const totals = [
-    { label: t('resolved'), value: t('cases', { count: record.resolvedCases }) },
-    { label: t('thanks'), value: t('times', { count: record.thanks }) },
+    ...(helpOnly ? [] : [{ label: t('resolved'), value: t('cases', { count: record.resolvedCases }) }]),
+    ...(helpOnly && record.thanks === 0 ? [] : [{ label: t('thanks'), value: t('times', { count: record.thanks }) }]),
+    ...(record.helped > 0 ? [{ label: t('helped'), value: t('times', { count: record.helped }) }] : []),
   ]
   return (
     <Screen>
@@ -35,7 +38,7 @@ export default async function RecordPage({ params }: PageProps) {
       <main className="app-page" data-side="support">
         <div className="flex flex-col gap-2">
           <Heading>{t('title')}</Heading>
-          <Lead>{t('lead')}</Lead>
+          <Lead>{t(helpOnly ? 'leadHelped' : 'lead')}</Lead>
         </div>
         <dl className="m-0 grid grid-cols-2 gap-4 border-y border-line py-4">
           {totals.map((s) => (
@@ -45,7 +48,7 @@ export default async function RecordPage({ params }: PageProps) {
             </div>
           ))}
         </dl>
-        <section className="flex flex-col gap-4">
+        {!helpOnly && <section className="flex flex-col gap-4">
           <SectionLabel>{t('indicators')}</SectionLabel>
           {record.indicators.length > 0 && (
             <Rows>
@@ -64,13 +67,14 @@ export default async function RecordPage({ params }: PageProps) {
             </Rows>
           )}
           <p className="m-0 text-note leading-[1.7] text-mist">{t('indicatorNote')}</p>
-        </section>
+        </section>}
         <section className="flex flex-col gap-2">
           <SectionLabel>{t('about')}</SectionLabel>
           <ul className="m-0 flex list-disc flex-col gap-2 pl-5 text-body leading-[1.7] text-ink-soft">
             <li>{t('assurance')}</li>
-            <li>{t('howCounted')}</li>
-            <li>{t('ownMethod', { issuer: recordIssuer(locale) })}</li>
+            {!helpOnly && <li>{t('howCounted')}</li>}
+            {record.helped > 0 && <li>{t('helpedCounted')}</li>}
+            {!helpOnly && <li>{t('ownMethod', { issuer: recordIssuer(locale) })}</li>}
           </ul>
         </section>
       </main>

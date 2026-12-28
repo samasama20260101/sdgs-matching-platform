@@ -55,9 +55,10 @@ export async function photoOfApplicant(organizationId: string, applicationId: st
   const { data, error } = await supabaseAdmin.from('recruitment_applications').select('recruitment_id, user_id, status').eq('id', applicationId).maybeSingle()
   if (error) throw error
   if (!data || !applicantPhotoShown(data.status as ApplicationStatus)) return null
-  const { data: own, error: ownError } = await supabaseAdmin.from('recruitments').select('id').eq('id', data.recruitment_id).eq('organization_id', organizationId).maybeSingle()
+  const { data: own, error: ownError } = await supabaseAdmin.from('recruitments').select('id, erased_at').eq('id', data.recruitment_id).eq('organization_id', organizationId).maybeSingle()
   if (ownError) throw ownError
-  return own ? (data.user_id as string) : null
+  // 90 日の片付けが済んだ募集では、名前と一緒に写真も出さない
+  return own && own.erased_at === null ? (data.user_id as string) : null
 }
 
 // 顔写真を載せている人

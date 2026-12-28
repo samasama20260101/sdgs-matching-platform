@@ -7,10 +7,12 @@ import type { RecordSummary } from '@/lib/domain/score'
 export type ContributionsPayload = {
   summary: RecordSummary
   thanksWords: Record<string, number>
+  // 手伝いに参加した回数(#242)
+  helped: number
   // 2段階認証がまだで、伏せている指標がある
   indicatorsHidden: boolean
-  records: { kind: 'RESOLVED' | 'THANKS'; at: string; organization: string | null; indicatorCount: number }[]
-  // 解決した記録がないときは null
+  records: { kind: 'RESOLVED' | 'THANKS' | 'HELPED'; at: string; organization: string | null; indicatorCount: number }[]
+  // 解決した記録も手伝いの記録もないときは null
   certificate: CertificateRecord | null
 }
 

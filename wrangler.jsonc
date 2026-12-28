@@ -40,7 +40,10 @@
         "LINE_LOGIN_CHANNEL_ID": "2013064961",
         // コーディネーターの新しい申し込みを受け付ける(#212)。Staging だけ、動きを確かめられるように開けておく。
         // 本番は既定で閉じていて、開くときは Secret で入れる(docs/operations.md §5.3.1)。production の vars には書かない
-        "COORDINATOR_APPLICATIONS_OPEN": "true"
+        "COORDINATOR_APPLICATIONS_OPEN": "true",
+        // 手伝いの募集と応募(#242)。Staging だけ開けておく。本番は既定で閉じていて、開くときは Secret で入れる(docs/operations.md §5.9)。
+        // production の vars には書かない(同じ名前の Secret とぶつかる)
+        "RECRUITMENTS_OPEN": "true"
       },
       "images": { "binding": "IMAGES" },
       // 埋め込み(#198 の 5)。Workers AI を呼ぶ binding。呼ぶのは src/lib/ai/client.ts の generateEmbeddings だけ
