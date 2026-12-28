@@ -10,7 +10,7 @@ import { LineIcon } from '@/components/app/LineIcon'
 import { Mark } from '@/components/app/Mark'
 import { MfaGate } from '@/components/app/MfaGate'
 import { RequireMe } from '@/components/app/RequireMe'
-import { useSession } from '@/components/app/SessionProvider'
+import { useReadyMe, useSession } from '@/components/app/SessionProvider'
 import { Button, cx, Heading, Tip } from '@/components/app/ui'
 
 export type AdminCounts = { referrals: number; vetting: number; coordinators: number; indicators: number; inquiries: number }
@@ -25,18 +25,26 @@ export const ADMIN_TASKS: readonly (AdminTool & { countKey: keyof AdminCounts })
   { href: '/admin/indicators', title: '指標の仕分け', note: '相談が届いたときに AI が選んだ指標を確定する', countKey: 'indicators' },
   { href: '/admin/inquiries', title: 'お問い合わせ', note: '退会・ログイン方法の変更・困りごとの連絡', countKey: 'inquiries' },
 ]
-export const ADMIN_TOOLS: readonly AdminTool[] = [
+const ADMIN_TOOLS: readonly AdminTool[] = [
   { href: '/admin/news', title: 'お知らせ', note: '作成・公開・AI の下書き' },
+  { href: '/admin/recruitments', title: '手伝いの募集', note: '支援団体が出した募集の確認・停止' },
   { href: '/admin/stats', title: '分析', note: '今月の相談・解決の割合・受付中の相談' },
   { href: '/admin/summaries', title: '解決の要約', note: '内容・対応・その後の記録' },
   { href: '/admin/ledger', title: '指標の台帳', note: '指標の一覧と緊急・機微の区分(閲覧のみ)' },
   { href: '/admin/accounts', title: 'メールアドレスの変更', note: 'ログインできなくなった支援団体のメンバー' },
 ]
 
+// 手伝いの募集(#242)の入口が閉じているあいだは、その道具を出さない
+export const useAdminTools = (): readonly AdminTool[] => {
+  const open = useReadyMe()?.recruitmentsOpen === true
+  return ADMIN_TOOLS.filter((tool) => open || tool.href !== '/admin/recruitments')
+}
+
 type Guard = (e: MouseEvent<HTMLAnchorElement>) => void
 
 function SideNav({ counts, guard }: { counts: AdminCounts | null; guard: Guard }) {
   const pathname = usePathname()
+  const tools = useAdminTools()
   const item = (tool: AdminTool) => {
     const on = pathname.startsWith(tool.href)
     const n = tool.countKey && counts ? counts[tool.countKey] : 0
@@ -63,7 +71,7 @@ function SideNav({ counts, guard }: { counts: AdminCounts | null; guard: Guard }
         </div>
         <div className="flex flex-col gap-1">
           <span className="px-6 text-note text-mist">閲覧・管理</span>
-          <ul className="m-0 list-none p-0">{ADMIN_TOOLS.map(item)}</ul>
+          <ul className="m-0 list-none p-0">{tools.map(item)}</ul>
         </div>
       </div>
     </nav>
