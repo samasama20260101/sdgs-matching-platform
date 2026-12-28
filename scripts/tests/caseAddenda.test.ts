@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ADDENDUM_MAX_CHARS, ADDENDUM_MAX_COUNT, OUTCOME_SEQ, addendumBlocker, addendumDate, sanitizeAddendum, suggestionsPending } from '../../src/lib/domain/caseAddenda'
+import { ADDENDUM_MAX_CHARS, ADDENDUM_MAX_COUNT, OUTCOME_SEQ, addendumBlocker, addendumDate, isBlankText, outcomeNeedsCheck, sanitizeAddendum, suggestionsPending } from '../../src/lib/domain/caseAddenda'
 import { EXTRA_MAX, caseBodyForAi, raiseWithAddendum, urgentCodes } from '../../src/lib/domain/intake'
 import { raiseSensitivity } from '../../src/lib/domain/sensitivity'
 
@@ -62,6 +62,15 @@ assert.equal(sanitizeAddendum('あ'.repeat(ADDENDUM_MAX_CHARS)), 'あ'.repeat(AD
 assert.equal(sanitizeAddendum('あ'.repeat(ADDENDUM_MAX_CHARS + 1)), null)
 assert.equal(sanitizeAddendum(` ${'あ'.repeat(ADDENDUM_MAX_CHARS)} `), 'あ'.repeat(ADDENDUM_MAX_CHARS))
 assert.equal(sanitizeAddendum(null), null)
+// 見えない文字だけの文は、空と同じ。文の中の見えない文字(絵文字をつなぐ字など)は、書いたとおり残す
+for (const blank of ['\u200b', ' \u200b\ufeff\u2060 ', '\u3164', '\u2800\u00ad', '\ufe0f\u200d']) assert.deepEqual([sanitizeAddendum(blank), isBlankText(blank)], [null, true], JSON.stringify(blank))
+assert.equal(sanitizeAddendum('👨‍👩‍👧 と暮らせています'), '👨‍👩‍👧 と暮らせています')
+
+// 解決のあとの経過で、運営に知らせる文。お礼と、困っていたころの「限界」は外す
+for (const thanks of ['助けていただき、売上が戻りました', 'もう限界でしたが、立て直せました', '助けてもらって、なんとか立て直せました', '近所の人が助けてくれました。', '助けてくださった皆さんに感謝しています', '本当に助けて頂きました', '助けてくれてありがとうございました', 'いつでも助けてもらえるようになりました', '助けていただいたので、不安がなくなりました', '市の窓口で家賃の補助を受けました']) assert.equal(outcomeNeedsCheck(thanks), false, thanks)
+for (const heavy of ['今も暴力が続いています', '死にたい', 'もう限界で死にたい', '助けて', '助けてください', '助けてくださいませんか', '助けてほしい', '助けてもらえません', '助けてもらえなかった', '助けてもらっていません', '助けていただきたいです', '助けてくれる人がいません', '助けてくれなかった', '助けてくれませんか', '助けていただきましたが、また暴力を受けています', 'I still want to die', 'La violencia sigue']) assert.equal(outcomeNeedsCheck(heavy), true, heavy)
+// 相談の本文と追記の判定は変えない
+for (const same of ['助けていただき', 'もう限界']) assert.equal(raiseWithAddendum({ subject: 'PERSON', currentIndicatorIds: [], indicatorSource: 'AI', urgency: 'Medium', isSensitive: false, reasons: [], text: same, ai: { ok: true, indicatorIds: [], urgent: false, sensitive: false } }).raised.sensitive, true, same)
 assert.equal(sanitizeAddendum(123), null)
 // 絵文字は JavaScript では 2 単位、DB の char_length では 1 文字。ここで通るものは DB の CHECK も通る
 assert.equal(sanitizeAddendum('😀'.repeat(ADDENDUM_MAX_CHARS / 2)), '😀'.repeat(ADDENDUM_MAX_CHARS / 2))

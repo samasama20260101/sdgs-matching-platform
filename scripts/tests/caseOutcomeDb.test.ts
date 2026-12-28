@@ -43,7 +43,7 @@ beforeEach(async () => {
     INSERT INTO offers (case_id, supporter_kind, supporter_user_id, supporter_organization_id, created_by_user_id, message, status, accepted_order, accepted_at) VALUES ('${CASE}', 'ORGANIZATION', '${P.管理者}', '${ORG}', '${P.管理者}', '手伝います', 'ACCEPTED', 1, now())`)
 })
 
-const act = (json: Record<string, unknown>, key?: string) => callApi('cases/[id]/actions', 'POST', { params: { id: CASE }, json, headers: key ? { 'Idempotency-Key': key } : undefined })
+const act = (json: Record<string, unknown>) => callApi('cases/[id]/actions', 'POST', { params: { id: CASE }, json })
 const written = () => ok(`SELECT string_agg(kind || seq || body, ',' ORDER BY seq) FROM case_addenda WHERE case_id = '${CASE}'`)
 const status = () => ok(`SELECT status FROM cases WHERE id = '${CASE}'`)
 const summary = () => ok(`SELECT concat_ws('|', content, actions, aftermath, includes_outcome) FROM case_summaries WHERE case_id = '${CASE}'`)
@@ -105,17 +105,14 @@ test('経過の保存に失敗しても、解決・社会貢献の記録・あ�
   }
 })
 
-test('解決のあとに 1 回だけ書ける。返事が届かずに押し直しても 1 件で、別の文は断る', { skip }, async () => {
+test('解決のあとに 1 回だけ書ける。同じ文を押し直しても 1 件で、別の文は断る', { skip }, async () => {
   settled()
-  const key = id(90)
-  assert.deepEqual((await Promise.all([act({ action: 'outcome', outcome: '経過' }, key), act({ action: 'outcome', outcome: '経過' }, key)])).map((r) => r.status), [200, 200])
-  assert.equal((await act({ action: 'outcome', outcome: '経過' }, key)).status, 200)
+  assert.deepEqual((await Promise.all([act({ action: 'outcome', outcome: '経過' }), act({ action: 'outcome', outcome: '経過' })])).map((r) => r.status), [200, 200])
+  assert.equal((await act({ action: 'outcome', outcome: ' 経過 ' })).status, 200)
   await runAfter()
   assert.deepEqual([written(), ai.length], ['OUTCOME4経過', 1])
-  for (const [json, k] of [[{ outcome: '別の経過' }, key], [{ outcome: '経過' }, undefined]] as const) {
-    const r = await act({ action: 'outcome', ...json }, k)
-    assert.deepEqual([r.status, r.body.code], [409, 'ALREADY'])
-  }
+  const r = await act({ action: 'outcome', outcome: '別の経過' })
+  assert.deepEqual([r.status, r.body.code], [409, 'ALREADY'])
   assert.equal(written(), 'OUTCOME4経過')
 })
 
@@ -234,51 +231,67 @@ test('作り直しに失敗した経過は、毎日の処理が拾う。見直�
 
 const HEAVY = '今も暴力が続いている'
 const judged = () => ok(`SELECT concat_ws('|', status, urgency, is_sensitive, array_to_string(sensitive_reasons, ',')) FROM cases WHERE id = '${CASE}'`)
-const alert = (urgent: boolean, sensitive: boolean) => ({ kind: 'OUTCOME_WORDS', caseId: CASE, displayId: 'C-1', urgent, sensitive })
+const alert = (saved: boolean, urgent = false, sensitive = false) => ({ kind: 'OUTCOME_WORDS', caseId: CASE, displayId: 'C-1', urgent, sensitive, saved })
 
-test('経過に命・暴力の言葉があれば、緊急・機微に上げて運営に 1 回知らせる。文は載せず、解決は止めない', { skip }, async () => {
-  ok(`UPDATE cases SET urgency = 'Medium', is_sensitive = false, sensitive_reasons = '{}'`)
+test('経過に命・暴力の言葉があれば、運営に知らせるだけで、相談の判定は変えない。お礼の文では知らせない', { skip }, async () => {
+  const set = (urgency: string, sensitive: boolean, reasons: string) => ok(`UPDATE cases SET urgency = '${urgency}', is_sensitive = ${sensitive}, sensitive_reasons = '{${reasons}}'`)
+  set('Medium', false, '')
   assert.deepEqual((await confirm(HEAVY)).body, { ok: true, outcomeSaved: true })
   await runAfter()
-  assert.deepEqual([judged(), ops, resolution(), summary()], ['RESOLVED|High|t|WORDS', [alert(true, true)], RESOLUTION, FULL])
+  assert.deepEqual([judged(), ops, resolution(), summary()], ['RESOLVED|Medium|f|', [alert(true)], RESOLUTION, FULL])
   assert.ok(!JSON.stringify(ops).includes('暴力'))
-
-  // 解決のあとに書いたとき。同時に押し直しても、知らせは 1 回
-  ok(`TRUNCATE case_addenda, case_summaries; UPDATE cases SET urgency = NULL, is_sensitive = false, sensitive_reasons = '{}'`)
-  ops = []
-  const send = () => act({ action: 'outcome', outcome: HEAVY }, id(91))
-  assert.deepEqual((await Promise.all([send(), send()])).map((r) => r.status), [200, 200])
-  assert.equal((await send()).status, 200)
-  await runAfter()
-  assert.deepEqual([judged(), ops.length, written()], ['RESOLVED|High|t|WORDS', 1, `OUTCOME4${HEAVY}`])
-})
-
-test('言葉がなければ判定も知らせも変えない。前から機微なら理由を残して知らせ、運営が外した機微は戻さない。断る経過では上げない', { skip }, async () => {
-  settled()
-  const set = (urgency: string, sensitive: boolean, reasons: string) => { ops = []; ok(`TRUNCATE case_addenda, case_summaries; UPDATE cases SET urgency = '${urgency}', is_sensitive = ${sensitive}, sensitive_reasons = '{${reasons}}'`) }
-  const write = async (outcome: string) => { const r = await act({ action: 'outcome', outcome }); await runAfter(); return r.status }
-  set('Medium', false, '')
-  assert.deepEqual([await write('補助を受けた'), judged(), ops], [200, 'RESOLVED|Medium|f|', []])
-  assert.deepEqual([await write(HEAVY), judged(), ops], [409, 'RESOLVED|Medium|f|', []])
-  set('High', true, 'MINOR')
-  assert.deepEqual([await write(HEAVY), judged(), ops], [200, 'RESOLVED|High|t|WORDS,MINOR', [alert(false, false)]])
-  set('Medium', false, 'AI,ADMIN_CLEARED')
-  assert.deepEqual([await write(HEAVY), judged(), ops], [200, 'RESOLVED|High|f|WORDS,AI,ADMIN_CLEARED', [alert(true, false)]])
-})
-
-test('判定を上げられないときは、経過を保存しない。解決は止めない', { skip }, async () => {
-  ok(`UPDATE cases SET urgency = 'Medium', is_sensitive = false, sensitive_reasons = '{}';
-    CREATE FUNCTION refuse_raise() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '上げられない'; END; $$;
-    CREATE TRIGGER refuse_raise BEFORE UPDATE OF is_sensitive ON cases FOR EACH ROW EXECUTE FUNCTION refuse_raise()`)
-  try {
-    assert.deepEqual((await confirm(HEAVY)).body, { ok: true, outcomeSaved: false })
+  for (const [outcome, urgency, sensitive, expected] of [[HEAVY, 'High', true, [alert(true, true, true)]], ['助けていただき、もう限界だった売上が戻りました', 'Medium', false, []]] as const) {
+    ok('TRUNCATE case_addenda, case_summaries')
+    ops = []
+    set(urgency, sensitive, sensitive ? 'MINOR' : '')
+    const before = judged()
+    assert.equal((await act({ action: 'outcome', outcome })).status, 200)
     await runAfter()
-    assert.deepEqual([resolution(), written(), summary(), ops], [RESOLUTION, '', PLAIN, []])
-    assert.equal((await act({ action: 'outcome', outcome: HEAVY })).status, 500)
-    assert.equal(written(), '')
-  } finally {
-    ok('DROP FUNCTION refuse_raise CASCADE')
+    assert.deepEqual([judged(), ops], [before, expected], outcome)
   }
+})
+
+test('経過を保存できなくても、命・暴力の言葉があれば運営に知らせる。解決は止めない', { skip }, async () => {
+  broken = 'throw'
+  assert.deepEqual((await confirm(HEAVY)).body, { ok: true, outcomeSaved: false })
+  await runAfter()
+  assert.deepEqual([resolution(), written(), summary(), ops], [RESOLUTION, '', PLAIN, [alert(false)]])
+  assert.equal((await act({ action: 'outcome', outcome: HEAVY })).status, 500)
+  await runAfter()
+  assert.deepEqual(ops, [alert(false), alert(false)])
+  // もう別の経過があるときの文も、読まれないままにしない
+  broken = null
+  ops = []
+  await act({ action: 'outcome', outcome: '落ち着いた' })
+  assert.equal((await act({ action: 'outcome', outcome: HEAVY })).status, 409)
+  await runAfter()
+  assert.deepEqual([written(), ops], ['OUTCOME4落ち着いた', [alert(false)]])
+})
+
+test('保存が返ってこないときは、5 秒で打ち切って解決を返す。あとから保存されていたら、同じ文の押し直しは保存済みとして扱う', { skip }, async () => {
+  ok(`CREATE FUNCTION slow_outcome() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(7); RETURN NEW; END; $$;
+    CREATE TRIGGER slow_outcome BEFORE INSERT ON case_addenda FOR EACH ROW EXECUTE FUNCTION slow_outcome()`)
+  try {
+    const from = Date.now()
+    assert.deepEqual((await confirm('経過')).body, { ok: true, outcomeSaved: false })
+    assert.ok(Date.now() - from < 6_900, `${Date.now() - from} ms`)
+    await runAfter()
+    assert.deepEqual([resolution(), summary()], [RESOLUTION, PLAIN])
+    while (written() === '') await new Promise((r) => setTimeout(r, 200))
+  } finally {
+    ok('DROP FUNCTION slow_outcome CASCADE')
+  }
+  assert.deepEqual((await act({ action: 'outcome', outcome: '経過' })).body, { ok: true })
+  assert.equal((await act({ action: 'outcome', outcome: '別の経過' })).status, 409)
+  await runAfter()
+  assert.equal(written(), 'OUTCOME4経過')
+})
+
+test('見えない文字だけの経過は、書いていないのと同じ', { skip }, async () => {
+  assert.deepEqual((await confirm('\u200b \ufeff')).body, { ok: true })
+  assert.equal((await act({ action: 'outcome', outcome: '\u200b' })).status, 400)
+  await runAfter()
+  assert.equal(written(), '')
 })
 
 test('経過つきの要約を断られた・失敗したら、経過なしの要約を残す。断られた相談は送り直さず、失敗は毎日の処理が経過つきで作り直す', { skip }, async () => {

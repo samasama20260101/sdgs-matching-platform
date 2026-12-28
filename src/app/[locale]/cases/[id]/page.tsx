@@ -8,7 +8,6 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
-import { useSubmission } from '@/lib/client/submission'
 import { facePhotoPath, usePrivateImages } from '@/lib/client/usePrivateImages'
 import { Link } from '@/i18n/navigation'
 import { THANKS_WORDS, type ThanksWord } from '@/lib/domain/offers'
@@ -23,9 +22,8 @@ import { AskedReferrals, Referrals } from '@/components/consult/Referrals'
 import { FacePhoto } from '@/components/supporters/FacePhoto'
 import type { ConsulteeCaseView, ConsulteeOffer } from '@/lib/server/consulteeView'
 import { caseTitle } from '@/lib/domain/intake'
-import { detectUrgency } from '@/lib/urgency'
 import { HeavyWordsNotice } from '@/components/consult/HeavyWordsNotice'
-import { ADDENDUM_MAX_CHARS, addendumDate } from '@/lib/domain/caseAddenda'
+import { ADDENDUM_MAX_CHARS, addendumDate, isBlankText, outcomeNeedsCheck } from '@/lib/domain/caseAddenda'
 import { CANCEL_NOTE_MAX_CHARS, CANCEL_REASONS, type CancelReason } from '@/lib/domain/cancelReason'
 import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
 
@@ -94,13 +92,14 @@ type OutcomeDraft = { text: string; failed: boolean }
 
 // 講じた対策とその後の経過の欄。解決を確定するときと、解決のあとの両方で使う。
 // 書かなくてもよいので、たたんでおく(「解決した」のボタンを、最初の 1 画面から押し出さない)
-function OutcomeField({ title, defaultOpen, value, onChange, children }: { title: string; defaultOpen?: boolean; value: string; onChange: (text: string) => void; children?: ReactNode }) {
+// stillNeedHelp: 命・暴力にかかわる言葉が書かれたときに出す、まだ困っている人への案内
+function OutcomeField({ title, defaultOpen, stillNeedHelp, value, onChange, children }: { title: string; defaultOpen?: boolean; stillNeedHelp: string; value: string; onChange: (text: string) => void; children?: ReactNode }) {
   const t = useTranslations('consult.outcome')
   return (
     <div className="border-y border-line">
       <Disclosure title={title} defaultOpen={defaultOpen}>
         <TextArea compact style={{ fieldSizing: 'content' }} label={t('label')} placeholder={t('placeholder')} maxLength={ADDENDUM_MAX_CHARS} value={value} onChange={(e) => onChange(e.target.value)} />
-        {detectUrgency(value) && <HeavyWordsNotice />}
+        {outcomeNeedsCheck(value) && <HeavyWordsNotice body={stillNeedHelp} />}
         <p className="m-0 text-note leading-[1.8] text-mist">{t('note')}</p>
         {children}
       </Disclosure>
@@ -123,7 +122,7 @@ function ResolvePanel({ caseId, onDone }: { caseId: string; onDone: (unsaved: Ou
       await onDone(sent.outcomeSaved === false ? { text: outcome, failed: true } : null)
     } catch (e) {
       // 返事が届かずに押し直したときなど、もう解決になっている。読み直し、書いた経過が保存されていなければ下書きとして残す
-      if (action === 'confirmResolved' && e instanceof ApiError && e.status === 409) await onDone(outcome.trim() ? { text: outcome, failed: false } : null)
+      if (action === 'confirmResolved' && e instanceof ApiError && e.status === 409) await onDone(!isBlankText(outcome) ? { text: outcome, failed: false } : null)
       else setError(t('failed'))
     } finally {
       setBusy(false)
@@ -133,7 +132,7 @@ function ResolvePanel({ caseId, onDone }: { caseId: string; onDone: (unsaved: Ou
     <Frame kind="turn" title={t('title')}>
       <Lead>{t('thanks')}</Lead>
       <ThanksWords words={words} onChange={setWords} />
-      <OutcomeField title={tOutcome('writeOptional')} value={outcome} onChange={setOutcome} />
+      <OutcomeField title={tOutcome('writeOptional')} stillNeedHelp={tOutcome('stillNeedHelp')} value={outcome} onChange={setOutcome} />
       <ErrorNote>{error}</ErrorNote>
       <div className="flex flex-col">
         <Button disabled={busy} onClick={() => void act('confirmResolved')}>{t('confirm')}</Button>
@@ -177,12 +176,11 @@ function OutcomePanel({ caseId, draft, onDone }: { caseId: string; draft: Outcom
   const [text, setText] = useState(draft?.text ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(draft?.failed ? t('failedAfterResolve') : null)
-  const submitOnce = useSubmission()
   const save = async () => {
     setBusy(true)
     setError(null)
     try {
-      await submitOnce((submissionId) => apiFetch(`/api/cases/${caseId}/actions`, { method: 'POST', submissionId, json: { action: 'outcome', outcome: text } }))
+      await apiFetch(`/api/cases/${caseId}/actions`, { method: 'POST', json: { action: 'outcome', outcome: text } })
       await onDone()
     } catch (e) {
       // もう書いてある(別の画面で書いたなど)。読み直して、書いてある経過を出す
@@ -193,9 +191,9 @@ function OutcomePanel({ caseId, draft, onDone }: { caseId: string; draft: Outcom
     }
   }
   return (
-    <OutcomeField title={t('write')} defaultOpen={draft !== null} value={text} onChange={setText}>
+    <OutcomeField title={t('write')} stillNeedHelp={t('askAgain')} defaultOpen={draft !== null} value={text} onChange={setText}>
       <ErrorNote>{error}</ErrorNote>
-      <Button variant="night" disabled={busy || !text.trim()} onClick={() => void save()}>{t('save')}</Button>
+      <Button variant="night" disabled={busy || isBlankText(text)} onClick={() => void save()}>{t('save')}</Button>
     </OutcomeField>
   )
 }

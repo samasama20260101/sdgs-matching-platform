@@ -59,10 +59,14 @@ assert.equal(formatOpsEvent({ kind: 'CASE_RAISED', displayId: 'CASE-00003', case
 assert.ok(!raisedBoth.includes('分野') && !raisedBoth.includes('指標') && !raisedBoth.includes('入口'))
 
 // つなぎ先の同意: 伝える先と、運営の画面へのリンク
-// 解決のあとの経過に命・暴力にかかわる言葉があった相談。前から緊急・機微の相談では、上がった判定の行を出さない
-assert.equal(formatOpsEvent({ kind: 'OUTCOME_WORDS', displayId: 'CASE-00004', caseId: 'c-4', urgent: true, sensitive: true }, ORIGIN),
-  `解決した相談 CASE-00004 の経過に、命や暴力にかかわる言葉があります。すぐに相談を開いて、内容を確かめてください\n上がった判定: 緊急・機微\n${ORIGIN}/admin/cases/c-4`)
-assert.equal(formatOpsEvent({ kind: 'OUTCOME_WORDS', displayId: 'CASE-00004', caseId: 'c-4', urgent: false, sensitive: false }, ORIGIN).split('\n').length, 2)
+// 解決のあとの経過に命・暴力にかかわる言葉があった相談。いまの判定を書き、保存できなかったときだけ、そう書き添える
+const outcomeWords = { kind: 'OUTCOME_WORDS', displayId: 'CASE-00004', caseId: 'c-4', urgent: false, sensitive: false, saved: true } as const
+const outcomeLines = formatOpsEvent(outcomeWords, ORIGIN).split('\n')
+assert.equal(outcomeLines.length, 3)
+assert.ok(outcomeLines[0].includes('CASE-00004') && outcomeLines[1].includes('緊急でも機微でもない'))
+assert.equal(outcomeLines[2], `${ORIGIN}/admin/cases/c-4`)
+assert.ok(formatOpsEvent({ ...outcomeWords, urgent: true, sensitive: true }, ORIGIN).includes('緊急・機微'))
+assert.equal(formatOpsEvent({ ...outcomeWords, saved: false }, ORIGIN).split('\n').length, 4)
 assert.equal(formatOpsEvent({ kind: 'REFERRAL_CONSENT', displayId: 'CASE-00002', caseId: 'c-2', entryName: '熊本県よろず支援拠点', entryPhone: '0963113100' }, ORIGIN),
   'つなぎ先に伝えてよいと選ばれた相談があります CASE-00002\n伝える先: 熊本県よろず支援拠点(0963113100)\nhttps://app.example/admin/cases/c-2')
 // 団体の申し込み: 名前・種類・地域と、審査の画面へのリンク
