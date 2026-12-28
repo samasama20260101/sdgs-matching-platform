@@ -969,14 +969,14 @@
   "photo": {
     "title": "Photo of you (optional)",
     "tipLabel": "About your photo",
-    "tip": "Before saving, we delete details stored in the photo file, such as where it was taken. Our team may delete photos that are not suitable.",
+    "tip": "Choose a photo of only you. Before saving, we delete details stored in the photo file, such as where it was taken. Our team may delete photos that are not suitable.",
     "preview": "What the requester sees",
     "whoSees": "Only requesters you offer to help (including members, if a company or community), supporters working with you and our team can see it.",
     "slot": "Your photo goes here",
     "choose": "Choose a photo of only you",
     "post": "Use this photo",
     "again": "Choose again",
-    "change": "Change to another photo of only you",
+    "change": "Change to another photo",
     "remove": "Remove photo",
     "saved": "Photo added",
     "removed": "Photo removed",
@@ -990,7 +990,7 @@
   "publicName": {
     "title": "Name on the public page",
     "tipLabel": "About the name on the public page",
-    "tip": "It is also deleted when you close your account or leave the organization. The organization's admins or our team may delete names that are not suitable.",
+    "tip": "When you close your account or leave the organization, we delete your name from the public page. The organization's admins or our team may delete names that are not suitable.",
     "field": "Name to show",
     "sameAsNickname": "This is the same as the nickname you use when you ask for help. People might realize a request is yours.",
     "preview": "Page anyone can see",
@@ -1009,7 +1009,7 @@
     },
     "failed": "We couldn't save it. Please try again.",
     "removeFailed": "We couldn't stop publishing it. Please try again.",
-    "notListed": "Only organizations approved by our team can show names on the public page.",
+    "notListed": "You can publish your name once our team has approved the organization.",
     "fieldHint": "It doesn't have to be your real name."
   }
 }

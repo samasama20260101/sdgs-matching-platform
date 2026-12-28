@@ -969,14 +969,14 @@
   "photo": {
     "title": "Foto tuya (opcional)",
     "tipLabel": "Sobre tu foto",
-    "tip": "Antes de guardarla borramos los datos del archivo, como el lugar donde se tomó. Nuestro equipo puede borrar fotos que no sean adecuadas.",
+    "tip": "Elige una foto donde salgas solo tú. Antes de guardarla borramos los datos del archivo, como el lugar donde se tomó. Nuestro equipo puede borrar fotos que no sean adecuadas.",
     "preview": "Lo que ve quien consulta",
     "whoSees": "Solo la ven quienes consultan y reciben tu ofrecimiento (también los miembros, si es una empresa o comunidad), quienes apoyan contigo y nuestro equipo.",
     "slot": "Aquí va tu foto",
     "choose": "Elegir una foto donde salgas solo tú",
     "post": "Usar esta foto",
     "again": "Elegir otra",
-    "change": "Cambiar por otra foto donde salgas solo tú",
+    "change": "Cambiar por otra foto",
     "remove": "Quitar la foto",
     "saved": "Foto añadida",
     "removed": "Foto quitada",
@@ -990,7 +990,7 @@
   "publicName": {
     "title": "Nombre en la página pública",
     "tipLabel": "Sobre el nombre en la página pública",
-    "tip": "También se borra cuando cierras tu cuenta o dejas la organización. Quienes administran la organización o nuestro equipo pueden borrar nombres que no sean adecuados.",
+    "tip": "Cuando cierras tu cuenta o dejas la organización, borramos tu nombre de la página pública. Quienes administran la organización o nuestro equipo pueden borrar nombres que no sean adecuados.",
     "field": "Nombre que se mostrará",
     "sameAsNickname": "Es igual al apodo que usas al consultar. Alguien podría darse cuenta de que una consulta es tuya.",
     "preview": "Página que cualquiera puede ver",
@@ -1009,7 +1009,7 @@
     },
     "failed": "No pudimos guardarlo. Inténtalo de nuevo.",
     "removeFailed": "No pudimos dejar de publicarlo. Inténtalo de nuevo.",
-    "notListed": "Solo las organizaciones aprobadas por nuestro equipo pueden mostrar nombres en la página pública.",
+    "notListed": "Podrás publicar tu nombre cuando nuestro equipo haya aprobado la organización.",
     "fieldHint": "No tiene que ser tu nombre real."
   }
 }
