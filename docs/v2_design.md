@@ -29,6 +29,7 @@
 | 代理登録の相談(本人が引き継ぐまで)を読めるのは、登録した団体のメンバーのうち、支える側と同じ関門(団体の承認と契約・18歳以上・支え手向け利用規約への同意・機微と18歳未満の相談の2段階認証)を通った人だけ。一覧では、まだ読めない相談の題と本文を返さず、済ませることだけを案内する(#229) | 同上の `proxyCaseAccess`・`src/lib/server/caseAccess.ts`・`src/lib/server/myCases.ts` |
 | 支え手は1件の相談に3者まで。最初に選ばれた1者が中心。中心は相談者の同意を得てほかの支え手を招ける | `accept_sos_offer`(DB)・`MAX_SUPPORTERS_PER_CASE` |
 | コーディネーターの朝のメールは、機微・18歳未満の相談を、認証アプリの登録を済ませた人の件数にだけ入れる(その相談だけが加わった日にも届く。含まれていることは書かない)。登録がまだの人には、担当の件数に入れず、2段階認証をすると見られる相談の全国の数を添える(2026-12-28) | `src/app/api/cron/coordinator-mail/route.ts`・`src/lib/server/mfaEnrollment.ts`・`src/lib/domain/visibility.ts` の `visibleCases` |
+| コーディネーターの集計と CSV は、2段階認証を済ませた人にだけ返す。機微・18歳未満の相談も数に入れたまま、まだの人には数を減らして見せず、集計の画面で認証アプリの確認を出す(2026-12-28) | `src/app/api/support/coordinator/stats/route.ts`・`src/lib/domain/visibility.ts` の `opensSensitive` |
 | 支え手がだれもいなくなった相談は受付中に戻り、待っている申し出もなければ、その直後に「申し出がない相談」としてもう一度知らせる(運営・コーディネーターの一覧・朝のメール。届いて 24 時間たたない相談は、これまでどおり毎日の処理が拾う)。いま支えられない団体(止めた・閉じた・契約が終わった)の、まだ選ばれていない申し出は取り下げる。中心の支え手が抜けたあとの引き継ぎは未決 | `settle_unsupported_cases`・`withdraw_offer`・`decline_offer`(DB)・`src/lib/server/offerStanding.ts`・`unmatchedCases.ts` |
 | 団体を離れた人の担当(会社・地域の相談、代理の相談)と受け持ちは、いちばん前からいる管理の人に替わる。管理でなくなった人が出した返事待ちの招待は取り消される | `settle_membership_change`(DB の trigger) |
 | 相談・代理の登録・書き足し・やりとり・お問い合わせは、画面が付けた印・送った人・中身が同じ送信を 1 回だけ受け、2 回目には 1 回目の結果を返す | `src/lib/domain/submission.ts`・`src/lib/server/submission.ts` |

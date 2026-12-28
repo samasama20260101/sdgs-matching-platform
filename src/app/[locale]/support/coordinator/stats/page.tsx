@@ -2,13 +2,16 @@
 
 // コーディネーターの画面「集計」(#212): 紺の面に届いた相談の件数と状態の帯、その下に社会課題 × 地域の困りごとヒートマップ(#219)。
 // 件数は API が 5 件に満たない数を伏せて返す(src/lib/domain/coordinatorStats.ts)。画面では「5 件未満」と出すだけ。
+// 機微・18歳未満の相談も数に入るので、2段階認証がまだの人には、件数の代わりに認証アプリの確認を出す。
 // 地方の名前を押すと、その地方の都道府県ごとの表に切り替わる(12/22 代表の Staging の意見 ⑦)。
 // スマホで列が 4 つ以上になるときは、選んだ 1 つの地域と全国の 2 列にする。都道府県も同じ欄から選べる
 import { Fragment, useCallback, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { accessToken, apiFetch } from '@/lib/client/api'
+import { accessToken, ApiError, apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { LineIcon } from '@/components/app/LineIcon'
+import { MfaGate } from '@/components/app/MfaGate'
+import { useSession } from '@/components/app/SessionProvider'
 import { Button, cx, ErrorNote, Heading, Segmented, SelectField, Spinner, Tip } from '@/components/app/ui'
 import { CoordinatorBar, CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
 import { dayText } from '@/components/coordinator/parts'
@@ -142,7 +145,16 @@ function Stats({ face }: { face: FaceOption }) {
   const [csvFailed, setCsvFailed] = useState(false)
   const [showFew, setShowFew] = useState(false)
   const url = `/api/support/coordinator/stats?${new URLSearchParams({ face: face.key, period, range, subject, ...(block && { block }) })}`
-  const { data, error } = useLoad(useCallback(() => apiFetch<Payload>(url), [url]))
+  const { refresh } = useSession()
+  const { data, error, reload } = useLoad(useCallback(() => apiFetch<Payload>(url), [url]))
+  if (error instanceof ApiError && error.code === 'MFA_REQUIRED') {
+    return (
+      <>
+        <CoordinatorBar tab="data" face={face} />
+        <div className="p-6 max-[22.5rem]:px-4 desk:p-8"><div className="max-w-[480px]"><MfaGate purpose="member" onVerified={async () => { await refresh(); await reload() }} /></div></div>
+      </>
+    )
+  }
   if (!data) return <><CoordinatorBar tab="data" face={face} />{error ? <div className="p-6 desk:p-8"><ErrorNote>{t('loadFailed')}</ErrorNote></div> : <Spinner />}</>
 
   const labelOf = (c: StatsColumnLabel) => c.kind === 'nation' ? t('data.nation') : c.kind === 'block' ? t(`data.block.${c.key}`) : c.name ? (locale === 'ja' ? c.name.local : c.name.en ?? c.name.local) : c.key

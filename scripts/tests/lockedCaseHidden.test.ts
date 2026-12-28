@@ -50,6 +50,7 @@ class Query {
     const codes = text.split(',').map((x) => x.match(/^intake_qna->indicators\.cs\.\["(.+)"\]$/)![1])
     return this.where((r) => (r.indicators as string[]).some((c) => codes.includes(c)))
   }
+  insert(row: Row) { db[this.table].push(row); return this }
   order() { return this }
   limit(n: number) { this.cut = [0, n]; return this }
   range(from: number, to: number) { this.cut = [from, to + 1]; return this }
@@ -66,7 +67,7 @@ const rf = () => ({ face, key: { kind: 'ORGANIZATION', organizationId: ORG }, la
 stubModules({
   'server-only': {},
   '@/lib/supabase/server': { supabaseAdmin: { from: (t: string) => new Query(t), auth: { admin: { getUserById } } } },
-  '@/lib/server/supportAuth': { requireFace: async () => ({ userId: ME, rf: rf() }) },
+  '@/lib/server/supportAuth': { requireFace: async () => ({ userId: ME, rf: rf() }), caseBlockedResponse: (b: { reason: string }) => Response.json({ code: `${b.reason}_REQUIRED` }, { status: 403 }) },
   '@/lib/server/notifyUser': { sendCoordinatorMorning: async (sections: Map<string, MorningSection[]>) => { mails = sections; return sections.size } },
   '@/lib/server/publicSupporters': {}, '@/lib/server/suggestions': {},
 })
@@ -103,11 +104,14 @@ function buildDb(hidden: Hidden, visible: Row[] = [addCase(1), addCase(2, { regi
 }
 const org = (o: Partial<Extract<SupporterFace, { kind: 'ORGANIZATION' }>> = {}): SupporterFace => ({ kind: 'ORGANIZATION', userId: ME, organizationId: ORG, organizationApproved: true, membershipActive: true, mfaVerified: false, ...o })
 
-async function get(path: string, query = '') {
+async function call(path: string, query = '') {
   const route = (await import(join(process.cwd(), 'src/app/api', path, 'route.ts'))) as { GET: (r: Request) => Promise<Response> }
   const response = await route.GET(new Request(`https://example.invalid/api/${path}?${query}`, { headers: { Authorization: 'Bearer cron' } }))
-  const text = await response.text()
-  assert.equal(response.status, 200, text)
+  return { status: response.status, text: await response.text() }
+}
+async function get(path: string, query = '') {
+  const { status, text } = await call(path, query)
+  assert.equal(status, 200, text)
   return JSON.parse(text)
 }
 // 待っている時間は時計で変わるので、数字を落として比べる
@@ -180,6 +184,31 @@ test('朝のメール: 認証アプリの登録がまだの人の件数は、伏
   assert.deepEqual(seen[1], seen[0])
   assert.deepEqual(seen[2], seen[0])
   assert.deepEqual((seen[0] as [string, Row[]][])[0][1], [{ organizationId: ORG, label: '団体', breakdown: true, fresh: { total: 2, region: 1, area: 1, both: 0 }, waiting: 2, locked: 2 }])
+})
+
+test('集計と CSV: 2段階認証がまだなら何も返さない。した人には、伏せる相談も含めた正しい数を返す', async () => {
+  const visible = Array.from({ length: 4 }, (_, i) => addCase(i + 1, { region_code: 'JP-43', indicators: ['1.2.1'] }))
+  buildDb(WORLDS[0], visible)
+  db.audit_logs = []
+  for (const query of ['', 'range=mine', 'format=csv', 'block=kyushu', 'subject=COMPANY']) {
+    face = org()
+    assert.deepEqual(await call('support/coordinator/stats', query), { status: 403, text: '{"code":"MFA_REQUIRED"}' }, query)
+  }
+  assert.equal(db.audit_logs.length, 0)
+  const seen = async () => {
+    const stats = await get('support/coordinator/stats')
+    const { status, text } = await call('support/coordinator/stats', 'format=csv')
+    return [stats.summary.total, stats.rows.find((r: Row) => r.goal === 1).nation.count, status, /九州・沖縄,個人,[^,]+,6,/.test(text)]
+  }
+  face = org({ mfaVerified: true })
+  assert.deepEqual(await seen(), [6, 6, 200, true])
+  assert.equal(db.audit_logs.length, 1)
+  // 2段階認証を求めない設定の環境では、これまでどおり
+  process.env.REQUIRE_MFA_FOR_SENSITIVE = 'false'
+  face = org()
+  const relaxed = await seen()
+  delete process.env.REQUIRE_MFA_FOR_SENSITIVE
+  assert.deepEqual(relaxed, [6, 6, 200, true])
 })
 
 const morning = async (userId = ME) => {
