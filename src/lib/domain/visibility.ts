@@ -66,6 +66,16 @@ export function supporterCaseAccess(
   return needsSecondCheck(c, face, options.requireMfaForSensitive) ? 'LOCKED' : 'FULL'
 }
 
+// 申し出た支え手が、いまもその相談を開けるか。申し出たあとに機微・18歳未満の扱いになると、個人の支え手は開けなくなる。
+// 開けない支え手の待っている申し出は、相談者に出さず、数にも入れない(src/lib/server/offerStanding.ts)。
+// 団体はメンバーのだれかが開ければよいので、2段階認証は済ませた人がいるものとして見る。支え手が動ける状態か(停止・契約・年齢)は offerStanding.ts が見る
+export function offererMayOpen(c: CaseForVisibility, offer: { supporter_kind: string; supporter_user_id: string; supporter_organization_id: string | null }): boolean {
+  const face: SupporterFace = offer.supporter_kind === 'INDIVIDUAL'
+    ? { kind: 'INDIVIDUAL', userId: offer.supporter_user_id, profileActive: true }
+    : { kind: 'ORGANIZATION', userId: '', organizationId: offer.supporter_organization_id ?? '', organizationApproved: true, membershipActive: true, mfaVerified: true }
+  return supporterCaseAccess(c, face, { involved: true, requireMfaForSensitive: true }) !== 'NONE'
+}
+
 // この顔が、機微な相談と18歳未満の相談の中身を見られるか(見られる範囲に入る相談のうちで)
 export function opensSensitive(face: SupporterFace, requireMfaForSensitive: boolean): boolean {
   return face.kind === 'ORGANIZATION' && (face.mfaVerified || !requireMfaForSensitive)

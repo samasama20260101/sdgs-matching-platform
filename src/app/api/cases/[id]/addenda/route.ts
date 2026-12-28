@@ -17,6 +17,7 @@ import { classificationRecordFor } from '@/lib/ai/prompts/classifyCase'
 import { loadAddenda } from '@/lib/server/caseAddenda'
 import { generateSuggestions } from '@/lib/server/suggestions'
 import { notifyOps } from '@/lib/server/opsNotify'
+import { escalateSoon } from '@/lib/server/unmatchedCases'
 import { addendumBlocker, sanitizeAddendum } from '@/lib/domain/caseAddenda'
 import { caseBodyForAi, optionsFor, raiseWithAddendum } from '@/lib/domain/intake'
 import { normalizeReasons } from '@/lib/domain/sensitivity'
@@ -142,6 +143,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           aiUnavailable: !classified.ok,
         })
         : undefined,
+      // 機微になると個人の支え手の申し出が選べなくなり、申し出のない相談になることがある
+      raised.raised.sensitive ? escalateSoon([id]) : undefined,
     ])
   }
 

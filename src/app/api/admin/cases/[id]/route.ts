@@ -2,7 +2,7 @@
 // GET: 番号・状態・主体・印・分野と指標・AI の分類・本文・入口・言語と地域・申し出・つなぎ先の同意。開いたことを audit_logs に残す
 // PATCH { sensitive }: 機微の扱いを運営が直す(AI で分類できず機微にした相談など。#133)。理由の付け方は src/lib/domain/sensitivity.ts
 // 相談の時点の AI の要約は作らなくなった(#134)。前に作った要約も出さない(本文をそのまま読む)
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
@@ -12,6 +12,7 @@ import { normalizeReasons, markSensitiveByAdmin } from '@/lib/domain/sensitivity
 import { areaLabels } from '@/lib/server/opsNotifyFormat'
 import { loadAddenda } from '@/lib/server/caseAddenda'
 import { logAdminCaseView } from '@/lib/server/caseViewLog'
+import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const patchSchema = z.object({ sensitive: z.literal(true) }).strict()
 
@@ -151,5 +152,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     target_id: id,
     metadata: { display_id: c.display_id, before: { is_sensitive: c.is_sensitive, reasons: before }, after: next },
   })
+  // 個人の支え手の申し出が選べなくなり、申し出のない相談になることがある
+  after(() => escalateSoon([id]))
   return NextResponse.json({ isSensitive: next.isSensitive, sensitiveReasons: next.reasons })
 }

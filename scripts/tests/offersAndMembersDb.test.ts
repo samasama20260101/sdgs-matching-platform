@@ -63,7 +63,7 @@ before(() => {
     CREATE UNIQUE INDEX ON organization_invitations (organization_id, lower(email)) WHERE status = 'PENDING';
     CREATE TABLE supporter_service_areas (organization_id uuid, region_code text, is_nationwide boolean);
     CREATE TABLE coordinator_contracts (organization_id uuid, status text, starts_on date, ends_on date);
-    CREATE TABLE cases (id uuid PRIMARY KEY, display_id text DEFAULT 'C', status text DEFAULT 'OPEN', subject_type text DEFAULT 'COMPANY', subject_organization_id uuid, proxy_organization_id uuid, owner_user_id uuid, assignee_user_id uuid, consultee_withdrawn_at timestamptz, is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false,
+    CREATE TABLE cases (id uuid PRIMARY KEY, display_id text DEFAULT 'C', status text DEFAULT 'OPEN', subject_type text DEFAULT 'COMPANY', subject_organization_id uuid, proxy_organization_id uuid, owner_user_id uuid, assignee_user_id uuid, consultee_withdrawn_at timestamptz, is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false, sensitive_reasons text[] DEFAULT '{}', visibility text DEFAULT 'LISTED',
       supporter_resolved_at timestamptz, escalated_at timestamptz, started_at timestamptz, resolved_at timestamptz, created_at timestamptz DEFAULT now() - interval '5 days', updated_at timestamptz DEFAULT now(),
       ai_sdg_suggestion jsonb, suggestions_generated_at timestamptz);
     CREATE TABLE offers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), supporter_kind text DEFAULT 'ORGANIZATION', supporter_user_id uuid NOT NULL, supporter_organization_id uuid, created_by_user_id uuid, message text DEFAULT '', status text DEFAULT 'PENDING',
@@ -289,13 +289,13 @@ test('止めた個人の支え手・いま支えられない団体の待って�
   ]) {
     ok(stop)
     assert.deepEqual(await shown(), both.filter((o) => o !== hidden), stop)
-    assert.equal((await waitingOfferCounts([CASE])).get(CASE), 1, stop)
+    assert.equal((await waitingOfferCounts([{ id: CASE, status: 'OPEN' }])).get(CASE), 1, stop)
     const refused = await choose(hidden)
     assert.deepEqual([refused.status, refused.body.code, offerState(hidden), caseState()], [409, 'SUPPORTER_UNAVAILABLE', 'PENDING', 'OPEN'], stop)
     ok(restore)
     assert.deepEqual(await shown(), both, restore)
   }
-  assert.equal((await waitingOfferCounts([CASE])).get(CASE), 2)
+  assert.equal((await waitingOfferCounts([{ id: CASE, status: 'OPEN' }])).get(CASE), 2)
   // 選べない申し出だけになったら、申し出のない相談として運営とコーディネーターに回る。戻すと、申し出ありに戻る
   const { askable } = await import('../../src/lib/server/coordinator')
   ok(`UPDATE offers SET status = 'DECLINED' WHERE id = '${OFFER_B}'`)
@@ -311,6 +311,53 @@ test('止めた個人の支え手・いま支えられない団体の待って�
   // 選んだあとに止まった人は、支援中の支え手として見えたまま(やりとりが残っている)
   ok('UPDATE users SET is_suspended = true')
   assert.deepEqual(await shown(), both)
+})
+
+test('あとから機微・18歳未満の扱いになった相談では、個人の支え手の申し出を相談者に出さず、選ばせず、申し出のない相談として回す', { skip }, async () => {
+  const { buildConsulteeView } = await import('../../src/lib/server/consulteeView')
+  const { waitingOfferCounts } = await import('../../src/lib/server/offerStanding')
+  const { askable } = await import('../../src/lib/server/coordinator')
+  type CaseRow = Parameters<typeof buildConsulteeView>[0]
+  const shown = async () => (await buildConsulteeView({ id: CASE, subject_organization_id: null, intake_qna: {} } as CaseRow)).offers.map((o) => o.id)
+  const counted = async () => (await waitingOfferCounts([{ id: CASE, status: 'OPEN' }])).get(CASE) ?? 0
+  const choose = (offerId: string) => callApi('cases/[id]/offers/[offerId]', 'POST', { params: { id: CASE, offerId }, json: { action: 'accept' } })
+  ok(`INSERT INTO supporter_profiles (user_id) VALUES ('${HELPER}')`)
+  addCase(CASE)
+  addOffer(OFFER, CASE, 'PENDING', { user: HELPER })
+  ok(`UPDATE offers SET supporter_kind = 'INDIVIDUAL', supporter_organization_id = NULL, created_at = now() - interval '1 hour'`)
+  addOffer(OFFER_B, CASE, 'PENDING', { org: OTHER, user: SECOND })
+  assert.deepEqual([await shown(), await counted()], [[OFFER, OFFER_B], 2])
+  for (const column of ['is_sensitive', 'is_minor']) {
+    ok(`UPDATE cases SET is_sensitive = false, is_minor = false; UPDATE cases SET ${column} = true`)
+    // 団体の申し出は残る
+    assert.deepEqual([await shown(), await counted()], [[OFFER_B], 1], column)
+    const refused = await choose(OFFER)
+    assert.deepEqual([refused.status, refused.body.code, offerState(), caseState()], [409, 'SUPPORTER_UNAVAILABLE', 'PENDING', 'OPEN'], column)
+  }
+  // 個人の申し出だけの相談を運営が機微にすると、その場で申し出のない相談として知らせる
+  ok(`UPDATE cases SET is_sensitive = false, is_minor = false; UPDATE offers SET status = 'DECLINED' WHERE id = '${OFFER_B}'`)
+  assert.equal(await askable(CASE), 'HAS_OFFER')
+  assert.equal((await callApi('admin/cases/[id]', 'PATCH', { params: { id: CASE }, json: { sensitive: true } })).status, 200)
+  await runAfter()
+  assert.deepEqual([notices, await askable(CASE), await shown(), await counted()], [[['UNMATCHED', CASE]], 'OK', [], 0])
+})
+
+test('相談者の一覧の申し出の数は、詳細に出る申し出と同じ: 団体がまだ受けていない招待と、終わった相談の申し出は数えない', { skip }, async () => {
+  const { buildConsulteeView } = await import('../../src/lib/server/consulteeView')
+  const { waitingOfferCounts } = await import('../../src/lib/server/offerStanding')
+  type CaseRow = Parameters<typeof buildConsulteeView>[0]
+  const counts = async (status: string) => [
+    (await waitingOfferCounts([{ id: CASE, status }])).get(CASE) ?? 0,
+    (await buildConsulteeView({ id: CASE, subject_organization_id: null, intake_qna: {} } as CaseRow)).offers.filter((o) => o.status === 'PENDING').length,
+  ]
+  addCase(CASE, { status: 'MATCHED' })
+  addOffer(OFFER, CASE, 'ACCEPTED', { order: 1 })
+  addOffer(OFFER_B, CASE, 'INVITED', { org: OTHER })
+  assert.deepEqual(await counts('MATCHED'), [0, 0])
+  // 団体が受けると、相談者が選べる申し出になる
+  ok(`UPDATE offers SET status = 'PENDING' WHERE id = '${OFFER_B}'`)
+  assert.deepEqual(await counts('MATCHED'), [1, 1])
+  assert.equal((await counts('CLOSED'))[0], 0)
 })
 
 test('団体を止めると、まだ選ばれていない申し出だけを取り下げ、相談を申し出待ちに戻す', { skip }, async () => {
