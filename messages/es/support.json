@@ -437,7 +437,7 @@
       "unknownTitle": "Publicación de tu registro de contribuciones",
       "unknownLead": "No se pudo comprobar si tu registro es público. Espera un momento y vuelve a abrir esta pantalla. Si quieres dejar de publicarlo, puedes hacerlo ahora mismo con el botón de abajo.",
       "stopFailedUnknown": "No se pudo dejar de publicar tu registro. Espera un momento y vuelve a pulsar el botón.",
-      "shownHelped": "El número de veces que ayudaste como voluntario o voluntaria"
+      "shownHelped": "El número de veces que participaste como ayudante"
     },
     "helped": "Voluntariado",
     "helpedTimes": "{count, plural, one {# vez} other {# veces}}",
@@ -461,7 +461,7 @@
     "ownMethod": "Los indicadores se basan en los indicadores globales de los ODS, pero esta forma de contar es propia de {issuer} y no la han establecido ni avalado las Naciones Unidas ni otros organismos similares.",
     "helped": "Veces que participó como ayudante",
     "leadHelped": "Ashita mo samasama es un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas. En esta página, alguien que ayudó en las actividades de una organización de apoyo comparte su propio registro. No se muestra ningún nombre.",
-    "helpedCounted": "Es el número de veces que la organización de apoyo que pidió ayuda confirmó la participación."
+    "helpedCounted": "Las veces que participó como ayudante son las que confirmó la organización de apoyo que pidió la ayuda."
   },
   "certificate": {
     "title": "Guardar un certificado",

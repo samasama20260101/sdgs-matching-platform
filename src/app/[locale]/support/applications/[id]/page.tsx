@@ -46,7 +46,7 @@ function Application({ id }: { id: string }) {
         <span className="text-body text-mist">{data.recruitment.organizationName}</span>
       </div>
       <p role="status" className={data.view === 'CONFIRMED' || data.view === 'ATTENDED' ? 'm-0 rounded-tool bg-leaf-soft px-4 py-3 text-lead font-bold text-leaf-ink' : 'm-0 rounded-tool bg-kinari px-4 py-3 text-lead font-bold'}>{t(`view.${data.view}`)}</p>
-      {(data.view === 'ABSENT' || data.view === 'REVOKED') && <ButtonLink href="/contact" variant="quiet" className="self-start">{t('mine.wrong')}</ButtonLink>}
+      {(data.view === 'ABSENT' || data.view === 'REVOKED') && <ButtonLink href="/contact" variant="quiet" className="justify-self-start">{t('mine.wrong')}</ButtonLink>}
       <ErrorNote>{error}</ErrorNote>
       <RecruitmentFacts r={data.recruitment} people={false} />
       {data.erased && <p className="m-0 text-body leading-[1.7] text-mist">{t('mine.erased')}</p>}

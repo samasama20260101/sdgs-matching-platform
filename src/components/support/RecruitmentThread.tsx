@@ -67,7 +67,7 @@ export function RecruitmentThread({ applicationId, header }: { applicationId: st
       await submitOnce((submissionId) => apiFetch(path, { method: 'POST', submissionId, json: { content } }))
       setDraft('')
       await load()
-      end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      end.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined
       setError(code === 'RATE_LIMIT' ? t('tooMany') : code === 'TALK_CLOSED' ? t('closed') : t('sendFailed'))
