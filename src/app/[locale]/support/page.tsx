@@ -8,6 +8,7 @@ import { Link } from '@/i18n/navigation'
 import { apiFetch } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
+import { useReadyMe } from '@/components/app/SessionProvider'
 import { Card, Chip, Facts, Heading, Lead, RowArrow, Rows, SectionLabel, Spinner, Tip } from '@/components/app/ui'
 import { TurnBand, type TurnItem } from '@/components/app/TurnBand'
 import { CaseFacts, CaseHero, CaseRow, supportCaseHref } from '@/components/support/CaseRow'
@@ -42,6 +43,7 @@ function Home() {
   const titleOf = useSupportCaseTitle()
   const waitingText = useWaitingText()
   const { options, current, choose } = useFace()
+  const applicationsOpen = useReadyMe()?.coordinatorApplicationsOpen === true
   const [involved, setInvolved] = useState<SupportCaseItem[] | null>(null)
   const [fresh, setFresh] = useState<SupportCaseItem[] | null>(null)
   // どの立場の声かけかと一緒に持つ(立場を切り替えたら、前の団体の分を出さない)
@@ -99,6 +101,13 @@ function Home() {
   const forYou = candidates.filter((c) => c !== hero).slice(0, 3)
   // 契約のない団体(コーディネーターの契約だけの団体の、確認待ち・終わったあと)には、新しい相談が見えないので出さない
   const seesNew = !(pendingOrg && current.contractOnly)
+  // 審査中の団体と、コーディネーターの契約だけの団体(確認待ち・終わった・申し込んでいない)で、次に起きることが違う
+  const pendingNote = !pendingOrg ? null
+    : !current.contractOnly ? t('appliedNote')
+      : current.contractRequested ? tCoordinator('home.requested')
+        : current.contractStartsOn ? tCoordinator('home.upcoming', { date: dayText(current.contractStartsOn, locale) })
+          : current.contractEnded ? tCoordinator('home.ended') : null
+  const canApply = applicationsOpen && pendingOrg && current.contractOnly && !current.contractRequested && !current.contractStartsOn
   return (
     <>
       {turnItems.length > 0 && <TurnBand label={t('yourTurn', { count: turnItems.length })} who={name} items={turnItems} />}
@@ -121,14 +130,10 @@ function Home() {
           </Facts>
         </div>
       )}
-      {pendingOrg && (
+      {(pendingNote || canApply) && (
         <Card className="flex flex-col gap-2 p-4">
-          {/* 審査中の団体と、コーディネーターの契約だけの団体(確認待ち・終わった・申し込んでいない)で、次に起きることが違う */}
-          {!current.contractOnly ? <Lead>{t('appliedNote')}</Lead>
-            : current.contractRequested ? <Lead>{tCoordinator('home.requested')}</Lead>
-              : current.contractStartsOn ? <Lead>{tCoordinator('home.upcoming', { date: dayText(current.contractStartsOn, locale) })}</Lead>
-              : current.contractEnded ? <Lead>{tCoordinator('home.ended')}</Lead> : null}
-          {current.contractOnly && !current.contractRequested && !current.contractStartsOn && <ButtonLink href="/support/join/coordinator" variant="quiet" className="self-start">{tCoordinator('toApply')}</ButtonLink>}
+          {pendingNote && <Lead>{pendingNote}</Lead>}
+          {canApply && <ButtonLink href="/support/join/coordinator" variant="quiet" className="self-start">{tCoordinator('toApply')}</ButtonLink>}
         </Card>
       )}
       {nudges.length > 0 && (

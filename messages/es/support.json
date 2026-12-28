@@ -832,7 +832,10 @@
       "failed": "No se pudo enviar la solicitud. Inténtalo de nuevo.",
       "doneTitle": "Recibimos tu solicitud",
       "doneBody": "Escribiremos al contacto del contrato con los siguientes pasos. Cuando confirmemos el contrato, podrás usar la página de coordinación.",
-      "toHome": "Ir a la página de apoyo"
+      "toHome": "Ir a la página de apoyo",
+      "closedTitle": "Las solicitudes para participar en la coordinación aún no están abiertas",
+      "closedBody": "Todavía no aceptamos solicitudes de municipios ni de organizaciones intermediarias que apoyan a entidades sin ánimo de lucro. Si tienes alguna pregunta, escríbenos.",
+      "closedContact": "Contactar con el equipo"
     }
   },
   "terms": {

@@ -401,7 +401,7 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
           <OrganizationForm person={me.person} orgChoices={candidates} inviteToken={inviteToken} />
         )}
         {/* 市区町村と中間支援団体は、面談の審査なしの契約で使う(#212) */}
-        <Rows><LinkRow href="/support/join/coordinator">{tCoordinator('apply.entry')}</LinkRow></Rows>
+        {me.coordinatorApplicationsOpen && <Rows><LinkRow href="/support/join/coordinator">{tCoordinator('apply.entry')}</LinkRow></Rows>}
         </>
       )}
     </AppFrame>

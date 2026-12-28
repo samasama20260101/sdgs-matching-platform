@@ -10,6 +10,7 @@ import {
   profileUpdateSchema,
 } from '@/lib/validation/person'
 import type { MeResponse } from '@/lib/client/meTypes'
+import { coordinatorApplicationsOpen } from '@/lib/coordinatorApplications'
 import { consentStatus } from '@/lib/domain/consents'
 import { recordConsents, setTranslateConsent } from '@/lib/server/consents'
 import { municipalityAllowed, municipalityName } from '@/lib/server/municipalities'
@@ -86,6 +87,7 @@ export async function GET(request: Request) {
       consentsUpToDate: consents.terms,
       supporterConsentUpToDate: consents.supporter,
       translateConsent: row.translate_consent_at !== null,
+      coordinatorApplicationsOpen: coordinatorApplicationsOpen(),
       faces: {
         organizations: faces.organizations.map(({ organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, keepsOngoing, contractRequested, contractStartsOn, supporter, canApplySupporter }) => ({
           organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, contractEnded: keepsOngoing && !isCoordinator, contractRequested, contractStartsOn, supporter, canApplySupporter,

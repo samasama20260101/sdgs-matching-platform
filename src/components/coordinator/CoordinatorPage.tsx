@@ -11,6 +11,7 @@ import { LineIcon } from '@/components/app/LineIcon'
 import { RequireMe } from '@/components/app/RequireMe'
 import { cx, Heading, Lead, Spinner, Tip } from '@/components/app/ui'
 import { useFace, type FaceOption } from '@/components/support/useFace'
+import { useReadyMe } from '@/components/app/SessionProvider'
 import { ButtonLink } from '@/components/app/ButtonLink'
 
 export const COORDINATOR_PATH = '/support/coordinator'
@@ -55,13 +56,14 @@ function Inner({ tab, back, title, full = false, children }: { tab?: Coordinator
   const t = useTranslations('support.coordinator')
   const asked = useSearchParams().get('face')
   const { options, current } = useFace()
+  const applicationsOpen = useReadyMe()?.coordinatorApplicationsOpen === true
   const own = options.filter((o) => o.coordinator)
   const face = own.find((o) => o.key === asked) ?? own.find((o) => o.key === current?.key) ?? own[0] ?? null
   if (!face) {
     return (
       <>
         <Lead>{t('notAvailable')}</Lead>
-        <ButtonLink href="/support/join/coordinator" variant="quiet" className="self-start justify-self-start">{t('toApply')}</ButtonLink>
+        {applicationsOpen && <ButtonLink href="/support/join/coordinator" variant="quiet" className="self-start justify-self-start">{t('toApply')}</ButtonLink>}
       </>
     )
   }
