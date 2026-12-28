@@ -53,7 +53,7 @@
     "privacy": "Privacy Policy",
     "abroad": {
       "title": "Sent to companies in the United States and Singapore",
-      "summary": "Your registration, requests and messages (requests also go to an AI company)",
+      "summary": "Your registration, requests and messages (requests and translated messages also go to an AI company)",
       "lead": "To run this app we use services from companies in the United States and Singapore. The information we send may include health or family matters written in your request. In text sent to the AI company, we hide only contact details.",
       "details": "What each company does and receives",
       "registered": "Registration information is your nickname, age, area and language, and your email address or similar information for login. We do not ask people seeking help for their real name, phone number or address.",

@@ -53,7 +53,7 @@
     "privacy": "Política de privacidad",
     "abroad": {
       "title": "Lo que reciben empresas de Estados Unidos y Singapur",
-      "summary": "Tus datos de registro, consultas y mensajes (las consultas también van a una empresa de IA)",
+      "summary": "Tus datos de registro, consultas y mensajes (las consultas y los mensajes traducidos también van a una empresa de IA)",
       "lead": "Para que la aplicación funcione usamos servicios de empresas de Estados Unidos y Singapur. Lo que enviamos puede incluir datos de salud o familiares escritos en tu consulta. En el texto que enviamos a la empresa de IA solo ocultamos los datos de contacto.",
       "details": "Qué hace y qué recibe cada empresa",
       "registered": "Los datos de registro son tu apodo, edad, zona e idioma, y tu correo o datos similares para el acceso. A quien pide ayuda no le preguntamos su nombre real, teléfono ni dirección.",
