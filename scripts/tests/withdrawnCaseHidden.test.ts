@@ -370,7 +370,7 @@ const READERS: Record<string, string> = {
   // 運営だけが読む(requireAdmin。本文を返すものは caseViewLog に残す)
   'app/api/admin/cases/[id]/route.ts': '運営', 'app/api/admin/indicators/route.ts': '運営', 'app/api/admin/summaries/route.ts': '運営',
   'app/api/admin/coordinators/route.ts': '運営。番号だけ', 'app/api/admin/stats/route.ts': '運営。件数だけ',
-  'app/api/admin/referrals/[referralId]/route.ts': '運営。番号だけ', 'lib/server/referrals.ts': 'tellReferral.ts の mayTell。番号だけ(運営の画面)',
+  'app/api/admin/referrals/[referralId]/route.ts': '運営。番号だけ', 'lib/server/referrals.ts': 'tellReferral.ts の mayTell。番号だけ(運営の画面と、伝えたことの知らせの宛先)',
   // resolveCaseAccess が、入れない相談として止める
   'lib/server/caseAccess.ts': '判定の本体', 'app/api/cases/[id]/actions/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/addenda/route.ts': 'resolveCaseAccess',
   'app/api/cases/[id]/messages/translate/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/offers/[offerId]/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/referrals/route.ts': 'resolveCaseAccess',

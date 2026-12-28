@@ -180,6 +180,9 @@
     "website": "Website",
     "okToShare": "Ask the team to pass it on",
     "agreed": "The team will pass it on",
+    "toldOn": "Our team shared your request on {date}",
+    "toldCount": "{count, plural, one {Shared with # organization} other {Shared with # organizations}}",
+    "askedTitle": "Organizations our team passes it on to",
     "source": "Source",
     "area": {
       "nationwide": "Nationwide",

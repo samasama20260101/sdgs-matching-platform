@@ -18,7 +18,7 @@ import { SupporterConsentPanel } from '@/components/support/SupporterConsent'
 import { Button, Chip, chipOff, chipOn, cx, Disclosure, ErrorNote, Facts, Frame, Heading, Lamps, Lead, MoreMenu, Opened, SectionLabel, spacingOf, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Thread } from '@/components/thread/Thread'
-import { Referrals } from '@/components/consult/Referrals'
+import { AskedReferrals, Referrals } from '@/components/consult/Referrals'
 import { FacePhoto } from '@/components/supporters/FacePhoto'
 import type { ConsulteeCaseView, ConsulteeOffer } from '@/lib/server/consulteeView'
 import { caseTitle } from '@/lib/domain/intake'
@@ -340,10 +340,11 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
         </Frame>
       )}
 
-      {c.status === 'OPEN' && !foldReferrals && <Referrals caseId={c.id} canDecide={data.canDecide} consented={c.consentedReferralIds} onAddendum={reload} />}
+      {c.status === 'OPEN' && !foldReferrals && <Referrals caseId={c.id} canDecide={data.canDecide} asked={c.referrals} onAddendum={reload} />}
 
       <div className="divide-y divide-line border-y border-line">
-        {foldReferrals && <Referrals caseId={c.id} canDecide={data.canDecide} consented={c.consentedReferralIds} onAddendum={reload} folded />}
+        {foldReferrals && <Referrals caseId={c.id} canDecide={data.canDecide} asked={c.referrals} onAddendum={reload} folded />}
+        {c.status === 'MATCHED' && <AskedReferrals asked={c.referrals} />}
         {/* 自分の文は、読み返したいときに開く */}
         <Disclosure title={t('whatYouWrote')}>
           {chips.length > 0 && <Facts>{chips.map((text) => <Chip key={text}>{text}</Chip>)}</Facts>}

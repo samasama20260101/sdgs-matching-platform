@@ -29,6 +29,8 @@ export type ConsulteeOffer = {
   createdAt: string
 }
 
+export type ConsulteeReferral = { entryId: string; name: string; toldAt: string | null }
+
 export type ConsulteeCaseView = {
   id: string
   displayId: string
@@ -53,7 +55,8 @@ export type ConsulteeCaseView = {
   offers: ConsulteeOffer[]
   acceptedCount: number
   maxSupporters: number
-  consentedReferralIds: string[]
+  // 「運営から伝えてもらう」を選んだ団体(頼んだ順)。toldAt = 運営が団体に伝えたと記録した時刻。だれが伝えたかと、運営のメモは返さない
+  referrals: ConsulteeReferral[]
   thanked: boolean
   // ありがとうを贈る相手がいるか。選んだ支え手の受け持つ人が、みんな退会していれば false
   canThank: boolean
@@ -67,7 +70,7 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
       .eq('case_id', c.id)
       .in('status', ['PENDING', 'ACCEPTED'])
       .order('created_at', { ascending: true }),
-    supabaseAdmin.from('case_referrals').select('directory_entry_id').eq('case_id', c.id).neq('status', 'WITHDRAWN'),
+    supabaseAdmin.from('case_referrals').select('directory_entry_id, status, handled_at').eq('case_id', c.id).neq('status', 'WITHDRAWN').order('consented_at', { ascending: true }),
     supabaseAdmin.from('supporter_badges').select('id', { count: 'exact', head: true }).eq('case_id', c.id),
     loadAddenda(c.id),
   ])
@@ -78,12 +81,17 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
 
   const orgIds = [...new Set([...offers.map((o) => o.supporter_organization_id), c.subject_organization_id].filter((v): v is string => Boolean(v)))]
   const individualIds = offers.filter((o) => o.supporter_kind === 'INDIVIDUAL').map((o) => o.supporter_user_id)
-  const [{ data: orgs, error: gErr }, { data: profiles, error: pErr }] = await Promise.all([
+  const entryIds = (referrals ?? []).map((r) => r.directory_entry_id as string)
+  const [{ data: orgs, error: gErr }, { data: profiles, error: pErr }, { data: entries, error: eErr }] = await Promise.all([
     orgIds.length ? supabaseAdmin.from('organizations').select('id, name, org_type, vetting_status, remote_ok, photo_path').in('id', orgIds) : Promise.resolve({ data: [], error: null }),
     individualIds.length ? supabaseAdmin.from('supporter_profiles').select('user_id, real_name, phone_verified_at, remote_ok').in('user_id', individualIds) : Promise.resolve({ data: [], error: null }),
+    // 相談者が自分で頼んだ団体なので、あとで掲載をやめていても名前を出す
+    entryIds.length ? supabaseAdmin.from('directory_entries').select('id, name').in('id', entryIds) : Promise.resolve({ data: [], error: null }),
   ])
   if (gErr) throw gErr
   if (pErr) throw pErr
+  if (eErr) throw eErr
+  const entryName = new Map((entries ?? []).map((e) => [e.id as string, e.name as string]))
   // 選べない申し出(止めた支え手など)は出さない。選んだあとの支え手は、やりとりが残っているので出す。
   // 個人の支え手の本名と顔写真を見せる範囲もここで決まる(individualIdentity.ts)
   const [{ data: gone, error: wErr }, shown, faces] = await Promise.all([
@@ -152,7 +160,11 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
     offers: view,
     acceptedCount: view.filter((o) => o.status === 'ACCEPTED').length,
     maxSupporters: MAX_SUPPORTERS_PER_CASE,
-    consentedReferralIds: (referrals ?? []).map((r) => r.directory_entry_id as string),
+    referrals: (referrals ?? []).map((r) => ({
+      entryId: r.directory_entry_id as string,
+      name: entryName.get(r.directory_entry_id as string) ?? '—',
+      toldAt: r.status === 'CONTACTED' || r.status === 'DONE' ? (r.handled_at as string | null) : null,
+    })),
     thanked: (thanksCount ?? 0) > 0,
     canThank: offers.some((o) => o.status === 'ACCEPTED' && !goneIds.has(o.supporter_user_id)),
   }

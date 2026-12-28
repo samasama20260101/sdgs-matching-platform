@@ -12,12 +12,15 @@ const ADMIN = id(1), OTHER = id(2)
 const CASE = id(21), ENTRY = id(31), ENTRY_B = id(32)
 let me = ADMIN
 let notices: string[] = []
+// 相談者への知らせ
+let told: string[] = []
 const { runAfter } = stubModules({
   'server-only': {},
   '@/lib/supabase/server': { supabaseAdmin: supabaseOn(db) },
   '@/lib/api/auth': { requireAdmin: async () => ({ appUser: { id: me } }), requireActiveAppUser: async () => ({ appUser: { id: me } }) },
   '@/lib/server/caseAccess': { resolveCaseAccess: async (_: unknown, caseId: string) => ({ role: 'CONSULTEE', canDecide: true, caseRow: { id: caseId, status: 'OPEN', display_id: 'CASE-1' } }) },
   '@/lib/server/supportAuth': { caseBlockedResponse: () => null }, '@/lib/server/suggestions': {}, '@/lib/server/caseAddenda': {},
+  '@/lib/server/organizationContact': { notifyConsultees: async (caseId: string, kind: string) => { told.push(`${kind} ${caseId}`) } },
   '@/lib/server/opsNotify': { notifyOps: async (n: { kind: string }) => { notices.push(n.kind) } },
 })
 
@@ -27,9 +30,10 @@ before(() => {
   ok(`
     CREATE TABLE cases (id uuid PRIMARY KEY, display_id text, status text DEFAULT 'OPEN', consultee_withdrawn_at timestamptz);
     CREATE TABLE directory_entries (id uuid PRIMARY KEY, name text, phone text, website_url text, visibility text DEFAULT 'PUBLIC', verification_status text DEFAULT 'SOURCE_OFFICIAL');
-    CREATE TABLE case_referrals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), directory_entry_id uuid, status text DEFAULT 'CONSENTED', consented_at timestamptz DEFAULT now(), handled_by_user_id uuid, handled_at timestamptz, UNIQUE (case_id, directory_entry_id));
+    CREATE TABLE case_referrals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), directory_entry_id uuid, status text DEFAULT 'CONSENTED', consented_at timestamptz DEFAULT now(), handled_by_user_id uuid, handled_at timestamptz, note text, UNIQUE (case_id, directory_entry_id));
     CREATE TABLE audit_logs (actor_user_id uuid, action text, target_table text, target_id uuid, metadata jsonb);
   `)
+  for (let n = 0; n < 2; n += 1) db.migrate('v2_48_referral_told_notice.sql')
 })
 after(() => { if (!skip) db.stop() })
 beforeEach(async () => {
@@ -40,6 +44,7 @@ beforeEach(async () => {
     INSERT INTO cases (id, display_id) VALUES ('${CASE}', 'CASE-1');`)
   me = ADMIN
   notices = []
+  told = []
 })
 
 const REFERRAL = id(41)
@@ -94,4 +99,34 @@ test('相談者が「運営から伝えてもらう」を押し直しても、�
   assert.equal((await consent()).status, 200)
   await runAfter()
   assert.deepEqual([await list(), notices, ok('SELECT status FROM case_referrals')], [[], ['REFERRAL_CONSENT'], 'CONTACTED'])
+})
+
+test('伝えたと記録すると、相談者に 1 度だけ知らせる。取り消して付け直しても 2 通目は送らず、団体ごとに知らせる', { skip }, async () => {
+  ask()
+  await Promise.all([record(true), record(true)])
+  await runAfter()
+  assert.deepEqual(told, [`REFERRAL_TOLD ${CASE}`])
+  for (const again of [false, true]) await record(again)
+  await runAfter()
+  assert.equal(told.length, 1)
+  ask(id(42), CASE, ENTRY_B)
+  await record(true, id(42))
+  await runAfter()
+  assert.equal(told.length, 2)
+})
+
+test('終わった相談・相談者が退会した相談・すぐ取り消した記録では知らせない', { skip }, async () => {
+  for (const change of ["status = 'CANCELLED'", "status = 'RESOLVED'", "status = 'CLOSED'", 'consultee_withdrawn_at = now()']) {
+    ok(`TRUNCATE cases CASCADE; INSERT INTO cases (id, display_id) VALUES ('${CASE}', 'CASE-1'); UPDATE cases SET ${change}`)
+    ask()
+    assert.equal((await record(true)).status, 200)
+    await runAfter()
+    assert.deepEqual(told, [], change)
+  }
+  ok(`TRUNCATE cases CASCADE; INSERT INTO cases (id, display_id, status) VALUES ('${CASE}', 'CASE-1', 'MATCHED')`)
+  ask()
+  await record(true)
+  await record(false)
+  await runAfter()
+  assert.deepEqual([told, ok('SELECT told_notified_at IS NULL FROM case_referrals')], [[], 't'])
 })

@@ -51,7 +51,7 @@ function footerFor(l: string, origin: string, contactOf?: ContactOf): string {
 }
 
 // 種類ごとの、開く画面。募集の応募は、応募した人の画面(notifyWithContact に path で渡す)
-const NOTICE_PATH: Partial<Record<NoticeKind, string>> = { NEW_OFFER: '/home', RESOLVE_REPORTED: '/home', NEW_MESSAGE: '/talk', RECRUIT_DECIDED: '/support/applications' }
+const NOTICE_PATH: Partial<Record<NoticeKind, string>> = { NEW_OFFER: '/home', RESOLVE_REPORTED: '/home', REFERRAL_TOLD: '/home', NEW_MESSAGE: '/talk', RECRUIT_DECIDED: '/support/applications' }
 
 export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: string, contactOf?: ContactOf, path: string = NOTICE_PATH[kind] ?? '/support'): { subject: string; text: string } {
   const l = locale in SUBJECT ? locale : 'ja'
