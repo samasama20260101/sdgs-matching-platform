@@ -33,6 +33,7 @@
 | コーディネーターの集計と CSV は、2段階認証を済ませた人にだけ返す。機微・18歳未満の相談も数に入れたまま、まだの人には数を減らして見せず、集計の画面で認証アプリの確認を出す(2026-12-28) | `src/app/api/support/coordinator/stats/route.ts`・`src/lib/domain/visibility.ts` の `opensSensitive` |
 | 支え手がだれもいなくなった相談は受付中に戻り、待っている申し出もなければ、その直後に「申し出がない相談」としてもう一度知らせる(運営・コーディネーターの一覧・朝のメール。届いて 24 時間たたない相談は、これまでどおり毎日の処理が拾う)。いま支えられない団体(止めた・閉じた・契約が終わった)の、まだ選ばれていない申し出は取り下げる | `settle_unsupported_cases`・`withdraw_offer`・`decline_offer`(DB)・`src/lib/server/offerStanding.ts`・`unmatchedCases.ts` |
 | いま支えられない団体と個人の支え手(運営が利用を止めた・登録を止めた・18歳未満になった・相談が機微か18歳未満の扱いになって開けなくなった)の、まだ選ばれていない申し出は、相談者の画面に出さず、選べない。申し出の数にも入れないので、ほかに申し出がなければ、申し出のない相談として運営とコーディネーターに回る(前に一度知らせた相談なら、もう一度知らせる)。止めるのを解くと、また出る。運営が止めた人には、知らせのメールも送らない(ログインのコードは止めない)(2026-12-28) | `src/lib/server/offerStanding.ts` の `choosableOffers`・`withoutUnchoosable`・`src/lib/server/notifyUser.ts` の `mayBeNotified` |
+| 相談者が「運営から伝えてもらう」を選んだ分は、運営の「団体に伝える相談」に、伝えたと記録するまで残る(団体ごとに 1 件、頼まれた順)。取り消した・解決した・終わった・退会した相談は出さない。だれがいつ記録したかを残し、2 人が同時に押しても記録は 1 回。記録は取り消せる(2026-12-28) | `src/lib/domain/tellReferral.ts` の `mayTell`・`src/lib/server/referrals.ts`・`/api/admin/referrals` |
 | 団体を離れた人の担当(会社・地域の相談、代理の相談)と受け持ちは、いちばん前からいる管理の人に替わる。管理でなくなった人が出した返事待ちの招待は取り消される | `settle_membership_change`(DB の trigger) |
 | 相談・代理の登録・書き足し・やりとり・お問い合わせは、画面が付けた印・送った人・中身が同じ送信を 1 回だけ受け、2 回目には 1 回目の結果を返す | `src/lib/domain/submission.ts`・`src/lib/server/submission.ts` |
 | 個人の支え手が申し出るには電話番号の確認(SMS)が要る | `src/lib/domain/visibility.ts` の `canOffer` |

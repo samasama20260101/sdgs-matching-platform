@@ -308,6 +308,7 @@ test('つなぎ先に伝えてよいと答えるのと退会が重なったら�
   for (const skipped of [true, false]) {
     buildDb({ status: 'OPEN', subject: 'PERSON', proxy: false, withdrawn: false })
     writesSkipped = skipped
+    db.case_referrals = []
     const referral = await call('cases/[id]/referrals', 'POST', 'consultee', { json: { entryId: ENTRY } })
     assert.deepEqual([referral.status, opsNotices], skipped ? [404, 0] : [200, 1])
     db.case_handover_codes = [{ id: id(51), case_id: CASE, expires_at: '2099-01-01T00:00:00Z', used_at: null, failed_attempts: 0 }]
@@ -369,6 +370,7 @@ const READERS: Record<string, string> = {
   // 運営だけが読む(requireAdmin。本文を返すものは caseViewLog に残す)
   'app/api/admin/cases/[id]/route.ts': '運営', 'app/api/admin/indicators/route.ts': '運営', 'app/api/admin/summaries/route.ts': '運営',
   'app/api/admin/coordinators/route.ts': '運営。番号だけ', 'app/api/admin/stats/route.ts': '運営。件数だけ',
+  'app/api/admin/referrals/[referralId]/route.ts': '運営。番号だけ', 'lib/server/referrals.ts': 'tellReferral.ts の mayTell。番号だけ(運営の画面)',
   // resolveCaseAccess が、入れない相談として止める
   'lib/server/caseAccess.ts': '判定の本体', 'app/api/cases/[id]/actions/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/addenda/route.ts': 'resolveCaseAccess',
   'app/api/cases/[id]/messages/translate/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/offers/[offerId]/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/referrals/route.ts': 'resolveCaseAccess',
