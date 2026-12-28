@@ -121,13 +121,13 @@ export async function municipalityParents(codes: readonly (string | null)[]): Pr
   return map
 }
 
-// 申し出(申し出中・招かれた・選ばれた)のある相談の id。止めた支え手などの、相談者が選べない申し出は数えない
+// 申し出(申し出中・招かれた・選ばれた)のある相談の id。相談者が選べない申し出(止めた支え手・相談を開けなくなった支え手など)は数えない
 export async function caseIdsWithOffers(caseIds: readonly string[]): Promise<Set<string>> {
   const found = new Set<string>()
   for (let i = 0; i < caseIds.length; i += 200) {
     const { data, error } = await supabaseAdmin.from('offers').select('case_id, status, supporter_kind, supporter_user_id, supporter_organization_id').in('case_id', caseIds.slice(i, i + 200)).in('status', ACTIVE_OFFER)
     if (error) throw error
-    for (const o of await withoutUnchoosable((data ?? []) as (OfferedBy & { case_id: string; status: string })[])) found.add(o.case_id)
+    for (const o of await withoutUnchoosable((data ?? []) as (OfferedBy & { status: string })[])) found.add(o.case_id)
   }
   return found
 }
@@ -209,7 +209,7 @@ export async function nudgedCases(rf: ResolvedFace, organizationId: string): Pro
     supabaseAdmin.from('offers').select('case_id, supporter_kind, supporter_user_id, supporter_organization_id, status').in('case_id', ids).in('status', ACTIVE_OFFER),
   ])
   if (cError ?? oError) throw cError ?? oError
-  const counted = await withoutUnchoosable((offers ?? []) as (OfferedBy & { case_id: string; status: string })[])
+  const counted = await withoutUnchoosable((offers ?? []) as (OfferedBy & { status: string })[])
   const byId = new Map(((cases ?? []) as (CaseForVisibility & { id: string; display_id: string; title: string })[]).map((c) => [c.id, c]))
   return ids.flatMap((id) => {
     const c = byId.get(id)

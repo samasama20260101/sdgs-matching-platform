@@ -26,7 +26,7 @@ import { pruneRateLimitHits } from '@/lib/server/rateLimit'
 import { summarizeMissedCases } from '@/lib/server/caseKnowledge'
 import { withdrawOffersOfUnableOrganizations } from '@/lib/server/offerStanding'
 import { retryWithdrawalLeftovers } from '@/lib/server/withdraw'
-import { escalateUnmatchedCases } from '@/lib/server/unmatchedCases'
+import { escalateSoon, escalateUnmatchedCases } from '@/lib/server/unmatchedCases'
 
 // 1 回の実行で扱う件数の上限と、同時に進める件数。残りは次の日に回る(相談が積もっても 1 回が長くなりすぎない)
 const CRON_BATCH_MAX = 200
@@ -121,7 +121,8 @@ export async function GET(request: Request) {
     .order('created_at', { ascending: true })
     .limit(AI_FETCH_MAX)
   if (uErr) console.error('[cron] unclassified:', uErr)
-  const classifiedFlags = await mapInBatches((await withCurrentConsent(unclassified ?? [])).slice(0, AI_BATCH_MAX), CLASSIFY_CONCURRENCY, async (c) => {
+  const toClassify = (await withCurrentConsent(unclassified ?? [])).slice(0, AI_BATCH_MAX)
+  const classifiedFlags = await mapInBatches(toClassify, CLASSIFY_CONCURRENCY, async (c) => {
     try {
       return await reclassifyCase(c.id as string)
     } catch (e) {
@@ -130,6 +131,8 @@ export async function GET(request: Request) {
     }
   })
   classified = classifiedFlags.filter(Boolean).length
+  // 機微になると個人の支え手の申し出が選べなくなり、申し出のない相談になることがある
+  await escalateSoon(toClassify.filter((_, i) => classifiedFlags[i]).map((c) => c.id as string))
 
   // 5. 提案(#138)が抜けた相談を作る(届けた直後・書き足した直後の処理が落ちた・AI が時間切れだったもの)。分類が済んだ(断られて断りの記録があるものを含む)7 日以内の受付中の相談を、1 回に 10 件まで
   let suggested = 0

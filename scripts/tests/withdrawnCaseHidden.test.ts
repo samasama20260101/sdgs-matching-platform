@@ -384,7 +384,7 @@ const READERS: Record<string, string> = {
   // 中身を返さない(件数・番号・宛先・状態だけ)
   'app/api/cases/route.ts': '届ける・件数', 'app/api/support/proxy/route.ts': '届ける', 'app/api/handover/route.ts': '番号だけ', 'app/api/cron/auto-close-cases/route.ts': '番号と状態だけ', 'lib/server/unmatchedCases.ts': '番号だけ',
   'app/api/support/invitations/[offerId]/route.ts': '状態だけ', 'app/api/support/indicators/[code]/route.ts': '解決した相談の数だけ',
-  'lib/server/coordinatorStats.ts': '5 件未満を伏せた数だけ(coordinatorStats.ts)。相談ごとの行は出さない', 'lib/server/offerStanding.ts': '状態だけ', 'lib/server/notifyUser.ts': '宛先だけ',
+  'lib/server/coordinatorStats.ts': '5 件未満を伏せた数だけ(coordinatorStats.ts)。相談ごとの行は出さない', 'lib/server/offerStanding.ts': '状態と見える範囲の列だけ', 'lib/server/notifyUser.ts': '宛先だけ',
   'lib/server/organizationContact.ts': '宛先だけ', 'lib/server/systemMessages.ts': '知らせの書き込みだけ', 'lib/server/contributions.ts': '機微・18歳未満の印だけ', 'lib/server/withdraw.ts': '件数だけ',
 }
 test('中身のある表を読むファイルは、止め方をすべて決めてある', () => {

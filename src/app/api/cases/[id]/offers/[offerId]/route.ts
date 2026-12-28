@@ -46,7 +46,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: true })
   }
 
-  // 申し出たあとに契約が終わった・停止された団体と、止められた個人の支え手は、新しく支え始められない(#212)
+  // 申し出たあとに契約が終わった・停止された団体、止められた個人の支え手、相談を開けなくなった支え手は、新しく支え始められない(#212)
   const choosable = await choosableOffers([offer]).catch((e: unknown) => { console.error('[api/cases/offers] standing:', e); return null })
   if (!choosable) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   if (choosable.length === 0) return NextResponse.json({ error: 'この支え手は、いま支援を始められません', code: 'SUPPORTER_UNAVAILABLE' }, { status: 409 })

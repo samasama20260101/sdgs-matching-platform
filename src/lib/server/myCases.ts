@@ -81,7 +81,7 @@ export async function listMyCases(viewer: CaseViewer): Promise<MyCaseItem[]> {
   const ids = rows.filter((r) => lockOf(r) === null).map((r) => r.id)
   const subjectOrgIds = [...new Set(rows.map((r) => r.subject_organization_id ?? (r.owner_user_id ? null : r.proxy_organization_id)).filter((v): v is string => Boolean(v)))]
   const [pending, { data: orgs, error: gErr }, last] = await Promise.all([
-    waitingOfferCounts(ids),
+    waitingOfferCounts(rows.filter((r) => lockOf(r) === null)),
     subjectOrgIds.length > 0
       ? supabaseAdmin.from('organizations').select('id, name').in('id', subjectOrgIds)
       : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),

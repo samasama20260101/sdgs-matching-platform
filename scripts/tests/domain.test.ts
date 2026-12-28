@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { canSupportAtAge, currentAge, fullYearsBetween, isMinorAge, needsGuardianConsent, parseAgeInput, todayInTokyo } from '../../src/lib/domain/age'
 import { growthSince, summarizeContributions, resolvedForIndicator } from '../../src/lib/domain/score'
 import { deriveSensitivity, isSensitiveByReasons, normalizeReasons, raiseSensitivityWithAi, markSensitiveByAdmin } from '../../src/lib/domain/sensitivity'
-import { canOffer, offerBlock, proxyCaseAccess, supporterCaseAccess, type CaseForVisibility, type SupporterFace } from '../../src/lib/domain/visibility'
+import { canOffer, offerBlock, offererMayOpen, proxyCaseAccess, supporterCaseAccess, type CaseForVisibility, type SupporterFace } from '../../src/lib/domain/visibility'
 import { formatHandoverCode, HANDOVER_ALPHABET, normalizeHandoverInput } from '../../src/lib/domain/handover'
 
 // ---- 年齢: 登録日の年齢を基準日から1年ごとに進める
@@ -111,6 +111,17 @@ const org: SupporterFace = { kind: 'ORGANIZATION', userId: 'staff', organization
 const person: SupporterFace = { kind: 'INDIVIDUAL', userId: 'helper', profileActive: true }
 const opts = { involved: false, requireMfaForSensitive: true }
 // 個人の相談は団体だけ
+// 待っている申し出の支え手が、いまもその相談を開けるか
+const offerOf = (kind: string, userId: string, organizationId: string | null) => ({ supporter_kind: kind, supporter_user_id: userId, supporter_organization_id: organizationId })
+const byPerson = offerOf('INDIVIDUAL', 'helper', null), byOrg = offerOf('ORGANIZATION', 'helper', 'supporting-org')
+const companyCase: CaseForVisibility = { ...base, subject_type: 'COMPANY', subject_organization_id: 'asking-org', owner_user_id: 'asker', assignee_user_id: 'asker' }
+for (const [c, person, organization] of [
+  [companyCase, true, true], [{ ...companyCase, is_sensitive: true }, false, true], [{ ...companyCase, is_minor: true }, false, true],
+  // 個人の相談は、個人の支え手には開けない / 申し出たあとに、その人が相談の担当になった / 公開をやめた・支援中になった相談は、申し出た人には見える
+  [{ ...companyCase, subject_type: 'PERSON' }, false, true], [{ ...companyCase, assignee_user_id: 'helper' }, false, true], [{ ...companyCase, subject_organization_id: 'supporting-org' }, true, false],
+  [{ ...companyCase, visibility: 'UNLISTED', status: 'MATCHED' }, true, true],
+] as [CaseForVisibility, boolean, boolean][]) assert.deepEqual([offererMayOpen(c, byPerson), offererMayOpen(c, byOrg)], [person, organization])
+
 assert.equal(supporterCaseAccess(base, org, opts), 'FULL')
 assert.equal(supporterCaseAccess(base, person, opts), 'NONE')
 // 会社・地域の相談は個人の支え手にも。機微・18歳未満は出さない

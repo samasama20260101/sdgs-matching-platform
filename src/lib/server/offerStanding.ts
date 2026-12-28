@@ -1,8 +1,10 @@
 import 'server-only'
 
-// 申し出ている団体と個人の支え手が、いまも支えられるか(#212)。団体の決まりは src/lib/domain/coordinator.ts の supportStanding
+// 申し出ている団体と個人の支え手が、いまも支えられるか(#212)。団体の決まりは src/lib/domain/coordinator.ts の supportStanding。
+// 待っている申し出を相談者に出す・選ばせる・数えるときは、必ずここの choosableOffers(withoutUnchoosable・waitingOfferCounts)を通す
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { supportStanding } from '@/lib/domain/coordinator'
+import { offererMayOpen, type CaseForVisibility } from '@/lib/domain/visibility'
 import { canSupportAtAge, currentAge, todayInTokyo } from '@/lib/domain/age'
 import { loadContractPeriods } from '@/lib/server/coordinatorContracts'
 import { byIds } from '@/lib/server/readAll'
@@ -34,18 +36,26 @@ async function individualsAbleToSupport(userIds: readonly string[]): Promise<Set
   return new Set(users.filter((u) => u.role === 'PERSON' && !u.is_suspended && !u.withdrawn_at && registered.has(u.id) && canSupportAtAge(currentAge(u.age_years, u.age_base_date, today))).map((u) => u.id))
 }
 
-export type OfferedBy = { supporter_kind: string; supporter_user_id: string; supporter_organization_id: string | null }
+export type OfferedBy = { case_id: string; supporter_kind: string; supporter_user_id: string; supporter_organization_id: string | null }
 
-// まだ選ばれていない申し出のうち、相談者が選べるもの。選べないものは、相談者の画面にも出さない(行は残るので、また支えられるようになれば出る)
+const VISIBILITY_COLUMNS = 'id, status, visibility, subject_type, subject_organization_id, owner_user_id, assignee_user_id, is_sensitive, is_minor, consultee_withdrawn_at'
+
+// まだ選ばれていない申し出のうち、相談者が選べるもの: 支え手がいまも支えられて、その相談をいまも開ける。選べないものは、相談者の画面にも出さない(行は残るので、また支えられるようになれば出る)
 export async function choosableOffers<T extends OfferedBy>(waiting: readonly T[]): Promise<T[]> {
   const individual = (o: T) => o.supporter_kind === 'INDIVIDUAL'
   const organizationIds = [...new Set(waiting.flatMap((o) => (!individual(o) && o.supporter_organization_id ? [o.supporter_organization_id] : [])))]
   const chunks = Array.from({ length: Math.ceil(organizationIds.length / ID_CHUNK) }, (_, i) => organizationIds.slice(i * ID_CHUNK, (i + 1) * ID_CHUNK))
-  const [people, ...organizations] = await Promise.all([
+  const [people, cases, ...organizations] = await Promise.all([
     individualsAbleToSupport(waiting.filter(individual).map((o) => o.supporter_user_id)),
+    byIds<CaseForVisibility & { id: string }>(waiting.map((o) => o.case_id), (ids) => supabaseAdmin.from('cases').select(VISIBILITY_COLUMNS).in('id', ids)),
     ...chunks.map(organizationsAbleToSupport),
   ])
-  return waiting.filter((o) => (individual(o) ? people.has(o.supporter_user_id) : organizations.some((able) => able.has(o.supporter_organization_id as string))))
+  const caseById = new Map(cases.map((c) => [c.id, c]))
+  const mayOpen = (o: T) => {
+    const c = caseById.get(o.case_id)
+    return c !== undefined && offererMayOpen(c, o)
+  }
+  return waiting.filter((o) => mayOpen(o) && (individual(o) ? people.has(o.supporter_user_id) : organizations.some((able) => able.has(o.supporter_organization_id as string))))
 }
 
 // 相談に付いた申し出から、相談者が選べない待ち(PENDING)を除く。申し出があるかを数えるときと、相談者に見せるときは、これを通す
@@ -55,13 +65,15 @@ export async function withoutUnchoosable<T extends OfferedBy & { status: string 
   return offers.filter((o) => o.status !== 'PENDING' || choosable.has(o))
 }
 
-// 相談ごとの、返事を待っている申し出の数(相談する側の一覧)
-export async function waitingOfferCounts(caseIds: readonly string[]): Promise<Map<string, number>> {
+// 相談ごとの、返事を待っている申し出の数(相談する側の一覧)。団体がまだ受けていない招待(INVITED)は、相談者には見えないので数えない(詳細の consulteeView.ts と同じ)。
+// 終わった相談の詳細には申し出を出さないので、数えるのは受付中と支援中だけ
+export async function waitingOfferCounts(cases: readonly { id: string; status: string }[]): Promise<Map<string, number>> {
   const counts = new Map<string, number>()
+  const caseIds = cases.filter((c) => c.status === 'OPEN' || c.status === 'MATCHED').map((c) => c.id)
   if (caseIds.length === 0) return counts
-  const { data, error } = await supabaseAdmin.from('offers').select('case_id, supporter_kind, supporter_user_id, supporter_organization_id').in('case_id', [...caseIds]).in('status', ['PENDING', 'INVITED'])
+  const { data, error } = await supabaseAdmin.from('offers').select('case_id, supporter_kind, supporter_user_id, supporter_organization_id').in('case_id', caseIds).eq('status', 'PENDING')
   if (error) throw error
-  for (const o of await choosableOffers((data ?? []) as (OfferedBy & { case_id: string })[])) counts.set(o.case_id, (counts.get(o.case_id) ?? 0) + 1)
+  for (const o of await choosableOffers((data ?? []) as OfferedBy[])) counts.set(o.case_id, (counts.get(o.case_id) ?? 0) + 1)
   return counts
 }
 
