@@ -28,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       throw error
     }
     const { data: c } = await supabaseAdmin.from('cases').select('display_id').eq('id', id).single()
-    after(() => notifyOps({ kind: 'COORDINATOR_RECRUIT', caseId: id, displayId: (c?.display_id as string | undefined) ?? id, coordinatorName: ctx.rf.label, entryName: entry.name, entryPhone: entry.phone }).catch(() => undefined))
+    after(() => notifyOps({ kind: 'COORDINATOR_RECRUIT', caseId: id, displayId: (c?.display_id as string | undefined) ?? id, coordinatorName: ctx.rf.label, entryName: entry.name, entryPhone: entry.phone }))
     return NextResponse.json({ ok: true })
   } catch (e) {
     console.error('[api/support/coordinator/recruit]', e)

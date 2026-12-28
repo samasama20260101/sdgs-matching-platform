@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     await supabaseAdmin.from('audit_logs').insert({ actor_user_id: ctx.userId, organization_id: ctx.organizationId, action: 'coordinator.apply', target_table: 'coordinator_contracts', target_id: data.id, metadata: { plan: 'ANNUAL' } })
     after(async () => {
       const { data: org } = await supabaseAdmin.from('organizations').select('display_id').eq('id', ctx.organizationId).single()
-      await notifyOps({ kind: 'COORDINATOR_APPLICATION', organizationDisplayId: (org?.display_id as string | undefined) ?? '', name: ctx.rf.label, orgType: ctx.orgType, regionName: null }).catch(() => undefined)
+      await notifyOps({ kind: 'COORDINATOR_APPLICATION', organizationDisplayId: (org?.display_id as string | undefined) ?? '', name: ctx.rf.label, orgType: ctx.orgType, regionName: null })
     })
     return NextResponse.json({ ok: true })
   } catch (e) {

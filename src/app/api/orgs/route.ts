@@ -145,7 +145,7 @@ export async function POST(request: Request) {
         orgType: input.orgType,
         country: input.country,
         regionName: (region?.name_local as string | undefined) ?? null,
-      }).catch(() => undefined)
+      })
     })
   }
   return NextResponse.json({ id: org.id, displayId: org.display_id })

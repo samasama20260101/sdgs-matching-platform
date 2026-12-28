@@ -140,7 +140,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           urgent: raised.raised.urgent,
           sensitive: raised.raised.sensitive,
           aiUnavailable: !classified.ok,
-        }).catch((e) => console.error('[api/cases/:id/addenda] notify:', e))
+        })
         : undefined,
     ])
   }

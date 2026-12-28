@@ -167,7 +167,7 @@ export async function POST(request: Request) {
         proxyName: null,
         locale: person.locale ?? null,
         country: person.region_country ?? 'JP',
-      }).catch((e) => console.error('[api/cases] notify:', e)),
+      }),
     ])
   }
 
