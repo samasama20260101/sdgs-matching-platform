@@ -1011,5 +1011,16 @@
     "removeFailed": "We couldn't stop publishing it. Please try again.",
     "notListed": "You can publish your name once our team has approved the organization.",
     "fieldHint": "It doesn't have to be your real name."
+  },
+  "stopShowing": {
+    "title": "Your photo and name on display",
+    "lead": "You can remove these without agreeing to the terms.",
+    "photo": "Photo of you",
+    "name": "Name on the public page of {organization}: {name}",
+    "removePhoto": "Remove photo",
+    "removeName": "Remove name",
+    "photoRemoved": "Photo removed.",
+    "nameRemoved": "Your name was removed from the public page.",
+    "failed": "Couldn't remove it. Please wait a while and press the button again."
   }
 }

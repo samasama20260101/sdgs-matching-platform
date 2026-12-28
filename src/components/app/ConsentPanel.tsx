@@ -17,6 +17,7 @@ import { LineIcon } from './LineIcon'
 import { useReadyMe, useSession } from './SessionProvider'
 import { Button, CheckRow, Chip, Disclosure, ErrorNote, Heading, Lead, Screen } from './ui'
 import { StopPublication } from '@/components/support/RecordPublication'
+import { StopShowing } from '@/components/support/StopShowing'
 import { ButtonAnchor, ButtonLink } from '@/components/app/ButtonLink'
 
 // 画面に出す要点(5 つまで)。abroad だけは中身の形が違う
@@ -137,6 +138,7 @@ export function ConsentPanel() {
           <ButtonLink href="/me/withdraw" variant="quiet" className="text-left">{t('withdraw')}</ButtonLink>
         </div>
         <StopPublication />
+        <StopShowing />
       </div>
     </Screen>
   )

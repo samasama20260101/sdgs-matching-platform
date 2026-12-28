@@ -31,6 +31,8 @@ export type OrganizationFace = {
   supporter: boolean
   // この団体で支え手の申し込みができるか(相談のための団体の管理の人)
   canApplySupporter: boolean
+  // 支援団体の公開ページに載せている自分の名前(v2_44)
+  publicName: string | null
 }
 
 export type IndividualFace = {
@@ -38,6 +40,8 @@ export type IndividualFace = {
   realName: string
   phoneVerified: boolean
   status: 'ACTIVE' | 'SUSPENDED'
+  // 顔写真を載せているか。置き場所は渡さない(v2_43)
+  hasPhoto: boolean
 }
 
 export type Faces = {
@@ -49,6 +53,7 @@ type MembershipRow = {
   id: string
   role: string
   organization_id: string
+  public_name: string | null
   organizations: { id: string; name: string; org_type: string; vetting_status: string; status: string; application: unknown } | null
 }
 
@@ -67,12 +72,12 @@ export async function loadFaces(userId: string): Promise<Faces> {
   const [{ data: memberships, error: mErr }, { data: profile, error: pErr }] = await Promise.all([
     supabaseAdmin
       .from('organization_memberships')
-      .select('id, role, organization_id, organizations(id, name, org_type, vetting_status, status, application)')
+      .select('id, role, organization_id, public_name, organizations(id, name, org_type, vetting_status, status, application)')
       .eq('user_id', userId)
       .eq('status', 'ACTIVE'),
     supabaseAdmin
       .from('supporter_profiles')
-      .select('real_name, phone_verified_at, status')
+      .select('real_name, phone_verified_at, status, photo_path')
       .eq('user_id', userId)
       .maybeSingle(),
   ])
@@ -101,6 +106,7 @@ export async function loadFaces(userId: string): Promise<Faces> {
       contractStartsOn: upcomingStart(contracts.get(m.organization_id) ?? [], today),
       supporter: isSupporterPurpose(org.application),
       canApplySupporter: canApplyAsSupporter({ application: org.application, vettingStatus: org.vetting_status, status: org.status, role }),
+      publicName: m.public_name ?? null,
     }]
   })
 
@@ -110,6 +116,7 @@ export async function loadFaces(userId: string): Promise<Faces> {
         realName: profile.real_name as string,
         phoneVerified: Boolean(profile.phone_verified_at),
         status: profile.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
+        hasPhoto: Boolean(profile.photo_path),
       }
     : null
 

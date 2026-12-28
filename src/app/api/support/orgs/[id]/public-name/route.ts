@@ -1,4 +1,4 @@
-// 支援団体の公開ページに載せる、自分の名前。PUT { name }: 載せる・変更する / DELETE: 載せるのをやめる。
+// 支援団体の公開ページに載せる、自分の名前。PUT { name }: 載せる・変更する / DELETE: 載せるのをやめる(規約に同意し直していない人もできる)。
 // 変えられるのは自分の名前だけ(団体の管理の人も、ほかの人の名前を載せられない。不適切な名前を消すのは ../members/[membershipId])。
 // 名前の決まりは src/lib/domain/publicMemberName.ts、公開の一覧に載っている団体かは DB の set_public_member_name(migrations/v2_44)が見る
 import { NextResponse } from 'next/server'
@@ -41,7 +41,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
+  const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: true })
   if ('response' in auth) return auth.response
   if (!isUuid(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return save(id, auth.appUser.id, null)

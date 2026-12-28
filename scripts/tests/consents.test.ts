@@ -42,10 +42,16 @@ test('画面が読み直すのは、同意し直しを求める印のときだ�
   assert.equal(isConsentOutdatedCode(undefined), false)
 })
 
-test('同意し直していない人を通す API は、同意する・退会する・記録の公開を止めるものだけ', () => {
+test('同意し直していない人を通す API は、同意する・退会する・記録の公開を止める・名前と顔写真を外すものだけ', () => {
   const root = join(__dirname, '../../src/app/api')
   const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith('route.ts') && readFileSync(join(root, f), 'utf8').includes('allowOutdatedConsent'))
-  assert.deepEqual(files.map((f) => f.replaceAll('\\', '/')).sort(), ['me/consents/route.ts', 'me/line/complete/route.ts', 'me/line/reauth/route.ts', 'me/record/publication/route.ts', 'me/record/route.ts', 'me/withdraw/route.ts'])
+  assert.deepEqual(files.map((f) => f.replaceAll('\\', '/')).sort(), ['me/consents/route.ts', 'me/line/complete/route.ts', 'me/line/reauth/route.ts', 'me/record/publication/route.ts', 'me/record/route.ts', 'me/withdraw/route.ts', 'support/orgs/[id]/public-name/route.ts', 'support/profile/photo/route.ts'])
+  // 名前と顔写真の API で通すのは、外すときだけ
+  for (const f of ['support/orgs/[id]/public-name/route.ts', 'support/profile/photo/route.ts']) {
+    const src = readFileSync(join(root, f), 'utf8')
+    assert.equal(src.split('allowOutdatedConsent').length, 2, f)
+    assert.ok(src.indexOf('allowOutdatedConsent') > src.indexOf('export async function DELETE'), f)
+  }
 })
 
 test('相談を開く API は、同意や2段階認証がまだの人を caseBlockedResponse で止める(#229)', () => {

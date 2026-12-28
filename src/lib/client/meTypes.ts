@@ -17,6 +17,8 @@ export type MeOrganizationFace = {
   supporter: boolean
   // この団体で支え手の申し込みができるか(相談のための団体の管理の人)
   canApplySupporter: boolean
+  // 公開ページに載せている自分の名前
+  publicName: string | null
 }
 
 export type MePerson = {
@@ -47,7 +49,7 @@ export type MeResponse =
       translateConsent: boolean
       // コーディネーターの新しい申し込みを受け付けているか(#212)
       coordinatorApplicationsOpen: boolean
-      faces: { organizations: MeOrganizationFace[]; individual: { realName: string; phoneVerified: boolean; status: 'ACTIVE' | 'SUSPENDED' } | null }
+      faces: { organizations: MeOrganizationFace[]; individual: { realName: string; phoneVerified: boolean; status: 'ACTIVE' | 'SUSPENDED'; hasPhoto: boolean } | null }
       mfa: { enrolled: boolean; verified: boolean }
       loginMethods: string[]
     }

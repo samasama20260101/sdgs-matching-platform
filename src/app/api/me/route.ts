@@ -89,11 +89,11 @@ export async function GET(request: Request) {
       translateConsent: row.translate_consent_at !== null,
       coordinatorApplicationsOpen: coordinatorApplicationsOpen(),
       faces: {
-        organizations: faces.organizations.map(({ organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, keepsOngoing, contractRequested, contractStartsOn, supporter, canApplySupporter }) => ({
-          organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, contractEnded: keepsOngoing && !isCoordinator, contractRequested, contractStartsOn, supporter, canApplySupporter,
+        organizations: faces.organizations.map(({ organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, keepsOngoing, contractRequested, contractStartsOn, supporter, canApplySupporter, publicName }) => ({
+          organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, contractEnded: keepsOngoing && !isCoordinator, contractRequested, contractStartsOn, supporter, canApplySupporter, publicName,
         })),
         individual: faces.individual
-          ? { realName: faces.individual.realName, phoneVerified: faces.individual.phoneVerified, status: faces.individual.status }
+          ? { realName: faces.individual.realName, phoneVerified: faces.individual.phoneVerified, status: faces.individual.status, hasPhoto: faces.individual.hasPhoto }
           : null,
       },
       mfa: { enrolled: factors.some((f) => f.status === 'verified'), verified: auth.aal === 'aal2' },

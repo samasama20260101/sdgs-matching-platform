@@ -1011,5 +1011,16 @@
     "removeFailed": "No pudimos dejar de publicarlo. Inténtalo de nuevo.",
     "notListed": "Podrás publicar tu nombre cuando nuestro equipo haya aprobado la organización.",
     "fieldHint": "No tiene que ser tu nombre real."
+  },
+  "stopShowing": {
+    "title": "Tu foto y tu nombre visibles",
+    "lead": "Puedes quitarlos sin aceptar las condiciones.",
+    "photo": "Foto tuya",
+    "name": "Nombre en la página pública de {organization}: {name}",
+    "removePhoto": "Quitar la foto",
+    "removeName": "Quitar el nombre",
+    "photoRemoved": "Foto quitada.",
+    "nameRemoved": "Se quitó tu nombre de la página pública.",
+    "failed": "No se pudo quitar. Espera un momento y vuelve a pulsar el botón."
   }
 }
