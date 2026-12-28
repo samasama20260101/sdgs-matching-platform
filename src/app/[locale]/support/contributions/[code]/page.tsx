@@ -13,7 +13,7 @@ import { recordLabelKey } from '@/lib/domain/contributionRecord'
 import type { SafeCount } from '@/lib/domain/coordinatorStats'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { cx, ErrorNote, Heading, Rows, SectionLabel, Tip } from '@/components/app/ui'
+import { cx, Disclosure, ErrorNote, Heading, Lead, Rows, SectionLabel } from '@/components/app/ui'
 import { BackLink } from '@/components/support/formParts'
 import type { WorldCount, WorldPopulation } from '@/lib/domain/worldCount'
 
@@ -87,10 +87,7 @@ function World() {
       {!data ? (error ? <ErrorNote>{t('loadFailed')}</ErrorNote> : null) : (
         <>
           <section className="flex flex-col gap-4 border-t border-line pt-6">
-            <div className="flex items-center gap-2">
-              <SectionLabel>{t('title')}</SectionLabel>
-              <Tip label={t('aboutLabel')}>{t('about')}</Tip>
-            </div>
+            <SectionLabel>{t('title')}</SectionLabel>
             <Diagram hasFacing={data.facing !== null} />
             <div className="flex flex-col gap-2 rounded-tool bg-kinari p-4 text-body leading-[1.7]">
               <span><strong>{t('insideOutTitle')}</strong><br />{t('insideOut')}</span>
@@ -107,7 +104,16 @@ function World() {
             <Row swatch={SWATCH.resolved} title={t('resolvedTitle')} value={data.resolved.count === null ? t('few') : t('cases', { count: data.resolved.count })} note={data.resolved.count === null ? mine : `${t('growth', { month: grown(data.resolved.growth.month), year: grown(data.resolved.growth.year) })} ・ ${mine}`} />
             <Row swatch={SWATCH.goal} title={t('goalTitle')} value={t('goalValue')} note={t('goalNote')} />
           </Rows>
-          <p className="m-0 text-note leading-[1.8] text-mist">{t('footnote')}</p>
+          <div className="flex flex-col gap-2">
+            <p className="m-0 text-note leading-[1.8] text-mist">{t('footnote')}</p>
+            <div className="border-y border-line">
+              <Disclosure title={t('aboutLabel')}>
+                <Lead>{t('about')}</Lead>
+                <Lead>{t('countNote')}</Lead>
+                <Lead>{t('goalWhy')}</Lead>
+              </Disclosure>
+            </div>
+          </div>
         </>
       )}
     </>

@@ -4,13 +4,15 @@
 // 運営が伝えてよいかは本人が選ぶ。緊急と判定した相談では、AI が選んだ全国の電話窓口が入ることがある。
 // 0 件のとき(#193、キャンバスの決定案 K1〜K3。2026-12-09 岡本さん): 見つからなかったことと、書き足すと見つかりやすくなることを出し、
 // 相談を決められる人には「書き足す」を出す(その場で欄が開く)。その下に分野を問わない窓口を 1 つ(提案ではないので「運営から伝えてもらう」は出さない)。
+// 「運営から伝えてもらう」は、押すと何を伝えるかを出し、もう一度選んでもらう(同意の画面から、選ぶときに移した。押すまで何も伝えない)。
+// folded: 選ぶ申し出が届いているとき。たたんで名前と件数だけを出す(docs/ui_rules.md「画面の文の量」)。
 // 書き足したら、作り直すあいだは「探しています」を出して読み直す
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useSubmission } from '@/lib/client/submission'
 import { useLoad } from '@/lib/client/useLoad'
-import { Button, ErrorNote, Facts, Frame, Lead, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
+import { Button, cx, Disclosure, ErrorNote, Facts, Frame, Lead, Opened, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { telHref } from '@/lib/domain/tel'
 import { ButtonAnchor } from '@/components/app/ButtonLink'
@@ -48,13 +50,15 @@ type Data = {
 const POLL_MS = 4_000
 const POLL_MAX = 12
 
-export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId: string; canDecide: boolean; consented: string[]; onAddendum: () => Promise<void> }) {
+export function Referrals({ caseId, canDecide, consented, onAddendum, folded = false }: { caseId: string; canDecide: boolean; consented: string[]; onAddendum: () => Promise<void>; folded?: boolean }) {
   const t = useTranslations('consult.referrals')
   const fetcher = useCallback(() => apiFetch<Data>(`/api/cases/${caseId}/referrals`), [caseId])
   const { data, reload } = useLoad(fetcher)
   const [polls, setPolls] = useState(0)
   const [agreed, setAgreed] = useState<Set<string>>(new Set(consented))
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [asking, setAsking] = useState<string | null>(null)
+  const [shareError, setShareError] = useState<string | null>(null)
   const [writing, setWriting] = useState(false)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -72,9 +76,13 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
 
   const consent = async (entryId: string) => {
     setBusyId(entryId)
+    setShareError(null)
     try {
       await apiFetch(`/api/cases/${caseId}/referrals`, { method: 'POST', json: { entryId } })
       setAgreed((s) => new Set([...s, entryId]))
+      setAsking(null)
+    } catch {
+      setShareError(t('share.failed'))
     } finally {
       setBusyId(null)
     }
@@ -113,15 +121,20 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
     </p>
   )
 
-  const tip = <Tip label={t('tipLabel')}>{t('tip')}</Tip>
+  // たたむときは開いて読む行、そうでなければ枠に入れる
+  // たたんだままでも、見つかったかどうかが分かる題にする(state)
+  const place = (content: ReactNode, state: string, list = false) => folded ? (
+    <Disclosure title={state}>
+      <Lead>{t('tip')}</Lead>
+      {content}
+    </Disclosure>
+  ) : (
+    <Frame title={t('title')} aside={<Tip label={t('tipLabel')}>{t('tip')}</Tip>} list={list}>{content}</Frame>
+  )
 
   if (data.pending) {
     if (polls >= POLL_MAX) return null
-    return (
-      <Frame title={t('title')} aside={tip}>
-        <p className="m-0 text-body text-mist">{t('pending')}</p>
-      </Frame>
-    )
+    return place(<p className="m-0 text-body text-mist">{t('pending')}</p>, t('pending'))
   }
 
   // 1 件は名前・理由・相談の手段と、できること(電話する・サイトを見る・運営から伝えてもらう)だけにする
@@ -145,17 +158,27 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
           {canDecide && e.canShare && (
             agreed.has(e.id)
               ? <span className="inline-flex min-h-[44px] items-center gap-1 text-body text-leaf-ink"><LineIcon name="check" size={16} />{t('agreed')}</span>
-              : <Button variant="quiet" disabled={busyId === e.id} onClick={() => void consent(e.id)}>{t('okToShare')}</Button>
+              : asking !== e.id && <Button variant="quiet" onClick={() => { setShareError(null); setAsking(e.id) }}>{t('okToShare')}</Button>
           )}
         </span>
+        {asking === e.id && (
+          <Opened label={`${e.name} ${t('okToShare')}`} className="mb-2 flex flex-col gap-2 rounded-tool bg-kinari p-4">
+            <Lead>{t('share.lead')}</Lead>
+            <ErrorNote>{shareError}</ErrorNote>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={busyId === e.id} className="flex-auto" onClick={() => void consent(e.id)}>{t('share.yes')}</Button>
+              <Button variant="outline" disabled={busyId === e.id} className="flex-auto" onClick={() => setAsking(null)}>{t('share.no')}</Button>
+            </div>
+          </Opened>
+        )}
       </li>
     )
   }
 
   if (data.suggestions.length === 0) {
     const canAdd = data.addendum?.allowed === true
-    return (
-      <Frame title={t('title')} aside={tip}>
+    return place(
+      <>
         {writing && canAdd ? (
           // 盤 K2: 札がその場で開く。追記だけで、届けたあとは直せない
           <div className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
@@ -193,14 +216,17 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
             {sourceLine([data.general])}
           </>
         )}
-      </Frame>
+      </>,
+      t('none.title'),
     )
   }
 
-  return (
-    <Frame title={t('title')} aside={tip} list>
-      <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">{data.suggestions.map((e) => render(e, e.reason))}</ul>
-      <div className="py-4">{sourceLine(data.suggestions)}</div>
-    </Frame>
+  return place(
+    <>
+      <ul className={cx('m-0 flex list-none flex-col divide-y divide-line p-0', folded && 'border-y border-line')}>{data.suggestions.map((e) => render(e, e.reason))}</ul>
+      <div className={folded ? undefined : 'py-4'}>{sourceLine(data.suggestions)}</div>
+    </>,
+    t('titleCount', { count: data.suggestions.length }),
+    true,
   )
 }

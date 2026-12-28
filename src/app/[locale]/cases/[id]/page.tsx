@@ -3,7 +3,7 @@
 // 相談のホーム(盤 13)・申し出を選ぶ(盤 14)・一緒に進める(盤 15)・解決の確定とありがとう。
 // 一番上に相談の題と進み具合を出し、相談者が次にすることを黄色の枠で囲む(#219、2026-12-23 代表の意見で紺の面をやめた)。
 // 画面は相談の「いま」を映す。決めるのは本人で、大きな行動は1画面に1つ(設計原則 1・2)
-import { Suspense, use, useCallback, useState } from 'react'
+import { Suspense, use, useCallback, useId, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
@@ -14,7 +14,7 @@ import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { SupporterConsentPanel } from '@/components/support/SupporterConsent'
-import { Button, Chip, chipOff, chipOn, cx, ErrorNote, Facts, Frame, Heading, Lamps, Lead, SectionLabel, spacingOf, Spinner, TextArea, Tip } from '@/components/app/ui'
+import { Button, Chip, chipOff, chipOn, cx, Disclosure, ErrorNote, Facts, Frame, Heading, Lamps, Lead, MoreMenu, Opened, SectionLabel, spacingOf, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Thread } from '@/components/thread/Thread'
 import { Referrals } from '@/components/consult/Referrals'
@@ -34,36 +34,47 @@ function Steps({ c }: { c: ConsulteeCaseView }) {
   return <Lamps strong count={labels.length} lit={stage + 1} current={stage} labels={labels.map((key) => t(`steps.${key}`))} label={t('stepsLabel')} />
 }
 
-// 届いた申し出の 1 件。写真のある団体は写真を大きく出し、ない団体は名前から始める(#219)
+// 届いた申し出の 1 件。相手の言葉が選ぶ手がかりなので 2 行まで見せ、全文と「今回は見送る」は開いた先に置く(docs/ui_rules.md「画面の文の量」)
 function OfferCard({ offer, canChoose, full, onAct }: { offer: ConsulteeOffer; canChoose: boolean; full: boolean; onAct: (action: 'accept' | 'decline') => Promise<void> }) {
   const t = useTranslations('consult.offers')
   const [busy, setBusy] = useState(false)
+  const [opened, setOpened] = useState(false)
+  const bodyId = useId()
   const act = async (a: 'accept' | 'decline') => {
     setBusy(true)
     try { await onAct(a) } finally { setBusy(false) }
   }
   const individual = offer.kind === 'INDIVIDUAL'
-  const facts = [offer.approved && t('interviewed'), offer.phoneVerified && t('phoneVerified'), offer.remoteOk && t('remote')].filter(Boolean)
+  const checked = [offer.approved && t('interviewed'), offer.phoneVerified && t('phoneVerified')].filter(Boolean)
   const who = individual ? t('individualShort', { name: offer.name }) : offer.name
   return (
-    <article className="flex flex-col gap-4 py-6">
-      {/* eslint-disable-next-line @next/next/no-img-element -- Workers では next/image の最適化を使わない。写真は 512px の正方形 */}
-      {offer.photoUrl && <img src={offer.photoUrl} alt="" loading="lazy" decoding="async" className="aspect-video w-full rounded-tool bg-heat-1 object-cover" />}
-      <div className="flex flex-col gap-1">
-        <Heading level={2}>{individual ? t('individualName', { name: offer.name }) : offer.name}</Heading>
-        {facts.length > 0 && (
-          <span className="flex items-start gap-1 text-note text-leaf-ink">
-            <LineIcon name="check" size={16} className="mt-0.5 shrink-0" />
-            <span className="flex flex-wrap gap-x-4">{facts.map((f) => <span key={String(f)}>{f}</span>)}</span>
+    <article className="flex flex-col gap-2 py-4">
+      <h3 className="m-0 font-heading text-head font-normal leading-[1.5]">
+        <button type="button" aria-expanded={opened} aria-controls={bodyId} onClick={() => setOpened((v) => !v)} className="flex min-h-[44px] w-full items-center gap-3 text-left">
+          {/* eslint-disable-next-line @next/next/no-img-element -- Workers では next/image の最適化を使わない。写真は 512px の正方形 */}
+          {offer.photoUrl && <img src={offer.photoUrl} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 rounded-tool bg-heat-1 object-cover" />}
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-bold text-pretty">{individual ? t('individualName', { name: offer.name }) : offer.name}</span>
+            {checked.length > 0 && (
+              <span className="flex items-start gap-1 text-note text-leaf-ink">
+                <LineIcon name="check" size={16} className="mt-1 shrink-0" />
+                <span className="flex flex-wrap gap-x-4">{checked.map((f) => <span key={String(f)}>{f}</span>)}</span>
+              </span>
+            )}
           </span>
-        )}
+          <LineIcon name="down" size={20} className={cx('shrink-0 text-mist', opened && 'rotate-180')} />
+        </button>
+      </h3>
+      {offer.invitedByName && <p className="m-0 text-note text-ink-soft">{t('invitedBy', { name: offer.invitedByName, guest: who })}</p>}
+      <div id={bodyId} className="flex flex-col gap-2">
+        <p className={cx('m-0 text-lead leading-[1.7]', opened ? 'whitespace-pre-wrap' : 'line-clamp-2')}>{offer.message}</p>
+        {offer.remoteOk && <Facts><span>{t('remote')}</span></Facts>}
       </div>
-      {offer.invitedByName && <p className="m-0 text-body text-ink-soft">{t('invitedBy', { name: offer.invitedByName })}</p>}
-      <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{offer.message}</p>
       {canChoose && (
         <div className="flex flex-col">
-          <Button disabled={busy || full} onClick={() => void act('accept')}>{offer.invitedByName ? t('agreeInvite', { name: who }) : t('choose', { name: who })}</Button>
-          <Button variant="quiet" disabled={busy} onClick={() => void act('decline')} className="self-center">{t('pass')}</Button>
+          <Button disabled={busy || full} aria-label={offer.invitedByName ? t('agreeInviteLabel', { name: who }) : t('chooseLabel', { name: who })} onClick={() => void act('accept')}>{offer.invitedByName ? t('agreeInvite') : t('choose')}</Button>
+          {/* 招かれた団体は相談者が呼んだ相手ではないので、断る道をいつも見せる。もう選べないときも、できるのはこれだけなので見せる */}
+          {(opened || full || offer.invitedByName) && <Button variant="quiet" disabled={busy} onClick={() => void act('decline')} className="self-center">{t('pass')}</Button>}
         </div>
       )}
     </article>
@@ -240,19 +251,50 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
   const title = caseTitle({ locale, savedTitle: c.title, firstIndicatorLabel: c.indicators[0] ? label(c.subjectType, c.indicators[0]) : null, ownWords: c.description })
 
   const choosing = waiting.length > 0 && open
+  // 選べる残りの数。まだ選んでいなければ上限、もう選べなければそのことを書く(ボタンが押せないわけ)
+  const room = full ? tOffers('chosenAll', { max: c.maxSupporters }) : c.acceptedCount > 0 ? tOffers('left', { count: c.maxSupporters - c.acceptedCount }) : tOffers('upTo', { max: c.maxSupporters })
+  // 申し出を選んでいるあいだは、ほかの操作を「…」にまとめる。申し出を待っているあいだは、知らせの設定が次にすることなので下に出す
+  const notifyInMenu = c.status === 'OPEN' && choosing
+  // 選ぶ申し出があるあいだは、提案をたたむ。緊急の相談は、いますぐかけられる電話の窓口が入ることがあるので、いつも開いて出す
+  const foldReferrals = c.status === 'OPEN' && choosing && !c.urgent
+  const canEnd = open && data.canDecide
+  const endLabel = c.status === 'MATCHED' ? t('cancelMatched') : t('cancel')
   // 解決の報告に答える番。黄色の枠は 1 つの画面に 1 つなので、このときはやりとりの枠を黄色にしない
   const askingResolved = c.status === 'MATCHED' && c.supporterResolvedAt !== null && data.canDecide
 
   return (
     <>
       <div className="flex flex-col gap-4">
-        <Link href="/home" className="-mb-2 -ml-1 inline-flex min-h-[44px] items-center gap-1 self-start text-body text-night no-underline"><LineIcon name="back" size={20} />{t('home')}</Link>
+        <div className="-mb-2 flex items-center justify-between gap-4">
+          <Link href="/home" className="-ml-1 inline-flex min-h-[44px] items-center gap-1 text-body text-night no-underline"><LineIcon name="back" size={20} />{t('home')}</Link>
+          {(notifyInMenu || canEnd) && (
+            <MoreMenu label={t('more')}>
+              {notifyInMenu && <ButtonLink href="/me" variant="quiet">{t('notifyMe')}</ButtonLink>}
+              {canEnd && <Button variant="quiet" onClick={() => setCancelOpen(true)}>{endLabel}</Button>}
+            </MoreMenu>
+          )}
+        </div>
         <div className="flex flex-col gap-1">
           {c.subjectName && <span className="text-body text-mist">{t('subjectOrg', { name: c.subjectName })}</span>}
           <Heading size={3} sentence>{title}</Heading>
         </div>
         <Steps c={c} />
       </div>
+
+      {canEnd && cancelOpen && (
+        <Opened label={endLabel}>
+          <CancelPanel
+            caseId={c.id}
+            matched={c.status === 'MATCHED'}
+            title={endLabel}
+            onBack={() => setCancelOpen(false)}
+            onDone={async () => {
+              setCancelOpen(false)
+              await reload()
+            }}
+          />
+        </Opened>
+      )}
 
       {justSent && c.status === 'OPEN' && (
         <div className="flex flex-col gap-1">
@@ -276,8 +318,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
       {c.status === 'RESOLVED' && !c.thanked && data.canDecide && c.canThank && <ThanksPanel caseId={c.id} onDone={reload} />}
 
       {choosing && (
-        <Frame kind="turn" title={tOffers('arrived', { count: waiting.length })} aside={<Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip>} list>
-          <p className="m-0 py-4 text-note text-ink-soft">{tOffers('upTo', { max: c.maxSupporters, count: c.acceptedCount })}</p>
+        <Frame kind="turn" title={tOffers('arrived', { count: waiting.length })} aside={<span className="flex items-center gap-2 text-note">{room}<Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip></span>} list>
           {waiting.map((o) => <OfferCard key={o.id} offer={o} canChoose={data.canDecide} full={full} onAct={(a) => actOnOffer(o.id, a)} />)}
         </Frame>
       )}
@@ -292,14 +333,12 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
         </Frame>
       )}
 
-      {c.status === 'OPEN' && <Referrals caseId={c.id} canDecide={data.canDecide} consented={c.consentedReferralIds} onAddendum={reload} />}
+      {c.status === 'OPEN' && !foldReferrals && <Referrals caseId={c.id} canDecide={data.canDecide} consented={c.consentedReferralIds} onAddendum={reload} />}
 
-      {/* 自分の文は、読み返したいときに開く */}
-      <details className="group rounded-tool border-2 border-line-strong">
-        <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 px-4 text-body font-bold [&::-webkit-details-marker]:hidden">
-          {t('whatYouWrote')}<LineIcon name="down" size={20} className="shrink-0 group-open:rotate-180" />
-        </summary>
-        <div className="flex flex-col gap-4 px-4 pb-4">
+      <div className="divide-y divide-line border-y border-line">
+        {foldReferrals && <Referrals caseId={c.id} canDecide={data.canDecide} consented={c.consentedReferralIds} onAddendum={reload} folded />}
+        {/* 自分の文は、読み返したいときに開く */}
+        <Disclosure title={t('whatYouWrote')}>
           {chips.length > 0 && <Facts>{chips.map((text) => <Chip key={text}>{text}</Chip>)}</Facts>}
           <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{c.description}</p>
           {/* 届けたあとの書き足し(#193、盤 K3)。元の文の下に古い順で */}
@@ -309,25 +348,10 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
               <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{a.body}</p>
             </div>
           ))}
-        </div>
-      </details>
-
-      <div className="flex flex-wrap items-center gap-x-6">
-        {c.status === 'OPEN' && <Link href="/me" className="inline-flex min-h-[44px] items-center text-body text-night underline underline-offset-4">{t('notifyMe')}</Link>}
-        {open && data.canDecide && !cancelOpen && <Button variant="quiet" onClick={() => setCancelOpen(true)}>{c.status === 'MATCHED' ? t('cancelMatched') : t('cancel')}</Button>}
+        </Disclosure>
       </div>
-      {open && data.canDecide && cancelOpen && (
-        <CancelPanel
-          caseId={c.id}
-          matched={c.status === 'MATCHED'}
-          title={c.status === 'MATCHED' ? t('cancelMatched') : t('cancel')}
-          onBack={() => setCancelOpen(false)}
-          onDone={async () => {
-            setCancelOpen(false)
-            await reload()
-          }}
-        />
-      )}
+
+      {c.status === 'OPEN' && !choosing && <ButtonLink href="/me" variant="quiet" className="justify-self-start text-left">{t('notifyMe')}</ButtonLink>}
       <ErrorNote>{error ?? loadMessage}</ErrorNote>
     </>
   )

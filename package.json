@@ -9,6 +9,7 @@
     "lint": "eslint",
     "check:i18n": "tsx scripts/check-i18n-keys.ts",
     "test:units": "node scripts/run-unit-tests.mjs",
+    "text:budget": "tsx scripts/textBudget.ts",
     "build:cf": "opennextjs-cloudflare build",
     "preview:cf": "opennextjs-cloudflare preview --env staging",
     "deploy:cf:staging": "opennextjs-cloudflare build && opennextjs-cloudflare deploy --env staging",

@@ -25,6 +25,7 @@ const ICONS = {
   right: { d: ['m9 6 6 6-6 6'] },
   back: { d: ['m15 6-6 6 6 6'] },
   down: { d: ['m6 9 6 6 6-6'] },
+  more: { d: [circle(5.5, 12, 1), circle(12, 12, 1), circle(18.5, 12, 1)] },
   // 書き足す(#193。盤 K1 の鉛筆)
   pencil: { d: ['M4 20h4L19 9l-4-4L4 16v4Z', 'M13.5 6.5l4 4'] },
 } as const satisfies Record<string, { d: readonly string[] }>
