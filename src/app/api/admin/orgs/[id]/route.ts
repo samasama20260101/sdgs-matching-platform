@@ -42,7 +42,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if ('response' in auth) return auth.response
   if (!isUuid(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const parsed = schema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: '入力内容を確認してください', code: 'INVALID' }, { status: 400 })
   const p = parsed.data
   const { data: current, error: currentError } = await supabaseAdmin.from('organizations').select('org_type, vetting_status, application').eq('id', id).maybeSingle()
   if (currentError) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
@@ -56,18 +56,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { data: entry, error: entryError } = await supabaseAdmin.from('directory_entries').select('claim_status, claimed_organization_id').eq('id', entryId).maybeSingle()
     if (entryError) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
     if (entry?.claim_status === 'CLAIMED' && entry.claimed_organization_id === id) {
-      return NextResponse.json({ error: '結んだあとの行は、この画面では外せません', code: 'ALREADY_LINKED' }, { status: 409 })
+      return NextResponse.json({ error: '紐づけ済みの行は、この画面では解除できません', code: 'ALREADY_LINKED' }, { status: 409 })
     }
     update.application = withDirectoryEntry((current.application ?? {}) as Record<string, unknown>, null)
   }
   if (p.directoryEntry === 'LINK') {
     if (!entryId) return NextResponse.json({ error: '選んだ行がありません', code: 'NO_ENTRY' }, { status: 400 })
-    if (!supporter || current.vetting_status !== 'APPROVED') return NextResponse.json({ error: '結ぶのは承認した支援団体だけです', code: 'NOT_APPROVED' }, { status: 400 })
+    if (!supporter || current.vetting_status !== 'APPROVED') return NextResponse.json({ error: '紐づけできるのは、承認済みの支援団体だけです', code: 'NOT_APPROVED' }, { status: 400 })
   }
   if (p.vettingStatus) {
     // 相談のための団体は承認しない(支え手の申し込みをしていない)。支え手の団体は申し込み前に戻さない
     if (!vettingTargets(current.application).includes(p.vettingStatus)) {
-      return NextResponse.json({ error: supporter ? 'この状態にはできません' : 'この団体は、止めるか止めるのを解くだけです', code: 'NOT_ALLOWED' }, { status: 400 })
+      return NextResponse.json({ error: supporter ? 'この状態には変更できません' : 'この団体は、停止と停止の解除だけができます', code: 'NOT_ALLOWED' }, { status: 400 })
     }
     update.vetting_status = p.vettingStatus
     if (p.vettingStatus === 'APPROVED') {

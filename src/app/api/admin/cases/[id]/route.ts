@@ -141,7 +141,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if ('response' in auth) return auth.response
   if (!isUuid(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const parsed = patchSchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: '入力内容を確認してください', code: 'INVALID' }, { status: 400 })
   const { data: c, error } = await supabaseAdmin.from('cases').select('id, display_id, is_sensitive, sensitive_reasons').eq('id', id).maybeSingle()
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   if (!c) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -156,7 +156,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     .select('id')
     .maybeSingle()
   if (updateError) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
-  if (!updated) return NextResponse.json({ error: 'ほかの操作と重なりました。読み直してください', code: 'CONFLICT' }, { status: 409 })
+  if (!updated) return NextResponse.json({ error: 'ほかの操作と重なりました。再読み込みしてください', code: 'CONFLICT' }, { status: 409 })
   await supabaseAdmin.from('audit_logs').insert({
     actor_user_id: auth.appUser.id,
     action: 'admin.case_sensitivity',

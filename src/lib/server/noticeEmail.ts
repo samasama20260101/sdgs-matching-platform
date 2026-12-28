@@ -8,13 +8,13 @@ export const SUBJECT: Record<string, string> = {
 }
 
 const BODY: Record<string, string> = {
-  ja: '新しいお知らせがあります。アプリを開いて確かめてください。',
+  ja: '新しい通知があります。アプリを開いて確認してください。',
   en: 'You have a new notice. Please open the app to check it.',
   es: 'Tienes un aviso nuevo. Abre la app para verlo.',
 }
 
 export const FOOTER: Record<string, string> = {
-  ja: 'このメールを止めるときは、アプリの「わたし」→「お知らせの受け取り方」でメールをオフにしてください。',
+  ja: 'このメールの配信を停止するには、アプリの「わたし」→「通知設定」でメールをオフにしてください。',
   en: 'To stop these emails, turn off email in Me → Notifications in the app.',
   es: 'Para dejar de recibir estos correos, desactiva el correo en Yo → Avisos dentro de la app.',
 }
@@ -24,13 +24,13 @@ export const FOOTER: Record<string, string> = {
 // 「わたし」の設定では止まらないので、止め方は団体のページの連絡先を消すこと。管理者が分からない人のために、お問い合わせも書く
 export type ContactOf = { id: string; name: string }
 const CONTACT_BODY: Record<string, (name: string) => string> = {
-  ja: (name) => `「明日もsamasama」は、困りごとの相談を支援団体などにつなぐサービスです。\n登録されている「${name}」に、新しいお知らせがあります。「${name}」でこのサービスを使っている方に、このメールを転送するなどしてお伝えください。お知らせは、次のページにログインして確かめられます。`,
+  ja: (name) => `「明日もsamasama」は、困りごとの相談を支援団体などにつなぐサービスです。\nこのサービスに登録されている「${name}」に、新しい通知があります。「${name}」でこのサービスを使っている方に、このメールを転送するなどしてお伝えください。通知は、次のページにログインすると確認できます。`,
   en: (name) => `samasama is a service that puts people who need help in touch with support organizations and others.\nThere is a new notice for ${name}, which is registered with samasama. Please forward this email to the people at ${name} who use the service. They can sign in on this page to check it.`,
   es: (name) => `samasama es un servicio para quienes piden ayuda: los pone en contacto con organizaciones de apoyo y otras entidades.\nHay un aviso nuevo para ${name}, que está registrada en samasama. Por favor, reenvíe este correo a las personas de ${name} que usan el servicio. Pueden entrar en esta página para verlo.`,
 }
 export const CONTACT_FOOTER: Record<string, { stop: (name: string) => string; ask: string }> = {
   ja: {
-    stop: (name) => `このメールは、「${name}」の連絡先として登録されたアドレスに送っています。止めたいときは、「明日もsamasama」で「${name}」の管理者になっている方に、次のページで連絡先のメールアドレスを消すよう伝えてください。`,
+    stop: (name) => `このメールは、「${name}」の連絡先として登録されたアドレスに送信しています。配信を停止するには、「明日もsamasama」で「${name}」の管理者になっている方に、次のページで連絡先のメールアドレスを削除するようお伝えください。`,
     ask: '管理者が分からないときは、お問い合わせのページから運営にご連絡ください。',
   },
   en: {
@@ -65,8 +65,8 @@ export const localePath = (locale: string, path: string) => (locale === 'ja' ? p
 // ---------------------------------------------------------------------------
 const NEW_OWNER: Record<string, { body: (name: string) => string; footer: string }> = {
   ja: {
-    body: (name) => `「${name}」の管理者が「明日もsamasama」を退会したため、あなたが次の管理者になりました。\n管理者は、次のページで、メンバーを招いたり、登録の内容を直したりできます。ログインして、登録の内容を確かめてください。`,
-    footer: 'このお知らせは、メールのお知らせをオフにしている方にもお送りしています。',
+    body: (name) => `「${name}」の管理者が「明日もsamasama」を退会したため、あなたが次の管理者になりました。\n管理者は、次のページで、メンバーの招待や登録内容の編集ができます。ログインして、登録内容を確認してください。`,
+    footer: 'このメールは、メール通知をオフにしている方にもお送りしています。',
   },
   en: {
     body: (name) => `The admin of ${name} has left samasama, so you are now its admin.\nOn the page below, admins can invite members and update the registered details. Please sign in and check that the details are correct.`,
@@ -88,7 +88,7 @@ export function buildNewOwnerEmail(locale: string, organization: { id: string; n
 // 件名は、ほかの知らせと同じ 1 つだけ(プライバシーポリシー 第6条の表と、「わたし」の受け取り方の説明に書いてある)
 // ---------------------------------------------------------------------------
 const NUDGE: Record<string, (name: string, displayId: string) => string> = {
-  ja: (name, id) => `申し出のない相談を支援団体につなぐコーディネーターの${name}から、相談 ${id} を見てほしいと声がかかりました。内容は「明日もsamasama」で確かめてください。`,
+  ja: (name, id) => `申し出のない相談を支援団体につなぐコーディネーターの${name}から、相談 ${id} を見てほしいと声がかかりました。内容は「明日もsamasama」で確認してください。`,
   en: (name, id) => `${name}, a coordinator who connects unanswered requests with support organizations, would like you to look at request ${id}. Please open samasama to see the details.`,
   es: (name, id) => `${name}, que conecta las consultas sin respuesta con organizaciones de apoyo, quiere que veas la consulta ${id}. Abre samasama para ver los detalles.`,
 }
@@ -129,15 +129,15 @@ type MorningText = {
 
 const MORNING: Record<string, MorningText> = {
   ja: {
-    subject: (n) => `【明日もsamasama】申し出がまだない相談が、新しく ${n} 件あります`,
-    lead: (label) => `${label}の担当で、支え手からの申し出がまだない相談です。`,
-    fresh: (n) => `新しく加わった相談 ${n} 件`,
+    subject: (n) => `【明日もsamasama】申し出待ちの新しい相談が ${n} 件あります`,
+    lead: (label) => `${label}が担当する、支え手からの申し出がまだない相談です。`,
+    fresh: (n) => `新しい相談 ${n} 件`,
     region: (n) => `・担当の地域の相談 ${n} 件`,
     area: (n) => `・担当の社会課題の相談 ${n} 件`,
-    both: (n) => `・地域と社会課題の両方に当てはまる相談 ${n} 件(上の 2 つにも含みます)`,
-    waiting: (n) => `前からの分と合わせて、申し出を待っている相談は ${n} 件です。`,
-    locked: (n) => `ほかに、2段階認証をすると見られる相談が、全国で ${n} 件あります。担当の相談が含まれているかを確かめるには、ログインして、「わたし」の画面で認証アプリを登録してください。`,
-    footer: 'このメールを止めるときは、コーディネーターの画面の「設定」でオフにしてください。',
+    both: (n) => `・地域と社会課題の両方に当てはまる相談 ${n} 件(上の 2 つにも含まれます)`,
+    waiting: (n) => `以前からの相談と合わせて、申し出待ちの相談は ${n} 件です。`,
+    locked: (n) => `ほかに、2段階認証をすると見られる相談が、全国で ${n} 件あります。担当の相談が含まれているかを確認するには、ログインして、「わたし」の画面で認証アプリを登録してください。`,
+    footer: 'このメールの配信を停止するには、コーディネーターの画面の「設定」でオフにしてください。',
   },
   en: {
     subject: (n) => `[samasama] New requests without an offer: ${n}`,
@@ -190,8 +190,8 @@ export function buildCoordinatorMorningEmail(locale: string, sections: readonly 
 // ---------------------------------------------------------------------------
 const EMAIL_CHANGE_CODE: Record<string, { subject: string; body: (code: string) => string }> = {
   ja: {
-    subject: '明日もsamasama のメールアドレス変更のコード',
-    body: (code) => `明日もsamasama のログインに使うメールアドレスを、このアドレスに変えるためのコードです。\n\n${code}\n\n10分間だけ使えます。心当たりがなければ、このメールは捨ててください。アドレスは変わりません。`,
+    subject: '明日もsamasama のメールアドレス変更用コード',
+    body: (code) => `明日もsamasama のログインに使うメールアドレスを、このアドレスに変更するためのコードです。\n\n${code}\n\n有効期限は10分です。心当たりがない場合は、このメールを削除してください。アドレスは変更されません。`,
   },
   en: {
     subject: 'Code to change your samasama email',
@@ -210,8 +210,8 @@ export function buildEmailChangeCodeEmail(locale: string, code: string): { subje
 
 const EMAIL_CHANGED: Record<string, { subject: string; body: string }> = {
   ja: {
-    subject: '明日もsamasama のメールアドレスが変わりました',
-    body: '明日もsamasama のログインに使うメールアドレスが、別のアドレスに変わりました。これからは、このアドレスにログインのコードは届きません。\n\n心当たりがない場合は、次のページから運営にお知らせください。',
+    subject: '明日もsamasama のメールアドレスが変更されました',
+    body: '明日もsamasama のログインに使うメールアドレスが、別のアドレスに変更されました。今後、このアドレスにログインコードは届きません。\n\n心当たりがない場合は、次のページから運営にご連絡ください。',
   },
   en: {
     subject: 'Your samasama sign-in email was changed',

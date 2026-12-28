@@ -14,10 +14,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if ('response' in auth) return auth.response
   if (!isUuid(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const parsed = schema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: '入力内容を確認してください', code: 'INVALID' }, { status: 400 })
   const { data: contract } = await supabaseAdmin.from('coordinator_contracts').select('organization_id, status').eq('id', id).maybeSingle()
   if (!contract) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  if (!['ACTIVE', 'ENDED'].includes(contract.status as string)) return NextResponse.json({ error: '契約を確認してから記録してください', code: 'WRONG_STATE' }, { status: 409 })
+  if (!['ACTIVE', 'ENDED'].includes(contract.status as string)) return NextResponse.json({ error: '契約を有効にしてから記録してください', code: 'WRONG_STATE' }, { status: 409 })
   const { data, error } = await supabaseAdmin.from('coordinator_invoices').insert({ contract_id: id, amount_yen: parsed.data.amountYen, billed_on: parsed.data.billedOn, due_on: parsed.data.dueOn, created_by_user_id: auth.appUser.id }).select('id').single()
   if (error) {
     console.error('[api/admin/coordinators/invoices]', error)

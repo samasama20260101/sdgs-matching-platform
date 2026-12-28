@@ -27,11 +27,11 @@ function MemberRow({ org, member }: { org: Org; member: Member }) {
   const submit = async () => {
     const address = normalizeEmail(email)
     if (!address) {
-      setError('メールアドレスの形を確かめてください')
+      setError('メールアドレスの形式を確認してください')
       return
     }
     if (!confirmed) {
-      setError('団体の管理者に確かめてから変えてください')
+      setError('団体の管理者に確認してから変更してください')
       return
     }
     setBusy(true)
@@ -43,7 +43,7 @@ function MemberRow({ org, member }: { org: Org; member: Member }) {
       setEmail('')
       setConfirmed(false)
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : '変えられませんでした。もう一度お試しください。')
+      setError(e instanceof ApiError ? e.message : '変更できませんでした。もう一度お試しください。')
     } finally {
       setBusy(false)
     }
@@ -56,22 +56,22 @@ function MemberRow({ org, member }: { org: Org; member: Member }) {
           <span className="text-body font-bold">{member.displayName || '—'}</span>
           <Facts><span>{member.displayId}</span><span>{member.role === 'OWNER' ? '管理者' : '一般メンバー'}</span>{member.suspended && <Chip color="coral">停止中</Chip>}</Facts>
         </span>
-        {!open && !member.suspended && <Button variant="outline" onClick={() => { setDone(null); setOpen(true) }}>メールアドレスを変える</Button>}
+        {!open && !member.suspended && <Button variant="outline" onClick={() => { setDone(null); setOpen(true) }}>メールアドレスを変更する</Button>}
       </div>
       {done && <p className="m-0 rounded-tool bg-leaf-soft px-4 py-3 text-body text-leaf-ink" role="status">{done.previousNotified === false
-        ? 'メールアドレスを変えました。前のアドレスには、変更をお知らせするメールを送れませんでした。アドレスが変わったことと、新しいアドレスに届くコードでログインできることを、本人に伝えてください。'
-        : 'メールアドレスを変えました。新しいアドレスに届くコードでログインできることを、本人に伝えてください。'}</p>}
+        ? 'メールアドレスを変更しました。前のアドレスには、変更の通知メールを送信できませんでした。アドレスが変わったことと、新しいアドレスに届くコードでログインできることを、本人に伝えてください。'
+        : 'メールアドレスを変更しました。新しいアドレスに届くコードでログインできることを、本人に伝えてください。'}</p>}
       {open && (
         <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
           <Inset>
             <TextField label="新しいメールアドレス" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
             <label className="flex min-h-[48px] items-center gap-3 text-body">
               <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="h-5 w-5 shrink-0 accent-night" />
-              <span>「{org.name}」の管理者に、本人からの依頼だと確かめました</span>
+              <span>「{org.name}」の管理者に、本人からの依頼だと確認しました</span>
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="night" disabled={busy}>変える</Button>
-              <Button variant="outline" onClick={() => { setOpen(false); setError(null) }}>やめる</Button>
+              <Button type="submit" variant="night" disabled={busy}>変更する</Button>
+              <Button variant="outline" onClick={() => { setOpen(false); setError(null) }}>キャンセル</Button>
             </div>
           </Inset>
         </form>
@@ -96,7 +96,7 @@ export default function AccountsPage() {
       const data = await apiFetch<{ organizations: Org[] }>(`/api/admin/accounts?q=${encodeURIComponent(query)}`)
       setOrgs(data.organizations)
     } catch {
-      setError('探せませんでした。もう一度お試しください。')
+      setError('検索できませんでした。もう一度お試しください。')
     } finally {
       setBusy(false)
     }
@@ -105,20 +105,20 @@ export default function AccountsPage() {
   return (
     <AdminShell
       title="メールアドレスの変更"
-      tip="相談者は、本人と確かめる手がかりがないので変えません。新しいアドレスで登録し直していただきます。電話番号を確認した個人の支え手は、ログインの画面の「メールアドレスが使えなくなった方」から自分でログインし直して変えられます。"
+      tip="相談者のアドレスは、本人確認の手がかりがないので変更しません。新しいアドレスで登録し直してもらいます。電話番号を確認した個人の支え手は、ログインの画面の「メールアドレスが使えなくなった方」から自分でログインし直して変更できます。"
     >
-      <Lead className="max-w-[720px]">古いアドレスでログインできなくなった、支援団体のメンバーのアドレスを変えます。先に団体の管理者に連絡し、本人からの依頼か確かめてください。</Lead>
+      <Lead className="max-w-[720px]">古いアドレスでログインできなくなった、支援団体のメンバーのアドレスを変更します。先に団体の管理者に連絡し、本人からの依頼か確認してください。</Lead>
       <form className="flex max-w-[560px] items-end gap-2" onSubmit={(e) => { e.preventDefault(); void search() }}>
         <TextField label="支援団体の名前" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1" />
-        <Button type="submit" variant="night" disabled={busy}>探す</Button>
+        <Button type="submit" variant="night" disabled={busy}>検索</Button>
       </form>
       <ErrorNote>{error}</ErrorNote>
-      {orgs?.length === 0 && <Lead>見つかりませんでした(相談者の会社・地域は出しません)。</Lead>}
+      {orgs?.length === 0 && <Lead>見つかりませんでした(相談者の会社・地域は検索対象外です)。</Lead>}
       {orgs && orgs.length > 0 && (
         <AdminList>
           {orgs.map((org) => (
             <AdminItem key={org.id} title={org.name} facts={<><span>{org.displayId}</span><span>{VETTING_LABELS[org.vettingStatus] ?? org.vettingStatus}</span></>}>
-              {org.members.length === 0 ? <Lead>今いるメンバーがいません。</Lead> : <Rows>{org.members.map((m) => <MemberRow key={m.userId} org={org} member={m} />)}</Rows>}
+              {org.members.length === 0 ? <Lead>現在、メンバーはいません。</Lead> : <Rows>{org.members.map((m) => <MemberRow key={m.userId} org={org} member={m} />)}</Rows>}
             </AdminItem>
           ))}
         </AdminList>

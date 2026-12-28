@@ -61,7 +61,7 @@ const sameForm = (a: FormState, b: FormState) => JSON.stringify(a) === JSON.stri
 
 const STATUS_LABEL: Record<NewsStatus, string> = { DRAFT: '下書き', PUBLISHED: '公開中' }
 const LIST_FILTERS: readonly ListFilter[] = ['ALL', 'PUBLISHED', 'DRAFT']
-const EDITOR_TABS = [{ key: 'write', text: '書く' }, { key: 'preview', text: '見え方を確認' }] as const
+const EDITOR_TABS = [{ key: 'write', text: '編集' }, { key: 'preview', text: 'プレビュー' }] as const
 const DISCARD_MESSAGE = '保存していない変更があります。破棄して移動しますか?'
 
 function hostnameOf(url: string) {
@@ -87,7 +87,7 @@ function PreviewLinkCard({ url, previews }: { url: string; previews: PreviewMap 
     }
     return (
         <div className="rounded-tool border border-dashed border-line-strong bg-kinari p-4">
-            <p className="m-0 text-note text-mist">{state === 'error' ? (supporterIdFromUrl(url) ? 'サイト内の支援団体が見つかりませんでした(公開ページでは何も出ません)' : 'リンク先のカードを取得できませんでした(公開ページではドメインだけのカードになります)') : 'リンク先のカードを読み込んでいます…'}</p>
+            <p className="m-0 text-note text-mist">{state === 'error' ? (supporterIdFromUrl(url) ? 'サイト内の支援団体が見つかりませんでした(公開ページには何も表示されません)' : 'リンク先のカードを取得できませんでした(公開ページではドメインだけのカードになります)') : 'リンク先のカードを読み込んでいます…'}</p>
             <p className="m-0 mt-1 break-all text-body text-ink-soft">{hostnameOf(url)}</p>
         </div>
     )
@@ -424,7 +424,7 @@ export default function AdminNewsPage() {
             const headers = await authHeader()
             if (!headers) return
             const hidden = await requestDraft(headers, materials.notes, materials.pageText, form.external_url.trim())
-            setAiMessage({ kind: 'ok', text: `AIの下書きを入れました。${hidden}内容を確かめて直してください([要確認]の所は必ず書き換える)。まだ保存していません` })
+            setAiMessage({ kind: 'ok', text: `AIの下書きを入力しました。${hidden}内容を確認して修正し、[要確認]の箇所は必ず書き換えてください。まだ保存していません` })
         } catch (err) {
             setAiMessage({ kind: 'error', text: err instanceof Error ? err.message : '下書きを作れませんでした' })
         } finally {
@@ -459,7 +459,7 @@ export default function AdminNewsPage() {
             const okPages = pages.filter((p): p is { ok: true; url: string; title: string; text: string } => p.ok)
             const failed = pages.filter((p): p is { ok: false; url: string; reason: string } => !p.ok)
             if (okPages.length === 0) {
-                setAiMessage({ kind: 'error', text: `ページを読み取れませんでした(${failed.map((f) => f.reason).join(' / ')})。ページの本文をコピーして、下の「材料」の欄に貼ってください` })
+                setAiMessage({ kind: 'error', text: `ページを読み取れませんでした(${failed.map((f) => f.reason).join(' / ')})。ページの本文をコピーして、下の「材料」の欄に貼り付けてください` })
                 return
             }
             const pageText = okPages.map((p) => `【ページ: ${p.title || p.url}】${p.url}\n${p.text}`).join('\n\n').slice(0, NEWS_PAGE_TEXT_MAX)
@@ -470,7 +470,7 @@ export default function AdminNewsPage() {
             const hidden = await requestDraft(headers, materials.notes, pageText, form.external_url.trim() || firstUrl)
             if (linked) setForm((prev) => ({ ...prev, external_url: firstUrl }))
             const note = failed.length > 0 ? `(読み取れなかったページ: ${failed.map((f) => f.url).join('、')})` : ''
-            setAiMessage({ kind: 'ok', text: `ページを読み取って下書きを入れました${note}。${linked ? '読み取ったページを外部リンクに入れました。' : ''}AIが読んだ内容は「AI が読んだ内容を確かめる」を開くと見られます。${hidden}内容を確かめて直してください([要確認]の所は必ず書き換える)。まだ保存していません` })
+            setAiMessage({ kind: 'ok', text: `ページを読み取って下書きを入力しました${note}。${linked ? '読み取ったページを外部リンクに設定しました。' : ''}AIが読んだ内容は「AI が読んだ内容を確認する」を開くと見られます。${hidden}内容を確認して修正し、[要確認]の箇所は必ず書き換えてください。まだ保存していません` })
         } catch (err) {
             setAiMessage({ kind: 'error', text: err instanceof Error ? err.message : '下書きを作れませんでした' })
         } finally {
@@ -486,7 +486,7 @@ export default function AdminNewsPage() {
         setNotice(null)
         setNoticeLink(null)
         if (!form.title.trim()) { setFormError('タイトルを入力してください'); return false }
-        if (!form.body.trim() && !form.external_url.trim()) { setFormError('本文か外部リンクのどちらかは必要です'); return false }
+        if (!form.body.trim() && !form.external_url.trim()) { setFormError('本文か外部リンクのどちらかを入力してください'); return false }
         const status: NewsStatus = action === 'publish' || action === 'apply' ? 'PUBLISHED' : 'DRAFT'
         const requestId = selectedId
         const sentForm = publishedAtOverride !== undefined ? { ...form, published_at: publishedAtOverride } : form
@@ -517,13 +517,13 @@ export default function AdminNewsPage() {
             setSavedForm(next)
             setMaterials(emptyMaterials())
             await loadPosts()
-            const where = 'お知らせ一覧ページに出ています'
+            const where = 'お知らせ一覧ページに掲載されています'
             const time = JST_TIME.format(new Date())
             const message: Record<SaveAction, string> = {
-                draft: `${time} 下書き保存しました。サイトにはまだ出ていません`,
-                publish: `${time} 公開しました。いま${where}`,
+                draft: `${time} 下書きを保存しました。サイトには未公開です`,
+                publish: `${time} 公開しました。${where}`,
                 apply: `${time} サイトの記事を更新しました。${where}`,
-                unpublish: `${time} サイトから下げました。記事は下書きとして残っています`,
+                unpublish: `${time} 非公開にしました。記事は下書きとして残っています`,
             }
             setNotice(message[action])
             setNoticeLink(status === 'PUBLISHED' ? `/news/${saved.id}` : null)
@@ -534,7 +534,7 @@ export default function AdminNewsPage() {
             // 新規作成で通信が途中で切れた場合、サーバー側では作られていることがある。一覧を読み直して二重登録を防ぐ
             if (!requestId) {
                 await loadPosts()
-                setFormError(`保存できませんでした(${message})。一覧に同じ記事ができていないか確かめてから、もう一度押してください`)
+                setFormError(`保存できませんでした(${message})。一覧に同じ記事ができていないか確認してから、もう一度押してください`)
             } else {
                 setFormError(`保存できませんでした。サイトの状態は変わっていません(${message})`)
             }
@@ -553,7 +553,7 @@ export default function AdminNewsPage() {
             return window.confirm(`公開日が ${date} のままです。今日(${today})の日付にしますか?\n「キャンセル」なら ${date} のまま公開します。`) ? today : undefined
         }
         if (date && date > today) {
-            return window.confirm(`公開日が未来(${date})です。予約公開ではなく、今すぐサイトに出ます。いいですか?`) ? undefined : null
+            return window.confirm(`公開日が未来(${date})です。予約公開ではなく、すぐにサイトに公開されます。よろしいですか?`) ? undefined : null
         }
         return undefined
     }
@@ -584,19 +584,19 @@ export default function AdminNewsPage() {
 
     const handlePublish = () => {
         if (isMailableNews(form.category)) { void openPublishPanel(); return }
-        if (!window.confirm('この記事をサイトに公開します。お知らせ一覧ページにすぐ出ます。いいですか?')) return
+        if (!window.confirm('この記事をサイトに公開します。お知らせ一覧ページにすぐ載ります。よろしいですか?')) return
         const date = confirmPublishDate()
         if (date === null) return
         save('publish', date)
     }
 
     const handleApplyChanges = () => {
-        if (!window.confirm('サイトの記事を、この内容に変えます。いいですか?')) return
+        if (!window.confirm('サイトの記事を、この内容に更新します。よろしいですか?')) return
         save('apply')
     }
 
     const handleUnpublish = () => {
-        if (!window.confirm('この記事をサイトから下げます。記事は下書きとして残ります。いいですか?')) return
+        if (!window.confirm('この記事を非公開にします。記事は下書きとして残ります。よろしいですか?')) return
         save('unpublish')
     }
 
@@ -604,8 +604,8 @@ export default function AdminNewsPage() {
     const deletePost = async (post: NewsPostListItem) => {
         if (busy) return
         const message = post.status === 'PUBLISHED'
-            ? `「${post.title}」を削除します。元に戻せません。\nサイトから下げるだけなら、削除せずに「サイトから下げる」を使ってください。\n削除していいですか?`
-            : `「${post.title}」を削除します。元に戻せません。いいですか?`
+            ? `「${post.title}」を削除します。元に戻せません。\nサイトに出さないだけなら、削除せずに「非公開にする」を使ってください。\n削除してよろしいですか?`
+            : `「${post.title}」を削除します。元に戻せません。よろしいですか?`
         if (!window.confirm(message)) return
         setDeleting(true)
         setFormError(null)
@@ -652,7 +652,7 @@ export default function AdminNewsPage() {
     return (
         <AdminShell
             title="お知らせ"
-            tip="お知らせ一覧ページに出す記事を書いて公開します。公開中の記事が新しい順に並びます。"
+            tip="お知らせ一覧ページに載せる記事を作成・公開します。公開中の記事が新しい順に並びます。"
             // 編集中の主ボタンは「公開」「更新」なので、こちらは 2 番目に下げる
             tools={publishing ? undefined : <Button variant={editing ? 'outline' : 'night'} onClick={startNew} disabled={busy || loading}>新しいお知らせを書く</Button>}
             canLeave={() => !isDirty || window.confirm(DISCARD_MESSAGE)}
@@ -681,7 +681,7 @@ export default function AdminNewsPage() {
                             onChange={setListFilter}
                         />
                         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
-                            <TextField type="search" label="タイトルで探す" value={listQuery} onChange={(e) => setListQuery(e.target.value)} className="min-w-0" />
+                            <TextField type="search" label="タイトルで検索" value={listQuery} onChange={(e) => setListQuery(e.target.value)} className="min-w-0" />
                             <SelectField label="種別で絞り込む" hideLabel value={listCategory} onChange={(e) => setListCategory(e.target.value as NewsCategory | 'ALL')}>
                                 <option value="ALL">すべての種別</option>
                                 {NEWS_CATEGORIES.map((c) => <option key={c} value={c}>{NEWS_CATEGORY_META[c].labelJa}</option>)}
@@ -690,7 +690,7 @@ export default function AdminNewsPage() {
                         {(query || listCategory !== 'ALL') && (
                             <div className="flex flex-wrap items-center gap-x-4 text-mist">
                                 <span>{visiblePosts.length}件見つかりました</span>
-                                <Button variant="quiet" onClick={() => { setListQuery(''); setListCategory('ALL') }}>条件を外す</Button>
+                                <Button variant="quiet" onClick={() => { setListQuery(''); setListCategory('ALL') }}>絞り込みを解除</Button>
                             </div>
                         )}
                         {visiblePosts.length === 0 ? (
@@ -742,11 +742,11 @@ export default function AdminNewsPage() {
                                 {/* 今の状態(サイトに出ているかどうか)を常に見せる */}
                                 <Facts>
                                     {savedStatus === 'PUBLISHED' ? (
-                                        <><Chip color="leaf">サイトに公開中</Chip><span>お知らせ一覧ページに出ています</span></>
+                                        <><Chip color="leaf">サイトに公開中</Chip><span>お知らせ一覧ページに掲載されています</span></>
                                     ) : savedStatus === 'DRAFT' ? (
-                                        <><Chip>下書き</Chip><span>まだサイトに出ていません</span></>
+                                        <><Chip>下書き</Chip><span>サイトには未公開です</span></>
                                     ) : (
-                                        <span>まだ保存していません。保存するまでサイトには出ません</span>
+                                        <span>まだ保存していません。サイトにも未公開です</span>
                                     )}
                                 </Facts>
                                 <div className="flex flex-wrap items-center gap-x-6">
@@ -779,21 +779,21 @@ export default function AdminNewsPage() {
 
                                     {/* AI 下書き(新しいお知らせでは開いた状態、編集中は閉じた状態から) */}
                                     <details open={aiOpen} onToggle={(e) => setAiOpen(e.currentTarget.open)} className="rounded-tool bg-kinari p-4">
-                                        <summary className="cursor-pointer text-lead font-bold leading-[1.6]">AIで下書きを作る(材料から)</summary>
+                                        <summary className="cursor-pointer text-lead font-bold leading-[1.6]">材料からAIで下書きを作る</summary>
                                         <div className="flex flex-col gap-6 pt-4">
                                             <div className="flex items-center gap-2">
-                                                <span>材料を貼って押すと、タイトルと本文の下書きが入ります。</span>
-                                                <Tip label="AIの下書きについて">AI が材料から下書きを作ります。材料に足りない所は、下書きに [要確認] と入ります。AI が間違えることもあるので、公開する前に材料と見比べて確かめてください。電話番号・メールアドレス・住所・URL などは、AI に送る前に伏せます。伏せたもののうち、記事に載せるものは、自分で書き足してください。個人名は伏せずに AI に送ります。下書きに個人名を使うのは、材料に「掲載可」と書いた場合だけです。</Tip>
+                                                <span>材料を入力してボタンを押すと、タイトルと本文の下書きが入ります。</span>
+                                                <Tip label="AIの下書きについて">AI が材料から下書きを作ります。材料に足りない所は、下書きに [要確認] と入ります。AI が間違えることもあるので、公開する前に材料と見比べて確認してください。電話番号・メールアドレス・住所・URL などは、AI に送る前に伏せます。伏せたもののうち、記事に載せるものは、自分で書き足してください。個人名は伏せずに AI に送ります。下書きに個人名を使うのは、材料に「掲載可」と書いた場合だけです。</Tip>
                                             </div>
                                             {/* 話題: 外の記事を紹介するときの決まり(設計 §5・決定ログ 2026-10-24) */}
                                             {form.category === 'TOPIC' && (
                                                 <div className="flex flex-col gap-2">
-                                                    <FieldName>話題に載せるときの決まり</FieldName>
+                                                    <FieldName>「話題」に載せるときのルール</FieldName>
                                                     <ul className="m-0 flex list-disc flex-col gap-1 pl-6 leading-[1.6]">
                                                         <li>DV・虐待・自殺・未成年・裁判中の、個人の話は載せない(報道された記事でも)</li>
                                                         <li>金額・期限・対象・受付時間は、公開前に元のページと照らし合わせる</li>
                                                         <li>明日もsamasama が関わっていない取り組みを、関わったように書かない(「連携」「推奨」も使わない)</li>
-                                                        <li>このサイトを使った人の記事を載せるときは、記事の本人と媒体に一言断ってから</li>
+                                                        <li>このサイトを使った人の記事は、記事の本人と媒体に一言断ってから載せる</li>
                                                     </ul>
                                                 </div>
                                             )}
@@ -821,10 +821,10 @@ export default function AdminNewsPage() {
                                                                     variant="quiet"
                                                                     onClick={() => setMaterials((m) => ({ ...m, urls: m.urls.length > 1 ? m.urls.filter((_, k) => k !== index) : [''] }))}
                                                                     disabled={busy}
-                                                                    aria-label={`URL ${index + 1} を消す`}
+                                                                    aria-label={`URL ${index + 1} を削除`}
                                                                     className="shrink-0"
                                                                 >
-                                                                    消す
+                                                                    削除
                                                                 </Button>
                                                             )}
                                                         </div>
@@ -839,7 +839,7 @@ export default function AdminNewsPage() {
                                                     </div>
                                                     {materials.pageText && (
                                                         <details>
-                                                            <summary className="cursor-pointer leading-[1.6]">AI が読んだ内容を確かめる({materials.pageText.length}文字。直してから「材料から下書きを作る」で作り直せます)</summary>
+                                                            <summary className="cursor-pointer leading-[1.6]">AI が読んだ内容を確認する({materials.pageText.length}文字。修正してから「材料から下書きを作る」で作り直せます)</summary>
                                                             <div className="pt-4">
                                                                 <TextArea
                                                                     label="AI が読んだ内容"
@@ -854,7 +854,7 @@ export default function AdminNewsPage() {
                                                 </div>
                                             )}
                                             <TextArea
-                                                label={isUrlSource ? <>材料<LabelHint>追加のメモ。電話で聞いたことなど。URL がないときはここにページの文章を貼る</LabelHint></> : '材料'}
+                                                label={isUrlSource ? <>材料<LabelHint>追加のメモ。電話で聞いたことなど。URL がないときは、ページの文章を貼り付ける</LabelHint></> : '材料'}
                                                 value={materials.notes}
                                                 onChange={(e) => setMaterials((m) => ({ ...m, notes: e.target.value }))}
                                                 maxLength={NEWS_MATERIAL_MAX}
@@ -863,11 +863,11 @@ export default function AdminNewsPage() {
                                                     form.category === 'MAINTENANCE'
                                                         ? '例: 10月5日(日) 午前2時〜4時 サーバーメンテナンス。ログインと相談の投稿ができない'
                                                         : form.category === 'INTERVIEW'
-                                                            ? '例: 誰に何を聞いたか、印象に残った一言(URL を入れたなら空でもよい)'
+                                                            ? '例: 誰に何を聞いたか、印象に残った一言(URL を入力したら空欄でもよい)'
                                                             : form.category === 'TOPIC'
-                                                                ? '例: 紹介したい理由、読者に伝えたいこと(URL を入れたなら空でもよい。読み取れないページは、ここに本文を貼る)'
+                                                                ? '例: 紹介したい理由、読者に伝えたいこと(URL を入力したら空欄でもよい。読み取れないページは、本文を貼り付ける)'
                                                                 : isSupporterJoined
-                                                                    ? '例:\n【電話で聞いたこと】・担当は○○さん(掲載可) ・活動地域は熊本市\n書かないでと言われた話には「非公開」と付ける'
+                                                                    ? '例:\n【電話で聞いたこと】・担当は○○さん(掲載可) ・活動地域は熊本市\n掲載を断られた話には「非公開」と書く'
                                                                     : '伝えたいことの箇条書き(何が・いつから・変わらないこと・変わること)'
                                                 }
                                             />
@@ -884,7 +884,7 @@ export default function AdminNewsPage() {
 
                                     <div className="flex flex-col gap-2">
                                         <TextArea label={<>本文<LabelHint>{form.body.length}/{NEWS_BODY_MAX}</LabelHint></>} value={form.body} onChange={(e) => update('body', e.target.value)} maxLength={NEWS_BODY_MAX} rows={14} />
-                                        <Note>書式は3つだけ: 空行で段落を分ける / 行頭「## 」で小見出し / https:// から始まるURLは自動でリンクになる。見た目は上の「見え方を確認」で確かめられます</Note>
+                                        <Note>書式は3つだけ: 空行で段落を分ける / 行頭「## 」で小見出し / https:// から始まるURLは自動でリンクになる。見た目は上の「プレビュー」で確認できます</Note>
                                     </div>
 
                                     {/* サイト内の団体(参加団体のみ) */}
@@ -897,24 +897,24 @@ export default function AdminNewsPage() {
                                                     <option value={linkedSupporterId}>(公開されていない支援団体)</option>
                                                 )}
                                             </SelectField>
-                                            <Note>選ぶと、本文の下に支援団体のタイルと「この支援団体のページを見る」ボタンが出ます。本文の最後に支援団体のページのアドレスが 1 行入ります(消すと外れます)。団体サイトのカードは、下の外部リンクで出ます</Note>
+                                            <Note>選ぶと、本文の下に支援団体のタイルと「この支援団体のページを見る」ボタンが表示されます。本文の最後に支援団体のページの URL が 1 行入ります(削除すると表示されません)。団体サイトのカードは、下の外部リンクで表示します</Note>
                                         </div>
                                     )}
 
                                     {/* 外部リンク */}
                                     <div className="flex flex-col gap-2">
                                         <TextField type="url" label="外部リンク" hint="任意。note・新聞社・団体のブログの記事など" value={form.external_url} onChange={(e) => update('external_url', e.target.value)} placeholder="https://(記事のページ)" />
-                                        <Note>入れると、記事ページの本文の下に「続きを読む(外部サイトが開きます)」ボタンが出ます。トップと一覧からは必ずサイト内の記事ページに入るので、本文に2〜3行の導入文を書いてください</Note>
+                                        <Note>入力すると、記事ページの本文の下に「続きを読む(外部サイトが開きます)」ボタンが表示されます。トップと一覧からは必ずサイト内の記事ページが開くので、本文に2〜3行の導入文を書いてください</Note>
                                     </div>
 
                                     {/* 公開日 */}
                                     <div className="flex flex-col gap-2">
                                         <TextField type="date" label="公開日" hint="表示日・並び順" value={form.published_at} onChange={(e) => update('published_at', e.target.value)} className="max-w-[320px]" />
-                                        <Note>空のままなら、公開した日が入ります。未来の日付にしても予約公開にはなりません</Note>
+                                        <Note>空欄のままなら、公開した日が入ります。未来の日付にしても予約公開にはなりません</Note>
                                     </div>
 
                                     {isSupporterJoined && (
-                                        <Inset><p className="m-0 leading-[1.6]">参加した支援団体の記事は、下書き保存して、本文を支援団体に送って OK をもらってから公開してください</p></Inset>
+                                        <Inset><p className="m-0 leading-[1.6]">支援団体の記事は、下書き保存して本文を支援団体に送り、了承を得てから公開してください</p></Inset>
                                     )}
                                 </>
                             )}
@@ -922,7 +922,7 @@ export default function AdminNewsPage() {
                             {hasPlaceholder && (
                                 <p className="m-0 flex gap-2 rounded-tool bg-kinari p-4 leading-[1.6]">
                                     <LineIcon name="warn" size={20} className="shrink-0 text-coral" />
-                                    <span>「[要確認]」か、連絡先などを伏せた印(【電話番号】など)が残っています。正しい内容に書き換えるか、消してください。残っている間は公開できません(下書きとしては保存できます)。</span>
+                                    <span>「[要確認]」か、連絡先などを伏せた箇所(【電話番号】など)が残っています。正しい内容に書き換えるか、削除してください。残っている間は公開できません(下書きとしては保存できます)。</span>
                                 </p>
                             )}
 
@@ -931,7 +931,7 @@ export default function AdminNewsPage() {
                                 {/* 状態は、パソコンの幅では編集欄の頭に出ているので繰り返さない */}
                                 <Facts className={cx(!isDirty && 'desk:hidden')}>
                                     <span className="desk:hidden">
-                                        {savedStatus === 'PUBLISHED' ? <Chip color="leaf">サイトに公開中</Chip> : savedStatus === 'DRAFT' ? '下書き(サイトに出ていません)' : 'まだ保存していません'}
+                                        {savedStatus === 'PUBLISHED' ? <Chip color="leaf">サイトに公開中</Chip> : savedStatus === 'DRAFT' ? '下書き(サイトには未公開)' : 'まだ保存していません'}
                                     </span>
                                     {isDirty && <span className="text-ink">保存していない変更があります</span>}
                                 </Facts>
@@ -953,10 +953,10 @@ export default function AdminNewsPage() {
                                     {savedStatus === 'PUBLISHED' ? (
                                         <>
                                             <Button onClick={handleApplyChanges} disabled={busy || hasPlaceholder || !isDirty} aria-busy={savingAction === 'apply'}>
-                                                {savingAction === 'apply' ? 'サイトを更新しています…' : isDirty ? '直した内容でサイトを更新' : '変更はありません'}
+                                                {savingAction === 'apply' ? 'サイトを更新しています…' : isDirty ? 'サイトを更新する' : '変更はありません'}
                                             </Button>
                                             <Button variant="outline" onClick={handleUnpublish} disabled={busy} aria-busy={savingAction === 'unpublish'}>
-                                                {savingAction === 'unpublish' ? 'サイトから下げています…' : 'サイトから下げる(記事は残ります)'}
+                                                {savingAction === 'unpublish' ? '非公開にしています…' : '非公開にする(記事は残ります)'}
                                             </Button>
                                         </>
                                     ) : (
@@ -965,7 +965,7 @@ export default function AdminNewsPage() {
                                                 {savingAction === 'publish' ? '公開しています…' : 'サイトに公開する'}
                                             </Button>
                                             <Button variant="outline" onClick={handleSaveDraft} disabled={busy} aria-busy={savingAction === 'draft'}>
-                                                {savingAction === 'draft' ? '下書きを保存しています…' : '下書き保存(サイトには出ません)'}
+                                                {savingAction === 'draft' ? '下書きを保存しています…' : '下書き保存(公開されません)'}
                                             </Button>
                                         </>
                                     )}

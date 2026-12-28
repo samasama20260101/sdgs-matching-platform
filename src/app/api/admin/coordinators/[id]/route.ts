@@ -26,7 +26,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if ('response' in auth) return auth.response
   if (!isUuid(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const parsed = schema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: '入力内容を確認してください', code: 'INVALID' }, { status: 400 })
   const p = parsed.data
   const failed = (e: unknown) => {
     console.error('[api/admin/coordinators/:id]', e)
@@ -35,13 +35,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { data: contract, error } = await supabaseAdmin.from('coordinator_contracts').select('*').eq('id', id).maybeSingle()
   if (error) return failed(error)
   if (!contract) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const wrongState = NextResponse.json({ error: 'いまの状態ではできません', code: 'WRONG_STATE' }, { status: 409 })
+  const wrongState = NextResponse.json({ error: '現在の状態では操作できません', code: 'WRONG_STATE' }, { status: 409 })
   const now = new Date().toISOString()
   const requested = p.action === 'CONFIRM' || p.action === 'DECLINE'
   if (contract.status !== (requested ? 'REQUESTED' : 'ACTIVE')) return wrongState
 
   // 同じ団体の契約の期間は重ねない(更新の二度押しや、お試しの途中から始まる本契約を断る)
-  const overlapping = NextResponse.json({ error: 'この契約の期間が、この団体のほかの契約と重なっています。開始日と終了日を確かめてください。', code: 'OVERLAP' }, { status: 409 })
+  const overlapping = NextResponse.json({ error: 'この契約の期間が、この団体のほかの契約と重なっています。開始日と終了日を確認してください。', code: 'OVERLAP' }, { status: 409 })
   if ('startsOn' in p) {
     let q = supabaseAdmin.from('coordinator_contracts').select('id').eq('organization_id', contract.organization_id).eq('status', 'ACTIVE').lte('starts_on', p.endsOn).gte('ends_on', p.startsOn)
     if (p.action !== 'RENEW') q = q.neq('id', id)

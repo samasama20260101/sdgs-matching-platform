@@ -27,7 +27,7 @@ export async function GET(request: Request, { params }: Params) {
     return NextResponse.json({ counts: { ALL: recipients.ALL.length, OPTED_IN: recipients.OPTED_IN.length }, mailing, testOnly: !isProductionDeployment() })
   } catch (e) {
     console.error('[admin/news/mail] get', e)
-    return fail(500, '送る人数を読めませんでした。戻って、もう一度お試しください')
+    return fail(500, '送信人数を取得できませんでした。戻って、もう一度お試しください')
   }
 }
 
@@ -37,17 +37,17 @@ export async function POST(request: Request, { params }: Params) {
   const { id } = await params
   if (!isUuid(id)) return fail(404, 'お知らせが見つかりません')
   const { audience } = ((await request.json().catch(() => null)) ?? {}) as { audience?: unknown }
-  if (!isNewsMailAudience(audience)) return fail(400, 'メールを送る相手を選んでください')
+  if (!isNewsMailAudience(audience)) return fail(400, 'メールの送信先を選んでください')
   try {
     const { data: post, error } = await supabaseAdmin.from('news_posts').select('status, category, title').eq('id', id).maybeSingle()
     if (error) throw error
     if (!post) return fail(404, 'お知らせが見つかりません')
-    if (post.status !== 'PUBLISHED') return fail(409, '公開してからでないと、メールは送れません')
-    if (!isMailableNews(post.category as NewsCategory)) return fail(409, '公開しましたが、メールは送っていません。メールで送れるのは、種別が「お知らせ」か「メンテナンス」のものだけです。メールでも送りたいときは、種別を「お知らせ」にした記事を新しく書いてください。')
-    if (!(await openMailer())) return fail(503, '公開しましたが、メールは送っていません。メールを送る仕組みの設定が済んでいないためです。開発の担当者に連絡してください。')
+    if (post.status !== 'PUBLISHED') return fail(409, 'メールは、公開してから送信してください')
+    if (!isMailableNews(post.category as NewsCategory)) return fail(409, '公開しましたが、メールは送信していません。メールで送信できるのは、種別が「お知らせ」か「メンテナンス」の記事だけです。メールも送信したいときは、種別を「お知らせ」にした記事を新しく作成してください。')
+    if (!(await openMailer())) return fail(503, '公開しましたが、メールは送信していません。メール送信の設定が済んでいないためです。開発担当に連絡してください。')
     if (!(await loadNewsMailing(id))) {
       const queued = await queueNewsMail(id, audience, auth.appUser.id)
-      if (queued === 0) return fail(409, 'メールを送る相手がいません。「送らない」を選んで公開してください')
+      if (queued === 0) return fail(409, 'メールの送信先がありません。「送信しない」を選んで公開してください')
       const { error: logError } = queued === null ? { error: null } : await supabaseAdmin.from('audit_logs').insert({
         actor_user_id: auth.appUser.id, action: 'news_mail_queued', target_table: 'news_posts', target_id: id, metadata: { title: post.title, audience, count: queued },
       })
@@ -57,6 +57,6 @@ export async function POST(request: Request, { params }: Params) {
     return NextResponse.json({ mailing: await loadNewsMailing(id) })
   } catch (e) {
     console.error('[admin/news/mail] post', e)
-    return fail(500, 'メールを送る途中でエラーになりました。「メールを送る」を押すと、まだ送っていない人にだけ送ります')
+    return fail(500, 'メールの送信中にエラーが発生しました。「メールを送信する」を押すと、まだ送信していない人にだけ送信します')
   }
 }

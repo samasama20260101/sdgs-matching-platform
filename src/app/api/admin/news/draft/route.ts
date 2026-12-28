@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: '材料を入力してください', code: result.code }, { status: 400 })
   }
   if (result.code === 'NO_API_KEY') {
-    return NextResponse.json({ error: 'AI下書きは使えません(APIキー未設定)。手で書けます', code: result.code }, { status: 503 })
+    return NextResponse.json({ error: 'AIの下書きは使えません(APIキー未設定)。自分で入力してください', code: result.code }, { status: 503 })
   }
-  return NextResponse.json({ error: '下書きを作れませんでした。もう一度試すか、手で書いてください', code: result.code }, { status: 502 })
+  return NextResponse.json({ error: '下書きを作れませんでした。もう一度試すか、自分で入力してください', code: result.code }, { status: 502 })
 }

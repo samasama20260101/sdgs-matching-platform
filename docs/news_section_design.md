@@ -39,7 +39,7 @@ RLS は有効でポリシーなし(anon・authenticated は読めない)。API �
 |---|---|---|
 | `NOTICE` | お知らせ | 運営からの連絡(運営体制、受付終了など) |
 | `MAINTENANCE` | メンテナンス | 事前告知(当日の遮断は `MAINTENANCE_MODE`、`docs/operations.md` §6) |
-| `SUPPORTER_JOINED` | 参加団体 | 「XXX が参加しました」+ 団体紹介 |
+| `SUPPORTER_JOINED` | 支援団体(2026-12-29 までは「参加団体」) | 「XXX が参加しました」+ 団体紹介 |
 | `INTERVIEW` | インタビュー | 外部の記事(note・新聞社・団体のブログなど)への導入文 + 外部リンク |
 | `TOPIC` | 話題 | 外の人が書いた記事・ページの紹介(行政の動き・他団体の活動・報道など) |
 

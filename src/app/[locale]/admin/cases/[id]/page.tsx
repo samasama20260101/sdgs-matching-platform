@@ -63,20 +63,20 @@ type Payload = {
   suggestions: { rank: number; reason: string | null; method: string; name: string; phone: string | null; website: string | null }[]
 }
 
-const STATUS: Record<string, string> = { OPEN: '申し出を待っている', MATCHED: '一緒に進めている', RESOLVED: '解決', CLOSED: '終了', CANCELLED: '取り消し' }
+const STATUS: Record<string, string> = { OPEN: '受付中', MATCHED: '支援中', RESOLVED: '解決', CLOSED: '終了', CANCELLED: '取り消し' }
 const SUBJECT: Record<string, string> = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域', NATION: '国' }
-const REASON: Record<string, string> = { WORDS: '相談に書かれた言葉', MINOR: '18歳未満', INDICATOR: '指標の印', AI: 'AI の判定', AI_UNAVAILABLE: 'AI で分類できなかった', ADMIN: '運営が機微にした', ADMIN_CLEARED: '運営が外した' }
+const REASON: Record<string, string> = { WORDS: '相談に書かれた言葉', MINOR: '18歳未満', INDICATOR: '指標の区分', AI: 'AI の判定', AI_UNAVAILABLE: 'AI で分類できなかった', ADMIN: '運営が指定した', ADMIN_CLEARED: '運営が解除した' }
 const SOURCE: Record<string, string> = { SELF: '相談者', AI: 'AI', ADMIN: '運営' }
-const INDICATOR_STATUS: Record<string, string> = { PROPOSED: '候補', CONFIRMED: '確定', REJECTED: '外した' }
+const INDICATOR_STATUS: Record<string, string> = { PROPOSED: '候補', CONFIRMED: '確定', REJECTED: '除外' }
 const OFFER_STATUS: Record<string, string> = { PENDING: '返事待ち', INVITED: '招待', ACCEPTED: '選ばれた', DECLINED: '見送り', WITHDRAWN: '取り下げ', EXPIRED: '期限切れ' }
-const REFERRAL_STATUS: Record<string, string> = { CONSENTED: 'まだ伝えていない', CONTACTED: '伝えた', DONE: '済み', WITHDRAWN: '取り下げ' }
+const REFERRAL_STATUS: Record<string, string> = { CONSENTED: '未連絡', CONTACTED: '連絡済み', DONE: '対応済み', WITHDRAWN: '取り下げ' }
 // 相談者の画面の選択肢(messages の consult.cancel.reasons)と同じ言葉
-const CANCEL_REASON: Record<CancelReason, string> = { SOLVED_ELSEWHERE: 'ほかの所で解決した', NO_MATCH: '合う支え手が見つからなかった', NO_REPLY: '返事が来なかった', NOT_NOW: '今は相談をやめておきたい', OTHER: 'そのほか' }
+const CANCEL_REASON: Record<CancelReason, string> = { SOLVED_ELSEWHERE: 'ほかの所で解決した', NO_MATCH: '合う支え手が見つからなかった', NO_REPLY: '返事が来なかった', NOT_NOW: '今は相談をやめておきたい', OTHER: 'その他' }
 const LOCALE: Record<string, string> = { ja: '日本語', en: '英語', es: 'スペイン語' }
 
 function entryText(c: AdminCase) {
   if (c.entryChannel === 'SHOP_CODE') return `相談所のコード${c.entryCode ? `(${c.entryCode})` : ''}`
-  if (c.entryChannel === 'PROXY') return `支援団体の代理の登録(${c.proxyName ?? '—'}${c.proxyDisplayName ? `・呼び名 ${c.proxyDisplayName}` : ''})`
+  if (c.entryChannel === 'PROXY') return `支援団体の代理登録(${c.proxyName ?? '—'}${c.proxyDisplayName ? `・呼び名 ${c.proxyDisplayName}` : ''})`
   return c.entryChannel === 'LENS' ? 'LENS' : 'アプリ'
 }
 
@@ -100,7 +100,7 @@ function SensitivityPanel({ c, onDone }: { c: AdminCase; onDone: () => Promise<v
       await apiFetch(`/api/admin/cases/${c.id}`, { method: 'PATCH', json: { sensitive: true } })
       await onDone()
     } catch (e) {
-      setError(e instanceof ApiError && e.code === 'CONFLICT' ? 'ほかの操作と重なりました。読み直してから、もう一度選んでください。' : '直せませんでした。')
+      setError(e instanceof ApiError && e.code === 'CONFLICT' ? 'ほかの操作と重なりました。ページを再読み込みして、もう一度お試しください。' : '変更できませんでした。')
     } finally {
       setBusy(false)
     }
@@ -109,17 +109,17 @@ function SensitivityPanel({ c, onDone }: { c: AdminCase; onDone: () => Promise<v
   return (
     <Inset title="機微の扱い">
       <span className="text-body">
-        いまは{c.isSensitive ? '機微として扱っています' : '機微として扱っていません'}
+        現在は{c.isSensitive ? '機微として扱っています' : '機微として扱っていません'}
         {c.sensitiveReasons.length > 0 ? `(理由: ${c.sensitiveReasons.map((r) => REASON[r] ?? r).join('・')})` : ''}。
       </span>
       {unavailable && c.isSensitive && (
         <Lead>相談が届いたときに AI で分類できなかったので、機微として扱っています。毎日自動で分類し直しますが、分類できたあとも、機微としての扱いは変わりません。</Lead>
       )}
       <span className="text-note leading-[1.8] text-mist">
-        機微な相談の中身が見えるのは、承認済みの支援団体と、契約中のコーディネーターのメンバーのうち、認証アプリでの確認を済ませた人だけです。個人の支え手には出ません。
+        機微な相談の内容を見られるのは、承認済みの支援団体と、契約中のコーディネーターのメンバーのうち、2段階認証を済ませた人だけです。個人の支え手には表示されません。
       </span>
       <ErrorNote>{error}</ErrorNote>
-      {!c.isSensitive && <><span className="text-note text-mist">機微にすると戻せません。</span><Button variant="outline" disabled={busy} onClick={() => void set()}>機微として扱う</Button></>}
+      {!c.isSensitive && <><span className="text-note text-mist">機微として扱うと、元に戻せません。</span><Button variant="outline" disabled={busy} onClick={() => void set()}>機微として扱う</Button></>}
     </Inset>
   )
 }
@@ -166,8 +166,8 @@ function ToldButton({ id, told, onDone }: { id: string; told: boolean; onDone: (
   }
   return (
     <>
-      <Button variant="quiet" disabled={busy} onClick={() => void set()}>{told ? '記録を取り消す' : '伝えたと記録する'}</Button>
-      {failed && <span role="alert" className="text-coral-ink">{told ? '取り消せませんでした。' : '記録できませんでした。'}ページを開き直してください。</span>}
+      <Button variant="quiet" disabled={busy} onClick={() => void set()}>{told ? '記録を取り消す' : '連絡済みにする'}</Button>
+      {failed && <span role="alert" className="text-coral-ink">{told ? '取り消せませんでした。' : '記録できませんでした。'}ページを再読み込みしてください。</span>}
     </>
   )
 }
@@ -193,7 +193,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
           <Heading level={2} sentence>{erased ? '相談者が退会した相談' : c.title}</Heading>
           <Facts>
             <span>{c.displayId}</span>
-            <span>{jst(c.createdAt)} に届いた</span>
+            <span>{jst(c.createdAt)} に受付</span>
             <Chip color="night">{STATUS[c.status] ?? c.status}</Chip>
             {c.urgent && <Chip color="coral">緊急</Chip>}
             {c.isSensitive && <Chip color="coral">機微</Chip>}
@@ -201,14 +201,14 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
           </Facts>
         </div>
 
-        <Section title="書いた内容">
-          {gone && <Lead>相談者は {jst(gone)} に退会しました。{erased ? '相談の内容とやりとりは消しました。' : 'やりとりは消しました。残っている内容は、運営だけが読めます。'}</Lead>}
+        <Section title="相談の内容">
+          {gone && <Lead>相談者は {jst(gone)} に退会しました。{erased ? '相談の内容とやりとりは削除しました。' : 'やりとりは削除しました。残っている内容は、運営だけが読めます。'}</Lead>}
           <p className="m-0 max-w-[720px] whitespace-pre-wrap text-lead leading-[1.8]">{c.description}</p>
           <Details rows={[['いつから', c.since], ['どうしたいか', c.wish]]} />
           {/* 提案が 0 件だったときに相談者が書き足したもの(#193)。古い順 */}
           {c.addenda.map((a) => (
             <div key={a.id} className="flex max-w-[720px] flex-col gap-1 border-t border-line pt-4">
-              <span className="text-note text-mist">{jst(a.createdAt)} に書き足し</span>
+              <span className="text-note text-mist">{jst(a.createdAt)} に追記</span>
               <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{a.body}</p>
             </div>
           ))}
@@ -227,7 +227,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
             <Rows>
               {data.offers.map((o) => (
                 <Line key={o.id} title={o.name}>
-                  <Chip color={o.status === 'ACCEPTED' ? 'leaf' : 'steel'}>{o.hidden ? '相談者には非表示' : OFFER_STATUS[o.status] ?? o.status}{o.status === 'ACCEPTED' && o.acceptedOrder === 1 ? '(中心)' : ''}</Chip>
+                  <Chip color={o.status === 'ACCEPTED' ? 'leaf' : 'steel'}>{o.hidden ? '相談者には非表示' : OFFER_STATUS[o.status] ?? o.status}{o.status === 'ACCEPTED' && o.acceptedOrder === 1 ? '(主担当)' : ''}</Chip>
                   <span>{o.kind === 'ORGANIZATION' ? '支援団体' : '個人の支え手'}</span>
                   <span>{jst(o.createdAt)}</span>
                 </Line>
@@ -237,7 +237,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
         </Section>
 
         <Section title="相談者に提案した支援団体">
-          {data.suggestions.length === 0 ? <Lead>{gone ? 'ありません。' : 'まだありません(届けた直後に作ります。合う団体がないときも出ません)。'}</Lead> : (
+          {data.suggestions.length === 0 ? <Lead>{gone ? 'ありません。' : 'まだありません(受付直後に作成します。合う団体がないときも表示されません)。'}</Lead> : (
             <Rows>
               {data.suggestions.map((s) => (
                 <Line key={s.rank} title={`${s.rank}. ${s.name}`}>
@@ -257,7 +257,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
             <Rows>
               {data.referrals.map((r) => (
                 <Line key={r.id} title={r.name}>
-                  <Chip color={r.status === 'CONTACTED' ? 'leaf' : r.status === 'CONSENTED' && telling ? 'tomoshibi' : 'steel'}>{r.status === 'CONSENTED' && !telling ? '伝えた記録なし' : REFERRAL_STATUS[r.status] ?? r.status}</Chip>
+                  <Chip color={r.status === 'CONTACTED' ? 'leaf' : r.status === 'CONSENTED' && telling ? 'tomoshibi' : 'steel'}>{r.status === 'CONSENTED' && !telling ? '連絡の記録なし' : REFERRAL_STATUS[r.status] ?? r.status}</Chip>
                   <span>{jst(r.consentedAt)} に依頼</span>
                   {r.toldAt && <span>{jst(r.toldAt)} に記録{r.toldBy && `(${r.toldBy})`}</span>}
                   {r.phone && <span>電話 {r.phone}{r.phoneUnchecked && '(未確認)'}</span>}
@@ -280,7 +280,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
             ['分野', c.areas.join(' / ')],
             ['地域', [country, c.regionName, c.city].filter(Boolean).join(' ') || '—'],
             ['言語', (c.locale && LOCALE[c.locale]) ?? c.locale ?? '—'],
-            ['入口', entryText(c)],
+            ['受付経路', entryText(c)],
             ['24時間申し出なし', c.escalatedAt && jst(c.escalatedAt)],
             ['解決の報告', c.supporterResolvedAt && jst(c.supporterResolvedAt)],
             ['解決', c.resolvedAt && jst(c.resolvedAt)],
@@ -290,7 +290,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
           {!erased && <span className="text-note leading-[1.8] text-mist">
             {c.indicatorsBy === 'AI'
               ? c.classification
-                ? `${c.classification.addenda > 0 ? `相談者の書き足し(${c.classification.addenda} 回目)を合わせて AI が選び直しました` : '相談が届いたときに AI が選びました'}(${c.classification.model ?? 'モデル不明'}・${jst(c.classification.generatedAt)})。AI の判定: ${c.classification.urgent ? '緊急' : '緊急でない'}・${c.classification.sensitive ? '機微' : '機微でない'}。`
+                ? `${c.classification.addenda > 0 ? `相談者の追記(${c.classification.addenda} 回目)を合わせて AI が選び直しました` : '相談が届いたときに AI が選びました'}(${c.classification.model ?? 'モデル不明'}・${jst(c.classification.generatedAt)})。AI の判定: ${c.classification.urgent ? '緊急' : '緊急でない'}・${c.classification.sensitive ? '機微' : '機微でない'}。`
                 : `相談が届いたときに AI で分類できませんでした。${gone ? '' : '毎日午前2時に、自動で分類し直します。'}`
               : '相談者が選んだもの(相談フォームに困りごとを選ぶ欄があった頃の相談)と、AI の候補です。'}
           </span>}

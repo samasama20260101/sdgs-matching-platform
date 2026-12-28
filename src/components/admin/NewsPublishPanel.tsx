@@ -16,18 +16,18 @@ type Choice = 'NONE' | NewsMailAudience
 type MailInfo = { counts: Record<NewsMailAudience, number>; mailing: NewsMailing | null; testOnly: boolean }
 
 const CHOICES: readonly { key: Choice; title: string; note: string }[] = [
-  { key: 'NONE', title: '送らない', note: 'アプリのお知らせに出すだけ' },
-  { key: 'OPTED_IN', title: 'メールを受け取る設定の人に送る', note: '機能の追加や休止など、サービスの重要な変更のとき' },
-  { key: 'ALL', title: 'メールアドレスを登録している全員に送る', note: '利用規約やプライバシーポリシーを変えるとき。メールをオフにしている人にも届きます' },
+  { key: 'NONE', title: '送信しない', note: 'アプリのお知らせに掲載するだけ' },
+  { key: 'OPTED_IN', title: 'メールを受け取る設定の人に送信する', note: '機能の追加や休止など、サービスの重要な変更のとき' },
+  { key: 'ALL', title: 'メールアドレスを登録している全員に送信する', note: '利用規約やプライバシーポリシーを変更するとき。メールをオフにしている人にも届きます' },
 ]
 const FOOTER_JA: Record<NewsMailAudience, string> = { OPTED_IN: FOOTER.ja, ALL: NEWS_TO_ALL.ja }
 
 export function mailResultText(m: NewsMailing): string {
   return [
-    `${m.sent}人にメールを送りました。`,
-    m.pending > 0 && `まだ送れていない${m.pending}人には、朝8時から夜8時まで1時間ごとに、自動で続きを送ります。1日に送れる数の上限に達したときは、残りの人に翌日送ります。`,
-    m.uncertain > 0 && `ほかに、メールが届いたか分からない人が${m.uncertain}人います。同じメールが2通届くのを防ぐため、送り直しはしません。`,
-    m.pending + m.uncertain > 0 && '操作は要りません。',
+    `${m.sent}人にメールを送信しました。`,
+    m.pending > 0 && `未送信の${m.pending}人には、朝8時から夜8時まで1時間ごとに自動で送信します。1日の送信数の上限に達したときは、残りの人に翌日送信します。`,
+    m.uncertain > 0 && `ほかに、メールが届いたか分からない人が${m.uncertain}人います。同じメールが2通届くのを防ぐため、再送はしません。`,
+    m.pending + m.uncertain > 0 && '操作は必要ありません。',
   ].filter(Boolean).join('')
 }
 
@@ -62,7 +62,7 @@ export function NewsPublishPanel({ post, published, publish, publishError, onBac
       const { to } = await apiFetch<{ to: string }>(`/api/admin/news/${post.id}/mail-test`, { method: 'POST', json: { audience } })
       setTested(to)
     } catch (e) {
-      setError(messageOf(e, '試しのメールを送れませんでした。もう一度「自分あてに試しに送る」を押してください'))
+      setError(messageOf(e, 'テストメールを送信できませんでした。もう一度「自分にテスト送信する」を押してください'))
     } finally {
       setBusy(null)
     }
@@ -91,7 +91,7 @@ export function NewsPublishPanel({ post, published, publish, publishError, onBac
     } catch (e) {
       console.error(e)
       // 409・503 は、送れない理由をサーバーが返す。ほかは途中で止まったとき
-      setError(e instanceof ApiError && (e.status === 409 || e.status === 503) ? e.message : `お知らせは公開できましたが、メールの送信が途中で止まりました。送る相手は全部で${count}人です。「メールを送る」を押すと、まだ送っていない人にだけ送ります。`)
+      setError(e instanceof ApiError && (e.status === 409 || e.status === 503) ? e.message : `お知らせは公開できましたが、メールの送信が途中で止まりました。送信先は全部で${count}人です。「メールを送信する」を押すと、まだ送信していない人にだけ送信します。`)
     } finally {
       setBusy(null)
     }
@@ -103,14 +103,14 @@ export function NewsPublishPanel({ post, published, publish, publishError, onBac
         <Heading level={2}>お知らせを公開する</Heading>
         <p className="m-0 text-body text-mist wrap-anywhere">{post.title}</p>
       </div>
-      {loadError ? <ErrorNote>送る人数を読めませんでした。戻って、もう一度お試しください</ErrorNote> : !info ? <Spinner /> : (
+      {loadError ? <ErrorNote>送信人数を取得できませんでした。戻って、もう一度お試しください</ErrorNote> : !info ? <Spinner /> : (
         <>
           {already ? (
-            <p className="m-0 leading-[1.7]">このお知らせのメールは、{jstDay(already.createdAt)}に送りました。もう一度公開しても、メールは送られません。</p>
+            <p className="m-0 leading-[1.7]">このお知らせのメールは、{jstDay(already.createdAt)}に送信しました。もう一度公開しても、メールは送信されません。</p>
           ) : (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-8 desk:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <fieldset disabled={busy !== null} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-                <legend className="p-0 pb-2 text-lead font-bold">メールでも送りますか</legend>
+                <legend className="p-0 pb-2 text-lead font-bold">メールも送信しますか</legend>
                 {CHOICES.filter((c) => !published || c.key !== 'NONE').map((c) => (
                   <label key={c.key} className={cx('flex min-h-[48px] cursor-pointer gap-4 rounded-tool px-4 py-2', choice === c.key ? choiceOn : choiceOff)}>
                     <input type="radio" name="news-mail-to" checked={choice === c.key} onChange={() => { setChoice(c.key); setTested(null); setError(null) }} className="mt-1 h-5 w-5 shrink-0 accent-night" />
@@ -120,8 +120,8 @@ export function NewsPublishPanel({ post, published, publish, publishError, onBac
                     </span>
                   </label>
                 ))}
-                {audience && <p className="m-0 pt-2 text-lead">送る人数: <strong>{count}人</strong></p>}
-                {audience && info.testOnly && <p className="m-0 text-note text-mist">これはテスト用の画面です。メールはテスト用に決めた宛先にだけ届き、登録している人には届きません。</p>}
+                {audience && <p className="m-0 pt-2 text-lead">送信人数: <strong>{count}人</strong></p>}
+                {audience && info.testOnly && <p className="m-0 text-note text-mist">ここはテスト環境です。メールはテスト用に決めた宛先にだけ届き、登録者には届きません。</p>}
               </fieldset>
               {audience && (
                 <section aria-label="届くメール" className="flex min-w-0 flex-col gap-4 self-start rounded-tool border border-line-strong p-4">
@@ -140,17 +140,17 @@ export function NewsPublishPanel({ post, published, publish, publishError, onBac
               )}
             </div>
           )}
-          {audience && <p className="m-0 rounded-tool bg-coral-soft px-4 py-2 leading-[1.7] text-coral-ink">送ったメールは取り消せません。先に自分あてに送って、文面を確かめてください。</p>}
+          {audience && <p className="m-0 rounded-tool bg-coral-soft px-4 py-2 leading-[1.7] text-coral-ink">送信したメールは取り消せません。先に自分にテスト送信して、文面を確認してください。</p>}
           <div role="status" aria-live="polite" className="empty:hidden">
-            {busy === 'publish' && progress ? <p className="m-0">メールを送っています…({progress.sent + progress.uncertain} / {progress.sent + progress.uncertain + progress.pending}人)</p>
-              : tested && <p className="m-0 text-leaf-ink">{tested} に送りました。{!published && 'メールの「お知らせを読む」は、公開するまで開けません。'}</p>}
+            {busy === 'publish' && progress ? <p className="m-0">メールを送信しています…({progress.sent + progress.uncertain} / {progress.sent + progress.uncertain + progress.pending}人)</p>
+              : tested && <p className="m-0 text-leaf-ink">{tested} に送信しました。{!published && 'メールの「お知らせを読む」は、公開するまで開けません。'}</p>}
           </div>
           <ErrorNote>{error ?? publishError}</ErrorNote>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {audience && <Button variant="outline" onClick={test} disabled={busy !== null}>{busy === 'test' ? '送っています…' : '自分あてに試しに送る'}</Button>}
+            {audience && <Button variant="outline" onClick={test} disabled={busy !== null}>{busy === 'test' ? '送信しています…' : '自分にテスト送信する'}</Button>}
             {!(published && !audience) && (
               <Button onClick={go} disabled={busy !== null || (audience !== null && count === 0)} aria-busy={busy === 'publish'}>
-                {busy === 'publish' ? (audience ? '送っています…' : '公開しています…') : published ? 'メールを送る' : audience ? '公開して、メールを送る' : '公開する'}
+                {busy === 'publish' ? (audience ? '送信しています…' : '公開しています…') : published ? 'メールを送信する' : audience ? '公開してメールを送信する' : '公開する'}
               </Button>
             )}
             <Button variant="quiet" onClick={onBack} disabled={busy !== null}>戻る</Button>

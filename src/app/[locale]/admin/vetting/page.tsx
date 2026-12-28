@@ -19,14 +19,14 @@ import { ORG_KIND_JA, orgKind } from '@/lib/domain/orgKind'
 const STATUSES = [['APPLIED', '申し込み'], ['INTERVIEW', '面談の調整中'], ['APPROVED', '承認済み'], ['REJECTED', '見送り'], ['SUSPENDED', '停止'], ['NOT_APPLIED', '審査が不要な団体']] as const
 type Status = (typeof STATUSES)[number][0]
 // 11/12 より前の申し込みにあった項目(今の申し込みの画面にはない)
-const LEGACY_LABELS: Record<string, string> = { activities: 'どんな活動をしていますか(前の項目)', targets: '支えられる困りごと・相手(前の項目)', areas: '活動している地域(前の項目)' }
+const LEGACY_LABELS: Record<string, string> = { activities: 'どんな活動をしていますか(旧項目)', targets: '支えられる困りごと・相手(旧項目)', areas: '活動している地域(旧項目)' }
 
 // 申し込みの6つの点(面談で確かめる点)の自己採点と一言
 function SelfCheckAnswers({ application }: { application: Record<string, string> }) {
   const t = useTranslations('support.join')
   if (!SUPPORTER_CHECKS.some((c) => application[choiceKey(c)] || application[noteKey(c)])) return null
   return (
-    <Inset title="申し込みのときの自己採点">
+    <Inset title="申し込み時の自己評価">
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
         {SUPPORTER_CHECKS.map((c, i) => {
           const choice = application[choiceKey(c)]
@@ -56,10 +56,10 @@ type Org = {
 }
 
 const LINK_MESSAGES: Record<string, string> = {
-  LINKED: '掲載台帳の行と結びました',
-  TAKEN: '掲載台帳の行は、ほかの支援団体と結び済みのため結べませんでした',
-  GONE: '掲載台帳の行が見つからないため結べませんでした',
-  FAILED: '掲載台帳の行と結べませんでした。「掲載台帳の行と結ぶ」をもう一度押してください',
+  LINKED: '掲載台帳の行と紐づけました',
+  TAKEN: '掲載台帳の行は、ほかの支援団体と紐づけ済みのため、紐づけできませんでした',
+  GONE: '掲載台帳の行が見つからないため、紐づけできませんでした',
+  FAILED: '掲載台帳の行と紐づけできませんでした。「掲載台帳の行と紐づける」をもう一度押してください',
 }
 
 // 申し込みで選んだ掲載台帳の行。承認すると、行の名前と活動地域をこの申し込みの内容に合わせる(法人番号は行に無いときだけ足す)。
@@ -68,17 +68,17 @@ function DirectoryEntryBox({ entry, approved, onUnlink, onLink }: { entry: Direc
   if (entry.state === 'GONE') {
     return (
       <Inset title="掲載台帳の行">
-        <Lead>申し込んだ方が選んだ行を、掲載台帳で確かめられません。行が消えたか、民間の団体ではない行が選ばれています。「選んだ行を外す」を押してください。承認はできます。</Lead>
-        <Button variant="outline" className="self-start" onClick={onUnlink}>選んだ行を外す</Button>
+        <Lead>申込者が選んだ行を、掲載台帳で確認できません。行が削除されたか、民間の団体ではない行が選ばれています。「選択を解除する」を押してください。承認はできます。</Lead>
+        <Button variant="outline" className="self-start" onClick={onUnlink}>選択を解除する</Button>
       </Inset>
     )
   }
-  const status = entry.state === 'LINKED' ? '結び済み'
-    : entry.state === 'TAKEN' ? 'ほかの支援団体と結び済み(結べません)'
-      : approved ? 'まだ結んでいません' : '承認すると結びます'
+  const status = entry.state === 'LINKED' ? '紐づけ済み'
+    : entry.state === 'TAKEN' ? 'ほかの支援団体と紐づけ済み(紐づけできません)'
+      : approved ? 'まだ紐づけていません' : '承認すると紐づけます'
   return (
     <Inset title="掲載台帳の行">
-      <Lead>掲載台帳に前から載っていた団体の中から、申し込んだ方が選んだものです。面談で、申し込んだ方がこの団体の方かを確かめてください。</Lead>
+      <Lead>掲載台帳に前から載っていた団体の中から、申込者が選んだものです。面談で、申込者がこの団体の人かを確認してください。</Lead>
       <Details rows={[
         ['団体', entry.name],
         ['地域', entry.prefectureName],
@@ -88,10 +88,10 @@ function DirectoryEntryBox({ entry, approved, onUnlink, onLink }: { entry: Direc
       ]} />
       {entry.state !== 'LINKED' && (
         <>
-          <span className="text-note leading-[1.8] text-mist">承認すると、掲載台帳のこの行の名前と活動地域が、申し込みの内容に変わります。出典・電話・住所・相談の受け方は残ります。この行は、相談者への提案には出なくなります。承認した団体は、自分で相談を見て申し出られるようになります。</span>
+          <span className="text-note leading-[1.8] text-mist">承認すると、掲載台帳のこの行の名前と活動地域が、申し込みの内容に変わります。出典・電話・住所・相談の受け方は残ります。この行は、相談者への提案に表示されなくなります。承認した団体は、自分で相談を見て申し出られるようになります。</span>
           <div className="flex flex-wrap gap-2">
-            {approved && entry.state === 'LINKABLE' && <Button variant="outline" onClick={onLink}>掲載台帳の行と結ぶ</Button>}
-            <Button variant="quiet" onClick={onUnlink}>選んだ行を外す</Button>
+            {approved && entry.state === 'LINKABLE' && <Button variant="outline" onClick={onLink}>掲載台帳の行と紐づける</Button>}
+            <Button variant="quiet" onClick={onUnlink}>選択を解除する</Button>
           </div>
         </>
       )}
@@ -118,7 +118,7 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
       if (result.directoryLink) onNotice(`${org.name}: ${LINK_MESSAGES[result.directoryLink] ?? result.directoryLink}`)
       await onChanged()
     } catch (e) {
-      setError(e instanceof Error ? e.message : '変えられませんでした')
+      setError(e instanceof Error ? e.message : '変更できませんでした')
     }
   }
   const removePhoto = async () => {
@@ -126,17 +126,17 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
     onNotice(null)
     try {
       await apiFetch(`/api/admin/orgs/${org.id}/photo`, { method: 'DELETE' })
-      onNotice(`${org.name}: 写真を外しました`)
+      onNotice(`${org.name}: 写真を削除しました`)
       await onChanged()
     } catch (e) {
-      setError(e instanceof Error ? e.message : '写真を外せませんでした')
+      setError(e instanceof Error ? e.message : '写真を削除できませんでした')
     }
   }
   const t = useTranslations('support.join')
   const tSdgs = useTranslations('sdgs')
   const appLabel = (k: string) => LEGACY_LABELS[k] ?? (t.has(`application.${k}`) ? t(`application.${k}`) : k)
   const supporter = isVettedPurpose(org.application)
-  const purpose = supporter ? '支援団体の申し込み' : org.application?.purpose === 'COORDINATOR' ? 'コーディネーターの契約だけの団体' : '相談する側の会社・地域'
+  const purpose = supporter ? '支援団体の申し込み' : org.application?.purpose === 'COORDINATOR' ? 'コーディネーターの契約だけの団体' : '相談者の会社・地域'
   const actions = supporter ? (
     <div className="flex flex-col gap-2">
       {org.vetting_status !== 'APPROVED' && <Button variant="night" onClick={() => void set({ vettingStatus: 'APPROVED', note })}>承認する(一覧に載る)</Button>}
@@ -145,15 +145,15 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
       {org.vetting_status === 'APPROVED' && <Button variant="danger" onClick={() => void set({ vettingStatus: 'SUSPENDED', note })}>停止する</Button>}
       <span className="text-note leading-[1.8] text-mist">
         {org.vetting_status === 'APPROVED'
-          ? '停止すると、公開の一覧から外れ、この団体として支援できなくなります。いま支援している相談も開けなくなります。「停止」の一覧から、もう一度承認すると戻せます。'
+          ? '停止すると、公開の一覧に載らなくなり、この団体として支援できなくなります。支援中の相談も開けなくなります。「停止」の一覧でもう一度承認すると、元に戻せます。'
           : org.vetting_status === 'APPLIED' || org.vetting_status === 'INTERVIEW' ? '見送ると、公開の一覧に載りません。あとから承認することもできます。' : '承認すると、公開の一覧に載り、支援できるようになります。'}
       </span>
     </div>
   ) : (
     <>
-      <span className="text-note leading-[1.8] text-mist">相談者の会社・地域は審査しません。支える側に立つには、この会社・地域の管理者が支援団体の申し込みをします。停止すると、この会社・地域として相談できなくなります。</span>
+      <span className="text-note leading-[1.8] text-mist">相談者の会社・地域は審査しません。支援する側になるには、この会社・地域の管理者が支援団体として申し込みます。停止すると、この会社・地域として相談できなくなります。</span>
       {org.vetting_status === 'SUSPENDED'
-        ? <Button variant="outline" onClick={() => void set({ vettingStatus: 'NOT_APPLIED', note })}>停止を解く</Button>
+        ? <Button variant="outline" onClick={() => void set({ vettingStatus: 'NOT_APPLIED', note })}>停止を解除する</Button>
         : <Button variant="danger" onClick={() => void set({ vettingStatus: 'SUSPENDED', note })}>停止する</Button>}
     </>
   )
@@ -170,7 +170,7 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
         ['連絡先', org.contact_email],
         ['地域', org.prefecture],
         ['活動地域', org.service_areas && (org.service_areas.nationwide ? '全国' : org.service_areas.regionNames.join('・'))],
-        ['取り組む社会課題', supporter && (issueAreaText(org.issue_areas ?? [], (s, g) => tSdgs(`area.${s}.${g}`)) || '(選んでいない)')],
+        ['取り組む社会課題', supporter && (issueAreaText(org.issue_areas ?? [], (s, g) => tSdgs(`area.${s}.${g}`)) || '(未選択)')],
         ['対象の人数', org.population && `${org.population.toLocaleString('ja')}人`],
         ...Object.entries(org.application ?? {}).filter(([k]) => k !== 'purpose' && k !== DIRECTORY_ENTRY_KEY && !parseCheckKey(k)).map(([k, v]) => [appLabel(k), v] as const),
       ]} />
@@ -189,9 +189,9 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
           <img src={org.photo_url} alt="" className="h-16 w-16 shrink-0 rounded-tool border border-line object-cover" />
           <span className="flex min-w-[200px] flex-1 flex-col gap-1">
             <SectionLabel>団体が載せた写真</SectionLabel>
-            <span className="text-note text-mist">公開の一覧・団体のページ・相談者のホーム・申し出に出ます。</span>
+            <span className="text-note text-mist">公開の一覧・団体のページ・相談者のホーム・申し出に表示されます。</span>
           </span>
-          <Button variant="danger" onClick={() => void removePhoto()}>写真を外す</Button>
+          <Button variant="danger" onClick={() => void removePhoto()}>写真を削除する</Button>
         </div>
       )}
     </AdminItem>
@@ -223,7 +223,7 @@ export default function VettingPage() {
     <AdminShell
       title="審査"
       fresh={data}
-      tip="申し込みが届いたら面談をして、承認すると公開の一覧に載ります。承認した支援団体は、機微な相談と18歳未満の相談も受けられます(中身が見えるのは、認証アプリでの確認を済ませたメンバーだけです)。会社・地域として相談するために登録した団体は審査せず、「審査が不要な団体」に入ります。"
+      tip="申し込みが届いたら面談をします。承認すると、公開の一覧に載ります。承認した支援団体は、機微な相談と18歳未満の相談も受けられます(内容を見られるのは、2段階認証を済ませたメンバーだけです)。会社・地域として相談するために登録した団体は審査せず、「審査が不要な団体」に表示します。"
     >
       <AdminTabs label="審査の状態" options={STATUSES.map(([key, text]) => ({ key, text, count: data?.counts?.[key] }))} value={status} onChange={setStatus} />
       {notice && <p role="status" className="m-0 rounded-tool bg-leaf-soft px-4 py-3 text-body text-leaf-ink">{notice}</p>}

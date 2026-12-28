@@ -38,7 +38,7 @@ function Item({ r, onTold, onStale }: { r: Referral; onTold: (r: Referral) => Pr
       side={
         <>
           <ButtonLink href={`/admin/cases/${r.caseId}`}>相談を開く</ButtonLink>
-          <Button variant="outline" disabled={busy} onClick={() => void tell()}>伝えたと記録する</Button>
+          <Button variant="outline" disabled={busy} onClick={() => void tell()}>連絡済みにする</Button>
         </>
       }
     >
@@ -64,7 +64,7 @@ function Told({ r, onUndone }: { r: Referral; onUndone: () => Promise<void> }) {
       await apiFetch(`/api/admin/referrals/${r.id}`, { method: 'PATCH', json: { told: false } })
       await onUndone()
     } catch (e) {
-      setError(e instanceof ApiError && e.code === 'CASE_ENDED' ? '相談が終わったので、取り消せません。' : '取り消せませんでした。もう一度お試しください。')
+      setError(e instanceof ApiError && e.code === 'CASE_ENDED' ? '相談が終了したため、取り消せません。' : '取り消せませんでした。もう一度お試しください。')
     } finally {
       setBusy(false)
     }
@@ -72,7 +72,7 @@ function Told({ r, onUndone }: { r: Referral; onUndone: () => Promise<void> }) {
   return (
     <div role="status" className="flex flex-col gap-2 rounded-tool bg-kinari px-4 py-2">
       <div className="flex flex-wrap items-center gap-x-6">
-        <span className="flex items-center gap-2 text-leaf-ink"><LineIcon name="check" size={20} className="shrink-0" />「{r.name}」に伝えたと記録しました。</span>
+        <span className="flex items-center gap-2 text-leaf-ink"><LineIcon name="check" size={20} className="shrink-0" />「{r.name}」を連絡済みにしました。</span>
         <Button variant="quiet" disabled={busy} onClick={() => void undo()}>記録を取り消す</Button>
       </div>
       <ErrorNote>{error}</ErrorNote>
@@ -96,7 +96,7 @@ function Inner({ onChanged }: { onChanged: () => void }) {
     <>
       {told && <Told key={told.id} r={told} onUndone={() => show(null)} />}
       <ErrorNote>{stale && '記録できませんでした。ほかの人が先に記録したか、相談が取り消されています。'}</ErrorNote>
-      {error ? <Lead>読み込めませんでした。</Lead> : !items ? <Spinner /> : items.length === 0 ? <Lead>まだ伝えていない相談はありません。</Lead> : (
+      {error ? <Lead>読み込めませんでした。</Lead> : !items ? <Spinner /> : items.length === 0 ? <Lead>未連絡の相談はありません。</Lead> : (
         <>
           <Lead>{TELL_RULE}</Lead>
           <AdminList>{items.map((r) => <Item key={r.id} r={r} onTold={show} onStale={() => show(null, true)} />)}</AdminList>
