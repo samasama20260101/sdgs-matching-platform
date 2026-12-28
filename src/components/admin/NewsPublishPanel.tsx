@@ -16,7 +16,7 @@ type Choice = 'NONE' | NewsMailAudience
 type MailInfo = { counts: Record<NewsMailAudience, number>; mailing: NewsMailing | null; testOnly: boolean }
 
 const CHOICES: readonly { key: Choice; title: string; note: string }[] = [
-  { key: 'NONE', title: '送信しない', note: 'アプリのお知らせに掲載するだけ' },
+  { key: 'NONE', title: '送信しない', note: 'メールは送らず、お知らせ一覧ページに公開するだけ' },
   { key: 'OPTED_IN', title: 'メールを受け取る設定の人に送信する', note: '機能の追加や休止など、サービスの重要な変更のとき' },
   { key: 'ALL', title: 'メールアドレスを登録している全員に送信する', note: '利用規約やプライバシーポリシーを変更するとき。メールをオフにしている人にも届きます' },
 ]
@@ -25,7 +25,7 @@ const FOOTER_JA: Record<NewsMailAudience, string> = { OPTED_IN: FOOTER.ja, ALL: 
 export function mailResultText(m: NewsMailing): string {
   return [
     `${m.sent}人にメールを送信しました。`,
-    m.pending > 0 && `未送信の${m.pending}人には、朝8時から夜8時まで1時間ごとに自動で送信します。1日の送信数の上限に達したときは、残りの人に翌日送信します。`,
+    m.pending > 0 && `未送信の${m.pending}人には、朝8時から夜8時まで1時間ごとに自動で送信します。1日の送信数の上限に達したときは、残りの人には翌日送信します。`,
     m.uncertain > 0 && `ほかに、メールが届いたか分からない人が${m.uncertain}人います。同じメールが2通届くのを防ぐため、再送はしません。`,
     m.pending + m.uncertain > 0 && '操作は必要ありません。',
   ].filter(Boolean).join('')

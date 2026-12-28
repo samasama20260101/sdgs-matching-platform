@@ -116,7 +116,7 @@ function SensitivityPanel({ c, onDone }: { c: AdminCase; onDone: () => Promise<v
         <Lead>相談が届いたときに AI で分類できなかったので、機微として扱っています。毎日自動で分類し直しますが、分類できたあとも、機微としての扱いは変わりません。</Lead>
       )}
       <span className="text-note leading-[1.8] text-mist">
-        機微な相談の内容を見られるのは、承認済みの支援団体と、契約中のコーディネーターのメンバーのうち、2段階認証を済ませた人だけです。個人の支え手には表示されません。
+        機微な相談の内容を運営のほかに見られるのは、承認済みの支援団体のメンバーと、契約中のコーディネーターのメンバーです。どちらも、2段階認証を済ませた人に限ります。個人の支え手には表示されません。
       </span>
       <ErrorNote>{error}</ErrorNote>
       {!c.isSensitive && <><span className="text-note text-mist">機微として扱うと、元に戻せません。</span><Button variant="outline" disabled={busy} onClick={() => void set()}>機微として扱う</Button></>}
@@ -202,7 +202,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
         </div>
 
         <Section title="相談の内容">
-          {gone && <Lead>相談者は {jst(gone)} に退会しました。{erased ? '相談の内容とやりとりは削除しました。' : 'やりとりは削除しました。残っている内容は、運営だけが読めます。'}</Lead>}
+          {gone && <Lead>相談者は {jst(gone)} に退会しました。{erased ? '相談の内容とやりとりは削除しました。' : 'やりとりは削除しました。残っている相談の内容は、運営だけが読めます。'}</Lead>}
           <p className="m-0 max-w-[720px] whitespace-pre-wrap text-lead leading-[1.8]">{c.description}</p>
           <Details rows={[['いつから', c.since], ['どうしたいか', c.wish]]} />
           {/* 提案が 0 件だったときに相談者が書き足したもの(#193)。古い順 */}
@@ -237,7 +237,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
         </Section>
 
         <Section title="相談者に提案した支援団体">
-          {data.suggestions.length === 0 ? <Lead>{gone ? 'ありません。' : 'まだありません(受付直後に作成します。合う団体がないときも表示されません)。'}</Lead> : (
+          {data.suggestions.length === 0 ? <Lead>{gone ? 'ありません。' : '提案はまだありません。受付の直後に作成します。合う団体がないときは、表示されないままです。'}</Lead> : (
             <Rows>
               {data.suggestions.map((s) => (
                 <Line key={s.rank} title={`${s.rank}. ${s.name}`}>

@@ -28,7 +28,7 @@ export const ADMIN_TASKS: readonly (AdminTool & { countKey: keyof AdminCounts })
 export const ADMIN_TOOLS: readonly AdminTool[] = [
   { href: '/admin/news', title: 'お知らせ', note: '作成・公開・AI の下書き' },
   { href: '/admin/stats', title: '分析', note: '今月の相談・解決の割合・受付中の相談' },
-  { href: '/admin/summaries', title: '解決の要約', note: '内容・対応・その後のナレッジ' },
+  { href: '/admin/summaries', title: '解決の要約', note: '内容・対応・その後の記録' },
   { href: '/admin/ledger', title: '指標の台帳', note: '指標の一覧と緊急・機微の区分(閲覧のみ)' },
   { href: '/admin/accounts', title: 'メールアドレスの変更', note: 'ログインできなくなった支援団体のメンバー' },
 ]

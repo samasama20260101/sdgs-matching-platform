@@ -68,7 +68,7 @@ function DirectoryEntryBox({ entry, approved, onUnlink, onLink }: { entry: Direc
   if (entry.state === 'GONE') {
     return (
       <Inset title="掲載台帳の行">
-        <Lead>申込者が選んだ行を、掲載台帳で確認できません。行が削除されたか、民間の団体ではない行が選ばれています。「選択を解除する」を押してください。承認はできます。</Lead>
+        <Lead>申込者が選んだ行を、掲載台帳で確認できません。行が削除されたか、民間の団体ではない行が選ばれています。「選択を解除する」を押してください。行を選んでいなくても、団体の承認はできます。</Lead>
         <Button variant="outline" className="self-start" onClick={onUnlink}>選択を解除する</Button>
       </Inset>
     )

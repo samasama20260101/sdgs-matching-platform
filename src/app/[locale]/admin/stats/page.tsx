@@ -43,7 +43,7 @@ export default function StatsPage() {
     >
       {s && (
         <section className="flex max-w-[880px] flex-col gap-4">
-          <div className="flex items-center gap-2"><SectionLabel>受付中の相談が多い指標</SectionLabel><Tip label="使い方">営業や、支え手を集める優先順位を決めるときに使います。</Tip></div>
+          <div className="flex items-center gap-2"><SectionLabel>受付中の相談が多い指標</SectionLabel><Tip label="使い方">営業や支え手集めの優先順位を決めるときに使います。</Tip></div>
           {s.waitingByIndicator.length === 0 ? <Lead>ありません。</Lead> : (
             <Rows>
               {s.waitingByIndicator.map(([code, n]) => (

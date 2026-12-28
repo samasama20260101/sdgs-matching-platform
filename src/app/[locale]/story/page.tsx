@@ -33,7 +33,7 @@ const VALUES = [
 
 const GLOBAL = [
   { num: '7億人', label: '極度の貧困人口', src: 'World Bank, 2024' },
-  { num: '10億人以上', label: '障害を持つ人々', src: 'WHO, 2023' },
+  { num: '10億人以上', label: '障害のある人々', src: 'WHO, 2023' },
   { num: '1億2,200万人', label: '強制移動・難民', src: 'UNHCR, 2024' },
   { num: '3億2,700万人', label: '最低賃金以下で就労', src: 'ILO, 2020' },
 ]
