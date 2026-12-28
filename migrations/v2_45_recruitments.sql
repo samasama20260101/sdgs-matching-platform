@@ -9,6 +9,8 @@
 --     鍵を取る順は users → supporter_profiles → organizations → recruitments → recruitment_applications。
 --     退会で団体が閉じるときなど順がそろわない場合が残るので、アプリは retryDeadlock を通す
 --   - 退会・利用停止・年齢の変更・支え手の登録の取りやめ・団体の停止は、下の 3 つの trigger が受ける。withdraw_person(v2_29)と stop_supporting(v2_36)は変えない
+--   - 支えられる人かは v2_41 の person_may_support、公開の一覧に載る団体かは v2_44 の is_listed_supporter を、そのまま使う。前からある関数・表の定義と権限は変えない
+--     (scripts/tests/migrationsKeepExisting.test.ts が、流す前と後を比べる)
 -- 実行場所と順番: v2_44 のあと。**アプリより先に流す**(先にアプリを出すと、募集の画面と、退会・停止のあとの知らせが失敗する)。
 --   前の版のアプリは、そのまま動く。何度流しても同じ結果
 -- 影響: 表を 3 つと関数・trigger を足す。今ある行は変えない。募集は 0 件から始まる。users・supporter_profiles・organizations に
@@ -21,12 +23,12 @@
 --   外しているあいだは、退会した人の写しが残り、止めた団体の募集も中止にならない。原因を直したら、この移行を流し直して trigger を戻し、
 --   外していたあいだに退会した人・止めた団体の分を片付ける(docs/operations.md §5.9)
 --   機能を閉じるだけなら、アプリの RECRUITMENTS_OPEN を外す(DB は変えなくてよい)。
---   すべて消すとき(募集・応募・やりとりが消える): 上の 3 行のあと、
+--   すべて消すとき(募集・応募・やりとりが消える): 上の 3 行のあと、次を流す。前からある関数は消さない(person_may_support を消すと、退会も停止も、支え手を選ぶこともできなくなる)
 --     DROP TABLE recruitment_messages, recruitment_applications, recruitments;
 --     DROP FUNCTION end_applications_of_person(), end_applications_of_supporter(), cancel_recruitments_of_organization(), cancel_open_applications(uuid, boolean),
 --       refuse_unlisted_recruitment(), refuse_closed_recruitment_message(), apply_to_recruitment(uuid, uuid, boolean, boolean, boolean, text), leave_recruitment(uuid, uuid, text),
 --       decide_application(uuid, uuid, uuid, text), change_recruitment(uuid, uuid, jsonb), cancel_recruitments(uuid[], text), take_recruitment_notices(integer),
---       recruitment_counts(uuid[]), find_open_recruitments(text, integer, integer), taken_places(uuid), person_may_support(users);
+--       recruitment_counts(uuid[]), find_open_recruitments(text, integer, integer), taken_places(uuid);
 -- ============================================================================
 
 BEGIN;
@@ -135,19 +137,6 @@ GRANT SELECT, INSERT ON recruitment_messages TO service_role;
 -- ---------------------------------------------------------------------------
 -- 決まり
 -- ---------------------------------------------------------------------------
--- 支えられる人か。src/lib/domain/age.ts の canSupportAtAge と同じ(年齢の分からない人は止めない)
-CREATE OR REPLACE FUNCTION person_may_support(person users)
-RETURNS boolean
-LANGUAGE sql
-STABLE
-SET search_path = public, pg_temp
-AS $$
-  SELECT person.role = 'PERSON'
-    AND person.withdrawn_at IS NULL
-    AND person.is_suspended IS NOT TRUE
-    AND coalesce(person.age_years + extract(year FROM age((now() AT TIME ZONE 'Asia/Tokyo')::date, person.age_base_date)), 18) >= 18
-$$;
-
 -- 参加が決まった人数(来た・来なかった人も含む)
 CREATE OR REPLACE FUNCTION taken_places(p_recruitment_id uuid)
 RETURNS integer
@@ -180,7 +169,7 @@ DROP TRIGGER IF EXISTS refuse_unlisted_recruitment ON recruitments;
 CREATE TRIGGER refuse_unlisted_recruitment BEFORE INSERT ON recruitments
   FOR EACH ROW EXECUTE FUNCTION refuse_unlisted_recruitment();
 
--- やりとりを足せるのは、参加が決まった応募だけ。応募の行の鍵で、退会・取り消しと順番を付ける
+-- やりとりを足せるのは、参加が決まった応募だけ。本人が退会したあとは、団体も足せない。応募の行の鍵で、退会・取り消しと順番を付ける
 CREATE OR REPLACE FUNCTION refuse_closed_recruitment_message()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -193,7 +182,8 @@ BEGIN
   SELECT * INTO target FROM recruitment_applications WHERE id = NEW.application_id FOR SHARE;
   IF target.status IS NULL OR target.status NOT IN ('CONFIRMED', 'ATTENDED')
      OR EXISTS (SELECT 1 FROM recruitments WHERE id = target.recruitment_id AND erased_at IS NOT NULL)
-     OR NOT EXISTS (SELECT 1 FROM users WHERE id = NEW.sender_user_id AND withdrawn_at IS NULL) THEN
+     OR EXISTS (SELECT 1 FROM users WHERE id IN (NEW.sender_user_id, target.user_id) AND withdrawn_at IS NOT NULL)
+     OR NOT EXISTS (SELECT 1 FROM users WHERE id = NEW.sender_user_id) THEN
     RAISE EXCEPTION 'CLOSED';
   END IF;
   RETURN NEW;
@@ -448,7 +438,7 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
--- まだ知らせていない取り消しを取り出し、同時に印を消す。送れたか分からない分を、2 度送らない。
+-- まだ知らせていない取り消しを、手伝いの日が近い順に取り出し(過ぎた分は最後)、同時に印を消す。送れたか分からない分を、2 度送らない。
 -- 返すもの: [{ recruitment_id, user_id, due }]
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION take_recruitment_notices(p_limit integer)
@@ -458,7 +448,8 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
   WITH waiting AS (
-    SELECT id, recruitment_id, user_id, notice_due FROM recruitment_applications WHERE notice_due IS NOT NULL ORDER BY id LIMIT p_limit FOR UPDATE SKIP LOCKED
+    SELECT a.id, a.recruitment_id, a.user_id, a.notice_due FROM recruitment_applications a JOIN recruitments r ON r.id = a.recruitment_id
+    WHERE a.notice_due IS NOT NULL ORDER BY r.held_on < (now() AT TIME ZONE 'Asia/Tokyo')::date, r.held_on, a.id LIMIT p_limit FOR UPDATE OF a SKIP LOCKED
   ), taken AS (
     UPDATE recruitment_applications a SET notice_due = NULL FROM waiting w WHERE a.id = w.id RETURNING w.recruitment_id, w.user_id, w.notice_due
   )
@@ -589,7 +580,7 @@ CREATE TRIGGER cancel_recruitments_of_organization AFTER UPDATE OF status, vetti
 -- ---------------------------------------------------------------------------
 -- 権限。アプリ(service_role)が呼ぶのは 8 つだけ。ほかは、この移行の関数と trigger の中からだけ動く
 -- ---------------------------------------------------------------------------
-REVOKE ALL ON FUNCTION person_may_support(users), taken_places(uuid), cancel_open_applications(uuid, boolean),
+REVOKE ALL ON FUNCTION taken_places(uuid), cancel_open_applications(uuid, boolean),
   refuse_unlisted_recruitment(), refuse_closed_recruitment_message(), end_applications_of_person(), end_applications_of_supporter(), cancel_recruitments_of_organization()
   FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION apply_to_recruitment(uuid, uuid, boolean, boolean, boolean, text), leave_recruitment(uuid, uuid, text), decide_application(uuid, uuid, uuid, text),

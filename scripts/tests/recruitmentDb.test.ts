@@ -119,6 +119,13 @@ test('中止にすると、返事を待つ応募と決まった参加が取り�
   const taken = rpc('take_recruitment_notices(100)') as unknown as { user_id: string; due: string }[]
   assert.deepEqual(taken.map((n) => `${n.user_id} ${n.due}`).sort(), [`${P.花子} PERSON`, `${P.三郎} PERSON`])
   assert.deepEqual(rpc('take_recruitment_notices(100)'), [])
+  // 手伝いの日が近い順に取り出す。過ぎた分は最後
+  ok(`UPDATE recruitment_applications SET notice_due = 'PERSON'`)
+  const days = [[JOB, 9], [JOB_B, -2], [OTHER_JOB, 3]] as const
+  const waitingNotices = days.map(([job, n]) => { ok(`UPDATE recruitments SET status = 'OPEN', cancelled_by = NULL, apply_by = ${today} - 5, held_on = ${today} + ${n} WHERE id = '${job}'`); return `('${job}', '${P.相談者}', 'CANCELLED', 'SYSTEM', 'PERSON')` })
+  ok(`DELETE FROM recruitment_applications; INSERT INTO recruitment_applications (recruitment_id, user_id, status, cancelled_by, notice_due) VALUES ${waitingNotices.join(', ')}`)
+  const order = [1, 1, 1].map((n) => (rpc(`take_recruitment_notices(${n})`) as unknown as { recruitment_id: string }[])[0].recruitment_id)
+  assert.deepEqual(order, [OTHER_JOB, JOB, JOB_B])
   // 手伝いの日が過ぎた募集は、中止にできない
   ok(`UPDATE recruitments SET held_on = ${today} - 1, apply_by = ${today} - 1 WHERE id = '${JOB}'`)
   assert.deepEqual(rpc(`cancel_recruitments(ARRAY['${JOB}']::uuid[], 'ORGANIZATION')`), { ok: true, cancelled: [] })
@@ -222,5 +229,12 @@ test('アプリの外の役割は何も読めず、アプリも応募を直に�
   db.decide(app, 'CONFIRM')
   assert.deepEqual([send(P.花子, 'PERSON'), send(P.管理者, 'ORGANIZATION')], ['', ''])
   db.leave(app, P.花子, 'CONFIRMED')
-  assert.match(send(P.管理者, 'ORGANIZATION'), /CLOSED/)
+  assert.match(send(P.管理者, 'ORGANIZATION'), /CLOSED/)  // 参加した(確定した)応募にはやりとりを足せるが、本人が退会したあとは、団体も足せない
+  const past = db.applied(JOB_B, P.次郎)
+  ok(`UPDATE recruitment_applications SET status = 'ATTENDED' WHERE id = '${past}'`)
+  const reply = () => sql(`INSERT INTO recruitment_messages (application_id, sender_user_id, side, content) VALUES ('${past}', '${P.管理者}', 'ORGANIZATION', '文')`, s)
+  assert.equal(reply(), '')
+  assert.match(ok(`SELECT withdraw_person('${P.次郎}')`, s), /"ok": true/)
+  assert.deepEqual([db.state(past), ok(`SELECT count(*) FROM recruitment_messages WHERE application_id = '${past}'`)], ['ATTENDED', '0'])
+  assert.match(reply(), /CLOSED/)
 })

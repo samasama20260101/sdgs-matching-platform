@@ -34,8 +34,10 @@ export function recruitmentDb(name: string, port: number, before?: string) {
     },
     people() {
       const people = Object.values(P)
+      // 移行の前・戻したあとの DB には、募集の表がない
+      const hasRecruitments = ok("SELECT to_regclass('public.recruitments') IS NOT NULL") === 't'
       ok(`
-        SET client_min_messages = warning; TRUNCATE ${before ? '' : 'recruitment_messages, recruitment_applications, recruitments, '}record_publications, contributions, supporter_profiles, organization_memberships, organizations, users, audit_logs, rate_limit_hits, notification_prefs CASCADE;
+        SET client_min_messages = warning; TRUNCATE ${hasRecruitments ? 'recruitment_messages, recruitment_applications, recruitments, ' : ''}record_publications, contributions, supporter_profiles, organization_memberships, organizations, users, audit_logs, rate_limit_hits, notification_prefs CASCADE;
         INSERT INTO users (id, auth_user_id, role, display_name, age_years, age_base_date) VALUES ${people.map((u) => `('${u}', '${u}', '${u === P.運営 ? 'ADMIN' : 'PERSON'}', 'よびな', 40, '2026-12-01')`).join(', ')};
         INSERT INTO supporter_profiles (user_id, real_name, skill_areas, region_code, remote_ok, phone_verified_at, intro) VALUES
           ('${P.花子}', '${NAME.花子}', '{COMPANY:4,COMMUNITY:11}', 'JP-13', true, now(), 'ひみつの自己紹介'), ('${P.次郎}', '${NAME.次郎}', '{}', 'JP-14', false, now(), NULL), ('${P.三郎}', '${NAME.三郎}', '{}', NULL, false, now(), NULL);

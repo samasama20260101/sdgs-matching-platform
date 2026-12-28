@@ -58,7 +58,8 @@ test('募集が 0 件のとき、どの操作も、この移行の前と同じ�
       d.people()
       d.ok(LIFE)
       const start = dump(d)
-      const answer = d.sql(operation).replace(/^ERROR[^]*/, 'ERROR')
+      // アプリと同じ service_role で動かす(root では、権限が外れていても気づけない。#275)。stop_supporting は、退会の中からだけ動く
+      const answer = d.sql(operation, operation.includes('stop_supporting') ? undefined : 'service_role').replace(/^ERROR[^]*/, 'ERROR')
       return { answer, start, end: dump(d) }
     })
     assert.notEqual(now.answer, 'ERROR', name)
@@ -99,7 +100,7 @@ test('利用停止・18歳未満への変更・登録の停止と取りやめで
     `UPDATE supporter_profiles SET status = 'SUSPENDED' WHERE user_id = '${P.花子}'`, `DELETE FROM supporter_profiles WHERE user_id = '${P.花子}'`]) {
     db.reset()
     const a = apps()
-    ok(change)
+    ok(change, 'service_role')
     assert.deepEqual([db.state(a.waiting), db.state(a.confirmed), db.state(a.past), db.state(a.declined), db.state(a.other)], ['CANCELLED SYSTEM', 'CANCELLED SYSTEM ORGANIZATION', 'CONFIRMED', 'DECLINED', 'CONFIRMED'], change)
     assert.deepEqual([db.copy(a.confirmed), talk()], [NAME.花子, '花子の文,団体の文,次郎への文'], change)
   }
@@ -116,7 +117,7 @@ test('団体が止まる・閉じると、これからの募集が中止にな�
   for (const stop of stops) {
     db.reset()
     const a = apps()
-    ok(stop)
+    ok(stop, 'service_role')
     assert.deepEqual([db.jobState(JOB), db.jobState(JOB_B), db.jobState(PAST), db.jobState(OTHER_JOB)], ['CANCELLED SYSTEM', 'CANCELLED SYSTEM', 'OPEN', 'OPEN'], stop)
     assert.deepEqual([db.state(a.waiting), db.state(a.confirmed), db.state(a.past), db.state(a.declined), db.state(a.other)], ['APPLIED', 'CANCELLED SYSTEM PERSON', 'CONFIRMED', 'DECLINED', 'CANCELLED SYSTEM PERSON'], stop)
     ok(`UPDATE organizations SET vetting_status = 'APPROVED', status = 'ACTIVE', application = '{}' WHERE id = '${ORG}'`)
@@ -148,7 +149,7 @@ test('移行の冒頭に書いた 3 行で trigger が外れ、流し直すと�
   const a = apps()
   ok(undo.join('\n'))
   assert.equal(triggers(), '0')
-  assert.match(ok(`SELECT withdraw_person('${P.花子}')`), /"ok": true/)
+  assert.match(ok(`SELECT withdraw_person('${P.花子}')`, 'service_role'), /"ok": true/)
   assert.equal(db.state(a.waiting), 'APPLIED')
   // 流し直しても、入っている行は変わらない
   const rows = () => ok('SELECT json_agg(x ORDER BY id) FROM recruitment_applications x')
