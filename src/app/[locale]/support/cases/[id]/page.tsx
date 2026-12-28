@@ -56,7 +56,8 @@ function OfferForm({ caseId, face, onDone }: { caseId: string; face: string; onD
   }
   return (
     <section className="flex flex-col gap-4">
-      <TextArea label={t('offerMessage')} value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} />
+      {/* 低めに出し、書いた分だけ伸ばす(申し出るボタンまでを、最初の 1 画面に近づける) */}
+      <TextArea compact style={{ fieldSizing: 'content' }} label={t('offerMessage')} value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} />
       <ErrorNote>{error}</ErrorNote>
       <Button disabled={busy || !message.trim()} onClick={() => void send()}>{t('offer')}</Button>
     </section>
