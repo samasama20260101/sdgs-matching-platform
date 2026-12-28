@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   SUPPORTER_PHOTO_BUCKET, centerSquareCrop, inspectSupporterPhoto, isSupporterPhotoPathOf, supporterPhotoPath, supporterPhotoUrl,
 } from '../../src/lib/domain/supporterPhoto'
+import { facePhotoPath, isFacePhotoPathOf } from '../../src/lib/domain/facePhoto'
 
 const ORG = '11111111-2222-4333-8444-555555555555'
 const PHOTO = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
@@ -72,7 +73,20 @@ assert.ok(rc.ok && Buffer.from(rc.bytes).equals(Buffer.from(clean)))
 const padded = new Uint8Array([0xff, 0xd8, 0xff, 0xff, ...sof(300, 300).slice(1), ...scan])
 assert.ok(inspectSupporterPhoto(padded).ok)
 
+// 終わりの印より後ろに足された情報(撮影機が足す位置情報や元の写真)と、画像の中身と中身の間の付帯情報も外す
+const trailing = new Uint8Array([...clean, ...exif, ...ascii('GPS trailer')])
+const rt = inspectSupporterPhoto(trailing)
+assert.ok(rt.ok && Buffer.from(rt.bytes).equals(Buffer.from(clean)))
+const body = clean.subarray(0, clean.length - 2)
+const rb = inspectSupporterPhoto(new Uint8Array([...body, ...exif, ...scan]))
+assert.ok(rb.ok && Buffer.from(rb.bytes).equals(Buffer.from([...body, ...scan])))
+
+// 個人の支え手の顔写真の置き場所(#178 の 2)
+assert.ok(isFacePhotoPathOf(facePhotoPath(ORG, PHOTO), ORG))
+for (const wrong of [null, facePhotoPath(PHOTO, PHOTO), `${ORG}/../${PHOTO}.jpg`, `${ORG}/${PHOTO}.png`]) assert.ok(!isFacePhotoPathOf(wrong, ORG))
+
 // 断るもの
+assert.deepEqual(inspectSupporterPhoto(body), { ok: false, reason: 'BROKEN' }, '終わりの印がない')
 assert.deepEqual(inspectSupporterPhoto(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0])), { ok: false, reason: 'NOT_JPEG' })
 assert.deepEqual(inspectSupporterPhoto(jpeg(512, 400)), { ok: false, reason: 'NOT_SQUARE' })
 assert.deepEqual(inspectSupporterPhoto(jpeg(64, 64)), { ok: false, reason: 'SIZE' })

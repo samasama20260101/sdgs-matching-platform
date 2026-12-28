@@ -9,31 +9,7 @@ import { apiFetch, ApiError } from '@/lib/client/api'
 import { Button } from '@/components/app/ui'
 import { SupporterAvatar } from '@/components/supporters/SupporterAvatar'
 import { FormSection } from './formParts'
-import { SUPPORTER_PHOTO_MIN_SOURCE, SUPPORTER_PHOTO_SIZE, centerSquareCrop } from '@/lib/domain/supporterPhoto'
-
-class TooSmall extends Error {}
-
-async function toSquareJpeg(file: File): Promise<Blob> {
-  // 写真の向き(スマホの縦横の情報)に合わせて読み込む
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  try {
-    if (Math.min(bitmap.width, bitmap.height) < SUPPORTER_PHOTO_MIN_SOURCE) throw new TooSmall()
-    const { sx, sy, side } = centerSquareCrop(bitmap.width, bitmap.height)
-    const canvas = document.createElement('canvas')
-    canvas.width = SUPPORTER_PHOTO_SIZE
-    canvas.height = SUPPORTER_PHOTO_SIZE
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('canvas')
-    // 透明な部分のあるロゴ(PNG)は白の上に置く
-    ctx.fillStyle = '#FFFFFF'
-    ctx.fillRect(0, 0, SUPPORTER_PHOTO_SIZE, SUPPORTER_PHOTO_SIZE)
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, SUPPORTER_PHOTO_SIZE, SUPPORTER_PHOTO_SIZE)
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode'))), 'image/jpeg', 0.88))
-  } finally {
-    bitmap.close()
-  }
-}
+import { PHOTO_ACCEPT, TooSmall, toSquareJpeg } from '@/lib/client/squareJpeg'
 
 export function OrgPhotoEditor({ id, name, photoUrl, onSaved }: { id: string; name: string; photoUrl: string | null; onSaved: () => Promise<void> }) {
   const t = useTranslations('support.org')
@@ -81,7 +57,7 @@ export function OrgPhotoEditor({ id, name, photoUrl, onSaved }: { id: string; na
       <input
         ref={input}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+        accept={PHOTO_ACCEPT}
         className="sr-only"
         aria-label={photoUrl ? t('photoChange') : t('photoChoose')}
         onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f) }}
