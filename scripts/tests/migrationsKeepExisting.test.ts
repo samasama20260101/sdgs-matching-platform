@@ -1,5 +1,5 @@
 // 新しい移行(migrations/)が、前からある物を変えていないかを、流す前と後の DB を比べて確かめる。実行: npm run test:units
-//   1. 前からある関数・表・列・制約・索引・trigger・ポリシーの、定義と権限
+//   1. 前からある関数・表・列・連番(sequence)・制約・索引・trigger・ポリシーの、定義と権限
 //   2. 前からある表に足した、列・制約・索引・trigger・ポリシー(新しい表に付くものは見ない)
 //   3. 前からある表に入っている行(前からある列の中身と、行の数)
 // FIRST から最新までのすべての移行に当てはまる。変えるつもりで変えた物だけを INTENDED に書く(書いたのに変わっていなくても落ちる)。
@@ -16,12 +16,13 @@ const FIRST = 'v2_45_recruitments.sql'
 const INTENDED: Record<string, string[]> = {
   // 退会・利用停止・登録の取りやめ・団体の停止で、手伝いの応募と募集を取り消す
   'v2_45_recruitments.sql': ['足した trigger organizations.cancel_recruitments_of_organization', '足した trigger supporter_profiles.end_applications_of_supporter', '足した trigger users.end_applications_of_person'],
-  // 社会貢献の記録に、手伝い(HELPED)を足す
+  // 社会貢献の記録に、手伝い(HELPED)を足す。募集に、確定が残っていることを知らせた印を足す
   'v2_46_recruitment_records.sql': [
     'constraint contributions.contributions_kind_check',
     '足した column contributions.recruitment_application_id',
     '足した constraint contributions.contributions_helped', '足した constraint contributions.contributions_recruitment_application_id_fkey',
     '足した index contributions.idx_contributions_help_corrected_once', '足した index contributions.idx_contributions_helped_once',
+    '足した column recruitments.settle_reminded_at',
   ],
 }
 
@@ -31,7 +32,7 @@ before(() => { if (!skip) db.start() })
 after(() => { if (!skip) db.stop() })
 
 const ROLES = "unnest(ARRAY['anon', 'authenticated', 'service_role']) AS role"
-// 名前と、いまの中身。関数・表・列・制約・索引・trigger・ポリシー
+// 名前と、いまの中身。関数・表・列・連番・制約・索引・trigger・ポリシー
 const SNAPSHOT = `
   SELECT 'function ' || p.oid::regprocedure AS name, pg_get_functiondef(p.oid) || (SELECT string_agg(role || '=' || has_function_privilege(role, p.oid, 'EXECUTE'), ' ' ORDER BY role) FROM ${ROLES}) AS state
     FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prokind = 'f' AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
@@ -42,6 +43,9 @@ const SNAPSHOT = `
       (SELECT string_agg(role || '.' || privilege || '=' || has_column_privilege(role, c.oid, a.attnum, privilege), ' ' ORDER BY role, privilege) FROM ${ROLES}, unnest(ARRAY['SELECT', 'INSERT', 'UPDATE']) AS privilege))
     FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'v')
+  UNION ALL SELECT 'sequence ' || c.relname, concat_ws(' ', format_type(s.seqtypid, NULL), s.seqstart, s.seqincrement, s.seqmax, s.seqmin, s.seqcycle,
+      (SELECT string_agg(role || '.' || privilege || '=' || has_sequence_privilege(role, c.oid, privilege), ' ' ORDER BY role, privilege) FROM ${ROLES}, unnest(ARRAY['USAGE', 'SELECT', 'UPDATE']) AS privilege))
+    FROM pg_class c JOIN pg_sequence s ON s.seqrelid = c.oid WHERE c.relnamespace = 'public'::regnamespace
   UNION ALL SELECT 'constraint ' || conrelid::regclass || '.' || conname, pg_get_constraintdef(oid) || convalidated::text FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND conrelid <> 0 AND contype <> 'n'
   UNION ALL SELECT 'index ' || tablename || '.' || indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'
   UNION ALL SELECT 'trigger ' || tgrelid::regclass || '.' || tgname, pg_get_triggerdef(oid) || tgenabled::text FROM pg_trigger WHERE NOT tgisinternal
@@ -117,6 +121,8 @@ test('権限だけ・定義だけの変化も、前からある表に足した�
     ['REVOKE EXECUTE ON FUNCTION person_may_support(users) FROM service_role', ['function person_may_support(users)']],
     ['GRANT EXECUTE ON FUNCTION person_may_support(users) TO anon', ['function person_may_support(users)']],
     ['ALTER FUNCTION withdraw_offer(uuid, uuid, text) SECURITY DEFINER', ['function withdraw_offer(uuid,uuid,text)']],
+    ['REVOKE USAGE ON SEQUENCE cases_display_seq FROM service_role', ['sequence cases_display_seq']],
+    ['ALTER SEQUENCE cases_display_seq INCREMENT 2', ['sequence cases_display_seq']],
     ['DROP TRIGGER settle_leads_on_change ON users', ['trigger users.settle_leads_on_change']],
     ['ALTER TABLE offers ALTER COLUMN message DROP NOT NULL', ['column offers.message']],
     ["ALTER TABLE offers ADD CONSTRAINT short_message CHECK (message <> 'x')", ['足した constraint offers.short_message']],

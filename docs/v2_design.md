@@ -94,7 +94,7 @@
 | `v2_43_face_photos.sql` | 個人の支え手の顔写真。置き場所の列 `supporter_profiles.photo_path` と、非公開のバケット `supporter-face-photos` を足す。替えた・外した・登録の行が消えた(退会)ときは、trigger `queue_face_photo_deletion` が前の写真を `pending_file_deletions` に入れる。同じ表に `delete_after` を足し、置いている途中で止まった写真も 1 時間後に消す(2026-12-29、#178) |
 | `v2_44_public_member_names.sql` | 支援団体の公開ページに載せるメンバーの名前 `organization_memberships.public_name`。入れるのは `set_public_member_name`(公開の一覧に載っている団体に、いまいる本人だけ)。団体を離れた・退会したときと、団体が公開の一覧から外れたときは、trigger が名前を消す。一覧に載るかの `is_listed_supporter` は `isListedSupporter`(TS)と同じ決まり(2026-12-29) |
 | `v2_45_recruitments.sql` | 手伝いの募集と応募。表 `recruitments`・`recruitment_applications`・`recruitment_messages` と、状態を変える関数を足す。退会・利用の停止・18歳未満への変更・支え手の登録の取りやめ・団体の停止は、`users`・`supporter_profiles`・`organizations` の trigger が受けて、応募と募集を取り消す。`withdraw_person` と `stop_supporting` は変えていない(2026-12-29、#242) |
-| `v2_46_recruitment_records.sql` | 手伝いの参加が決まったあと。`contributions` に種類 `HELPED` と列 `recruitment_application_id` を足す(応募 1 つに 1 行。今ある行は変えない)。`settle_attendance`(来てくれた・来なかったの確定)・`revoke_help_record`(運営の取り消し)・`recruitment_last_messages`(やりとりの一覧)・`erase_finished_recruitments`(90 日の片付け)を足す。**アプリより先に流す**(2026-12-29、#242) |
+| `v2_46_recruitment_records.sql` | 手伝いの参加が決まったあと。`contributions` に種類 `HELPED` と列 `recruitment_application_id` を足す(応募 1 つに 1 行。今ある行は変えない)。`settle_attendance`(来てくれた・来なかったの確定)・`revoke_help_record`(運営の取り消し)・`correct_absence`(運営が「来なかった」の誤りを直す)・`take_settle_reminders`(確定が残っている募集を 1 度だけ知らせる。印は `recruitments.settle_reminded_at`)・`recruitment_last_messages`(やりとりの一覧)・`erase_finished_recruitments`(90 日の片付け)を足す。**アプリより先に流す**(2026-12-29、#242) |
 | `v2_90_drop_pii.sql`(未作成) | 規約とポリシーの施行のあとで、相談者の氏名・電話・住所・性別・生年月日の列を消す |
 
 Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を取り込んだ(`scripts/import-directory-entries.mts`、データは directory-data の出力)。
@@ -173,7 +173,8 @@ Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を�
 - 自分の応募を見る・取り下げる・参加を取り消すのは、規約に同意し直していない人もできる(支え手向け利用規約 第5条4項「いつでも」)。同意を求める画面から開ける
 - やりとりは、応募した本人と、募集した団体の今のメンバー全員が読み書きする。通信の秘密なので、運営・AI・集計・返事のリマインド・翻訳から読まない(プライバシーポリシー 第10条・第11条1項。読むファイルは `recruitmentReaders.test.ts` が固定する)。団体のだれが書いたかは本人に見せず、知らせのメールに中身と名前を書かない。知らせるのは、募集を出した人と、そのやりとりに書いたメンバー。団体の連絡先のメールには送らない
 - 規約に同意し直していない人は、やりとりを読めるが、送れない
-- 確定は、団体の今のメンバー全員ができ、自分の分だけは自分でできない。日を決めた手伝いは当日から、期限までの手伝いは参加が決まったらできる。戻せない。同時に押しても記録は 1 行(`settle_attendance`)。確定したことは、本人の画面に出し、メールでは知らせない
+- 確定は、団体の今のメンバー全員ができ、自分の分だけは自分でできない。日を決めた手伝いは当日から、期限までの手伝いは参加が決まったらできる。団体は戻せず、誤りは運営が DB の関数で直す(`correct_absence`・`revoke_help_record`。手順は `docs/operations.md` §5.9)。同時に押しても記録は 1 行(`settle_attendance`)。確定したことは、本人の画面に出し、メールでは知らせない
+- 手伝いの日から 3 日たっても確定が残っている募集は、出した人(いなければ管理者全員)に 1 度だけメールで知らせる。「メール」の設定に従い、文はほかの知らせと同じ。確定がないまま 90 日たっても、応募の状態は変えない
 - 手伝いの日(期限までの手伝いは期限の日)から 90 日で、写しとやりとりを消す(プライバシーポリシー 第12条1項)。募集・応募の状態・社会貢献の記録は残す。消したあとは確定できない
 - `RECRUITMENTS_OPEN` が無い環境では、画面にも API にも出ない(`docs/operations.md` §5.9)
 

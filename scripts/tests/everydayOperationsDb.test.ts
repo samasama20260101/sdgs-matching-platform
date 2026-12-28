@@ -32,6 +32,10 @@ const status = (o: string) => ok(`SELECT concat_ws(' ', status, accepted_order) 
 const caseState = (c: string) => ok(`SELECT status FROM cases WHERE id = '${c}'`)
 // 名前: [service_role で流す SQL, 流したあとの状態, 期待する状態]
 const OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
+  // 番号(display_id)は trigger が連番から付ける。列は src/app/api/cases/route.ts と同じ
+  相談を届ける: [`INSERT INTO cases (owner_user_id, assignee_user_id, subject_type, subject_organization_id, title, description_free, urgency, status, visibility, intake_qna, region_country, region_code, municipality_code, locale, is_minor, is_sensitive, sensitive_reasons, affected_population, entry_channel, entry_code, ai_sdg_suggestion, submission_key)
+    VALUES ('${P.三郎}', '${P.三郎}', 'COMPANY', '${OTHER_ORG}', '届いた相談', '本文', 'Low', 'OPEN', 'LISTED', '{"version":4}', 'JP', NULL, NULL, 'ja', false, false, '{}', 1, 'DIRECT', NULL, NULL, 'key-1') RETURNING id`,
+    () => ok(`SELECT (display_id ~ '^CASE-[0-9]{5}$') || ' ' || status FROM cases WHERE owner_user_id = '${P.三郎}'`), 'true OPEN'],
   相談者が支え手を選ぶ: [`SELECT accept_sos_offer('${WAITING}', '${P.相談者}', 3)`, () => [status(WAITING), caseState(OPEN)], ['ACCEPTED 1', 'MATCHED']],
   相談者が団体を選ぶ: [`SELECT accept_sos_offer('${WAITING_ORG}', '${P.相談者}', 3)`, () => [status(WAITING_ORG), caseState(OPEN)], ['ACCEPTED 1', 'MATCHED']],
   相談者が見送る: [`SELECT decline_offer('${WAITING}', '${P.相談者}')`, () => status(WAITING), 'DECLINED'],
@@ -51,10 +55,13 @@ const OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
 }
 // 手伝いの募集(#242)。花子は募集に応募して参加が決まり、当日を迎えている。表がある(v2_45・v2_46 を流した)DB でだけ動かす
 const APP = id(71)
+// 3 日前に終わって、確定が残っている募集
+const PAST_JOB = id(72)
 function resetRecruitment() {
   reset()
   db.job(JOB, { held_on: today, apply_by: today })
-  ok(`INSERT INTO recruitment_applications (id, recruitment_id, user_id, status, shared_name, decided_at) VALUES ('${APP}', '${JOB}', '${P.花子}', 'CONFIRMED', '本名', now())`)
+  db.job(PAST_JOB, { held_on: `${today} - 3`, apply_by: `${today} - 3` })
+  ok(`INSERT INTO recruitment_applications (id, recruitment_id, user_id, status, shared_name, decided_at) VALUES ('${APP}', '${JOB}', '${P.花子}', 'CONFIRMED', '本名', now()), ('${id(73)}', '${PAST_JOB}', '${P.花子}', 'CONFIRMED', '本名', now())`)
 }
 const settle = `SELECT settle_attendance('${APP}', '${ORG}', '${P.メンバー}', true)`
 const HELP_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
@@ -63,6 +70,8 @@ const HELP_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
   やりとりを送る: [`INSERT INTO recruitment_messages (application_id, sender_user_id, side, content) VALUES ('${APP}', '${P.花子}', 'PERSON', '文'); SELECT recruitment_last_messages('${P.花子}', NULL)`, () => ok('SELECT count(*) FROM recruitment_messages'), '1'],
   来てくれたと確定する: [settle, () => [db.state(APP), db.helped(APP)], ['ATTENDED', `HELPED ${P.花子}`]],
   来なかったと確定する: [settle.replace('true', 'false'), () => [db.state(APP), db.helped(APP)], ['ABSENT', '']],
+  来なかったの誤りを直す: [`${settle.replace('true', 'false')}; SELECT correct_absence('${APP}', '${P.運営}', '団体の押し間違い')`, () => [db.state(APP), db.helped(APP)], ['ATTENDED', `HELPED ${P.花子}`]],
+  確定が残っている募集を取り出す: ['SELECT take_settle_reminders()', () => ok(`SELECT string_agg(id::text, ',') FROM recruitments WHERE settle_reminded_at IS NOT NULL`), PAST_JOB],
   手伝いの記録を取り消す: [`${settle}; SELECT revoke_help_record('${APP}', '${P.運営}', '虚偽のため')`, () => [db.state(APP), db.helped(APP)], ['ATTENDED', `HELPED ${P.花子},CORRECTION ${P.花子}`]],
   '90 日の片付け': ['SELECT erase_finished_recruitments()', () => db.copy(APP), '本名'],
   '手伝いの記録のある人の退会(記録を残す)': [`${settle}; SELECT withdraw_person('${P.花子}', '{}', false, false)`, () => [db.copy(APP), db.helped(APP)], ['', `HELPED ${P.花子}`]],
@@ -73,7 +82,7 @@ function runAll(when: string) {
   for (const [name, [operation, state, expected]] of Object.entries(OPERATIONS)) {
     reset()
     const answer = db.sql(operation, 'service_role')
-    assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name}`)
+    assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
     assert.deepEqual(state(), expected, `${when}: ${name}`)
   }
   if (ok("SELECT to_regclass('public.recruitments') IS NULL") === 't') return
@@ -82,7 +91,7 @@ function runAll(when: string) {
     // 退会で写しを消すのは v2_45 の trigger なので、外しているあいだは動かさない
     if (when.includes('trigger') && /退会|停止/.test(name)) continue
     const answer = db.sql(operation, 'service_role')
-    assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name}`)
+    assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
     assert.deepEqual(state(), expected, `${when}: ${name}`)
   }
 }

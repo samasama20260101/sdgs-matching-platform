@@ -519,3 +519,29 @@ test('90 日の片付けのあと: 団体には応募した人の情報も写真
   // 返事をしないまま終わった応募は、消えたあとも確定できない
   assert.equal((await actions.decide(P.メンバー, waiting, 'ATTENDED')).status, 409)
 })
+
+test('自分の手伝いは、あとで団体のメンバーになっても、自分では確定できない。応募のときとは別の理由を返す', { skip }, async () => {
+  onTheDay()
+  ok(`INSERT INTO organization_memberships (organization_id, user_id, role, status) VALUES ('${ORG}', '${P.次郎}', 'MEMBER', 'ACTIVE')`)
+  const own = await actions.decide(P.次郎, confirmed, 'ATTENDED')
+  assert.deepEqual([own.status, own.body.code, db.helped(confirmed)], [403, 'OWN_APPLICATION', ''])
+  assert.equal((await actions.decide(P.メンバー, confirmed, 'ATTENDED')).status, 200)
+})
+
+test('確定が残っている知らせ: 募集を出した人に 1 度だけ。いなければ管理者全員。連絡先のメールには送らず、名前も渡さない。入口が閉じていれば送らず、開けたあとに送る', { skip }, async () => {
+  const { sendSettleReminders } = (await import('../../src/lib/server/recruitmentNotices')) as typeof import('../../src/lib/server/recruitmentNotices')
+  const past = (n: number, author = P.メンバー) => ok(`UPDATE recruitments SET apply_by = ${today} - ${n}, held_on = ${today} - ${n}, created_by_user_id = '${author}' WHERE id = '${JOB_B}'`)
+  const page = `/support/org/${ORG}/recruitments/${JOB_B}`
+  past(2)
+  assert.deepEqual([await sendSettleReminders(), notices], [0, []])
+  past(3)
+  process.env.RECRUITMENTS_OPEN = ''
+  assert.deepEqual([await sendSettleReminders(), notices], [0, []])
+  process.env.RECRUITMENTS_OPEN = 'true'
+  assert.deepEqual([await sendSettleReminders(), await sendSettleReminders(), notices], [1, 0, [`RECRUIT_SETTLE メンバー ${page}`]])
+  // 知らせたあとも、確定はそのままできる
+  assert.equal((await actions.decide(P.メンバー, confirmed, 'ATTENDED')).status, 200)
+  reset()
+  past(5, P.脱退した人)
+  assert.deepEqual([await sendSettleReminders(), notices], [1, [`RECRUIT_SETTLE 管理者 ${page}`]])
+})

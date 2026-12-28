@@ -1,7 +1,8 @@
 // 手伝いの参加が決まったあとの、DB の決まり(migrations/v2_46)。移行をすべて流した使い捨ての Postgres で、本物の関数を動かす。実行: npm run test:units
 //   1. 来てくれた・来なかったの確定と、ほかの操作との重なり(2 つの接続で同時に流す)
 //   2. 社会貢献の記録: 追記だけ・1 つの応募に 1 行・前からある行と数を変えない・取り消し
-//   3. 90 日の片付け: 日付の境目(日本時間)・消す物と残す物・途中で止まったあとの続き
+//   3. 運営が「来なかった」の誤りを直す・確定が残っている募集の知らせ
+//   4. 90 日の片付け: 日付の境目(日本時間)・消す物と残す物・途中で止まったあとの続き
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { recruitmentDb, id, today, JOB, JOB_B, LIFE, NAME, ORG, OTHER_JOB, OTHER_ORG, P } from './recruitmentFixture'
@@ -37,6 +38,19 @@ test('確定: 手伝いの日の当日からできる。二重に押しても記
   assert.doesNotMatch(ok('SELECT json_agg(x) FROM audit_logs x'), /本名/)
 })
 
+test('確定できるのは、手伝いの日の日本時間 0 時から。先の日時を渡しても早くはならない', { skip }, () => {
+  // 日本時間の 2026-03-10 0:00 は、UTC の 3/9 15:00。時刻を渡して確かめるので、テストを流す時刻によらない
+  const at = (app: string, now: string) => rpc(`settle_attendance('${app}', '${ORG}', '${P.管理者}', true, '${now}')`)
+  const app = db.applied(JOB_B, P.花子)
+  db.decide(app, 'CONFIRM')
+  ok(`UPDATE recruitments SET apply_by = '2026-03-01', held_on = '2026-03-10' WHERE id = '${JOB_B}'`)
+  for (const early of ['2026-03-09T00:00:00Z', '2026-03-09T14:59:59Z']) assert.deepEqual([at(app, early), db.helped(app)], [{ error: 'NOT_YET' }, ''], early)
+  assert.deepEqual(at(app, '2026-03-09T15:00:00Z'), { ok: true, status: 'ATTENDED' })
+  const other = db.applied(JOB, P.次郎)
+  db.decide(other, 'CONFIRM')
+  assert.deepEqual(at(other, '2099-01-01T00:00:00Z'), { error: 'NOT_YET' })
+})
+
 test('期限までの手伝いは、参加が決まったあといつでも確定できる', { skip }, () => {
   const job = id(41)
   db.job(job, { date_kind: "'UNTIL'", starts_at: 'NULL', ends_at: 'NULL' })
@@ -54,7 +68,7 @@ test('確定できないとき: 取り消した人・退会した人・ほかの
     ['退会した', () => ok(`SELECT withdraw_person('${P.花子}', '{}', false, false)`), { error: 'CHANGED', status: 'CANCELLED' }],
     ['利用を止められた', () => ok(`UPDATE users SET is_suspended = true WHERE id = '${P.花子}'`), { error: 'CHANGED', status: 'CANCELLED' }],
     ['団体が止まった', () => ok(`UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'`), { error: 'NOT_LISTED' }],
-    ['自分の分(あとで団体のメンバーになった)', () => ok(`INSERT INTO organization_memberships (organization_id, user_id, role, status) VALUES ('${ORG}', '${P.花子}', 'MEMBER', 'ACTIVE')`), { error: 'OWN_ORGANIZATION' }, P.花子],
+    ['自分の分(あとで団体のメンバーになった)', () => ok(`INSERT INTO organization_memberships (organization_id, user_id, role, status) VALUES ('${ORG}', '${P.花子}', 'MEMBER', 'ACTIVE')`), { error: 'OWN_APPLICATION' }, P.花子],
     ['90 日の片付けのあと', () => ok(`UPDATE recruitments SET erased_at = now() WHERE id = '${JOB_B}'`), { error: 'FINISHED' }],
   ]
   for (const [name, change, answer, actor] of cases) {
@@ -171,6 +185,77 @@ test('取り消し: 運営だけができ、理由が要る。記録の行は消
   assert.equal(ok(`SELECT string_agg(metadata ->> 'reason', ',') FROM audit_logs WHERE action = 'admin.help_record_revoke'`), '虚偽の記録')
 })
 
+test('来なかったの誤りを直す: 運営だけができ、理由が要る。来てくれたになり、記録が 1 行だけ付く', { skip }, async () => {
+  const correct = (a: string, actor = P.運営, reason = "'団体の押し間違い'") => rpc(`correct_absence('${a}', '${actor}', ${reason})`)
+  const [app, other] = [confirmed(P.花子), confirmed(P.次郎)]
+  assert.deepEqual(correct(app), { error: 'CHANGED', status: 'CONFIRMED' })
+  db.settle(app, false)
+  const settledAt = () => ok(`SELECT settled_at FROM recruitment_applications WHERE id = '${app}'`)
+  const before = settledAt()
+  assert.deepEqual([correct(app, P.管理者), correct(app, P.運営, "' '"), correct(app, P.運営, 'NULL'), correct(id(99))], [{ error: 'NOT_ALLOWED' }, { error: 'INVALID' }, { error: 'INVALID' }, { error: 'NOT_FOUND' }])
+  assert.deepEqual([db.state(app), db.helped(app)], ['ABSENT', ''])
+  assert.deepEqual([correct(app), correct(app)], [{ ok: true, repeated: false }, { ok: true, repeated: true }])
+  assert.deepEqual([db.state(app), db.helped(app), settledAt()], ['ATTENDED', `HELPED ${P.花子}`, before])
+  assert.equal(ok(`SELECT string_agg(actor_user_id || ' ' || organization_id || ' ' || (metadata ->> 'reason'), ',') FROM audit_logs WHERE action = 'admin.absence_correct'`), `${P.運営} ${ORG} 団体の押し間違い`)
+  // はじめから来てくれた人には、何も足さない
+  db.settle(other, true)
+  assert.deepEqual([correct(other), db.helped(other)], [{ ok: true, repeated: true }, `HELPED ${P.次郎}`])
+  // 直したあとで記録を取り消せる。取り消した記録は、この関数では戻らない
+  rpc(`revoke_help_record('${app}', '${P.運営}', '虚偽のため')`)
+  assert.deepEqual([correct(app), db.helped(app)], [{ error: 'REVOKED' }, `HELPED ${P.花子},CORRECTION ${P.花子}`])
+  // 退会した人・90 日の片付けのあとは断る
+  for (const [change, error] of [[`SELECT withdraw_person('${P.花子}', '{}', false, false)`, 'WITHDRAWN'], [`UPDATE recruitments SET apply_by = ${today} - 90, held_on = ${today} - 90 WHERE id = '${JOB_B}'; SELECT erase_finished_recruitments()`, 'FINISHED']]) {
+    db.reset()
+    const a = confirmed()
+    db.settle(a, false)
+    ok(change)
+    assert.deepEqual([correct(a), db.state(a), db.helped(a)], [{ error }, 'ABSENT', ''])
+  }
+  // 同時に 2 回流しても 1 行。退会と重なったら、先に済んだほうに合わせる
+  const call = (a: string) => `SELECT correct_absence('${a}', '${P.運営}', '団体の押し間違い')`
+  const withdraw = `SELECT withdraw_person('${P.花子}', '{}', false, false)`
+  for (const [first, second, answer, helped] of [[call, call, /"repeated": true/, `HELPED ${P.花子}`], [() => withdraw, call, /WITHDRAWN/, '']] as const) {
+    db.reset()
+    const a = confirmed()
+    db.settle(a, false)
+    assert.match(await db.overlapping(first(a), second(a)), answer)
+    assert.equal(db.helped(a), helped)
+  }
+})
+
+test('確定が残っている募集の知らせ: 手伝いの日から 3 日の境目(日本時間)から、1 度だけ取り出す。応募の状態は変えない', { skip }, async () => {
+  const take = (now?: string, limit = 200) => (rpc(`take_settle_reminders(${now ? `'${now}'` : 'now()'}, ${limit})`) as unknown as { id: string }[]).map((r) => r.id)
+  // 2026-03-10 の 3 日あとは 3/13。日本時間の 3/13 0:00 は、UTC の 3/12 15:00
+  const app = finished(41, "'2026-03-10'")
+  for (const early of ['2026-03-10T00:00:00Z', '2026-03-12T14:59:59Z']) assert.deepEqual(take(early), [], early)
+  assert.deepEqual([take('2026-03-12T15:00:00Z'), take('2026-03-12T15:00:00Z'), take('2026-04-01T00:00:00Z')], [[id(41)], [], []])
+  assert.deepEqual([db.state(app), db.copy(app) !== '', db.helped(app)], ['CONFIRMED', true, ''])
+  // 期限までの手伝いは、期限の日から数える。先の日時を渡しても早くはならない
+  finished(42, `${today} - 2`)
+  finished(43, `${today} - 3`)
+  ok(`UPDATE recruitments SET date_kind = 'UNTIL', starts_at = NULL, ends_at = NULL WHERE id IN ('${id(42)}', '${id(43)}')`)
+  assert.deepEqual([take('2099-01-01T00:00:00Z'), take()], [[id(43)], []])
+  assert.equal(rpc('take_settle_reminders()').length, 0)
+  // 取り出さない物: 全員を確定した・参加が決まった人がいない・中止した・止まった団体・90 日の片付けの日
+  db.reset()
+  const [settled, left, , , ] = [finished(44, `${today} - 5`), finished(45, `${today} - 5`), finished(46, `${today} - 5`), finished(47, `${today} - 90`), finished(48, `${today} - 89`)]
+  db.settle(settled, false)
+  ok(`UPDATE recruitment_applications SET status = 'CANCELLED', cancelled_by = 'PERSON' WHERE id = '${left}'; UPDATE recruitments SET status = 'CANCELLED', cancelled_by = 'ADMIN' WHERE id = '${id(46)}'`)
+  assert.deepEqual(take(), [id(48)])
+  db.reset()
+  finished(49, `${today} - 5`)
+  ok(`UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'`)
+  assert.deepEqual(take(), [])
+  // 1 人でも残っていれば知らせる。件数を超えた分は、次の回が古い順に続ける
+  db.reset()
+  for (const [n, days] of [[51, 4], [52, 9], [53, 6]]) finished(n, `${today} - ${days}`)
+  assert.deepEqual([take(undefined, 1), take(undefined, 1), take()], [[id(52)], [id(53)], [id(51)]])
+  // 同時に 2 回動いても、1 回だけ
+  finished(54, `${today} - 4`)
+  assert.equal(await db.overlapping('SELECT take_settle_reminders()', 'SELECT take_settle_reminders()'), '[]')
+  assert.deepEqual(take(), [])
+})
+
 // 参加が決まり、やりとりが 1 通ある応募を、手伝いの日が held の募集に作る
 function finished(n: number, held: string, user: string = P.花子): string {
   const job = id(n)
@@ -251,7 +336,7 @@ test('やりとりの一覧: 自分の応募か、自分の団体の募集の分
 
 test('アプリの外の役割は、足した関数を呼べない。やりとりを読む DB の関数は、決まった物だけ', { skip }, () => {
   const app = confirmed()
-  for (const role of ['anon', 'authenticated']) for (const call of [`settle_attendance('${app}', '${ORG}', '${P.管理者}', true)`, `revoke_help_record('${app}', '${P.運営}', 'x')`, `recruitment_last_messages('${P.花子}', NULL)`, 'erase_finished_recruitments()'])
+  for (const role of ['anon', 'authenticated']) for (const call of [`settle_attendance('${app}', '${ORG}', '${P.管理者}', true)`, `revoke_help_record('${app}', '${P.運営}', 'x')`, `correct_absence('${app}', '${P.運営}', 'x')`, 'take_settle_reminders()', `recruitment_last_messages('${P.花子}', NULL)`, 'erase_finished_recruitments()'])
     assert.match(sql(`SELECT ${call}`, role), /permission denied/, `${role} ${call}`)
   assert.match(sql('SELECT recruitment_application_id FROM contributions', 'anon'), /permission denied|^$/)
   // 運営・集計・返事の催促・AI に渡す関数が、やりとりや写しを読み始めたら落ちる(プライバシーポリシー 第10条・第11条1項)

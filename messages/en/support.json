@@ -405,7 +405,8 @@
       "title": "Publish or save your record",
       "empty": "Once a request is resolved and you have a record, you can publish it or save a certificate.",
       "certificate": "Save a certificate",
-      "certificateNote": "Puts your record on an A4 certificate you can print or save as a PDF. You can use it without publishing."
+      "certificateNote": "Puts your record on an A4 certificate you can print or save as a PDF. You can use it without publishing.",
+      "emptyRecruit": "You get a record when a request you helped with is resolved, or when a support organization confirms that you volunteered. Once you have a record, you can publish it or save a certificate."
     },
     "publication": {
       "shown": "On the public page",
@@ -493,7 +494,8 @@
     "afterHandingOverPublished": "Paper copies and PDFs you have given out stay with the people who have them, even if you stop publishing.",
     "checkOnline": "This record can be checked on the web page below only while the person keeps it public. The web page does not show the person's name. The figures on it may change after this certificate's issue date.",
     "introHelped": "The person named above has volunteered with support organizations through Ashita mo samasama, a service that connects people who ask for help with support organizations and others.",
-    "introBoth": "The person named above has helped resolve requests and volunteered with support organizations through Ashita mo samasama, a service that connects people who ask for help with support organizations and others."
+    "introBoth": "The person named above has helped resolve requests and volunteered with support organizations through Ashita mo samasama, a service that connects people who ask for help with support organizations and others.",
+    "noRecordRecruit": "You have no record yet. You get one when a request you helped with is resolved, or when a support organization confirms that you volunteered. Then you can save a certificate."
   },
   "invitations": {
     "title": "{name} has invited you",
@@ -1158,7 +1160,8 @@
       "NOT_LISTED": "Only support organizations approved by our team can post opportunities.",
       "POST_LIMIT": "You can post up to 10 opportunities a day. Please try again tomorrow.",
       "TEAM_FULL": "All places are filled. Increase the number of people to confirm more.",
-      "OWN_MEMBER": "This person is now a member of your organization, so they can't be confirmed."
+      "OWN_MEMBER": "This person is now a member of your organization, so they can't be confirmed.",
+      "OWN_APPLICATION": "You can't confirm your own attendance. Please ask another member of the organization to do it."
     },
     "shared": {
       "name": "Real name",

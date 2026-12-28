@@ -32,6 +32,7 @@ const STATUS: Record<string, [number, string]> = {
   NOT_LISTED: [403, '承認された支援団体だけが使えます'],
   NOT_ALLOWED: [403, 'この操作はできません'],
   OWN_ORGANIZATION: [403, '所属する団体の募集には応募できません'],
+  OWN_APPLICATION: [403, '自分の手伝いは、自分では確定できません'],
   NOT_FOUND: [404, 'Not found'],
   CLOSED: [409, 'この募集は締め切りました'],
   FULL: [409, '定員に達しました'],

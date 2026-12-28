@@ -405,7 +405,8 @@
       "title": "Publicar o guardar tu registro",
       "empty": "Cuando se resuelva una consulta y tengas un registro, podrás publicarlo o guardar un certificado.",
       "certificate": "Guardar un certificado",
-      "certificateNote": "Reúne tu registro en un certificado A4 que puedes imprimir o guardar como PDF. Puedes usarlo sin publicar."
+      "certificateNote": "Reúne tu registro en un certificado A4 que puedes imprimir o guardar como PDF. Puedes usarlo sin publicar.",
+      "emptyRecruit": "Tendrás un registro cuando se resuelva una consulta en la que ayudaste o cuando una organización de apoyo confirme tu participación. Entonces podrás publicarlo o guardar un certificado."
     },
     "publication": {
       "shown": "En la página pública aparece",
@@ -493,7 +494,8 @@
     "afterHandingOverPublished": "Las copias en papel y los PDF que hayas entregado siguen en manos de quien los tiene, aunque dejes de publicar.",
     "checkOnline": "Este registro solo se puede comprobar en la página web indicada a continuación mientras la persona lo mantenga público. La página web no muestra el nombre de la persona. Las cifras que aparecen en ella pueden cambiar después de la fecha de emisión de este certificado.",
     "introHelped": "La persona indicada arriba ayudó en actividades de organizaciones de apoyo a través de Ashita mo samasama, un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas.",
-    "introBoth": "La persona indicada arriba ayudó a resolver consultas y colaboró en actividades de organizaciones de apoyo a través de Ashita mo samasama, un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas."
+    "introBoth": "La persona indicada arriba ayudó a resolver consultas y colaboró en actividades de organizaciones de apoyo a través de Ashita mo samasama, un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas.",
+    "noRecordRecruit": "Todavía no tienes registros. Tendrás uno cuando se resuelva una consulta en la que ayudaste o cuando una organización de apoyo confirme tu participación. Entonces podrás guardar un certificado."
   },
   "invitations": {
     "title": "{name} te ha invitado",
@@ -1158,7 +1160,8 @@
       "NOT_LISTED": "Solo pueden publicar oportunidades las organizaciones aprobadas por nuestro equipo.",
       "POST_LIMIT": "Puedes publicar hasta 10 oportunidades al día. Inténtalo de nuevo mañana.",
       "TEAM_FULL": "Ya no quedan plazas. Aumenta el número de personas para confirmar a más gente.",
-      "OWN_MEMBER": "Esta persona ya es miembro de tu organización, así que no se puede confirmar."
+      "OWN_MEMBER": "Esta persona ya es miembro de tu organización, así que no se puede confirmar.",
+      "OWN_APPLICATION": "No puedes confirmar tu propia asistencia. Pídeselo a otra persona de la organización."
     },
     "shared": {
       "name": "Nombre real",

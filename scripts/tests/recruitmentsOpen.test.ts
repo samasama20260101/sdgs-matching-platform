@@ -48,6 +48,6 @@ test('Staging は wrangler.jsonc で開け、本番の設定には書かない(�
 test('設定を読むのはサーバーだけで、画面は /api/me の値を使う', () => {
   const src = join(process.cwd(), 'src')
   const users = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && readFileSync(join(src, f), 'utf8').includes('@/lib/recruitmentsOpen')).sort()
-  assert.deepEqual(users, ['app/api/me/route.ts', 'lib/server/recruitments.ts'])
+  assert.deepEqual(users, ['app/api/me/route.ts', 'lib/server/recruitmentNotices.ts', 'lib/server/recruitments.ts'])
   assert.match(readFileSync(join(src, 'app/api/me/route.ts'), 'utf8'), /recruitmentsOpen: recruitmentsOpen\(\)/)
 })

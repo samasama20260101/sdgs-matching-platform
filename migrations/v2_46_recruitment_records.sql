@@ -4,17 +4,20 @@
 --   - contributions に、手伝いの記録(kind = HELPED)を足せるようにする。応募 1 つに 1 行。取り消しは CORRECTION の行を足す(追記だけのまま)
 --   - settle_attendance: 団体が「来てくれた・来なかった」を確定する。来てくれたなら、同じトランザクションで記録を 1 行足す。戻せない
 --   - revoke_help_record: 虚偽の記録を運営が取り消す(支え手向け利用規約 第6条6項)。画面はなく、手順は docs/operations.md §5.9
+--   - correct_absence: 誤って「来なかった」と確定された応募を、運営が「来てくれた」に直し、記録を 1 行足す。画面はなく、手順は同じ所
+--   - take_settle_reminders: 手伝いの日から 3 日たっても確定が残っている募集を、1 度だけ取り出す(団体への知らせ。送った印 recruitments.settle_reminded_at を先に付ける)
 --   - recruitment_last_messages: やりとりの一覧に出す、応募ごとの最後の 1 通
 --   - erase_finished_recruitments: 手伝いの日から 90 日たった募集の、応募の写しとやりとりを消す(プライバシーポリシー 第12条1項)。募集・応募の状態・記録は残す
 --   v2_45 の関数と trigger は変えない(v2_45 を流し直しても、この移行の動きは変わらない)
--- 前からある物で変えるのは contributions だけ: 列を 1 つ・制約を 2 つ(外部キーと contributions_helped)・索引を 2 つ足し、contributions_kind_check に HELPED を足す。
+-- 前からある物で変えるのは 2 つの表だけ。recruitments には列を 1 つ(settle_reminded_at)足す。contributions には、列を 1 つ・制約を 2 つ(外部キーと contributions_helped)・索引を 2 つ足し、contributions_kind_check に HELPED を足す。
 --   今ある行は変えない。解決・ありがとう・指標の数は、これまでと同じ行から数える
 -- 実行場所と順番: v2_45 のあと。**アプリより先に流す**(先にアプリを出すと、「わたしの社会貢献」・証明書・公開した記録が開かない)。
 --   前の版のアプリは、そのまま動く。何度流しても同じ結果。contributions に短く強い鍵を取る。5 秒で取れなければ、何も変えずに止まるので、流し直す
 -- 戻し方(手伝いの記録が消える。確定した応募の状態は残る。先にアプリを前の版に戻す。v2_45 も戻すときは、これを先に流す):
---     DROP FUNCTION settle_attendance(uuid, uuid, uuid, boolean), revoke_help_record(uuid, uuid, text), recruitment_last_messages(uuid, uuid), erase_finished_recruitments(timestamptz, integer);
+--     DROP FUNCTION settle_attendance(uuid, uuid, uuid, boolean, timestamptz), revoke_help_record(uuid, uuid, text), correct_absence(uuid, uuid, text), recruitment_last_messages(uuid, uuid), take_settle_reminders(timestamptz, integer), erase_finished_recruitments(timestamptz, integer);
 --     DELETE FROM contributions WHERE recruitment_application_id IS NOT NULL;
 --     ALTER TABLE contributions DROP COLUMN recruitment_application_id, DROP CONSTRAINT contributions_kind_check, ADD CONSTRAINT contributions_kind_check CHECK (kind IN ('RESOLVED', 'THANKS', 'CORRECTION'));
+--     ALTER TABLE recruitments DROP COLUMN settle_reminded_at;
 -- ============================================================================
 
 BEGIN;
@@ -42,10 +45,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_contributions_help_corrected_once ON contr
 -- 団体が、来てくれた・来なかったを確定する(支え手向け利用規約 第5条5項)。その団体の今のメンバーかは API が確かめてから呼ぶ。
 -- 日を決めた手伝い(DAY)は当日から、期限までの手伝い(UNTIL)は参加が決まったあといつでも。写しを消したあと(90 日)は確定できない。
 -- 応募した人があとで団体のメンバーになっても、ほかのメンバーなら確定できる。自分の分だけは自分で確定できない。
--- 返すもの: { ok, status } / { error: INVALID | NOT_FOUND | NOT_LISTED | OWN_ORGANIZATION | FINISHED | NOT_YET } / { error: CHANGED, status }
+-- p_now は、日付の境目をテストするため。先の日時を渡しても、手伝いの日より早くは確定できない
+-- 返すもの: { ok, status } / { error: INVALID | NOT_FOUND | NOT_LISTED | OWN_APPLICATION | FINISHED | NOT_YET } / { error: CHANGED, status }
 -- 鍵を取る順は v2_45 と同じ(users → organizations → recruitments → recruitment_applications)。退会と重なったら、先に済んだほうに合わせる
 -- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION settle_attendance(p_application_id uuid, p_organization_id uuid, p_actor_user_id uuid, p_attended boolean)
+CREATE OR REPLACE FUNCTION settle_attendance(p_application_id uuid, p_organization_id uuid, p_actor_user_id uuid, p_attended boolean, p_now timestamptz DEFAULT now())
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -77,12 +81,12 @@ BEGIN
     RETURN jsonb_build_object('error', 'CHANGED', 'status', app.status);
   END IF;
   IF app.user_id = p_actor_user_id THEN
-    RETURN jsonb_build_object('error', 'OWN_ORGANIZATION');
+    RETURN jsonb_build_object('error', 'OWN_APPLICATION');
   END IF;
   IF target.status = 'CANCELLED' OR target.erased_at IS NOT NULL THEN
     RETURN jsonb_build_object('error', 'FINISHED');
   END IF;
-  IF target.date_kind = 'DAY' AND target.held_on > (now() AT TIME ZONE 'Asia/Tokyo')::date THEN
+  IF target.date_kind = 'DAY' AND target.held_on > (LEAST(p_now, now()) AT TIME ZONE 'Asia/Tokyo')::date THEN
     RETURN jsonb_build_object('error', 'NOT_YET');
   END IF;
 
@@ -130,6 +134,90 @@ BEGIN
   INSERT INTO audit_logs (actor_user_id, action, target_table, target_id, metadata)
   VALUES (p_actor_user_id, 'admin.help_record_revoke', 'recruitment_applications', p_application_id, jsonb_build_object('reason', btrim(p_reason)));
   RETURN jsonb_build_object('ok', true, 'repeated', false);
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 運営が、誤って「来なかった」と確定された応募を「来てくれた」に直し、本人の記録に 1 回加える。確定した日時(settled_at)は変えない。
+-- 理由は audit_logs にだけ残す。逆向き(来てくれたを取り消す)は revoke_help_record。
+-- 返すもの: { ok, repeated }(repeated = もう「来てくれた」になっている) /
+--   { error: INVALID | NOT_ALLOWED | NOT_FOUND | WITHDRAWN(退会した人) | FINISHED(90 日の片付けのあと) | REVOKED(記録を取り消してある) } / { error: CHANGED, status }
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION correct_absence(p_application_id uuid, p_actor_user_id uuid, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  person users%ROWTYPE;
+  target recruitments%ROWTYPE;
+  app recruitment_applications%ROWTYPE;
+BEGIN
+  IF coalesce(char_length(btrim(p_reason)), 0) NOT BETWEEN 1 AND 500 THEN
+    RETURN jsonb_build_object('error', 'INVALID');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM users WHERE id = p_actor_user_id AND role = 'ADMIN' AND withdrawn_at IS NULL) THEN
+    RETURN jsonb_build_object('error', 'NOT_ALLOWED');
+  END IF;
+  SELECT * INTO person FROM users WHERE id = (SELECT user_id FROM recruitment_applications WHERE id = p_application_id) FOR SHARE;
+  SELECT * INTO target FROM recruitments WHERE id = (SELECT recruitment_id FROM recruitment_applications WHERE id = p_application_id) FOR UPDATE;
+  SELECT * INTO app FROM recruitment_applications WHERE id = p_application_id FOR UPDATE;
+  IF app.id IS NULL THEN
+    RETURN jsonb_build_object('error', 'NOT_FOUND');
+  END IF;
+  IF person.withdrawn_at IS NOT NULL THEN
+    RETURN jsonb_build_object('error', 'WITHDRAWN');
+  END IF;
+  IF target.erased_at IS NOT NULL THEN
+    RETURN jsonb_build_object('error', 'FINISHED');
+  END IF;
+  IF app.status = 'ATTENDED' THEN
+    IF EXISTS (SELECT 1 FROM contributions WHERE recruitment_application_id = app.id AND kind = 'CORRECTION') THEN
+      RETURN jsonb_build_object('error', 'REVOKED');
+    END IF;
+    RETURN jsonb_build_object('ok', true, 'repeated', true);
+  END IF;
+  IF app.status <> 'ABSENT' THEN
+    RETURN jsonb_build_object('error', 'CHANGED', 'status', app.status);
+  END IF;
+  UPDATE recruitment_applications SET status = 'ATTENDED', updated_at = now() WHERE id = app.id;
+  INSERT INTO contributions (user_id, kind, recruitment_application_id) VALUES (app.user_id, 'HELPED', app.id);
+  INSERT INTO audit_logs (actor_user_id, organization_id, action, target_table, target_id, metadata)
+  VALUES (p_actor_user_id, target.organization_id, 'admin.absence_correct', 'recruitment_applications', app.id, jsonb_build_object('reason', btrim(p_reason)));
+  RETURN jsonb_build_object('ok', true, 'repeated', false);
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 手伝いの日(期限までの手伝いは期限の日。日本時間)から 3 日たっても、参加が決まった人の確定が残っている募集を、古い順に p_limit 件取り出す。
+-- 取り出すときに送った印を付けるので、同じ募集は 1 度だけ。メールは、このあとアプリが送る(途中で止まった分は届かない。2 通は送らない)。
+-- 画面を開けない団体(止まった・閉じた)と、中止した募集、今日片付ける募集は取り出さない。応募の状態は変えない
+-- 返すもの: [{ id, organization_id, created_by_user_id }]。p_now は、日付の境目をテストするため。先の日時を渡しても、早くは取り出さない
+-- ---------------------------------------------------------------------------
+ALTER TABLE recruitments ADD COLUMN IF NOT EXISTS settle_reminded_at timestamptz;
+COMMENT ON COLUMN recruitments.settle_reminded_at IS '来てくれたかの確定が残っていることを、団体に知らせた時刻(v2_46)。1 度だけ';
+
+CREATE OR REPLACE FUNCTION take_settle_reminders(p_now timestamptz DEFAULT now(), p_limit integer DEFAULT 200)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  today date := (LEAST(p_now, now()) AT TIME ZONE 'Asia/Tokyo')::date;
+  taken jsonb;
+BEGIN
+  WITH due AS (
+    SELECT r.id FROM recruitments r JOIN organizations g ON g.id = r.organization_id
+    WHERE r.settle_reminded_at IS NULL AND r.erased_at IS NULL AND r.status <> 'CANCELLED' AND r.held_on <= today - 3 AND r.held_on > today - 90 AND is_listed_supporter(g)
+      AND EXISTS (SELECT 1 FROM recruitment_applications a WHERE a.recruitment_id = r.id AND a.status = 'CONFIRMED')
+    ORDER BY r.held_on, r.id LIMIT p_limit FOR UPDATE OF r SKIP LOCKED
+  ), marked AS (
+    UPDATE recruitments r SET settle_reminded_at = now() FROM due WHERE r.id = due.id RETURNING r.id, r.organization_id, r.created_by_user_id, r.held_on
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'organization_id', organization_id, 'created_by_user_id', created_by_user_id) ORDER BY held_on, id), '[]') INTO taken FROM marked;
+  RETURN taken;
 END;
 $$;
 
@@ -183,9 +271,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION settle_attendance(uuid, uuid, uuid, boolean), revoke_help_record(uuid, uuid, text), recruitment_last_messages(uuid, uuid), erase_finished_recruitments(timestamptz, integer)
+REVOKE ALL ON FUNCTION settle_attendance(uuid, uuid, uuid, boolean, timestamptz), revoke_help_record(uuid, uuid, text), correct_absence(uuid, uuid, text), recruitment_last_messages(uuid, uuid), take_settle_reminders(timestamptz, integer), erase_finished_recruitments(timestamptz, integer)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION settle_attendance(uuid, uuid, uuid, boolean), revoke_help_record(uuid, uuid, text), recruitment_last_messages(uuid, uuid), erase_finished_recruitments(timestamptz, integer)
+GRANT EXECUTE ON FUNCTION settle_attendance(uuid, uuid, uuid, boolean, timestamptz), revoke_help_record(uuid, uuid, text), correct_absence(uuid, uuid, text), recruitment_last_messages(uuid, uuid), take_settle_reminders(timestamptz, integer), erase_finished_recruitments(timestamptz, integer)
   TO service_role;
 
 COMMIT;

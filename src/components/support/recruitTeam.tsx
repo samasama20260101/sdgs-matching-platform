@@ -20,7 +20,7 @@ export function TeamPage({ back, title, children }: { back: { href: string; text
   return <RequireMe>{() => <AppFrame tone="support"><div className="flex flex-col gap-2"><BackLink href={back.href}>{back.text}</BackLink>{title && <Heading>{title}</Heading>}</div>{children}</AppFrame>}</RequireMe>
 }
 
-const CODES = ['HAS_APPLICANTS', 'BELOW_CONFIRMED', 'FINISHED', 'NOT_LISTED', 'POST_LIMIT', 'CHANGED', 'TEAM_FULL', 'OWN_MEMBER'] as const
+const CODES = ['HAS_APPLICANTS', 'BELOW_CONFIRMED', 'FINISHED', 'NOT_LISTED', 'POST_LIMIT', 'CHANGED', 'TEAM_FULL', 'OWN_MEMBER', 'OWN_APPLICATION'] as const
 // API の断りの印を、団体の側の文にする
 export function useTeamError(): (e: unknown) => string {
   const t = useTranslations('support.recruit')

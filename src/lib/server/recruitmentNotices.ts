@@ -2,6 +2,7 @@ import 'server-only'
 
 // 手伝いの募集(#242)の知らせのメール。件名と本文は、ほかの知らせと同じ共通の文で、変えるのは開く先だけ(noticeEmail.ts)。
 // 応募した人には、参加が決まったときも見送られたときも同じメールが届く(メールから結果が分からないようにする)
+import { recruitmentsOpen } from '@/lib/recruitmentsOpen'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { notifyUsers } from './notifyUser'
 import { notifyWithContact } from './organizationContact'
@@ -10,14 +11,20 @@ import { allowedByRateLimit } from './rateLimit'
 const BATCH = 200
 type Job = { id: string; organization_id: string; created_by_user_id: string | null }
 
-// 団体の宛先: 募集を出した人が今もメンバーならその人、いなければ管理者全員。団体の連絡先のメールにも送る
-async function tellOrganization(job: Job, kind: 'RECRUIT_APPLIED' | 'RECRUIT_CANCELLED'): Promise<void> {
+// 団体の宛先: 募集を出した人が今もメンバーならその人、いなければ管理者全員
+async function recipientsOf(job: Job): Promise<string[]> {
   const { data, error } = await supabaseAdmin.from('organization_memberships').select('user_id, role').eq('organization_id', job.organization_id).eq('status', 'ACTIVE')
   if (error) throw error
   const members = (data ?? []) as { user_id: string; role: string }[]
   const author = members.filter((m) => m.user_id === job.created_by_user_id)
-  const to = author.length > 0 ? author : members.filter((m) => m.role === 'OWNER')
-  await notifyWithContact(to.map((m) => m.user_id), job.organization_id, kind, `/support/org/${job.organization_id}/recruitments/${job.id}`)
+  return (author.length > 0 ? author : members.filter((m) => m.role === 'OWNER')).map((m) => m.user_id)
+}
+// 応募した人の画面
+const applicantsPage = (job: Job) => `/support/org/${job.organization_id}/recruitments/${job.id}`
+
+// 団体の連絡先のメールにも送る
+async function tellOrganization(job: Job, kind: 'RECRUIT_APPLIED' | 'RECRUIT_CANCELLED'): Promise<void> {
+  await notifyWithContact(await recipientsOf(job), job.organization_id, kind, applicantsPage(job))
 }
 
 // 応募が続いたときに団体の受信箱を埋めないよう、同じ募集では 1 日 1 通まで。数えられないときは送る
@@ -50,6 +57,21 @@ export async function sendRecruitmentNotices(): Promise<number> {
         if (job) await tellOrganization(job, 'RECRUIT_CANCELLED').catch((e: unknown) => console.error('[recruitmentNotices] organization', e))
       }
     }
+    if (due.length < BATCH) return count
+  }
+}
+
+// 手伝いの日から 3 日たっても、来てくれたかの確定が残っている募集を、団体に 1 度だけ知らせる(確定しないまま 90 日たつと、本人に記録が付かないため)。
+// 送った印は、取り出すときに DB が付ける。個人の「メール」の設定に従い、団体の連絡先のメールには送らない。
+// 入口が閉じているあいだは、開いても画面が出ないので送らず、印も付けない(開けたあとの毎日の処理が送る)
+export async function sendSettleReminders(): Promise<number> {
+  if (!recruitmentsOpen()) return 0
+  for (let count = 0; ;) {
+    const { data, error } = await supabaseAdmin.rpc('take_settle_reminders', { p_limit: BATCH })
+    if (error) throw error
+    const due = data as Job[]
+    count += due.length
+    for (const job of due) await recipientsOf(job).then((to) => notifyUsers(to, 'RECRUIT_SETTLE', applicantsPage(job))).catch((e: unknown) => console.error('[recruitmentNotices] settle', e))
     if (due.length < BATCH) return count
   }
 }

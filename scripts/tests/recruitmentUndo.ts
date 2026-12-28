@@ -18,6 +18,6 @@ export function undoSteps(): { triggers: string; all: string } {
 // v2_46(手伝いの記録)の戻し方。v2_45 をすべて消す前に流す
 export function undoRecords(): string {
   const steps = headOf('v2_46_recruitment_records.sql').filter((l) => /^(DROP FUNCTION|DELETE FROM|ALTER TABLE) .*;$/.test(l))
-  if (steps.length !== 3) throw new Error('v2_46 の戻し方が読めない')
+  if (steps.length !== 4) throw new Error('v2_46 の戻し方が読めない')
   return steps.join('\n')
 }

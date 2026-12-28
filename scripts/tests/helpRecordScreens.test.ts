@@ -1,5 +1,5 @@
 // 手伝いの記録(#242)の出し方: 「わたしの社会貢献」・証明書・公開した記録を、本物の画面の部品で描いて確かめる。実行: npm run test:units
-//   1. 手伝いが 0 回の人の画面は、手伝いの記録ができる前と同じ文が、同じ順に並ぶ
+//   1. 手伝いの募集を閉じている環境では、手伝いが 0 回の人の画面は、手伝いの記録ができる前と同じ文が、同じ順に並ぶ。開けている環境で変わるのは、公開ページに載るものの一覧と、記録がない人への案内だけ
 //   2. 手伝いだけの人には、相談の数とその数え方を出さない。両方ある人には、数を混ぜずに並べる
 // 文でなく鍵の並びを比べるので、言い回しを直しても落ちない。SCREENS_OUT=<ファイル> を付けると、本物の文(3 言語)で描いた HTML を書き出す(前の版と比べるとき)
 import { test } from 'node:test'
@@ -25,6 +25,8 @@ const box = ({ children }: { children?: ReactNode }) => createElement(Fragment, 
 const link = ({ children, href }: { children?: ReactNode; href: string }) => createElement('a', { href }, children)
 let payload: unknown = null
 let published: unknown = null
+// 手伝いの募集を開けている環境か(/api/me の recruitmentsOpen)
+let recruitmentsOpen = false
 // サーバーで描くので、大きさを測る処理は動かさない
 React.useLayoutEffect = () => undefined
 stubModules({
@@ -36,7 +38,7 @@ stubModules({
   '@/i18n/navigation': { Link: link, getPathname: ({ href }: { href: string }) => href, useRouter: () => ({}), usePathname: () => '/' },
   '@/lib/client/useLoad': { useLoad: () => ({ data: payload, error: null }) },
   '@/components/app/RequireMe': { RequireMe: ({ children }: { children: () => ReactNode }) => children() },
-  '@/components/app/SessionProvider': { useReadyMe: () => ({ person: { age: 40 }, faces: { organizations: [], individual: {} } }), useSession: () => ({}) },
+  '@/components/app/SessionProvider': { useReadyMe: () => ({ recruitmentsOpen, person: { age: 40 }, faces: { organizations: [], individual: {} } }), useSession: () => ({}) },
   '@/components/app/AppShell': { AppFrame: box, AppHeader: box }, '@/components/app/Footer': { Footer: box },
   '@/lib/server/recordPublications': { findPublishedRecord: async () => published },
 })
@@ -84,6 +86,17 @@ test('手伝いが 0 回の人の画面は、手伝いの記録ができる前�
   const revoked = await screens([row({ kind: 'CORRECTION', case_id: null, indicator_codes: [], recruitment_application_id: 'a1' }), help(1)])
   assert.equal(revoked.mine, none.mine)
   for (const html of [...Object.values(s), none.mine]) assert.doesNotMatch(html, /help/i)
+})
+
+test('手伝いの募集を開けている環境: 0 回の人にも、公開ページに手伝いの回数が載ることを先に見せる。証明書と公開ページは変わらない', async () => {
+  const closed = [await screens(RESOLVED), await screens([])]
+  recruitmentsOpen = true
+  const opened = [await screens(RESOLVED), await screens([])]
+  recruitmentsOpen = false
+  const added = (n: number) => { const old = keys(closed[n].mine); return keys(opened[n].mine).filter((k) => !old.includes(k)) }
+  assert.deepEqual([added(0), added(1)], [['contrib.publication.shownHelped'], ['contrib.share.emptyRecruit', 'contrib.publication.shownHelped']])
+  assert.ok(!keys(opened[1].mine).includes('contrib.share.empty'))
+  for (const n of [0, 1]) assert.deepEqual([opened[n].certificate, opened[n].published], [closed[n].certificate, closed[n].published])
 })
 
 test('手伝いだけの人: 相談の数・指標・その数え方を出さず、手伝いの回数と、手伝いに合う説明を出す', async () => {

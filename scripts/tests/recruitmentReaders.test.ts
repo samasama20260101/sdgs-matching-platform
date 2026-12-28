@@ -10,7 +10,8 @@ const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => 
 const readers = (pattern: RegExp) => files.filter(([, text]) => pattern.test(text)).map(([f]) => f).sort()
 
 test('応募の表と写しを読むのは、決まったファイルだけ', () => {
-  assert.deepEqual(readers(/['"`]recruitment_applications['"`]/), [
+  // ほかの表からの埋め込み(select('…, recruitment_applications(…)'))でも読めるので、引用符で囲まれていない語も探す
+  assert.deepEqual(readers(/\brecruitment_applications\b/), [
     'app/api/support/orgs/[id]/recruitments/[rid]/applications/[aid]/route.ts',
     'app/api/support/recruit-applications/[id]/photo/route.ts',
     // 手伝いの記録が、どの団体の募集かを引く。番号だけで、写しは読まない
