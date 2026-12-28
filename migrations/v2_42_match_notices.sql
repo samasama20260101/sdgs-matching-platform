@@ -16,6 +16,9 @@
 
 BEGIN;
 
+-- cases を指す外部キーを付けるあいだ、相談への書き込みを待たせる。5 秒で鍵を取れなければ、何も変えずに止まるので、流し直す
+SET LOCAL lock_timeout = '5s';
+
 ALTER TABLE notification_prefs ADD COLUMN IF NOT EXISTS match_email_enabled boolean NOT NULL DEFAULT true;
 COMMENT ON COLUMN notification_prefs.match_email_enabled IS '合う相談の件数を知らせる朝のメールを受け取るか。email_enabled もオンのときだけ送る';
 

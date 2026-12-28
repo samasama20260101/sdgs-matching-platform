@@ -342,6 +342,10 @@ function TranslateRow({ on, onChanged }: { on: boolean; onChanged: () => Promise
 // 2段階認証は支え手の団体のメンバーが機微な相談を見るためのもの。相談のための団体だけの人には出さない(#131)
 const isSupporterMember = (organizations: MeOrganizationFace[]) => organizations.some((o) => o.supporter)
 
+// 合う相談のメールを送る立場がある人か(src/lib/server/matchMail.ts と同じ: 承認された支援団体と、止まっていない個人の支え手)
+const getsMatchMail = (faces: { organizations: MeOrganizationFace[]; individual: { status: string } | null }) =>
+  faces.individual?.status === 'ACTIVE' || faces.organizations.some((o) => o.supporter && o.vettingStatus === 'APPROVED')
+
 // 社会貢献の記録がある人の入口。団体を抜けた人は支える側のホームから入れないので、ここにも置く
 function RecordEntry() {
   const t = useTranslations('support.home')
@@ -366,7 +370,7 @@ export default function MePage() {
             <TextSizeRow />
             <TranslateRow on={me.translateConsent} onChanged={refresh} />
           </Rows>
-          <NotificationsSection hasEmail={Boolean(me.email)} supporter={canSupport} />
+          <NotificationsSection hasEmail={Boolean(me.email)} supporter={canSupport && getsMatchMail(me.faces)} />
           <LoginMethodsSection
             email={me.email}
             supporterMember={isSupporterMember(me.faces.organizations)}

@@ -4,6 +4,8 @@
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { disposablePostgres } from './postgres'
 import { callApi, stubModules, supabaseOn } from './apiOnPostgres'
 import { buildMatchEmail } from '../../src/lib/server/buttonEmail'
@@ -73,6 +75,8 @@ let sent: { to: string; text: string }[] = []
 let authenticators: string[] = []
 let failing = false
 let binding = true
+// この表とアドレスは読めない
+let unreadable = ''
 const EMAIL = { send: async (m: { to: string; subject: string; text: string }) => {
   if (failing) throw Object.assign(new Error('x'), { code: 'E_RATE_LIMIT_EXCEEDED' })
   sent.push(m)
@@ -83,9 +87,13 @@ let me = STAFF
 stubModules({
   'server-only': {},
   '@opennextjs/cloudflare': { getCloudflareContext: async () => ({ env: binding ? { EMAIL } : {} }) },
-  '@/lib/supabase/server': { supabaseAdmin: { ...onPostgres, auth: { admin: {
-    getUserById: async (authId: string) => ({ data: { user: { email: emailOf(authId), ...(authenticators.includes(authId) ? { factors: [{ factor_type: 'totp', status: 'verified' }] } : {}) } }, error: null }),
+  '@/lib/supabase/server': { supabaseAdmin: { ...onPostgres,
+    from: (table: string) => { if (table === unreadable) throw new Error('unreadable'); return onPostgres.from(table) },
+    auth: { admin: {
+    getUserById: async (authId: string) => authId === unreadable ? { data: { user: null }, error: new Error('unreadable') } : ({ data: { user: { email: emailOf(authId), ...(authenticators.includes(authId) ? { factors: [{ factor_type: 'totp', status: 'verified' }] } : {}) } }, error: null }),
   } } } },
+  // 立場の確かめは supportAuth.ts の仕事。STAFF は社会課題を選んだ団体、ほかは何も選んでいない立場にする
+  '@/lib/server/supportAuth': { requireFace: async () => ({ userId: me, rf: { areas: me === STAFF ? ['PERSON:1'] : [], regionCodes: ['JP-13'], nationwide: false } }) },
   '@/lib/api/auth': { requireActiveAppUser: async () => ({ appUser: { id: me } }) },
 })
 process.env.CRON_SECRET = 'cron'
@@ -96,7 +104,7 @@ before(() => {
   db.start()
   ok(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role LOGIN BYPASSRLS;
-    CREATE TABLE users (id uuid PRIMARY KEY, auth_user_id uuid, locale text DEFAULT 'ja', withdrawn_at timestamptz, is_suspended boolean DEFAULT false, age_years int DEFAULT 40, age_base_date date DEFAULT '2026-01-01');
+    CREATE TABLE users (id uuid PRIMARY KEY, auth_user_id uuid, locale text DEFAULT 'ja', role text DEFAULT 'PERSON', withdrawn_at timestamptz, is_suspended boolean DEFAULT false, age_years int DEFAULT 40, age_base_date date DEFAULT '2026-01-01');
     CREATE TABLE user_consents (user_id uuid, document text, version text);
     CREATE TABLE notification_prefs (user_id uuid PRIMARY KEY, email_enabled boolean NOT NULL DEFAULT false, push_enabled boolean NOT NULL DEFAULT false, updated_at timestamptz);
     CREATE TABLE supporter_profiles (user_id uuid PRIMARY KEY, status text DEFAULT 'ACTIVE', region_code text, skill_areas text[]);
@@ -120,6 +128,7 @@ beforeEach(() => {
   authenticators = []
   failing = false
   binding = true
+  unreadable = ''
   me = STAFF
   process.env.APP_ENV = 'production'
   delete process.env.BULK_MAIL_TEST_TO
@@ -178,7 +187,7 @@ test('同時に 2 回動いても、2 通届かない', { skip }, async () => {
 test('受け取らない人・支える側として動けない人には送らない', { skip }, async () => {
   const cannot = [
     'UPDATE notification_prefs SET email_enabled = false', 'UPDATE notification_prefs SET match_email_enabled = false', 'DELETE FROM notification_prefs',
-    'UPDATE users SET withdrawn_at = now()', 'UPDATE users SET is_suspended = true', "UPDATE users SET age_years = 17, age_base_date = CURRENT_DATE",
+    "UPDATE users SET role = 'ADMIN'", 'UPDATE users SET withdrawn_at = now()', 'UPDATE users SET is_suspended = true', "UPDATE users SET age_years = 17, age_base_date = CURRENT_DATE",
     ...['TERMS', 'PRIVACY', 'SUPPORTER_TERMS'].map((d) => `UPDATE user_consents SET version = '2020-01-01' WHERE document = '${d}'`),
     "UPDATE organizations SET vetting_status = 'SUSPENDED'", "UPDATE organizations SET vetting_status = 'APPLIED'", "UPDATE organizations SET status = 'ARCHIVED'", "UPDATE organization_memberships SET status = 'LEFT'",
     // コーディネーターの契約だけの団体(朝のメールが別にある)
@@ -240,6 +249,48 @@ test('送り口がなければ印を付けない。送れなかったときは�
   assert.deepEqual([(await morning()).cases, sent], [0, []])
 })
 
+test('宛先を読めなければ印を付けずに止まり、次に動いたときに送る。1 人のアドレスを読めなくても、ほかの人には送る', { skip }, async () => {
+  addCase(21, { subject_type: 'COMPANY' })
+  ok("UPDATE organizations SET issue_areas = '{COMPANY:1}'")
+  unreadable = 'users'
+  assert.deepEqual(await morning(), { error: 'failed' })
+  assert.equal(ok('SELECT count(*) FROM case_match_notices'), '0')
+  unreadable = STAFF
+  assert.deepEqual(await morning(), { cases: 1, targets: 2, sent: 1 })
+  assert.deepEqual(got(), ['u3@example.com 1'])
+})
+
+test('止めた個人の支え手には送らず、申し出た相談は数えず、団体が登録した活動地域だけを見る', { skip }, async () => {
+  // 別の団体は全国。自分の団体は熊本だけ(所在地の東京は、登録があれば使わない)
+  ok(`UPDATE supporter_profiles SET status = 'SUSPENDED'; INSERT INTO organizations (id, prefecture) VALUES ('${ORG_B}', 'JP-01');
+    INSERT INTO supporter_service_areas (organization_id, region_code, is_nationwide) VALUES ('${ORG}', 'JP-43', false), ('${ORG_B}', NULL, true)`)
+  addCase(21, { subject_type: 'COMPANY' })
+  addCase(22)
+  addCase(23, { region_code: 'JP-43' })
+  addCase(25, { region_code: 'JP-43' })
+  addCase(24, { region_code: 'JP-43' })
+  ok(`INSERT INTO offers (case_id, supporter_user_id, supporter_organization_id, status) VALUES ('${id(24)}', '${STAFF}', '${ORG}', 'WITHDRAWN')`)
+  await morning()
+  assert.deepEqual(got(), ['u2@example.com 2'])
+})
+
+test('1 日の区切りは日本時間の 0 時', { skip }, () => {
+  addCase(21)
+  // Supabase の DB の時刻は UTC
+  const claimed = () => JSON.parse(ok("SET TIME ZONE 'UTC'; SELECT claim_match_notices()").split('\n').pop()!).length
+  // 今日の 0 時(日本時間)ちょうどに印を付けていれば返さず、その 1 秒前なら返す
+  const mark = (offset: string) => ok(`DELETE FROM case_match_notices; INSERT INTO cases (id) VALUES ('${id(20)}') ON CONFLICT DO NOTHING; INSERT INTO case_match_notices VALUES ('${id(20)}', date_trunc('day', now() AT TIME ZONE 'Asia/Tokyo') AT TIME ZONE 'Asia/Tokyo' + interval '${offset}')`)
+  mark('0 seconds')
+  assert.equal(claimed(), 0)
+  mark('-1 second')
+  assert.equal(claimed(), 1)
+})
+
+test('朝 8 時の処理に入っている', () => {
+  const worker = readFileSync(join(process.cwd(), 'worker/index.ts'), 'utf8')
+  assert.match(worker, /'0 23 \* \* \*': \[[^\]]*'\/api\/cron\/match-mail'/)
+})
+
 test('分類がまだの相談・一覧に出ない相談・受付中でない相談には印を付けず、分類し直した日・受付中に戻った日の朝に数える', { skip }, async () => {
   addCase(21, { intake_qna: '{"indicators":[]}' })
   addCase(22, { intake_qna: '{}' })
@@ -268,9 +319,17 @@ test('移行は、今ある相談をすべて知らせ済みにする。流し�
   }
 })
 
-test('「わたし」の設定: 既定はオンで、ほかの設定を変えずに切り替わる', { skip }, async () => {
+test('「わたし」の設定: 既定はオン。オフにすると、ほかの設定を変えずに、朝のメールだけが止まる', { skip }, async () => {
   const read = async () => (await callApi('me/notifications', 'GET')).body
-  assert.deepEqual(await read(), { email: true, push: false, match: true })
+  const guide = async () => (await callApi('support/match-mail', 'GET')).body
+  assert.deepEqual([await read(), await guide()], [{ email: true, push: false, match: true }, { matchable: true, email: true }])
+  assert.equal((await callApi('me/notifications', 'PATCH', { json: { match: false } })).status, 200)
+  assert.deepEqual(await read(), { email: true, push: false, match: false })
+  addCase(21)
+  assert.deepEqual(await morning(), { cases: 1, targets: 0, sent: 0 })
+  me = HELPER
+  assert.equal((await callApi('me/notifications', 'PATCH', { json: { email: false } })).status, 200)
+  assert.deepEqual([await read(), await guide()], [{ email: false, push: false, match: true }, { matchable: false, email: false }])
   me = id(9)
   assert.deepEqual(await read(), { email: false, push: false, match: true })
 })

@@ -43,7 +43,7 @@
     "involved": "Requests you're involved in",
     "forYou": "Requests for you",
     "forYouTipLabel": "Which requests appear",
-    "forYouTip": "Requests matching your social issues (your skills, for individual supporters) and your area come first. Only support organizations can see requests from individuals and requests involving violence or a risk to life.",
+    "forYouTip": "Requests matching your social issues or skills and your area come first. Only support organizations see requests from individuals or involving violence or a risk to life.",
     "matchByEmail": "Get the number of matching requests by email each morning",
     "matchAreas": "Choose your organization’s social issues and areas to see matching requests",
     "matchAskAdmin": "Once your organization’s admin chooses its social issues and areas, matching requests appear here.",

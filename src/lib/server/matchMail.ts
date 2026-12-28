@@ -12,21 +12,21 @@ import { isListedSupporter } from '@/lib/domain/publicSupporter'
 import { effectiveServiceAreas, type ServiceAreaRow } from '@/lib/domain/serviceAreas'
 import { usersWithAuthenticator } from './mfaEnrollment'
 import { requireMfaForSensitive } from './mfaPolicy'
-import { notifyMatches, openMailer } from './notifyUser'
+import { notifyMatches, openMailer, type MailTarget } from './notifyUser'
 import { allRows, byIds } from './readAll'
 
-type UserRow = { id: string; age_years: number | null; age_base_date: string | null; is_suspended: boolean | null; withdrawn_at: string | null }
+type UserRow = MailTarget & { role: string; age_years: number | null; age_base_date: string | null; is_suspended: boolean | null; withdrawn_at: string | null }
 type OrgRow = { id: string; status: string; vetting_status: string; application: unknown; prefecture: string | null; issue_areas: string[] | null }
 type ProfileRow = { user_id: string; region_code: string | null; skill_areas: string[] | null }
 
 // 受け取る人と、その人の支える側の立場。
-// 「メール」とこの知らせの両方がオンで、退会・停止しておらず、18歳以上で、今の規約 3 つに同意している人だけ。
+// 「メール」とこの知らせの両方がオンで、運営でなく、退会・停止しておらず、18歳以上で、今の規約 3 つに同意している人だけ。
 // 立場は、止まっていない個人の支え手と、運営が承認した支援団体。コーディネーターの契約だけの団体は入れない(朝のメールが別にある)
-async function matchMailSupporters(): Promise<Map<string, MatchFace[]>> {
+async function matchMailSupporters(): Promise<{ user: MailTarget; faces: MatchFace[] }[]> {
   const optedIn = await allRows<{ user_id: string }>((from, to) => supabaseAdmin.from('notification_prefs').select('user_id').eq('email_enabled', true).eq('match_email_enabled', true).order('user_id').range(from, to))
   const ids = optedIn.map((p) => p.user_id)
   const [users, consents, profiles, memberships] = await Promise.all([
-    byIds<UserRow>(ids, (some) => supabaseAdmin.from('users').select('id, age_years, age_base_date, is_suspended, withdrawn_at').in('id', some)),
+    byIds<UserRow>(ids, (some) => supabaseAdmin.from('users').select('id, auth_user_id, locale, role, age_years, age_base_date, is_suspended, withdrawn_at').in('id', some)),
     byIds<ConsentRow & { user_id: string }>(ids, (some) => supabaseAdmin.from('user_consents').select('user_id, document, version').in('user_id', some)),
     byIds<ProfileRow>(ids, (some) => supabaseAdmin.from('supporter_profiles').select('user_id, region_code, skill_areas').in('user_id', some).eq('status', 'ACTIVE')),
     byIds<{ user_id: string; organization_id: string }>(ids, (some) => supabaseAdmin.from('organization_memberships').select('user_id, organization_id').in('user_id', some).eq('status', 'ACTIVE')),
@@ -40,9 +40,9 @@ async function matchMailSupporters(): Promise<Map<string, MatchFace[]>> {
     })),
   ])
   const today = todayInTokyo()
-  const supporters = new Map<string, MatchFace[]>()
+  const supporters: { user: MailTarget; faces: MatchFace[] }[] = []
   for (const u of users) {
-    if (u.withdrawn_at || u.is_suspended || !canSupportAtAge(currentAge(u.age_years, u.age_base_date, today))) continue
+    if (u.role !== 'PERSON' || u.withdrawn_at || u.is_suspended || !canSupportAtAge(currentAge(u.age_years, u.age_base_date, today))) continue
     const agreed = consentStatus(consents.filter((c) => c.user_id === u.id))
     if (!agreed.terms || !agreed.supporter) continue
     const individual = profiles.filter((p) => p.user_id === u.id).map((p): MatchFace => ({
@@ -55,14 +55,15 @@ async function matchMailSupporters(): Promise<Map<string, MatchFace[]>> {
       return [{ face: { kind: 'ORGANIZATION', userId: u.id, organizationId: org.id, organizationApproved: true, membershipActive: true, mfaVerified: false }, areas: org.issue_areas ?? [], nationwide, regionCodes }]
     })
     const faces = [...individual, ...members].filter(isMatchable)
-    if (faces.length > 0) supporters.set(u.id, faces)
+    if (faces.length > 0) supporters.push({ user: { id: u.id, auth_user_id: u.auth_user_id, locale: u.locale }, faces })
   }
   return supporters
 }
 
 export async function sendMatchMail(): Promise<{ cases: number; targets: number; sent: number }> {
   // 送り口がない環境では、印を付けない(付けると、だれにも知らせないまま済んだことになる)
-  if (!(await openMailer())) return { cases: 0, targets: 0, sent: 0 }
+  const mailer = await openMailer()
+  if (!mailer) return { cases: 0, targets: 0, sent: 0 }
   const supporters = await matchMailSupporters()
   const { data, error } = await supabaseAdmin.rpc('claim_match_notices')
   if (error) throw error
@@ -71,7 +72,7 @@ export async function sendMatchMail(): Promise<{ cases: number; targets: number;
 
   const count = (faces: MatchFace[], authenticator: boolean) => countMatches(cases, faces, { authenticator, requireMfaForSensitive: requireMfaForSensitive() })
   // 登録の有無は Auth を 1 人ずつ読むので、数が変わる人の分だけを読む。読めなかった人は「登録していない」とみなす
-  const enrolled = await usersWithAuthenticator([...supporters].filter(([, faces]) => count(faces, true) > count(faces, false)).map(([userId]) => userId))
-  const counts = new Map([...supporters].map(([userId, faces]) => [userId, count(faces, enrolled.has(userId))] as const).filter(([, n]) => n > 0))
-  return { cases: cases.length, targets: counts.size, sent: await notifyMatches(counts) }
+  const enrolled = await usersWithAuthenticator(supporters.filter((s) => count(s.faces, true) > count(s.faces, false)).map((s) => s.user.id))
+  const targets = supporters.map((s) => ({ ...s.user, count: count(s.faces, enrolled.has(s.user.id)) })).filter((u) => u.count > 0)
+  return { cases: cases.length, targets: targets.length, sent: await notifyMatches(mailer, targets) }
 }

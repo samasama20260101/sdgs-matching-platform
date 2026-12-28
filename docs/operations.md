@@ -406,6 +406,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 - 2026-12-28 に、本番と同じ形の作り物のデータへ `v2_39` までの 39 本を 2 回通して流した。1 回 10 秒かからず、エラーなし。件数は移行の前後で合い、表・関数・トリガーの形と中身は 2 回とも同じ。今回は pgvector も本物を入れ、`v2_18` と `v2_23` もそのまま流した
 - 同じ日に、`v2_40` までの 40 本を同じやり方で 2 回通して流した。エラーなし、件数と表・関数・トリガーの形と中身は 2 回とも同じ。記録の公開(`v2_40`)が、本人の操作・退会・利用の停止・18歳未満への変更で止まることは `scripts/tests/recordPublicationDb.test.ts` が毎回確かめる
 - 同じ日に、`v2_41` までの 41 本を同じやり方で 2 回通して流した。エラーなし、件数と表・関数・トリガーの形と中身は 2 回とも同じ。中心の支え手の引き継ぎ(`v2_41`)が、取り下げ・退会・停止と、それらが選ぶのと重なったときに、中心を 1 人にすることは `scripts/tests/offersAndMembersDb.test.ts` が毎回確かめる
+- 同じ日に、`v2_42` までの 42 本も同じやり方で 2 回通して流した。エラーなし、件数と形と中身は 2 回とも同じ。合う相談のメールの印(`v2_42`)が、同時に 2 回動いても 2 通にならないことは `scripts/tests/matchMail.test.ts` が毎回確かめる
 - 掲載台帳の取り込み(36,818 行)と埋め込み(1,790 行ほど)は、合わせて数分の見込み。DB は 70〜100 MB ほど増える(2026-12-28。手元の予行で 67 MB、何度も取り込み直した Staging の表は索引と合わせて 98 MB)
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
@@ -610,7 +611,7 @@ Supabase Realtime の直接購読は使わない(機微な情報が多く、設�
 - cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`、毎日 JST 8:00 に `/api/cron/coordinator-mail`(コーディネーターの朝のメール、#212)と `/api/cron/match-mail`(合う相談の件数のメール)、JST 8:00〜20:00 の毎時に `/api/cron/reply-reminders`(返事のリマインド)と `/api/cron/news-mail`(送りきれなかったお知らせのメールの続き)(#241)。`wrangler.jsonc` の `triggers.crons` と `worker/index.ts` の `CRON_ROUTES` の両方に書く。Vercel では動かさない(2026-12-23 に `vercel.json` から外した。切り替えのあとに 2 か所で動いて、朝のメールが 2 通届くのを防ぐ)。切り替えまでの本番(v1)は、main の `vercel.json` で動いている。結果は Workers Logs の `[cron]` の行で見る。
 - `CRON_SECRET` を変えるときは `npx wrangler secret put CRON_SECRET --env <環境>`(デプロイし直さなくてよい)。次の日のログで `status=200` を確かめる。`CRON_SECRET` がないと、その環境の毎日の処理は動かない。
 - 返事のリマインド(#241)は、送った・失敗した件数だけを Workers Logs に出す。1 日に送れる数の上限に当たった分(`E_DAILY_LIMIT_EXCEEDED`)は次の毎時に送り直し、届いたか分からない分は送り直さない。
-- 合う相談のメールは、その朝に見た相談の数(`cases`)・合う相談があった人の数(`targets`)・送れた数(`sent`)を Workers Logs の `[cron] match-mail` の行に出す。1 日 1 回しか送らないので、同じ日にもう一度動かしても 0 件になる。送れなかった分は送り直さない。急に止めたいときは `worker/index.ts` の `CRON_ROUTES` から外して出す。
+- 合う相談のメールは、その朝に見た相談の数(`cases`)・合う相談があった人の数(`targets`)・送れた数(`sent`)を Workers Logs の `[cron] match-mail` の行に出す。知らせる相談があった日は、同じ日にもう一度動かしても 0 件になる(1 日 1 通まで)。送れなかった分は送り直さない。急に止めたいときは `worker/index.ts` の `CRON_ROUTES` から外して出す。
 - お知らせのメールの送り具合は `news_mail_recipients` の `state` で見る(`PENDING` = まだ、`SENDING` のまま 5 分以上 = 途中で止まり届いたか分からない)。**行を消したり `PENDING` に戻したりしない**(2 通目が届く)。
 - `/api/health` は `{ ok, maintenance, timestamp }` を返す(メンテナンス中も動く)。
 

@@ -68,20 +68,33 @@ async function sendMails(userIds: string[], optIn: boolean, build: (locale: stri
   const mailer = ids.length > 0 ? await openMailer() : null
   if (!mailer) return []
   // 受け取る設定と、宛先の人を並べて読む
-  const [{ data: prefs }, { data: users }] = await Promise.all([
-    optIn ? supabaseAdmin.from('notification_prefs').select('user_id').in('user_id', ids).eq('email_enabled', true) : Promise.resolve({ data: ids.map((id) => ({ user_id: id })) }),
+  const [{ data: prefs, error: prefsError }, { data: users, error: usersError }] = await Promise.all([
+    optIn ? supabaseAdmin.from('notification_prefs').select('user_id').in('user_id', ids).eq('email_enabled', true) : Promise.resolve({ data: ids.map((id) => ({ user_id: id })), error: null }),
     supabaseAdmin.from('users').select('id, auth_user_id, locale, withdrawn_at').in('id', ids),
   ])
+  if (prefsError || usersError) console.error('[notify] recipients', prefsError ?? usersError)
   const enabled = new Set((prefs ?? []).map((p) => p.user_id as string))
   const targets = (users ?? []).filter((u) => enabled.has(u.id as string) && !u.withdrawn_at)
+  return deliverMails(mailer, targets as MailTarget[], build, gate)
+}
+
+export type MailTarget = { id: string; auth_user_id: string; locale: string }
+
+async function deliverMails(mailer: Mailer, targets: readonly MailTarget[], build: (locale: string, origin: string, userId: string) => Mail | null, gate?: SendGate): Promise<string[]> {
   // 1 人ずつ待つと、after() の 30 秒(Workers)に収まらないことがある。数人ずつ並べて送る
   const sent = await mapInBatches(targets, NOTIFY_CONCURRENCY, async (u) => {
-    const mail = build(u.locale as string, mailer.origin, u.id as string)
+    const mail = build(u.locale, mailer.origin, u.id)
     if (!mail) return null
-    const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(u.auth_user_id as string)
-    const to = authUser.user?.email
+    // 1 人のアドレスを読めなくても、ほかの人の分は続ける
+    const to = await supabaseAdmin.auth.admin.getUserById(u.auth_user_id).then(({ data, error }) => {
+      if (error) throw error
+      return data.user?.email
+    }).catch((e: unknown) => {
+      console.error('[notify] address', e instanceof Error ? e.message : 'unknown')
+      return undefined
+    })
     if (!to) return null
-    const send = gate ? await gate(to, u.id as string) : (m: Mail) => mailer.send(to, m)
+    const send = gate ? await gate(to, u.id) : (m: Mail) => mailer.send(to, m)
     return send && (await send(mail)) ? to : null
   })
   return sent.filter((to): to is string => to !== null)
@@ -96,12 +109,12 @@ export async function notifyReplyWaiting(counts: ReadonlyMap<string, ReplyCounts
   await sendMails([...counts.keys()], true, (locale, origin, userId) => buildReplyReminderEmail(locale, counts.get(userId)!, origin), gate)
 }
 
-// 合う相談の件数を知らせる朝のメール(matchMail.ts)。返すのは送れた数
-export async function notifyMatches(counts: ReadonlyMap<string, number>): Promise<number> {
-  const mailer = await openMailer()
-  if (!mailer) return 0
+// 合う相談の件数を知らせる朝のメール(matchMail.ts)。返すのは送れた数。
+// 相談に印を付けたあとで呼ぶので、宛先は呼ぶ側が先に読んで渡す(ここで読めないと、その日の分がだれにも届かずに終わる)
+export async function notifyMatches(mailer: Mailer, targets: readonly (MailTarget & { count: number })[]): Promise<number> {
+  const counts = new Map(targets.map((u) => [u.id, u.count]))
   const gate: SendGate = async (to) => (mayReceiveBulkMail(to) ? (mail) => mailer.send(to, mail) : null)
-  return (await sendMails([...counts.keys()], true, (locale, origin, userId) => buildMatchEmail(locale, counts.get(userId)!, origin), gate)).length
+  return (await deliverMails(mailer, targets, (locale, origin, userId) => buildMatchEmail(locale, counts.get(userId)!, origin), gate)).length
 }
 
 // コーディネーターから声がかかった支援団体のメンバーへ(#212)。相談の番号とコーディネーターの団体名だけで、相談の内容は書かない

@@ -51,9 +51,9 @@ export function supabaseOn(db: Db, onInsert: (table: string) => void = () => und
       this.write = `INSERT INTO ${this.table} (${Object.keys(list[0]).join(', ')}) VALUES ${list.map((r) => `(${Object.values(r).map(lit).join(', ')})`).join(', ')}`
       return this
     }
-    upsert(values: Row | Row[], _options: { onConflict: string; ignoreDuplicates: true }) {
+    upsert(values: Row | Row[], options: { onConflict: string; ignoreDuplicates?: boolean }) {
       this.insert(values)
-      this.write += ' ON CONFLICT DO NOTHING'
+      this.write += options.ignoreDuplicates ? ' ON CONFLICT DO NOTHING' : ` ON CONFLICT (${options.onConflict}) DO UPDATE SET ${Object.keys([values].flat()[0]).map((k) => `${k} = EXCLUDED.${k}`).join(', ')}`
       return this
     }
     update(values: Row) { this.write = `UPDATE ${this.table} SET ${Object.entries(values).map(([k, v]) => `${k} = ${lit(v)}`).join(', ')}`; return this }
