@@ -59,7 +59,7 @@
   "src/components/support/OrgPhotoEditor.tsx": {"sentences":6,"ja":160,"en":400,"es":400,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
   "src/components/support/ProxyExplanation.tsx": {"sentences":33,"ja":1200,"en":3000,"es":3100,"why":"市区町村が契約した自治体などの担当者に分かることの説明 (#269)。代理登録の前に本人に伝える (2026-12-29)"},
   "src/components/support/RecordPublication.tsx": {"sentences":17,"ja":340,"en":750,"es":750},
-  "src/components/support/RecruitmentThread.tsx": {"sentences":2,"ja":40,"en":100,"es":100,"why":"やりとりが 90 日で消えること (プライバシーポリシー 第12条1項) と、終わったやりとりにだけ、入力欄の代わりに出る 1 文 (#242、2026-12-29)"},
+  "src/components/support/RecruitmentThread.tsx": {"sentences":3,"ja":60,"en":150,"es":150,"why":"やりとりが 90 日で消えること (プライバシーポリシー 第12条1項) と、書けないやりとりにだけ、入力欄の代わりに出る 1 文 (終わった・募集を閉じた・規約に同意し直していない、のどれか 1 つ。#242、2026-12-29)"},
   "src/components/support/ServiceAreaPicker.tsx": {"sentences":2,"ja":40,"en":50,"es":50},
   "src/components/support/SupporterConsent.tsx": {"sentences":9,"ja":260,"en":750,"es":800,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
   "src/components/support/UnderAge.tsx": {"sentences":2,"ja":40,"en":100,"es":100},

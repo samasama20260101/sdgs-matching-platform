@@ -17,14 +17,15 @@ import { teamPage } from '@/components/support/recruitTeam'
 import type { TalkItem } from '@/lib/server/recruitmentThread'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 
-// 手伝いの募集のやりとり。立場が替わったら key で作り直す。1 件もなければ何も出さない
-function RecruitmentTalks({ face }: { face: FaceOption }) {
+// 手伝いの募集のやりとり。立場が替わったら key で作り直す。1 件もなければ何も出さない。
+// 募集を閉じている環境(open = false)では、応募した本人にだけ出す。読めなかったときは、応募したことのない人にも誤りが見えないように、何も出さない
+function RecruitmentTalks({ face, open }: { face: FaceOption; open: boolean }) {
   const t = useTranslations('support.recruit')
   const [talks, setTalks] = useState<TalkItem[] | 'FAILED'>([])
   useEffect(() => {
     apiFetch<{ talks: TalkItem[] }>(`/api/support/recruit-applications/talks?face=${encodeURIComponent(face.key)}`).then((d) => setTalks(d.talks)).catch(() => setTalks('FAILED'))
   }, [face.key])
-  if (talks === 'FAILED') return <ErrorNote>{t('talk.listFailed')}</ErrorNote>
+  if (talks === 'FAILED') return open ? <ErrorNote>{t('talk.listFailed')}</ErrorNote> : null
   if (talks.length === 0) return null
   return (
     <section className="flex flex-col gap-4">
@@ -60,7 +61,7 @@ function Talk() {
       {items && items.length > 0 && <Rows>{items.map((c) => (
         <TalkRow key={c.id} href={supportCaseHref(c, current?.key ?? '')} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="SUPPORTER" resolved={c.status === 'RESOLVED'} titleOnly={c.consulteeWithdrawn} />
       ))}</Rows>}
-      {current && recruitmentsOpen && (current.kind === 'INDIVIDUAL' || current.vetted) && <RecruitmentTalks key={current.key} face={current} />}
+      {current && (current.kind === 'INDIVIDUAL' || (recruitmentsOpen && current.vetted)) && <RecruitmentTalks key={current.key} face={current} open={recruitmentsOpen} />}
     </>
   )
 }

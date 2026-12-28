@@ -1,7 +1,7 @@
 import 'server-only'
 
 // 手伝いの募集と応募(#242)。API の入口の関門と、返す形をここで決める。
-//   - どの API も、入口が閉じていれば 403(recruitmentsOpen)。支える側の関門(requireFace)と、公開の一覧に載る団体か(isListedSupporter)を毎回見る。
+//   - 入口が閉じていれば 403(recruitmentsOpen)。通すのは、自分の応募を見る・取り下げる・参加を取り消す・やりとりを読むことだけ(requireApplicant)。支える側の関門(requireFace)と、公開の一覧に載る団体か(isListedSupporter)を毎回見る。
 //     requireFace の organizationApproved は、コーディネーターの契約だけでも true になるので使わない
 //   - 見られない物は、理由を分けずに 404 を返す
 //   - 団体に返すのは、応募の写し(shared_*)だけ。支え手の登録(supporter_profiles)を読んで返さない(支え手向け利用規約 第5条2項)
@@ -82,10 +82,10 @@ export async function requirePerson(request: Request): Promise<Person | Refused>
 }
 
 // 自分の応募を見る・取り下げる・参加を取り消す人。いつでもできる約束(支え手向け利用規約 第5条4項)なので、規約に同意し直していない人・
-// 支え手の登録が止まった人も通す。読む行は、必ず本人の応募だけに絞る。
-// sending: 団体に文を送る。これは今の規約に同意した人だけができる
+// 支え手の登録が止まった人も、入口を閉じたあとも通す。読む行は、必ず本人の応募だけに絞る。
+// sending: 団体に文を送る。これは入口が開いているときに、今の規約に同意した人だけができる
 export async function requireApplicant(request: Request, sending = false): Promise<{ userId: string } | Refused> {
-  const closed = closedResponse()
+  const closed = sending ? closedResponse() : null
   if (closed) return { response: closed }
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: !sending })
   if ('response' in auth) return auth

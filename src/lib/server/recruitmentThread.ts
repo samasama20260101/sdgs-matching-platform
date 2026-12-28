@@ -12,7 +12,7 @@ import { talkState } from '@/lib/domain/recruitment'
 import { previewText } from '@/lib/domain/talk'
 import { allPages } from './contributions'
 import { notifyUsers } from './notifyUser'
-import { loadApplication, loadApplications, loadRecruitments, NOBODY, recruitmentItems, refuse, requireApplicant, requireRecruiter, type ApplicationRow, type RecruitmentRow } from './recruitments'
+import { closedResponse, loadApplication, loadApplications, loadRecruitments, NOBODY, recruitmentItems, refuse, requireApplicant, requireRecruiter, type ApplicationRow, type RecruitmentRow } from './recruitments'
 import { insertOnce } from './submission'
 
 type Side = 'PERSON' | 'ORGANIZATION'
@@ -21,6 +21,9 @@ export type Talk = { userId: string; side: Side; application: ApplicationRow; ro
 const stateOf = (a: ApplicationRow, row: RecruitmentRow) => talkState({ status: a.status, decidedAt: a.decided_at, withdrawn: a.shared_name === null, erased: row.erased_at !== null })
 
 export async function requireTalk(request: Request, applicationId: string, sending = false): Promise<Talk | { response: NextResponse }> {
+  // 入口が閉じているあいだは、本人が読むことだけを通す。書くことと、団体の側(requireRecruiter)は断る
+  const closed = sending ? closedResponse() : null
+  if (closed) return { response: closed }
   const auth = await requireApplicant(request)
   if ('response' in auth) return auth
   const found = await loadApplication(applicationId)
@@ -31,7 +34,7 @@ export async function requireTalk(request: Request, applicationId: string, sendi
   const state = stateOf(found.application, found.row)
   if (state === 'NONE') return { response: refuse('NOT_FOUND') }
   // 止まった団体は読めないので、本人が書いても届かない
-  const open = state === 'OPEN' && (!mine || (await listed(found.row.organization_id)))
+  const open = closedResponse() === null && state === 'OPEN' && (!mine || (await listed(found.row.organization_id)))
   return { userId: auth.userId, side: mine ? 'PERSON' : 'ORGANIZATION', ...found, open }
 }
 

@@ -730,7 +730,7 @@ WHERE target_id = '<利用者の id>' AND action IN ('person.suspend', 'person.u
 
 - Staging: `wrangler.jsonc` の vars に `true` を書いてあり、デプロイすると開く。閉じるときは、その行を消してデプロイする
 - 本番を開ける: `npx wrangler secret put RECRUITMENTS_OPEN --env production`(値は `true`)。デプロイし直さなくてよい。支える側の「探す」に「手伝いの募集」が出れば開いている(開いたままの画面は読み込み直す)
-- 本番を閉じる: `npx wrangler secret delete RECRUITMENTS_OPEN --env production`。募集・応募は消えずに残り、だれにも見えなくなる。参加が決まっている人がいるときは、先に団体と本人に知らせる
+- 本番を閉じる: `npx wrangler secret delete RECRUITMENTS_OPEN --env production`。募集・応募は消えずに残る。応募した本人だけは、自分の応募とやりとりを見て、取り下げと参加の取り消しができる(支え手向け利用規約 第5条4項)。やりとりを書くこと・応募・確定はできず、団体と運営には何も見えない。参加が決まっている人がいるときは、先に団体と本人に知らせる
 - Staging に同じ名前の Secret を入れない。本番の vars に書かない(vars と Secret の両方にあるとぶつかり、デプロイか Secret の登録が失敗する)
 - 閉じているあいだも、退会・利用停止・団体の停止で応募と募集を片付ける DB の trigger と、90 日の片付けは動く。社会貢献の記録に入った手伝いも、「わたしの社会貢献」・証明書・公開した記録に出たまま
 

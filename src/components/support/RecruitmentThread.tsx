@@ -96,7 +96,7 @@ export function RecruitmentThread({ applicationId, header }: { applicationId: st
         </ol>
         <div ref={end} />
         <ErrorNote>{error}</ErrorNote>
-        {!data.open && <p className="m-0 text-note text-mist">{t('closed')}</p>}
+        {!data.open && <p className="m-0 text-note text-mist">{t(me?.recruitmentsOpen ? 'closed' : 'paused')}</p>}
         {data.open && !agreed && (
           <div className="flex flex-col items-start gap-2">
             <p className="m-0 text-body leading-[1.7]">{t('needConsent')}</p>

@@ -1253,7 +1253,8 @@
       "loadFailed": "No se pudo cargar. Vuelve a abrir la página.",
       "listFailed": "No se pudieron cargar los mensajes de las oportunidades para ayudar. Vuelve a abrir la página.",
       "sendFailed": "No se pudo enviar. Inténtalo de nuevo.",
-      "tooMany": "Has llegado al límite de mensajes por hora. Inténtalo más tarde."
+      "tooMany": "Has llegado al límite de mensajes por hora. Inténtalo más tarde.",
+      "paused": "Ahora no se pueden enviar mensajes."
     }
   }
 }

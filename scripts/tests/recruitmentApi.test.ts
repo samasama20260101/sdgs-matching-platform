@@ -545,3 +545,26 @@ test('確定が残っている知らせ: 募集を出した人に 1 度だけ。
   past(5, P.脱退した人)
   assert.deepEqual([await sendSettleReminders(), notices], [1, [`RECRUIT_SETTLE 管理者 ${page}`]])
 })
+
+test('入口を閉じたあと: 応募した本人は、自分の応募とやりとりを見て、取り下げと参加の取り消しができる。書くこと・応募すること・団体の側・運営は通さない', { skip }, async () => {
+  await actions.send(P.次郎, SECRET)
+  // 規約に同意し直していない人でも同じ
+  ok(`DELETE FROM user_consents WHERE user_id = '${P.花子}'`)
+  process.env.RECRUITMENTS_OPEN = ''
+  for (const [user, app] of [[P.花子, waiting], [P.次郎, confirmed]]) {
+    const [list, one] = [await actions.mine(user), await actions.application(user, app)]
+    assert.deepEqual([list.status, (list.body.applications as { id: string }[]).map((a) => a.id), one.status, (one.body.shared as { name: string }).name], [200, [app], 200, user === P.花子 ? NAME.花子 : NAME.次郎])
+  }
+  // やりとりは読めるが、書く欄は出ない
+  const read = await talk(P.次郎)
+  assert.deepEqual([read.open, read.messages.map((m) => m.content), ((await actions.talks(P.次郎)).body.talks as unknown[]).length], [false, [SECRET], 1])
+  // 応募が 0 件の人には何も返らず、ほかの人の応募にも届かない
+  assert.deepEqual([(await actions.mine(P.三郎)).body, (await actions.talks(P.三郎)).body, (await actions.application(P.三郎, confirmed)).status, (await actions.leave(P.三郎, confirmed, 'CANCEL')).status], [{ applications: [] }, { talks: [] }, 404, 404])
+  const [others, missing] = [await actions.read(P.三郎), await actions.read(P.三郎, id(99))]
+  assert.deepEqual([others.status, others.text], [missing.status, missing.text])
+  const refused = [actions.find(P.三郎), actions.open(P.三郎), actions.apply(P.三郎), actions.send(P.次郎), actions.team(P.管理者), actions.post(P.管理者), actions.job(P.管理者), actions.change(P.管理者), actions.decide(P.管理者, confirmed, 'ATTENDED'), actions.read(P.管理者), actions.send(P.管理者), actions.talks(P.管理者, `org:${ORG}`), actions.watch(P.運営), actions.stop(P.運営), actions.read(P.三郎)]
+  for (const a of refused) assert.deepEqual([(await a).status, (await a).body.code], [403, 'RECRUITMENTS_CLOSED'])
+  assert.equal(await photo(P.管理者), 403)
+  // 取り下げと、参加の取り消し
+  assert.deepEqual([(await actions.leave(P.花子)).status, (await actions.leave(P.次郎, confirmed, 'CANCEL')).status, db.state(waiting), db.state(confirmed)], [200, 200, 'WITHDRAWN', 'CANCELLED PERSON'])
+})

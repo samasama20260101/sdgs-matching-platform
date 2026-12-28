@@ -12,6 +12,7 @@ import { useReadyMe } from '@/components/app/SessionProvider'
 import { Card, Chip, Facts, Heading, Lead, RowArrow, Rows, SectionLabel, Spinner, Tip } from '@/components/app/ui'
 import { TurnBand, type TurnItem } from '@/components/app/TurnBand'
 import { CaseFacts, CaseHero, CaseRow, supportCaseHref } from '@/components/support/CaseRow'
+import { useApplied } from '@/components/support/useApplied'
 import { FacePicker, useFace } from '@/components/support/useFace'
 import { regionText, useSupportCaseTitle, useWaitingText } from '@/components/support/caseText'
 import { Invitations } from '@/components/support/Invitations'
@@ -55,8 +56,6 @@ function Home() {
   const [received, setReceived] = useState<{ face: string; nudges: ReceivedNudge[] } | null>(null)
   const [waiting, setWaiting] = useState<{ face: string; count: number } | null>(null)
   const [mailSetup, setMailSetup] = useState<{ face: string; matchable: boolean; email: boolean } | null>(null)
-  // 応募した手伝いの募集(#242)があるか。1 件もない人には入口を出さない
-  const [applied, setApplied] = useState(false)
   // 顔の key(文字列)で読み直す。/api/me を読み直すたびに顔の中身が作り直されても、同じ顔なら読み直さない
   const faceKey = current?.key ?? null
   const coordinator = current?.coordinator === true
@@ -74,9 +73,8 @@ function Home() {
     // コーディネーターの札に出す、担当の申し出のない相談の件数。読めなくても札は出す
     if (coordinator) apiFetch<{ counts: { mine: number } }>(`/api/support/coordinator?face=${face}`).then((d) => setWaiting({ face: faceKey, count: d.counts.mine })).catch(() => setWaiting(null))
   }, [faceKey, coordinator])
-  useEffect(() => {
-    if (recruitmentsOpen && faceKey === 'individual') apiFetch<{ applications: unknown[] }>('/api/support/recruit-applications').then((d) => setApplied(d.applications.length > 0)).catch(() => setApplied(false))
-  }, [faceKey, recruitmentsOpen])
+  // 応募した手伝いの募集(#242)があるか。1 件もない人には入口を出さない。募集を閉じたあとも、応募がある人は見て取り下げられる
+  const applied = useApplied(faceKey === 'individual')
 
   // 声がかかった相談は上の欄に出すので、下の「あなたに合う相談」には重ねて出さない
   const nudges = received?.face === faceKey ? received.nudges : []
@@ -207,7 +205,7 @@ function Home() {
           <EntryRow href={coordinatorHref('', face)}>{waiting?.face === faceKey ? tCoordinator('home.waiting', { count: waiting.count }) : tCoordinator('home.card')}</EntryRow>
         )}
         <EntryRow href="/support/contributions">{t('contributions')}</EntryRow>
-        {current.kind === 'INDIVIDUAL' && recruitmentsOpen && applied && <EntryRow href="/support/applications">{tRecruit('mine.title')}</EntryRow>}
+        {current.kind === 'INDIVIDUAL' && applied && <EntryRow href="/support/applications">{tRecruit('mine.title')}</EntryRow>}
         {current.kind === 'ORGANIZATION' && recruitmentsOpen && current.vetted && <EntryRow href={`/support/org/${current.organizationId}/recruitments`}>{tRecruit('title')}</EntryRow>}
         {current.kind === 'INDIVIDUAL' && <EntryRow href="/support/photo">{tPhoto('title')}</EntryRow>}
         {current.kind === 'ORGANIZATION' && <EntryRow href={`/support/org/${current.organizationId}`}>{t('orgPage')}</EntryRow>}

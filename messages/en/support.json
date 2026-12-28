@@ -1253,7 +1253,8 @@
       "loadFailed": "Couldn't load. Please reopen the page.",
       "listFailed": "Couldn't load messages about volunteer opportunities. Please reopen the page.",
       "sendFailed": "Couldn't send. Please try again.",
-      "tooMany": "You've reached the hourly limit for messages. Please try again later."
+      "tooMany": "You've reached the hourly limit for messages. Please try again later.",
+      "paused": "Messages can't be sent right now."
     }
   }
 }
