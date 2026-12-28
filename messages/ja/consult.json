@@ -180,6 +180,9 @@
     "website": "サイトを見る",
     "okToShare": "運営から伝えてもらう",
     "agreed": "運営に依頼しました",
+    "toldOn": "{date} に運営が相談を伝えました",
+    "toldCount": "運営が{count}団体に相談を伝えました",
+    "askedTitle": "運営から伝えてもらう団体",
     "source": "出典",
     "area": {
       "nationwide": "全国の団体",

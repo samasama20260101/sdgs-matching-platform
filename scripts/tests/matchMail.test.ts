@@ -56,7 +56,7 @@ test('ホームの案内は 1 つだけ。受け取れている人と、この�
   assert.deepEqual([matchMailGuide(org, on), matchMailGuide(org, { ...on, email: false }), matchMailGuide(org, { matchable: false, email: false }), matchMailGuide({ ...org, role: 'MEMBER' }, { matchable: false, email: true })], [null, 'EMAIL', 'AREAS', 'ASK_ADMIN'])
   assert.equal(matchMailGuide({ ...org, vetted: false }, { matchable: false, email: false }), null)
   const person = { kind: 'INDIVIDUAL', approved: true } as const
-  assert.deepEqual([matchMailGuide(person, { ...on, email: false }), matchMailGuide(person, { matchable: false, email: false }), matchMailGuide({ ...person, approved: false }, { ...on, email: false })], ['EMAIL', null, null])
+  assert.deepEqual([matchMailGuide(person, { ...on, email: false }), matchMailGuide(person, { matchable: false, email: false }), matchMailGuide({ ...person, approved: false }, { ...on, email: false })], ['EMAIL', 'AREAS', null])
 })
 
 test('メールには件数・一覧へのボタン・止め方だけを書き、件名はほかの知らせと同じ', () => {

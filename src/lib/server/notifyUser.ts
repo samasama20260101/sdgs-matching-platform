@@ -17,7 +17,7 @@ import { getDeployEnv } from '@/lib/deployEnv'
 
 const NOTIFY_CONCURRENCY = 5
 
-export type NoticeKind = 'NEW_OFFER' | 'NEW_MESSAGE' | 'RESOLVE_REPORTED' | 'CHOSEN' | 'INVITED' | 'RECRUIT_APPLIED' | 'RECRUIT_CANCELLED' | 'RECRUIT_DECIDED' | 'RECRUIT_MESSAGE' | 'RECRUIT_SETTLE'
+export type NoticeKind = 'NEW_OFFER' | 'NEW_MESSAGE' | 'RESOLVE_REPORTED' | 'CHOSEN' | 'INVITED' | 'LEAD' | 'REFERRAL_TOLD' | 'RECRUIT_APPLIED' | 'RECRUIT_CANCELLED' | 'RECRUIT_DECIDED' | 'RECRUIT_MESSAGE' | 'RECRUIT_SETTLE'
 
 // wrangler.jsonc の send_email。@cloudflare/workers-types を足さずに使う分だけ書く
 interface SendEmailBinding {

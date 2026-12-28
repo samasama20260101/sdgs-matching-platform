@@ -88,7 +88,7 @@ before(() => {
       is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false, consultee_withdrawn_at timestamptz, intake_qna jsonb DEFAULT '{}');
     CREATE TABLE offers (id uuid PRIMARY KEY, case_id uuid, supporter_kind text, supporter_user_id uuid, supporter_organization_id uuid, status text, accepted_order int, message text DEFAULT '', invited_by_offer_id uuid, created_at timestamptz DEFAULT now());
     CREATE TABLE messages (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid, sender_user_id uuid, sender_organization_id uuid, sender_display_name_snapshot text, sender_organization_name_snapshot text, sender_role_snapshot text, content text DEFAULT '文', message_type text DEFAULT 'USER', original_language text DEFAULT 'ja', created_at timestamptz DEFAULT now());
-    CREATE TABLE message_translations (message_id uuid, language text, content text); CREATE TABLE case_referrals (case_id uuid, directory_entry_id uuid, status text);
+    CREATE TABLE message_translations (message_id uuid, language text, content text); CREATE TABLE case_referrals (case_id uuid, directory_entry_id uuid, status text, consented_at timestamptz, handled_at timestamptz);
     CREATE TABLE supporter_badges (id uuid, case_id uuid); CREATE TABLE case_addenda (id uuid, case_id uuid, body text, seq int, created_at timestamptz);
     CREATE TABLE pending_file_deletions (bucket text NOT NULL, path text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (bucket, path));
     CREATE TABLE audit_logs (actor_user_id uuid, organization_id uuid, action text, target_table text, target_id uuid, metadata jsonb)`)

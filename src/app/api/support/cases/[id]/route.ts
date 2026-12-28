@@ -7,6 +7,7 @@ import type { OfferRow } from '@/lib/server/caseAccess'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { myOrgRole } from '@/lib/server/orgAccess'
 import { canChangeCaseMember, isMemberChangeableOffer } from '@/lib/domain/caseMember'
+import { leadHandedAt } from '@/lib/domain/offers'
 import { loadAddenda } from '@/lib/server/caseAddenda'
 
 // 団体の申し出を受け持つメンバー(#118)。替えられる人には、替える相手(団体の今いるメンバー)も返す
@@ -59,6 +60,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       },
       myOffer: mine ? { id: mine.id, status: mine.status, message: mine.message, acceptedOrder: mine.accepted_order, invited: Boolean(mine.invited_by_offer_id) } : null,
       isLead: mine?.status === 'ACCEPTED' && mine.accepted_order === 1,
+      // 前の主担当から引き継いだ日(はじめから主担当なら null)
+      leadSince: mine ? leadHandedAt(mine) : null,
       member,
       locked: false,
     })

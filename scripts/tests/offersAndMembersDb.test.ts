@@ -1,4 +1,4 @@
-// 支え手が抜けた・団体を止めた・メンバーを外したときに、相談を宙に浮かせない(migrations/v2_36・v2_37・v2_41)。実行: npm run test:units
+// 支え手が抜けた・団体を止めた・メンバーを外したときに、相談を宙に浮かせない(migrations/v2_36・v2_37・v2_41・v2_47)。実行: npm run test:units
 // 移行の SQL を使い捨ての Postgres に流し、本物の API と毎日の処理をつないで確かめる
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { disposablePostgres } from './postgres'
 import { callApi, stubModules, supabaseOn } from './apiOnPostgres'
+import { isNewLead, leadHandedAt } from '../../src/lib/domain/offers'
 
 const db = disposablePostgres('offersAndMembersDb', 55435)
 const { skip, sql, ok } = db
@@ -19,6 +20,8 @@ const OFFER = id(31), OFFER_B = id(32), OFFER_C = id(33), OFFER_D = id(34)
 
 let me = OWNER
 let notices: unknown[] = []
+// 主担当を引き継いだ知らせの宛先: [人, 団体]
+let leadNotices: unknown[] = []
 // loadSupportCase が読んだときの申し出の状態(読んだあとに DB が変わったことにする)
 let seen = 'PENDING'
 // 毎日の処理が、分類の抜けた相談を分類し直すか
@@ -31,7 +34,7 @@ const { runAfter } = stubModules({
   '@/lib/api/auth': { requireActiveAppUser: async () => auth(), requireAdmin: async () => auth() },
   '@/lib/server/supportAuth': { requireFace: async () => ({ userId: me, rf: { face: { kind: 'ORGANIZATION', organizationId: ORG, organizationApproved: true } } }), supporterConsentResponse: () => null },
   '@/lib/server/supportCases': { loadSupportCase: async () => ({ caseRow: { id: CASE, status: 'OPEN' }, item: { canOffer: true }, mine: { id: OFFER, status: seen } }) },
-  '@/lib/server/organizationContact': { notifyConsultees: async (caseId: string, kind: string) => { notices.push([caseId, kind]) }, notifyWithContact: async () => undefined },
+  '@/lib/server/organizationContact': { notifyConsultees: async (caseId: string, kind: string) => { notices.push([caseId, kind]) }, notifyWithContact: async (users: string[], organizationId: string | null, kind: string) => { if (kind === 'LEAD') leadNotices.push([users, organizationId]) } },
   '@/lib/server/opsNotify': { notifyOps: async (n: { kind: string; cases: { caseId: string }[] }) => { notices.push([n.kind, ...n.cases.map((c) => c.caseId).sort()]) } },
   '@/lib/server/caseAccess': { resolveCaseAccess: async () => ({ role: 'CONSULTEE', canDecide: true, caseRow: { subject_type: 'PERSON', owner_user_id: ASKER } }) }, '@/lib/faces': { canSupportNow: async () => true },
   '@/lib/server/directoryClaim': {}, '@/lib/server/supporterPhotos': { photoUrlOf: () => null },
@@ -47,7 +50,7 @@ const PEOPLE = `
   INSERT INTO organization_memberships (id, organization_id, user_id, role, joined_at) VALUES
     ('${id(41)}', '${ORG}', '${OWNER}', 'OWNER', '2026-01-01'), ('${id(42)}', '${ORG}', '${SECOND}', 'OWNER', '2026-02-01'), ('${id(43)}', '${ORG}', '${STAFF}', 'MEMBER', '2025-12-01');`
 
-const migrate = () => { for (const f of ['v2_36_offer_withdrawal.sql', 'v2_37_member_handover.sql', 'v2_41_lead_handover.sql']) db.migrate(f) }
+const migrate = () => { for (const f of ['v2_36_offer_withdrawal.sql', 'v2_37_member_handover.sql', 'v2_41_lead_handover.sql', 'v2_47_lead_notices.sql']) db.migrate(f) }
 before(() => {
   if (skip) return
   db.start()
@@ -57,7 +60,7 @@ before(() => {
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role LOGIN;
     CREATE TABLE users (id uuid PRIMARY KEY, auth_user_id uuid, auth_deleted_at timestamptz, withdrawn_at timestamptz, is_suspended boolean, role text DEFAULT 'PERSON', age_years int, age_base_date date);
     CREATE TABLE supporter_profiles (user_id uuid PRIMARY KEY, status text DEFAULT 'ACTIVE', real_name text DEFAULT '本名', phone_verified_at timestamptz, remote_ok boolean, photo_path text);
-    CREATE TABLE case_referrals (case_id uuid, directory_entry_id uuid, status text); CREATE TABLE supporter_badges (id uuid, case_id uuid); CREATE TABLE case_addenda (id uuid, case_id uuid, body text, seq int, created_at timestamptz);
+    CREATE TABLE case_referrals (case_id uuid, directory_entry_id uuid, status text, consented_at timestamptz, handled_at timestamptz); CREATE TABLE supporter_badges (id uuid, case_id uuid); CREATE TABLE case_addenda (id uuid, case_id uuid, body text, seq int, created_at timestamptz);
     CREATE TABLE organizations (id uuid PRIMARY KEY, display_id text, name text DEFAULT '団体', org_type text DEFAULT 'NPO', status text DEFAULT 'ACTIVE', vetting_status text DEFAULT 'APPROVED', application jsonb DEFAULT '{"purpose":"SUPPORT"}', region_country text, prefecture text, photo_path text, contact_email text, approved_at timestamptz, approved_by_user_id uuid, reception_status text);
     CREATE TABLE organization_memberships (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, user_id uuid, role text DEFAULT 'MEMBER', status text DEFAULT 'ACTIVE', joined_at timestamptz, left_at timestamptz, created_at timestamptz DEFAULT now());
     CREATE TABLE organization_invitations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, email text, role text DEFAULT 'MEMBER', status text DEFAULT 'PENDING', invited_by_user_id uuid, accepted_by_user_id uuid, accepted_at timestamptz, expires_at timestamptz, created_at timestamptz DEFAULT now(), updated_at timestamptz);
@@ -89,6 +92,7 @@ beforeEach(async () => {
   seen = 'PENDING'
   classifying = false
   notices = []
+  leadNotices = []
 })
 
 const addCase = (caseId: string, columns: Record<string, string> = {}) => {
@@ -807,4 +811,92 @@ test('動ける団体の決まりは、画面と API の決まり(supportStandin
       assert.equal(ok(`SELECT offer_is_active(o) FROM offers o WHERE id = '${OFFER}'`), s.canSupport || s.keepsOngoing ? 't' : 'f', `${vetting} ${contract}`)
     }
   }
+})
+
+// ---------------------------------------------------------------------------
+// 主担当(中心の支え手)を引き継いだ人への知らせ(migrations/v2_47・src/lib/server/leadNotices.ts)
+// ---------------------------------------------------------------------------
+const marks = () => ok("SELECT string_agg(right(id::text, 2) || CASE WHEN lead_notified_at IS NULL THEN ' まだ' ELSE ' 済み' END, ',' ORDER BY id) FROM offers WHERE lead_handed_at IS NOT NULL")
+const send = async () => ((await import('../../src/lib/server/leadNotices')) as typeof import('../../src/lib/server/leadNotices')).sendLeadNotices()
+const shownSince = () => (JSON.parse(ok(`SELECT json_agg(o ORDER BY id) FROM offers o`)) as Parameters<typeof leadHandedAt>[0][]).map((o) => leadHandedAt(o) !== null)
+
+test('主担当が抜けると、引き継いだ人にだけ、団体の連絡先と一緒に 1 度だけ知らせる。相談者に選ばれて主担当になった人には知らせない', { skip }, async () => {
+  threeOffers(3)
+  assert.deepEqual([marks(), await send(), shownSince()], ['', 0, [false, false, false]])
+  seen = 'ACCEPTED'
+  assert.equal((await withdraw('理由')).status, 200)
+  assert.equal(marks(), '32 まだ')
+  await runAfter()
+  assert.deepEqual([marks(), leadNotices, shownSince()], ['32 済み', [[[OWNER], OTHER]], [false, true, false]])
+  assert.equal(await send(), 0)
+  // もう一度移ると、次の人にだけ知らせる
+  ok(leave(OFFER_B))
+  assert.deepEqual([await send(), leadNotices.at(-1), shownSince()], [1, [[OWNER], THIRD], [false, false, true]])
+  // だれも残らなければ知らせない。前に引き継いだ人が選び直されても、「選ばれた」の知らせだけで、前の引き継ぎの日も出さない
+  ok(leave(OFFER_C))
+  ok(`UPDATE offers SET status = 'PENDING', accepted_order = NULL, lead_notified_at = NULL WHERE id = '${OFFER_C}'`)
+  ok(accept(OFFER_C))
+  assert.deepEqual([lead(), await send(), shownSince()], [OFFER_C, 0, [false, false, false]])
+})
+
+test('主担当の団体が止まった・動ける主担当がいない相談で選ばれた: 引き継いだ人には知らせ、選ばれた人には知らせない', { skip }, async () => {
+  threeOffers(2)
+  assert.equal((await callApi('admin/orgs/[id]', 'PATCH', { params: { id: ORG }, json: { vettingStatus: 'SUSPENDED' } })).status, 200)
+  await runAfter()
+  assert.deepEqual([lead(), leadNotices], [OFFER_B, [[[OWNER], OTHER]]])
+  ok(`UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${OTHER}'`)
+  ok(accept(OFFER_C))
+  assert.deepEqual([lead(), await send()], [OFFER_C, 0])
+})
+
+test('引き継いだ人がいま相談を開けないあいだは知らせず、開けるようになったら知らせる。終わった・退会した相談では知らせない', { skip }, async () => {
+  threeOffers(2)
+  ok(`UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${OTHER}'`)
+  ok(leave(OFFER))
+  assert.deepEqual([lead(), await send(), marks()], [OFFER_B, 0, '32 まだ'])
+  for (const columns of ["status = 'RESOLVED'", 'consultee_withdrawn_at = now()']) {
+    ok(`UPDATE organizations SET vetting_status = 'APPROVED' WHERE id = '${OTHER}'; UPDATE cases SET ${columns}`)
+    assert.equal(await send(), 0, columns)
+    ok("UPDATE cases SET status = 'MATCHED', consultee_withdrawn_at = NULL")
+  }
+  assert.deepEqual([await send(), leadNotices], [1, [[[OWNER], OTHER]]])
+})
+
+test('同時に 2 回送っても 1 通。同じ団体が一度に 2 件を引き継いでも、メールは 1 通', { skip }, async () => {
+  ok(`INSERT INTO organization_memberships (organization_id, user_id, role) VALUES ('${OTHER}', '${SECOND}', 'OWNER')`)
+  for (const [caseId, a, b] of [[CASE, OFFER, OFFER_B], [CASE_B, OFFER_C, OFFER_D]]) {
+    addCase(caseId)
+    addOffer(a, caseId, 'PENDING')
+    addOffer(b, caseId, 'PENDING', { org: OTHER })
+    ok(accept(a))
+    ok(accept(b))
+  }
+  ok(`UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'`)
+  const counts = await Promise.all([send(), send()])
+  assert.deepEqual([counts.sort(), leadNotices], [[0, 2], [[[OWNER, OWNER], OTHER]]])
+})
+
+test('主担当が抜けるのを待つあいだに選ばれた人が引き継いでも、知らせる', { skip }, async () => {
+  threeOffers(1)
+  // 抜ける側のトランザクションが先に始まり、相談の鍵を、選ぶ側が先に取る
+  const child = spawn(db.psql, db.args(), { stdio: ['pipe', 'ignore', 'ignore'] })
+  child.stdin.end(`BEGIN; SELECT now(); SELECT pg_sleep(0.6); ${leave(OFFER)}; COMMIT;`)
+  const done = new Promise((r) => child.on('exit', r))
+  while (child.exitCode === null && ok("SELECT count(*) FROM pg_stat_activity WHERE query LIKE '%pg_sleep%' AND pid <> pg_backend_pid()") === '0') await new Promise((r) => setTimeout(r, 20))
+  ok(accept(OFFER_B))
+  assert.equal(await done, 0)
+  assert.deepEqual([lead(), await send(), shownSince()], [OFFER_B, 1, [false, true, false]])
+})
+
+test('ホームの「主担当になりました」は 7 日で消える', () => {
+  const now = Date.parse('2026-12-29T00:00:00Z')
+  assert.deepEqual([isNewLead('2026-12-22T00:00:01Z', now), isNewLead('2026-12-22T00:00:00Z', now), isNewLead(null, now)], [true, false, false])
+})
+
+test('毎時の処理が、送れていない引き継ぎを拾う。鍵のない呼び出しは断る', { skip }, async () => {
+  threeOffers(2)
+  ok(leave(OFFER))
+  assert.equal((await callApi('cron/lead-notices', 'GET')).status, 401)
+  assert.deepEqual((await callApi('cron/lead-notices', 'GET', { headers: { Authorization: 'Bearer cron' } })).body, { handovers: 1 })
+  assert.equal(leadNotices.length, 1)
 })

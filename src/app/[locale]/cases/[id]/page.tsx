@@ -18,7 +18,7 @@ import { SupporterConsentPanel } from '@/components/support/SupporterConsent'
 import { Button, Chip, chipOff, chipOn, cx, Disclosure, ErrorNote, Facts, Frame, Heading, Lamps, Lead, MoreMenu, Opened, SectionLabel, spacingOf, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Thread } from '@/components/thread/Thread'
-import { Referrals } from '@/components/consult/Referrals'
+import { AskedReferrals, Referrals } from '@/components/consult/Referrals'
 import { FacePhoto } from '@/components/supporters/FacePhoto'
 import type { ConsulteeCaseView, ConsulteeOffer } from '@/lib/server/consulteeView'
 import { caseTitle } from '@/lib/domain/intake'
@@ -55,7 +55,7 @@ function OfferCard({ offer, face, canChoose, full, onAct }: { offer: ConsulteeOf
         <button type="button" aria-expanded={opened} aria-controls={bodyId} onClick={() => setOpened((v) => !v)} className="flex min-h-[44px] w-full items-center gap-3 text-left">
           {/* eslint-disable-next-line @next/next/no-img-element -- Workers では next/image の最適化を使わない。写真は 512px の正方形 */}
           {offer.photoUrl && <img src={offer.photoUrl} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 rounded-tool bg-heat-1 object-cover" />}
-          {/* 顔写真があるときの形は、支え手が載せる画面(/support/photo)の見本と同じ */}
+          {/* 顔写真があるときの形は、支え手が載せる画面(/support/profile)の見本と同じ */}
           <FacePhoto src={face} size="lg" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="font-bold text-pretty">{individual ? t(face ? 'individualShort' : 'individualName', { name: offer.name }) : offer.name}</span>
@@ -340,10 +340,11 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
         </Frame>
       )}
 
-      {c.status === 'OPEN' && !foldReferrals && <Referrals caseId={c.id} canDecide={data.canDecide} consented={c.consentedReferralIds} onAddendum={reload} />}
+      {c.status === 'OPEN' && !foldReferrals && <Referrals caseId={c.id} canDecide={data.canDecide} asked={c.referrals} onAddendum={reload} />}
 
       <div className="divide-y divide-line border-y border-line">
-        {foldReferrals && <Referrals caseId={c.id} canDecide={data.canDecide} consented={c.consentedReferralIds} onAddendum={reload} folded />}
+        {foldReferrals && <Referrals caseId={c.id} canDecide={data.canDecide} asked={c.referrals} onAddendum={reload} folded />}
+        {c.status === 'MATCHED' && <AskedReferrals asked={c.referrals} />}
         {/* 自分の文は、読み返したいときに開く */}
         <Disclosure title={t('whatYouWrote')}>
           {chips.length > 0 && <Facts>{chips.map((text) => <Chip key={text}>{text}</Chip>)}</Facts>}

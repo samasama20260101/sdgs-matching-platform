@@ -1,12 +1,12 @@
 // 移行(migrations/)をすべて流した DB で、アプリと同じ service_role として、いつもの操作を動かす。実行: npm run test:units
 // 一部の移行だけの DB や、持ち主(root)で動かすテストでは、あとの移行が権限を外したことに気づけない(#275 で見逃した)。
-// v2_45・v2_46 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
+// v2_45〜v2_48 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { recruitmentDb, id, today, JOB, ORG, OTHER_ORG, P } from './recruitmentFixture'
-import { undoRecords, undoSteps } from './recruitmentUndo'
+import { undoLeadNotices, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
 
 const db = recruitmentDb('everydayOperationsDb', 55452)
 const { skip, ok } = db
@@ -78,8 +78,22 @@ const HELP_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
   '手伝いの記録のある人の退会(記録も消す)': [`${settle}; SELECT withdraw_person('${P.花子}')`, () => [db.state(APP), db.helped(APP)], ['ATTENDED', '']],
   募集を出した団体の停止: [`${settle}; UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'`, () => [db.jobState(JOB), db.helped(APP)], ['CANCELLED SYSTEM', `HELPED ${P.花子}`]],
 }
+// 主担当を引き継いだ人の印(v2_47)。印の列がある DB でだけ動かす。[印を付けた申し出, 知らせた申し出]
+const marked = () => ok(`SELECT concat_ws('|', count(lead_handed_at) FILTER (WHERE id = '${CHOSEN_ORG}'), count(lead_notified_at) FILTER (WHERE id = '${CHOSEN_ORG}'), count(lead_handed_at) FILTER (WHERE id <> '${CHOSEN_ORG}')) FROM offers`)
+const LEAD_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
+  '主担当が移り、知らせを取り出す': [`SELECT withdraw_offer('${CHOSEN}', '${P.花子}', '都合により'); SELECT take_lead_notices()`, () => [status(CHOSEN_ORG), marked()], ['ACCEPTED 1', '1|1|0']],
+  '主担当が退会して移り、知らせを取り出す': [`SELECT withdraw_person('${P.花子}', '{}', false, false); SELECT take_lead_notices()`, () => [status(CHOSEN_ORG), marked()], ['ACCEPTED 1', '1|1|0']],
+  '主担当の利用停止で移る(まだ知らせていない)': [`UPDATE users SET is_suspended = true WHERE id = '${P.花子}'`, () => [status(CHOSEN_ORG), marked()], ['ACCEPTED 1', '1|0|0']],
+  相談者に選ばれて主担当になった人には印を付けない: [`SELECT accept_sos_offer('${WAITING}', '${P.相談者}', 3); SELECT take_lead_notices()`, () => [status(WAITING), marked()], ['ACCEPTED 1', '0|0|0']],
+}
 function runAll(when: string) {
   for (const [name, [operation, state, expected]] of Object.entries(OPERATIONS)) {
+    reset()
+    const answer = db.sql(operation, 'service_role')
+    assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
+    assert.deepEqual(state(), expected, `${when}: ${name}`)
+  }
+  if (ok("SELECT to_regprocedure('take_lead_notices(integer)') IS NOT NULL") === 't') for (const [name, [operation, state, expected]] of Object.entries(LEAD_OPERATIONS)) {
     reset()
     const answer = db.sql(operation, 'service_role')
     assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
@@ -114,6 +128,21 @@ test('アプリが呼ぶ DB の関数と、その中から呼ぶ関数を、serv
     for (const inner of Object.keys(known)) if (!seen.has(inner) && new RegExp(`\\b${inner}\\(`).test(known[f].body)) { seen.add(inner); queue.push(inner) }
   }
   assert.ok(seen.has('person_may_support') && seen.has('settle_case_leads'))
+})
+
+test('v2_47・v2_48 の戻し方を書いてあるとおりに流しても、選ぶ・取り下げ・退会などが通る。流し直しても、v2_41 から流し直しても同じ', { skip }, () => {
+  resetRecruitment()
+  ok(`SELECT withdraw_offer('${CHOSEN}', '${P.花子}', '都合により')`)
+  ok(undoReferralNotice())
+  ok(undoLeadNotices())
+  assert.equal(ok("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND column_name IN ('lead_handed_at', 'lead_notified_at', 'told_notified_at')"), '0')
+  // 主担当は、移った先のまま
+  assert.equal(status(CHOSEN_ORG), 'ACCEPTED 1')
+  runAll('v2_47 を戻したあと')
+  for (const from of [['v2_47_lead_notices.sql'], ['v2_41_lead_handover.sql', 'v2_47_lead_notices.sql']]) {
+    for (const file of [...from, 'v2_48_referral_told_notice.sql']) db.migrate(file)
+    runAll(`${from[0]} から流し直したあと`)
+  }
 })
 
 test('v2_45・v2_46 の戻し方を書いてあるとおりに流しても、いつもの操作が通る', { skip }, () => {

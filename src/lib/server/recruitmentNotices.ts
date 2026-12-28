@@ -23,7 +23,7 @@ async function recipientsOf(job: Job): Promise<string[]> {
 const applicantsPage = (job: Job) => `/support/org/${job.organization_id}/recruitments/${job.id}`
 
 // 団体の連絡先のメールにも送る
-async function tellOrganization(job: Job, kind: 'RECRUIT_APPLIED' | 'RECRUIT_CANCELLED'): Promise<void> {
+async function tellOrganization(job: Job, kind: 'RECRUIT_APPLIED' | 'RECRUIT_CANCELLED' | 'RECRUIT_SETTLE'): Promise<void> {
   await notifyWithContact(await recipientsOf(job), job.organization_id, kind, applicantsPage(job))
 }
 
@@ -62,7 +62,7 @@ export async function sendRecruitmentNotices(): Promise<number> {
 }
 
 // 手伝いの日から 3 日たっても、来てくれたかの確定が残っている募集を、団体に 1 度だけ知らせる(確定しないまま 90 日たつと、本人に記録が付かないため)。
-// 送った印は、取り出すときに DB が付ける。個人の「メール」の設定に従い、団体の連絡先のメールには送らない。
+// 送った印は、取り出すときに DB が付ける。宛先は応募の知らせと同じで、団体の連絡先のメールにも送る(「メール」の通知は既定でオフなので、メンバーだけだと、だれにも届かない団体が出る)。
 // 入口が閉じているあいだは、開いても画面が出ないので送らず、印も付けない(開けたあとの毎日の処理が送る)
 export async function sendSettleReminders(): Promise<number> {
   if (!recruitmentsOpen()) return 0
@@ -71,7 +71,7 @@ export async function sendSettleReminders(): Promise<number> {
     if (error) throw error
     const due = data as Job[]
     count += due.length
-    for (const job of due) await recipientsOf(job).then((to) => notifyUsers(to, 'RECRUIT_SETTLE', applicantsPage(job))).catch((e: unknown) => console.error('[recruitmentNotices] settle', e))
+    for (const job of due) await tellOrganization(job, 'RECRUIT_SETTLE').catch((e: unknown) => console.error('[recruitmentNotices] settle', e))
     if (due.length < BATCH) return count
   }
 }

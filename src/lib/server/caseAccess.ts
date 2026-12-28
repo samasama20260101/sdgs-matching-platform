@@ -52,6 +52,9 @@ export type OfferRow = {
   supporter_organization_id: string | null
   status: 'PENDING' | 'INVITED' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN'
   accepted_order: number | null
+  // 選ばれた時刻と、主担当を引き継いだ時刻(v2_47)。支える側の画面(supportCases.ts)でだけ読む
+  accepted_at?: string | null
+  lead_handed_at?: string | null
   message: string
   invited_by_offer_id: string | null
   // 見送った(招待を断った)人。一覧の札の出し分け(decorate)でだけ読む

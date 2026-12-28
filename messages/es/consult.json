@@ -180,6 +180,9 @@
     "website": "Sitio web",
     "okToShare": "Pedir al equipo que lo transmita",
     "agreed": "El equipo lo transmitirá",
+    "toldOn": "El equipo transmitió tu consulta el {date}",
+    "toldCount": "{count, plural, one {Consulta transmitida a # organización} other {Consulta transmitida a # organizaciones}}",
+    "askedTitle": "Organizaciones a las que el equipo lo transmite",
     "source": "Fuente",
     "area": {
       "nationwide": "A nivel nacional",

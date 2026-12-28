@@ -1,20 +1,14 @@
 'use client'
 
-// 個人の支え手の顔写真(#178 の 2、2026-12-29 代表了承)。任意で 1 枚載せる・変更する・削除する。
+// 個人の支え手の顔写真(#178 の 2、2026-12-29 代表了承)。/support/profile の中に置く。任意で 1 枚載せる・変更する・削除する。
 // 選んだ写真は、相談者の画面での見え方を見てから載せる。形をそろえるのは画面(squareJpeg.ts)とサーバー、見せる相手を決めるのは individualIdentity.ts
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { PHOTO_ACCEPT, TooSmall, toSquareJpeg } from '@/lib/client/squareJpeg'
 import { usePrivateImages } from '@/lib/client/usePrivateImages'
-import { AppFrame } from '@/components/app/AppShell'
-import { ButtonLink } from '@/components/app/ButtonLink'
-import { RequireMe } from '@/components/app/RequireMe'
-import { Button, ErrorNote, Frame, Heading, Lead, Tip } from '@/components/app/ui'
+import { Button, ErrorNote, Frame, Lead } from '@/components/app/ui'
 import { FacePhoto } from '@/components/supporters/FacePhoto'
-import { BackLink } from '@/components/support/formParts'
-import { UnderAge } from '@/components/support/UnderAge'
-import { canSupportAtAge } from '@/lib/domain/age'
 
 const PATH = '/api/support/profile/photo'
 
@@ -27,7 +21,8 @@ function Slot({ label }: { label: string }) {
   )
 }
 
-function Photo({ name, canPost, recruitmentsOpen }: { name: string; canPost: boolean; recruitmentsOpen: boolean }) {
+// canPost: 支え手の登録が止まっておらず、18歳以上。載せてある写真を消すことは、いつでもできる
+export function FacePhotoEditor({ name, canPost, recruitmentsOpen }: { name: string; canPost: boolean; recruitmentsOpen: boolean }) {
   const t = useTranslations('support.photo')
   const tOffers = useTranslations('consult.offers')
   const input = useRef<HTMLInputElement>(null)
@@ -105,37 +100,5 @@ function Photo({ name, canPost, recruitmentsOpen }: { name: string; canPost: boo
         )}
       </div>
     </>
-  )
-}
-
-export default function FacePhotoPage() {
-  const t = useTranslations('support.photo')
-  const tHome = useTranslations('support.home')
-  const tJoin = useTranslations('support.join')
-  return (
-    <RequireMe>
-      {(me) => {
-        const individual = me.faces.individual
-        const oldEnough = canSupportAtAge(me.person.age)
-        return (
-          <AppFrame tone="support">
-            <div className="flex flex-col gap-2">
-              <BackLink href="/support">{tJoin('toSupportHome')}</BackLink>
-              <div className="flex items-center gap-2">
-                <Heading>{t('title')}</Heading>
-                <Tip label={t('tipLabel')}>{t('tip')}</Tip>
-              </div>
-            </div>
-            {!oldEnough && <UnderAge />}
-            {individual ? <Photo name={individual.realName} canPost={oldEnough && individual.status === 'ACTIVE'} recruitmentsOpen={me.recruitmentsOpen} /> : (
-              <>
-                <ErrorNote>{t('notRegistered')}</ErrorNote>
-                <ButtonLink href="/support/join">{tHome('join')}</ButtonLink>
-              </>
-            )}
-          </AppFrame>
-        )
-      }}
-    </RequireMe>
   )
 }

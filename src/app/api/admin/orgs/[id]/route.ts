@@ -12,6 +12,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { VETTING_STATUSES, isVettedPurpose, vettingTargets } from '@/lib/domain/orgVetting'
 import { directoryEntryIdOf, withDirectoryEntry } from '@/lib/domain/directoryClaim'
 import { linkDirectoryEntry, type LinkResult } from '@/lib/server/directoryClaim'
+import { sendLeadNoticesSoon } from '@/lib/server/leadNotices'
 import { withdrawOffersOfUnableOrganizations } from '@/lib/server/offerStanding'
 import { sendRecruitmentNoticesSoon } from '@/lib/server/recruitmentNotices'
 import { retryDeadlock } from '@/lib/server/retryDeadlock'
@@ -91,6 +92,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (p.vettingStatus && p.vettingStatus !== 'APPROVED') {
     // 手伝いの募集は DB が中止にしている(migrations/v2_45)。応募した人に知らせる
     after(sendRecruitmentNoticesSoon)
+    // 主担当だった相談は、DB がほかの支え手に移している(migrations/v2_41)
+    after(sendLeadNoticesSoon)
     await withdrawOffersOfUnableOrganizations([id]).then(({ caseIds }) => after(() => escalateSoon(caseIds))).catch((e: unknown) => console.error('[api/admin/orgs/[id]] offers', e))
   }
   // 承認した支援団体が掲載台帳の行を選んでいれば、その行と結ぶ(結べなくても承認は取り消さない。結果を画面に返す)

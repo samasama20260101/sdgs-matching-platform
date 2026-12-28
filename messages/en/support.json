@@ -47,6 +47,7 @@
     "forYouTip": "Requests matching your social issues or skills and your area come first. Only support organizations see requests from individuals, requests involving violence or a risk to life, and requests from people under 18.",
     "matchByEmail": "Get the number of matching requests by email each morning",
     "matchAreas": "Choose your organization’s social issues and areas to see matching requests",
+    "matchSkills": "Choose your skills and area, and matching requests will appear",
     "matchAskAdmin": "Once your organization’s admin chooses its social issues and areas, matching requests appear here.",
     "noneForYou": "No matching requests right now.",
     "noneUntilApproved": "Once the samasama team approves you, matching requests will appear here.",
@@ -60,6 +61,7 @@
     "replyTo": "Reply to {name}",
     "reply": "Write a reply",
     "overdue": "Waiting longer than our 3-business-day guideline",
+    "newLead": "You are now leading",
     "messageFrom": "Message from {name} · {time}",
     "messageOnly": "Message from the requester · {time}",
     "replyGuideTitle": "When to reply",
@@ -129,6 +131,8 @@
     "withdrawReason": "Reason (the requester will only be told that you withdrew)",
     "back": "Keep supporting",
     "youLead": "You are leading",
+    "youLeadSince": "You have been leading since {date}",
+    "youLeadNew": "You took over as lead, so you can now report that it’s solved and invite another support organization to help.",
     "youTogether": "You're supporting together",
     "report": "Report that it's solved",
     "reported": "Reported. Waiting for the requester's reply (it will be marked solved automatically after 14 days)",
@@ -978,6 +982,18 @@
     "later": "Not now. Go to the requester screens",
     "error": "We could not save your agreement. Please try again."
   },
+  "profile": {
+    "title": "Skills, area and photo",
+    "lead": "We use your skills and the area where you can help to show and notify you of matching requests.",
+    "country": "Country",
+    "save": "Save skills and area",
+    "saved": "Saved",
+    "skillsRequired": "Please choose at least one thing you are good at",
+    "regionRequired": "Please choose a prefecture",
+    "failed": "We couldn't save this. Please try again.",
+    "loadFailed": "We couldn't load this. Please reopen the page.",
+    "notRegistered": "You can use this page once you register as an individual supporter."
+  },
   "photo": {
     "title": "Photo of you (optional)",
     "tipLabel": "About your photo",
@@ -997,8 +1013,7 @@
     "unreadable": "We couldn't read this photo. Please choose another one.",
     "failed": "We couldn't add the photo. Please try again.",
     "removeFailed": "We couldn't remove the photo. Please try again.",
-    "loadFailed": "We couldn't load this. Please reopen the page.",
-    "notRegistered": "Only people registered as individual supporters can add a photo."
+    "loadFailed": "We couldn't load this. Please reopen the page."
   },
   "publicName": {
     "title": "Name on the public page",

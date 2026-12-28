@@ -1,4 +1,4 @@
-// migrations/v2_45・v2_46 の冒頭に書いた戻し方の SQL を、書いてあるとおりに取り出す
+// migrations/v2_45〜v2_48 の冒頭に書いた戻し方の SQL を、書いてあるとおりに取り出す
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -20,4 +20,18 @@ export function undoRecords(): string {
   const steps = headOf('v2_46_recruitment_records.sql').filter((l) => /^(DROP FUNCTION|DELETE FROM|ALTER TABLE) .*;$/.test(l))
   if (steps.length !== 4) throw new Error('v2_46 の戻し方が読めない')
   return steps.join('\n')
+}
+
+// v2_47(主担当の引き継ぎの知らせ)の戻し方。前の定義の settle_case_leads を、字下げも含めてそのまま取り出す
+export function undoLeadNotices(): string {
+  const [, steps] = readFileSync(join(process.cwd(), 'migrations/v2_47_lead_notices.sql'), 'utf8').match(/--   戻す SQL はここから\n([\s\S]*?)--   戻す SQL はここまで/) ?? []
+  if (!steps) throw new Error('v2_47 の戻し方が読めない')
+  return steps.replace(/^--(?: {5})?/gm, '')
+}
+
+// v2_48(運営が団体に伝えたことの知らせ)の戻し方
+export function undoReferralNotice(): string {
+  const steps = headOf('v2_48_referral_told_notice.sql').filter((l) => /^ALTER TABLE .*;$/.test(l))
+  if (steps.length !== 1) throw new Error('v2_48 の戻し方が読めない')
+  return steps[0]
 }

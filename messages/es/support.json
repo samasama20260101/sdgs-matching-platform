@@ -47,6 +47,7 @@
     "forYouTip": "Primero aparecen las consultas que coinciden con tus temas o habilidades y tu zona. Solo las organizaciones de apoyo ven las de particulares, las que implican violencia o riesgo para la vida y las de menores de 18 años.",
     "matchByEmail": "Recibir cada mañana por correo el número de consultas que coinciden contigo",
     "matchAreas": "Elegir los temas sociales y las zonas de tu organización para ver las consultas que coinciden",
+    "matchSkills": "Elige tus habilidades y tu zona, y aparecerán las consultas que coinciden",
     "matchAskAdmin": "Cuando el administrador de tu organización elija los temas sociales y las zonas, aquí aparecerán las consultas que coinciden.",
     "noneForYou": "Ahora no hay consultas para ti.",
     "noneUntilApproved": "Cuando el equipo de samasama apruebe la solicitud, aquí aparecerán las consultas para ti.",
@@ -60,6 +61,7 @@
     "replyTo": "Responder a {name}",
     "reply": "Escribir una respuesta",
     "overdue": "Lleva esperando más de 3 días hábiles, el plazo orientativo",
+    "newLead": "Ahora diriges el apoyo",
     "messageFrom": "Mensaje de {name} · {time}",
     "messageOnly": "Mensaje de quien consulta · {time}",
     "replyGuideTitle": "Cuándo responder",
@@ -129,6 +131,8 @@
     "withdrawReason": "Motivo (a quien consulta solo se le dirá que te retiraste)",
     "back": "Seguir apoyando",
     "youLead": "Diriges el apoyo",
+    "youLeadSince": "Diriges el apoyo desde el {date}",
+    "youLeadNew": "Has relevado a quien dirigía el apoyo: ahora puedes informar de que está resuelto e invitar a otra organización.",
     "youTogether": "Apoyas junto con otros",
     "report": "Informar de que está resuelto",
     "reported": "Informado. Esperando la respuesta de quien consulta (se marcará como resuelta automáticamente a los 14 días)",
@@ -978,6 +982,18 @@
     "later": "Ahora no. Ir a las pantallas para consultar",
     "error": "No se pudo guardar tu aceptación. Inténtalo de nuevo."
   },
+  "profile": {
+    "title": "Habilidades, zona y foto",
+    "lead": "Usamos tus habilidades y la zona donde puedes ayudar para mostrarte y avisarte de las consultas que coinciden.",
+    "country": "País",
+    "save": "Guardar habilidades y zona",
+    "saved": "Guardado",
+    "skillsRequired": "Elige al menos una cosa en la que puedas ayudar",
+    "regionRequired": "Elige una prefectura",
+    "failed": "No pudimos guardarlo. Inténtalo de nuevo.",
+    "loadFailed": "No pudimos cargarlo. Vuelve a abrir la página.",
+    "notRegistered": "Podrás usar esta página cuando te registres para apoyar a título individual."
+  },
   "photo": {
     "title": "Foto tuya (opcional)",
     "tipLabel": "Sobre tu foto",
@@ -997,8 +1013,7 @@
     "unreadable": "No pudimos leer esta foto. Elige otra.",
     "failed": "No pudimos añadir la foto. Inténtalo de nuevo.",
     "removeFailed": "No pudimos quitar la foto. Inténtalo de nuevo.",
-    "loadFailed": "No pudimos cargarlo. Vuelve a abrir la página.",
-    "notRegistered": "Solo pueden añadir una foto quienes están registrados para apoyar a título individual."
+    "loadFailed": "No pudimos cargarlo. Vuelve a abrir la página."
   },
   "publicName": {
     "title": "Nombre en la página pública",

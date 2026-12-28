@@ -2,6 +2,7 @@
 
 // やりとりの一覧の1行(相談する側・支える側で同じ形。画面の見直し 所見 2)。Rows の中に並べる。
 // 題・相手・最後の一文・時刻を出し、こちらが返す番なら印を付ける。
+// news: 相談に起きたこと(主担当になった)。
 // titleOnly: 相談者が退会した相談。「相談者が退会しました」のほかは何も出さない
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
@@ -21,7 +22,7 @@ export function messageTime(iso: string, locale: string): string {
 }
 
 // mark: こちらが返す番の印を行に付ける。枠で分けて出す画面では付けない
-export function TalkRow({ href, title, sub, last, viewer, resolved, mark = true, titleOnly = false }: { href: string; title: string; sub?: string | null; last: LastMessage | null | undefined; viewer: TalkSide; resolved?: boolean; mark?: boolean; titleOnly?: boolean }) {
+export function TalkRow({ href, title, sub, last, viewer, resolved, news, mark = true, titleOnly = false }: { href: string; title: string; sub?: string | null; last: LastMessage | null | undefined; viewer: TalkSide; resolved?: boolean; news?: string; mark?: boolean; titleOnly?: boolean }) {
   const t = useTranslations('app.talkRow')
   const locale = useLocale()
   const mine = talkTurn(last, viewer) === 'mine' && !resolved
@@ -38,10 +39,11 @@ export function TalkRow({ href, title, sub, last, viewer, resolved, mark = true,
             {last ? `${who}: ${last.preview}` : t('noMessages')}
           </span>
         )}
-        {!titleOnly && (sub || (mine && mark) || resolved) && (
+        {!titleOnly && (sub || (mine && mark) || resolved || news) && (
           <Facts>
             {mine && mark && <Chip color="tomoshibi">{t('yourTurn')}</Chip>}
             {resolved && <Chip color="leaf">{t('resolved')}</Chip>}
+            {news && <Chip color="night">{news}</Chip>}
             {sub && <span>{sub}</span>}
           </Facts>
         )}

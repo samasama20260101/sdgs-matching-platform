@@ -8,13 +8,15 @@
 // folded: 選ぶ申し出が届いているとき。たたんで名前と件数だけを出す(docs/ui_rules.md「画面の文の量」)。
 // 書き足したら、作り直すあいだは「探しています」を出して読み直す
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useSubmission } from '@/lib/client/submission'
 import { useLoad } from '@/lib/client/useLoad'
-import { Button, cx, Disclosure, ErrorNote, Facts, Frame, Lead, Opened, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
+import { Button, Chip, cx, Disclosure, ErrorNote, Facts, Frame, Lead, Opened, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
+import { addendumDate } from '@/lib/domain/caseAddenda'
 import { telHref } from '@/lib/domain/tel'
+import type { ConsulteeReferral } from '@/lib/server/consulteeView'
 import { ButtonAnchor } from '@/components/app/ButtonLink'
 
 type Suggestion = {
@@ -50,12 +52,44 @@ type Data = {
 const POLL_MS = 4_000
 const POLL_MAX = 12
 
-export function Referrals({ caseId, canDecide, consented, onAddendum, folded = false }: { caseId: string; canDecide: boolean; consented: string[]; onAddendum: () => Promise<void>; folded?: boolean }) {
+// 頼んだ団体の、いまの状態。運営が伝えていれば、その日
+function AskedState({ toldAt }: { toldAt: string | null }) {
+  const t = useTranslations('consult.referrals')
+  const locale = useLocale()
+  return toldAt ? t('toldOn', { date: addendumDate(toldAt, locale) }) : t('agreed')
+}
+
+// たたんだままでも、運営が伝えたことが分かる印
+function ToldMark({ asked }: { asked: ConsulteeReferral[] }) {
+  const t = useTranslations('consult.referrals')
+  const count = asked.filter((r) => r.toldAt).length
+  return count > 0 ? <Chip color="leaf">{t('toldCount', { count })}</Chip> : null
+}
+
+// 支援中の相談では、提案を出さないので、運営に頼んだ団体と、伝えたかどうかだけを出す
+export function AskedReferrals({ asked }: { asked: ConsulteeReferral[] }) {
+  const t = useTranslations('consult.referrals')
+  if (asked.length === 0) return null
+  return (
+    <Disclosure title={t('askedTitle')} mark={<ToldMark asked={asked} />}>
+      <Rows>
+        {asked.map((r) => (
+          <li key={r.entryId} className="flex flex-col gap-1 py-4">
+            <span className="text-body font-bold leading-[1.6]">{r.name}</span>
+            <span className={cx('text-body', r.toldAt ? 'text-leaf-ink' : 'text-mist')}><AskedState toldAt={r.toldAt} /></span>
+          </li>
+        ))}
+      </Rows>
+    </Disclosure>
+  )
+}
+
+export function Referrals({ caseId, canDecide, asked, onAddendum, folded = false }: { caseId: string; canDecide: boolean; asked: ConsulteeReferral[]; onAddendum: () => Promise<void>; folded?: boolean }) {
   const t = useTranslations('consult.referrals')
   const fetcher = useCallback(() => apiFetch<Data>(`/api/cases/${caseId}/referrals`), [caseId])
   const { data, reload } = useLoad(fetcher)
   const [polls, setPolls] = useState(0)
-  const [agreed, setAgreed] = useState<Set<string>>(new Set(consented))
+  const [agreed, setAgreed] = useState<Set<string>>(new Set(asked.map((r) => r.entryId)))
   const [busyId, setBusyId] = useState<string | null>(null)
   const [asking, setAsking] = useState<string | null>(null)
   const [shareError, setShareError] = useState<string | null>(null)
@@ -124,7 +158,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum, folded = f
   // たたむときは開いて読む行、そうでなければ枠に入れる
   // たたんだままでも、見つかったかどうかが分かる題にする(state)
   const place = (content: ReactNode, state: string, list = false) => folded ? (
-    <Disclosure title={state}>
+    <Disclosure title={state} mark={<ToldMark asked={asked} />}>
       <Lead>{t('tip')}</Lead>
       {content}
     </Disclosure>
@@ -157,7 +191,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum, folded = f
           {e.website && <ButtonAnchor href={e.website} target="_blank" rel="noopener noreferrer" variant="quiet">{t('website')}</ButtonAnchor>}
           {canDecide && e.canShare && (
             agreed.has(e.id)
-              ? <span className="inline-flex min-h-[44px] items-center gap-1 text-body text-leaf-ink"><LineIcon name="check" size={16} />{t('agreed')}</span>
+              ? <span className="inline-flex min-h-[44px] items-center gap-1 text-body text-leaf-ink"><LineIcon name="check" size={16} /><AskedState toldAt={asked.find((r) => r.entryId === e.id)?.toldAt ?? null} /></span>
               : asking !== e.id && <Button variant="quiet" onClick={() => { setShareError(null); setAsking(e.id) }}>{t('okToShare')}</Button>
           )}
         </span>

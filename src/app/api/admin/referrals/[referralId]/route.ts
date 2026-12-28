@@ -1,12 +1,14 @@
 // 運営｜団体に伝えたことを記録する・記録を取り消す。PATCH { told }
 // だれが・いつは case_referrals(handled_by_user_id・handled_at)と audit_logs に残す。取り消すと行の記録は消え、audit_logs にだけ残る。
+// 伝えたことは、相談者の画面に日付で出し、1 度だけ知らせる(notifyReferralTold)。
 // 状態を見てから書き替えるので、続けて押しても・2 人が同時に押しても、記録は 1 回で、先の人の記録を書き替えない
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { mayTell } from '@/lib/domain/tellReferral'
+import { notifyReferralTold } from '@/lib/server/referrals'
 
 const patchSchema = z.object({ told: z.boolean() }).strict()
 
@@ -56,5 +58,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ re
     metadata: { display_id: c.display_id },
   })
   if (logError) console.error('[api/admin/referrals/[referralId]] audit:', logError)
+  if (told) after(() => notifyReferralTold(referralId).catch((e: unknown) => console.error('[api/admin/referrals/[referralId]] notify:', e)))
   return NextResponse.json({ ok: true })
 }
