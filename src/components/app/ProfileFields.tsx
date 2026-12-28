@@ -69,13 +69,14 @@ export function useMunicipalities(country: string, regionCode: string) {
   return key && loaded.key === key ? loaded.list : []
 }
 
-// 国・都道府県・市区町村(代理の登録でも、本人の地域を同じ決まりで選んでもらう)。都道府県と市区町村は任意
-export function RegionFields({ value, onChange, countryLabel, countryError = null }: { value: RegionDraft; onChange: (v: RegionDraft) => void; countryLabel?: string; countryError?: string | null }) {
+// 国・都道府県・市区町村(代理の登録でも、本人の地域を同じ決まりで選んでもらう)。都道府県と市区町村は任意。
+// regionOnly: 市区町村は聞かず、都道府県までを選んでもらう(個人の支え手の活動する地域)
+export function RegionFields({ value, onChange, countryLabel, countryError = null, regionOnly = false }: { value: RegionDraft; onChange: (v: RegionDraft) => void; countryLabel?: string; countryError?: string | null; regionOnly?: boolean }) {
   const t = useTranslations('app.profile')
   const uiLocale = useLocale()
   const countries = useMemo(() => sortedCountries(uiLocale), [uiLocale])
   const regions = useRegions(value.country)
-  const municipalities = useMunicipalities(value.country, value.regionCode)
+  const municipalities = useMunicipalities(value.country, regionOnly ? '' : value.regionCode)
   const countryErrorId = useId()
   return (
     <>
@@ -93,7 +94,7 @@ export function RegionFields({ value, onChange, countryLabel, countryError = nul
         {countryError && <span id={countryErrorId} className="text-note text-coral">{countryError}</span>}
       </div>
       {regions.length > 0 && (
-        <SelectField label={t('region')} hint={t('optional')} value={value.regionCode} onChange={(e) => onChange({ country: value.country, regionCode: e.target.value, municipalityCode: '' })}>
+        <SelectField label={t('region')} hint={regionOnly ? undefined : t('optional')} value={value.regionCode} onChange={(e) => onChange({ country: value.country, regionCode: e.target.value, municipalityCode: '' })}>
           <option value="">{t('choose')}</option>
           {regions.map((r) => <option key={r.code} value={r.code}>{uiLocale === 'ja' ? r.name_local : r.name_en}</option>)}
         </SelectField>

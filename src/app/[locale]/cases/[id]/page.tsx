@@ -55,7 +55,7 @@ function OfferCard({ offer, face, canChoose, full, onAct }: { offer: ConsulteeOf
         <button type="button" aria-expanded={opened} aria-controls={bodyId} onClick={() => setOpened((v) => !v)} className="flex min-h-[44px] w-full items-center gap-3 text-left">
           {/* eslint-disable-next-line @next/next/no-img-element -- Workers では next/image の最適化を使わない。写真は 512px の正方形 */}
           {offer.photoUrl && <img src={offer.photoUrl} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 rounded-tool bg-heat-1 object-cover" />}
-          {/* 顔写真があるときの形は、支え手が載せる画面(/support/photo)の見本と同じ */}
+          {/* 顔写真があるときの形は、支え手が載せる画面(/support/profile)の見本と同じ */}
           <FacePhoto src={face} size="lg" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="font-bold text-pretty">{individual ? t(face ? 'individualShort' : 'individualName', { name: offer.name }) : offer.name}</span>

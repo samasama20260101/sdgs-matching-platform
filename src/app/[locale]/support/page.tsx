@@ -41,7 +41,7 @@ function Home() {
   const t = useTranslations('support.home')
   const locale = useLocale()
   const tCard = useTranslations('support.card')
-  const tPhoto = useTranslations('support.photo')
+  const tProfile = useTranslations('support.profile')
   const tRecruit = useTranslations('support.recruit')
   const tCoordinator = useTranslations('support.coordinator')
   const titleOf = useSupportCaseTitle()
@@ -196,7 +196,7 @@ function Home() {
           {forYou.length > 0 ? <Rows>{forYou.map((c) => <CaseRow key={c.id} item={c} face={face} />)}</Rows>
             : !hero && (guide === null || guide === 'EMAIL') && <p className="m-0 text-body text-mist">{pendingOrg ? t('noneUntilApproved') : t('noneForYou')}</p>}
           {guide === 'ASK_ADMIN' && <p className="m-0 text-body text-mist">{t('matchAskAdmin')}</p>}
-          {guide === 'AREAS' && <Rows><EntryRow href={`/support/org/${current.organizationId}`}>{t('matchAreas')}</EntryRow></Rows>}
+          {guide === 'AREAS' && <Rows>{current.kind === 'INDIVIDUAL' ? <EntryRow href="/support/profile">{t('matchSkills')}</EntryRow> : <EntryRow href={`/support/org/${current.organizationId}`}>{t('matchAreas')}</EntryRow>}</Rows>}
           {guide === 'EMAIL' && <Rows><EntryRow href="/me">{t('matchByEmail')}</EntryRow></Rows>}
         </section>
       )}
@@ -207,7 +207,7 @@ function Home() {
         <EntryRow href="/support/contributions">{t('contributions')}</EntryRow>
         {current.kind === 'INDIVIDUAL' && applied && <EntryRow href="/support/applications">{tRecruit('mine.title')}</EntryRow>}
         {current.kind === 'ORGANIZATION' && recruitmentsOpen && current.vetted && <EntryRow href={`/support/org/${current.organizationId}/recruitments`}>{tRecruit('title')}</EntryRow>}
-        {current.kind === 'INDIVIDUAL' && <EntryRow href="/support/photo">{tPhoto('title')}</EntryRow>}
+        {current.kind === 'INDIVIDUAL' && <EntryRow href="/support/profile">{tProfile('title')}</EntryRow>}
         {current.kind === 'ORGANIZATION' && <EntryRow href={`/support/org/${current.organizationId}`}>{t('orgPage')}</EntryRow>}
         {/* 代理の登録は承認された団体だけ(API も断る)。審査中は押せない形で出し、いつ使えるかを書く(11/11 代表の Staging メモ 3) */}
         {current.kind === 'ORGANIZATION' && (pendingOrg ? (
