@@ -13,6 +13,7 @@ import { VETTING_STATUSES, isVettedPurpose, vettingTargets } from '@/lib/domain/
 import { directoryEntryIdOf, withDirectoryEntry } from '@/lib/domain/directoryClaim'
 import { linkDirectoryEntry, type LinkResult } from '@/lib/server/directoryClaim'
 import { withdrawOffersOfUnableOrganizations } from '@/lib/server/offerStanding'
+import { retryDeadlock } from '@/lib/server/retryDeadlock'
 import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const schema = z.object({
@@ -78,7 +79,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (p.note !== undefined) update.vetting_note = p.note
   if (p.checklist !== undefined) update.interview_checklist = p.checklist
   if (Object.keys(update).length > 0) {
-    const { error } = await supabaseAdmin.from('organizations').update(update).eq('id', id)
+    // 止めると、支援中の相談の中心も DB が移す(migrations/v2_41)。相談の鍵を待つので、行き詰まって断られたらやり直す
+    const { error } = await retryDeadlock(() => supabaseAdmin.from('organizations').update(update).eq('id', id))
     if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   }
   // 申し込みの中身(application)は記録に写さない(選んだ行を外したことは directoryEntry で分かる)

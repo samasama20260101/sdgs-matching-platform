@@ -84,7 +84,7 @@
 | `v2_38_identity_email_matches_login.sql` | つないだ Google などの identity が持つアドレスを、いつもログインのアドレスにそろえる。ログインのアドレスがまだない人のものは、アドレスを持たせない(`auth.identities` の trigger `match_identity_email` と、`auth.users` の trigger `match_identities_to_login_email`。identity の日時は変えない)。アドレスの変更は、いつもの `supabase` の方式で始めたものだけを受け付ける(`auth.users` と `auth.flow_state` の trigger `check_email_change_method`)。すでにある行もそろえる(2026-12-28、公開前の点検) |
 | `v2_39_indicator_decision.sql` | 運営の指標の仕分け(確定・外す・足す・確定の取り消し)を `decide_case_indicator` の 1 か所で行い、解決済みの相談の社会貢献の記録も同じトランザクションで付け直す。取り消した指標は確かめ待ちに戻る。`record_case_resolution` は相談の行に鍵をかけ、鍵を取ったあとの時刻で記録する(同時に決めても、記録の並びが逆にならない)(2026-12-28、公開前の点検) |
 | `v2_40_record_publications.sql` | 社会貢献の記録の公開。本人が公開しているあいだだけ、公開ページの URL の番号を持つ表 `record_publications` を足す。止めると行を消し、もう一度公開すると別の URL になる。退会・利用の停止・18歳未満への変更では、`users` の trigger(`close_record_publication`)が行を消し、その人たちの行は入れようとしても入らない(`refuse_closed_publication`)(2026-12-28) |
-| `v2_41_lead_handover.sql` | 中心の支え手の引き継ぎ。中心を決め直す `settle_case_leads` を、相談の後始末 `settle_unsupported_cases` と、選ぶ `accept_sos_offer` が呼ぶ。選ばれたまま相談を開けなくなる変更(団体や利用の停止・18歳未満への変更・相談が機微になった など)は、5 つの表の trigger `settle_leads_on_change` が拾う。中心のいない支援中の相談を直す(2026-12-28) |
+| `v2_41_lead_handover.sql` | 中心の支え手の引き継ぎ。中心を決め直す `settle_case_leads` を、相談の後始末 `settle_unsupported_cases` と、選ぶ `accept_sos_offer` が呼ぶ。選ばれたまま相談を開けなくなる変更(団体や利用の停止・18歳未満への変更・相談が機微になった など)は、6 つの表の trigger `settle_leads_on_change` が拾う。中心のいない・中心が動けない支援中の相談を直す(2026-12-28) |
 | `v2_90_drop_pii.sql`(未作成) | 規約とポリシーの施行のあとで、相談者の氏名・電話・住所・性別・生年月日の列を消す |
 
 Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を取り込んだ(`scripts/import-directory-entries.mts`、データは directory-data の出力)。

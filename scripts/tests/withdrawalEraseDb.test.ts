@@ -1,5 +1,6 @@
 // 退会で「相談の内容も消す」を選んだ相談に、困りごとの分類だけが、あとで数えられる形で残るか(#224)。実行: npm run test:units
-// いちばん新しい移行の関数を使い捨ての Postgres で動かし、残った行をすべて読んで、本人と支え手が書いた言葉がどこにもないことを見る。
+// いちばん新しい移行の関数を使い捨ての Postgres で動かし、相談と、相談に付く表のうち文の入るもの(TABLES)の残りを読んで、本人と支え手が書いた言葉がないことを見る。
+// 見ていないもの: 解決した相談の要約(case_summaries。だれの相談か分からない形で残すと約束していて、作るときに caseKnowledge.ts が守る)と、文を持たない表。
 // 列と表の決め忘れは withdrawalErase.test.ts が見る
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'

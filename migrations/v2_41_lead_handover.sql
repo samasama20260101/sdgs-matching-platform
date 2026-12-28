@@ -8,8 +8,10 @@
 --   - settle_leads_on_change: 選ばれたまま動けなくなる変更(団体や利用の停止・18歳未満への変更など)を、変えた文と同じトランザクションで拾う trigger の関数。
 --     このとき申し出は ACCEPTED のままで(支援中の申し出には触らない決まり)、中心だけが移る。停止を解いても、中心は戻らない
 -- 実行場所と順番: v2_40 のあと。アプリとの前後は決まっていない(前の版のアプリもそのまま動く)。何度流しても同じ結果
--- 影響: 関数を 4 つ足し、2 つ(v2_36 の settle_unsupported_cases・accept_sos_offer)を作り直し、5 つの表に trigger を付ける。
---   最後に、中心のいない支援中の相談を直す。5 秒で鍵を取れなければ、何も変えずに止まるので、流し直す。流す前に件数を見る(v1 の形の DB では列がないので、v2_40 まで流したところで):
+-- 影響: 関数を 4 つ足し、2 つ(v2_36 の settle_unsupported_cases・accept_sos_offer)を作り直し、6 つの表に trigger を付ける。
+--   最後に、中心のいない相談と、中心が動けない相談(どちらも支援中だけ)を直す。5 秒で鍵を取れなければ、何も変えずに止まるので、流し直す。
+--   直した数は、流したあとに見る: SELECT count(*) FROM audit_logs WHERE action = 'case.lead_handover';
+--   中心のいない相談の数は、流す前にも見られる(v1 の形の DB では列がないので、v2_40 まで流したところで):
 --   SELECT count(*) FROM cases c WHERE c.status = 'MATCHED' AND c.consultee_withdrawn_at IS NULL
 --     AND EXISTS (SELECT 1 FROM offers o WHERE o.case_id = c.id AND o.status = 'ACCEPTED')
 --     AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.case_id = c.id AND o.status = 'ACCEPTED' AND o.accepted_order = 1);
@@ -21,7 +23,7 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
--- 支える側として動ける人か: 退会も停止もしておらず、18歳以上。
+-- 支える側として動ける人か: 運営でなく、退会も停止もしておらず、18歳以上。
 -- 今の年齢は、聞いた日の年齢に、日本時間の今日までの年数を足す(src/lib/domain/age.ts の currentAge・canSupportAtAge と同じ。分からない人は止めない)
 CREATE OR REPLACE FUNCTION person_may_support(person users)
 RETURNS boolean
@@ -29,14 +31,15 @@ LANGUAGE sql
 STABLE
 SET search_path = public, pg_temp
 AS $$
-  SELECT person.withdrawn_at IS NULL
+  SELECT person.role = 'PERSON'
+    AND person.withdrawn_at IS NULL
     AND person.is_suspended IS NOT TRUE
     AND coalesce(person.age_years + extract(year FROM age((now() AT TIME ZONE 'Asia/Tokyo')::date, person.age_base_date)), 18) >= 18
 $$;
 
 -- ---------------------------------------------------------------------------
 -- 選ばれている支え手が、いまその相談を開けるか。
---   個人: 支える側として動ける人で、登録が止まっておらず、機微でも18歳未満でもない相談
+--   個人: 支える側として動ける人で、登録が止まっておらず、会社・地域の、機微でも18歳未満でもない相談
 --   団体: 閉じても止めてもおらず、承認済みか、始まったことのあるコーディネーターの契約があり、動けるメンバーが 1 人以上いる
 -- 2段階認証や規約への同意がまだの人は、済ませれば開けるので、動ける側に数える
 -- ---------------------------------------------------------------------------
@@ -49,7 +52,7 @@ AS $$
   SELECT CASE WHEN o.supporter_kind = 'INDIVIDUAL' THEN
     EXISTS (SELECT 1 FROM supporter_profiles p JOIN users u ON u.id = p.user_id
       WHERE p.user_id = o.supporter_user_id AND p.status = 'ACTIVE' AND person_may_support(u))
-    AND EXISTS (SELECT 1 FROM cases c WHERE c.id = o.case_id AND c.is_sensitive IS NOT TRUE AND c.is_minor IS NOT TRUE)
+    AND EXISTS (SELECT 1 FROM cases c WHERE c.id = o.case_id AND c.subject_type NOT IN ('PERSON', 'NATION') AND c.is_sensitive IS NOT TRUE AND c.is_minor IS NOT TRUE)
   ELSE
     EXISTS (SELECT 1 FROM organizations g WHERE g.id = o.supporter_organization_id AND g.status <> 'ARCHIVED' AND g.vetting_status <> 'SUSPENDED'
       AND (g.vetting_status = 'APPROVED' OR EXISTS (SELECT 1 FROM coordinator_contracts k
@@ -203,16 +206,24 @@ BEGIN
     RETURN NULL;
   ELSIF TG_TABLE_NAME = 'organizations' THEN
     orgs := ARRAY[NEW.id];
+  ELSIF TG_TABLE_NAME = 'coordinator_contracts' THEN
+    orgs := ARRAY[NEW.organization_id];
   ELSIF TG_TABLE_NAME = 'organization_memberships' THEN
-    -- 動ける人が残っていれば、団体はこれまでどおり動ける(相談に鍵をかけずに済ませる。外す処理と退会は、このあとに団体の鍵を取る)
+    -- 団体の鍵は、メンバーを外す処理(v2_37)・退会と同じもの。同じ団体の 2 人が同時に動けなくなっても、あとのほうが、先のほうを見て決める
+    PERFORM pg_advisory_xact_lock(hashtextextended(NEW.organization_id::text, 0));
+    -- 動ける人が残っていれば、団体はこれまでどおり動ける(相談に鍵をかけずに済ませる)
     IF NEW.status <> 'ACTIVE' AND EXISTS (SELECT 1 FROM organization_memberships m JOIN users u ON u.id = m.user_id
       WHERE m.organization_id = NEW.organization_id AND m.status = 'ACTIVE' AND person_may_support(u)) THEN
       RETURN NULL;
     END IF;
     orgs := ARRAY[NEW.organization_id];
   ELSIF TG_TABLE_NAME = 'users' THEN
+    IF person_may_support(NEW) = person_may_support(OLD) THEN
+      RETURN NULL;
+    END IF;
     person := NEW.id;
-    SELECT coalesce(array_agg(organization_id), '{}') INTO orgs FROM organization_memberships WHERE user_id = NEW.id AND status = 'ACTIVE';
+    SELECT coalesce(array_agg(organization_id ORDER BY organization_id), '{}') INTO orgs FROM organization_memberships WHERE user_id = NEW.id AND status = 'ACTIVE';
+    PERFORM pg_advisory_xact_lock(hashtextextended(id::text, 0)) FROM unnest(orgs) AS id;
   ELSE
     person := OLD.user_id;
   END IF;
@@ -231,9 +242,17 @@ CREATE TRIGGER settle_leads_on_change AFTER UPDATE OF status, vetting_status ON 
 DROP TRIGGER IF EXISTS settle_leads_on_change ON organization_memberships;
 CREATE TRIGGER settle_leads_on_change AFTER UPDATE OF status ON organization_memberships
   FOR EACH ROW WHEN (NEW.status IS DISTINCT FROM OLD.status AND 'ACTIVE' IN (NEW.status, OLD.status)) EXECUTE FUNCTION settle_leads_on_change();
+-- 動ける人のいなかった団体に、招待を受けた人が入る
+DROP TRIGGER IF EXISTS settle_leads_on_join ON organization_memberships;
+CREATE TRIGGER settle_leads_on_join AFTER INSERT ON organization_memberships
+  FOR EACH ROW WHEN (NEW.status = 'ACTIVE') EXECUTE FUNCTION settle_leads_on_change();
+-- コーディネーターの契約が、団体が相談を開ける理由になっていることがある
+DROP TRIGGER IF EXISTS settle_leads_on_change ON coordinator_contracts;
+CREATE TRIGGER settle_leads_on_change AFTER INSERT OR UPDATE OF status, starts_on, ends_on ON coordinator_contracts
+  FOR EACH ROW EXECUTE FUNCTION settle_leads_on_change();
 DROP TRIGGER IF EXISTS settle_leads_on_change ON users;
-CREATE TRIGGER settle_leads_on_change AFTER UPDATE OF withdrawn_at, is_suspended, age_years, age_base_date ON users
-  FOR EACH ROW WHEN (person_may_support(NEW) IS DISTINCT FROM person_may_support(OLD)) EXECUTE FUNCTION settle_leads_on_change();
+CREATE TRIGGER settle_leads_on_change AFTER UPDATE OF role, withdrawn_at, is_suspended, age_years, age_base_date ON users
+  FOR EACH ROW EXECUTE FUNCTION settle_leads_on_change();
 DROP TRIGGER IF EXISTS settle_leads_on_change ON supporter_profiles;
 CREATE TRIGGER settle_leads_on_change AFTER UPDATE OF status OR DELETE ON supporter_profiles
   FOR EACH ROW EXECUTE FUNCTION settle_leads_on_change();
