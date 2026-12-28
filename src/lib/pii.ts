@@ -9,7 +9,7 @@
 //
 // 使い方: classifySDGs などの AI 呼び出しが内部で maskPii を呼ぶので、呼び出し側は生の相談文を渡してよい。
 
-import { detectPhones } from './piiPhone'
+import { AMOUNT_AFTER, detectPhones } from './piiPhone'
 
 export type PiiCategory = 'url' | 'email' | 'sns' | 'postal' | 'phone' | 'dob' | 'date' | 'address' | 'number'
 
@@ -53,7 +53,7 @@ const REGEX_RULES: { cat: PiiCategory; re: () => RegExp }[] = [
   // 建物名+部屋番号。部屋番号がない建物名はひらがなを含めない(助詞・動詞への食い込み防止)
   { cat: 'address', re: () => /(?:コーポ|ハイツ|メゾン|アパート|マンション|レジデンス)[一-龥ぁ-んァ-ヶーA-Za-z0-9０-９]{0,12}?[0-9０-９]{1,4}\s?号室?|(?:コーポ|ハイツ|メゾン|アパート|マンション|レジデンス)[一-龥ァ-ヶーA-Za-z0-9０-９]{0,12}|[0-9０-９]{1,4}号室/g },
   // 口座番号・マイナンバー等の7桁以上の数字列。直後が通貨の金額は相談の核心なので伏せない
-  { cat: 'number', re: () => /(?<![0-9])[0-9]{7,}(?![0-9]|\s?(?:円|ドル|ユーロ|ペソ|ウォン|タカ))/g },
+  { cat: 'number', re: () => new RegExp(`(?<![0-9])[0-9]{7,}(?![0-9]|${AMOUNT_AFTER})`, 'g') },
 ]
 
 const CAT_ORDER: PiiCategory[] = ['url', 'email', 'sns', 'postal', 'phone', 'dob', 'date', 'address', 'number']
