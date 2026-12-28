@@ -264,8 +264,8 @@ function Org({ id }: { id: string }) {
     try {
       await apiFetch(`/api/support/orgs/${id}/invitations/${invitationId}`, { method: 'DELETE' })
       setNotice(t('inviteCancelled', { email }))
-    } catch {
-      setError(t('inviteCancelFailed', { email }))
+    } catch (e) {
+      setError(t(e instanceof ApiError && e.status === 404 ? 'inviteNotPending' : 'inviteCancelFailed', { email }))
     }
     // 取り消せなかったときも読み直す(もう受けられていた・期限が切れていたことがある)
     await reload()

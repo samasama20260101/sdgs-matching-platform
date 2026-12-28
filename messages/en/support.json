@@ -420,6 +420,7 @@
     "cancelInvite": "Cancel",
     "inviteCancelled": "The invitation to {email} was cancelled",
     "inviteCancelFailed": "We couldn't cancel the invitation to {email}. Please try again",
+    "inviteNotPending": "The invitation to {email} is no longer waiting for a reply",
     "lastOwner": "You can't remove the last admin. Make someone else an admin first",
     "changeFailed": "Couldn't change",
     "notFound": "Support organization not found.",

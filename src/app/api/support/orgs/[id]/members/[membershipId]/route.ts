@@ -7,6 +7,7 @@ import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { myOrgRole } from '@/lib/server/orgAccess'
+import { retryDeadlock } from '@/lib/server/retryDeadlock'
 
 const schema = z.union([z.object({ role: z.enum(['OWNER', 'MEMBER']) }), z.object({ remove: z.literal(true) })])
 
@@ -21,7 +22,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const update = 'remove' in parsed.data
     ? { status: 'LEFT', left_at: new Date().toISOString() }
     : { role: parsed.data.role }
-  const { data, error } = await supabaseAdmin.from('organization_memberships').update(update).eq('id', membershipId).eq('organization_id', id).in('status', ['ACTIVE', 'SUSPENDED']).select('id').maybeSingle()
+  const { data, error } = await retryDeadlock(() => supabaseAdmin.from('organization_memberships').update(update).eq('id', membershipId).eq('organization_id', id).in('status', ['ACTIVE', 'SUSPENDED']).select('id').maybeSingle())
   if (error) {
     // RAISE EXCEPTION(P0001)は、最後の管理者を外そうとしたとき
     if (error.code !== 'P0001') {

@@ -420,6 +420,7 @@
     "cancelInvite": "取り消す",
     "inviteCancelled": "{email} への招待を取り消しました",
     "inviteCancelFailed": "{email} への招待を取り消せませんでした。もう一度お試しください",
+    "inviteNotPending": "{email} への招待は、もう返事を待っていません",
     "lastOwner": "最後の管理者は外せません。先に別の人を管理者にしてください",
     "changeFailed": "変えられませんでした",
     "notFound": "支援団体が見つかりません。",

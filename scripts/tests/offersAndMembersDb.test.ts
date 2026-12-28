@@ -352,6 +352,60 @@ test('最後の管理の人は外せず、担当も招待も変わらない', { 
   assert.equal(ok('SELECT status FROM organization_invitations'), 'PENDING')
 })
 
+test('次の管理の人が同時に離れる途中でも、離れた人に担当を渡さない', { skip }, async () => {
+  addCase(CASE, { subject_organization_id: ORG, owner_user_id: STAFF, assignee_user_id: STAFF })
+  me = SECOND
+  const removed = await overlapping(`UPDATE organization_memberships SET status = 'LEFT' WHERE id = '${id(41)}'`, () => changeMember(43, { remove: true }))
+  assert.equal(removed.status, 200)
+  assert.equal(people(CASE), `${SECOND} ${SECOND}`)
+})
+
+test('外す処理が、ほかの処理と互いに鍵を待って断られたら、1 回だけやり直す', { skip }, async () => {
+  addCase(CASE, { subject_organization_id: ORG, owner_user_id: STAFF, assignee_user_id: STAFF })
+  // 退会と同じく、団体の鍵のあとに所属の行を取る。気づくのは外す側だけにする
+  const removed = await overlapping(`SET LOCAL deadlock_timeout = '20s'; SELECT pg_advisory_xact_lock(hashtextextended('${ORG}', 0))`, () => changeMember(43, { remove: true }),
+    `UPDATE organization_memberships SET left_at = NULL WHERE id = '${id(43)}'`)
+  assert.equal(removed.status, 200, JSON.stringify(removed.body))
+  assert.equal(people(CASE), `${OWNER} ${OWNER}`)
+
+  const { retryDeadlock } = (await import(join(process.cwd(), 'src/lib/server/retryDeadlock.ts'))) as typeof import('../../src/lib/server/retryDeadlock')
+  for (const [codes, runs, last] of [[['40P01', '40P01', ''], 2, '40P01'], [['40P01', ''], 2, ''], [['P0001'], 1, 'P0001'], [[''], 1, '']] as const) {
+    let n = 0
+    const result = await retryDeadlock(async () => ({ error: { code: codes[n++] } }))
+    assert.deepEqual([n, result.error.code], [runs, last])
+  }
+})
+
+test('申し出た人が空の古い申し出を引き継いでも、社会貢献の記録は受け持っていた人に付く', { skip }, async () => {
+  addCase(CASE, { status: 'MATCHED' })
+  addOffer(OFFER, CASE, 'ACCEPTED', { user: STAFF, order: 1 })
+  ok('UPDATE offers SET created_by_user_id = NULL')
+  assert.equal((await changeMember(43, { remove: true })).status, 200)
+  assert.equal(ok('SELECT supporter_user_id || $$ $$ || created_by_user_id FROM offers'), `${OWNER} ${STAFF}`)
+})
+
+test('招待を受けるとメンバーになる。取り消しと重なったら、取り消した招待では入れない', { skip }, async () => {
+  me = HELPER
+  const answer = (action: string) => callApi('me/invitations/[invitationId]', 'POST', { params: { invitationId: id(51) }, json: { action } })
+  const joined = () => ok(`SELECT string_agg(role || ' ' || status, ',') FROM organization_memberships WHERE user_id = '${HELPER}'`)
+  const invite = (role = 'MEMBER') => ok(`TRUNCATE organization_invitations; INSERT INTO organization_invitations (id, organization_id, email, role, invited_by_user_id, expires_at) VALUES ('${id(51)}', '${ORG}', 'a@example.com', '${role}', '${OWNER}', now() + interval '1 day')`)
+  invite()
+  const late = await overlapping(`UPDATE organization_invitations SET status = 'CANCELLED'`, () => answer('accept'))
+  assert.deepEqual([late.status, joined(), invites()], [404, '', 'a@example.com CANCELLED'])
+
+  invite()
+  assert.equal((await answer('accept')).status, 200)
+  assert.deepEqual([joined(), invites(), ok('SELECT accepted_by_user_id FROM organization_invitations')], ['MEMBER ACTIVE', 'a@example.com ACCEPTED', HELPER])
+  assert.equal((await answer('accept')).status, 404)
+  // もうメンバーの人が受けても、役割は変わらない
+  invite('OWNER')
+  assert.equal((await answer('accept')).status, 200)
+  assert.equal(joined(), 'MEMBER ACTIVE')
+  invite()
+  assert.equal((await answer('decline')).status, 200)
+  assert.equal(invites(), 'a@example.com CANCELLED')
+})
+
 const invites = () => ok("SELECT string_agg(email || ' ' || status, ', ' ORDER BY email, status) FROM organization_invitations")
 test('管理の人を外す・一般に下げると、その人が出した招待だけが取り消される', { skip }, async () => {
   for (const change of [{ remove: true }, { role: 'MEMBER' }]) {
@@ -431,7 +485,7 @@ test('アプリの役割(service_role)で、取り下げ・外すが通る。後
   addOffer(OFFER, CASE, 'PENDING')
   ok(`SELECT withdraw_offer('${OFFER}', '${OWNER}', NULL); SELECT withdraw_waiting_offers(ARRAY['${ORG}']::uuid[]); UPDATE organization_memberships SET status = 'LEFT' WHERE id = '${id(43)}'`, 'service_role')
   assert.equal(people(CASE), `${OWNER} ${OWNER}`)
-  for (const call of [`withdraw_offer('${OFFER}', '${OWNER}', NULL)`, 'withdraw_waiting_offers(NULL)', 'settle_unsupported_cases(NULL)', `decline_offer('${OFFER}', '${ASKER}')`, `hand_over_member_work('${ORG}', '${OWNER}')`, `accept_sos_offer('${OFFER}', '${ASKER}', 3)`]) {
+  for (const call of [`withdraw_offer('${OFFER}', '${OWNER}', NULL)`, 'withdraw_waiting_offers(NULL)', 'settle_unsupported_cases(NULL)', `decline_offer('${OFFER}', '${ASKER}')`, `accept_organization_invitation('${id(51)}', '${ASKER}')`, `hand_over_member_work('${ORG}', '${OWNER}')`, `accept_sos_offer('${OFFER}', '${ASKER}', 3)`]) {
     assert.match(sql(`SET ROLE anon; SELECT ${call}`), /permission denied/, call)
   }
 })

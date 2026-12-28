@@ -12,6 +12,7 @@ import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { organizationsToSettle, type OrganizationToLeave, type Successors, type WithdrawErasure, type WithdrawOrganization } from '@/lib/domain/withdraw'
 import { notifyNewOwner } from '@/lib/server/notifyUser'
 import { notifyOps } from '@/lib/server/opsNotify'
+import { retryDeadlock } from '@/lib/server/retryDeadlock'
 import { escalateUnmatchedCases } from '@/lib/server/unmatchedCases'
 import type { OpsCaseRef } from '@/lib/server/opsNotifyFormat'
 
@@ -70,7 +71,7 @@ export type WithdrawStart = ({ ok: true } & WithdrawFollowUp) | { ok: false; cod
 
 // erasure は、呼ぶ側が src/lib/domain/withdraw.ts の withdrawErasure で決めて渡す
 export async function startWithdraw(appUserId: string, successors: Successors, erasure: WithdrawErasure): Promise<WithdrawStart> {
-  const { data, error } = await supabaseAdmin.rpc('withdraw_person', { p_user_id: appUserId, p_successors: successors, p_erase_contents: erasure.contents, p_erase_records: erasure.records })
+  const { data, error } = await retryDeadlock(() => supabaseAdmin.rpc('withdraw_person', { p_user_id: appUserId, p_successors: successors, p_erase_contents: erasure.contents, p_erase_records: erasure.records }))
   if (error) {
     console.error('[withdraw] rpc:', error.code, error.message)
     return { ok: false, code: 'SERVER' }

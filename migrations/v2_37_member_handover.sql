@@ -5,13 +5,15 @@
 --     替える先は、退会のとき(v2_29)と同じ、いちばん前からいる管理の人
 --   - settle_membership_change: 所属が LEFT になったら上を呼ぶ。管理の人でなくなったら、その人が出した返事待ちの招待を取り消す。
 --     所属の行の trigger なので、団体から外すときも退会のときも、所属が変わるのと同じトランザクションで片付く
--- 実行場所と順番: v2_36 のあと。アプリとどちらが先でも動く(前の版のアプリで外しても引き継ぐ)。何度流しても同じ結果
--- 影響: 関数を 2 つと trigger を 1 つ足す。最後に、すでにずれている行を直す。流す前に件数を見る:
+--   - accept_organization_invitation: 招待を受ける。招待を先に取り、取れたときだけ所属を入れる。取り消しと重なっても、取り消した招待では入れない
+-- 実行場所と順番: v2_36 のあと。**アプリより先に流す**(先にアプリを出すと、団体への招待を受けられない)。
+--   前の版のアプリは、そのまま動く(前の版で外しても引き継ぐ)。何度流しても同じ結果
+-- 影響: 関数を 3 つと trigger を 1 つ足す。最後に、すでにずれている行を直す。流す前に件数を見る:
 --   外れた人が担当の相談: SELECT count(*) FROM cases c WHERE c.consultee_withdrawn_at IS NULL AND c.assignee_user_id IS NOT NULL
 --     AND coalesce(c.subject_organization_id, CASE WHEN c.owner_user_id IS NULL THEN c.proxy_organization_id END) IS NOT NULL
 --     AND NOT EXISTS (SELECT 1 FROM organization_memberships m WHERE m.user_id = c.assignee_user_id AND m.status IN ('ACTIVE', 'SUSPENDED')
 --       AND m.organization_id = coalesce(c.subject_organization_id, c.proxy_organization_id));
--- 戻し方: DROP TRIGGER settle_membership_change ON organization_memberships; DROP FUNCTION settle_membership_change(), hand_over_member_work(uuid, uuid);
+-- 戻し方: アプリを前の版に戻してから、DROP FUNCTION accept_organization_invitation(uuid, uuid); DROP TRIGGER settle_membership_change ON organization_memberships; DROP FUNCTION settle_membership_change(), hand_over_member_work(uuid, uuid);
 --   替えた相談と申し出は audit_logs の organization.work_handover に、前の人・次の人・番号が残る(行を戻すときはここから手で戻す)
 -- ============================================================================
 
@@ -27,6 +29,10 @@ DECLARE
   own_cases uuid[];
   own_offers uuid[];
 BEGIN
+  -- 団体ごとに 1 つずつ進める。次の管理の人が同時に離れる途中だと、その人に渡したまま残る。
+  -- 鍵は、退会(withdraw_person)と最後の管理の人を外せない決まりが使うものと同じ
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_organization_id::text, 0));
+
   -- 相談する側: 会社・地域の相談と、本人が引き継ぐ前の代理の相談(終わった相談も替える。退会のときと同じ)
   SELECT coalesce(array_agg(id), '{}') INTO own_cases FROM cases
   WHERE (assignee_user_id = p_user_id OR owner_user_id = p_user_id) AND consultee_withdrawn_at IS NULL
@@ -54,8 +60,8 @@ BEGIN
   SET assignee_user_id = CASE WHEN c.assignee_user_id = p_user_id THEN heir ELSE c.assignee_user_id END,
       owner_user_id = CASE WHEN c.owner_user_id = p_user_id THEN coalesce(nullif(c.assignee_user_id, p_user_id), heir) ELSE c.owner_user_id END
   WHERE c.id = ANY (own_cases);
-  -- 申し出た人(created_by_user_id)は、社会貢献の記録のために残す
-  UPDATE offers SET supporter_user_id = heir WHERE id = ANY (own_offers) AND supporter_user_id = p_user_id;
+  -- 申し出た人(created_by_user_id)は、社会貢献の記録のために残す。空の古い申し出では、受け持っていた人が申し出た人にあたる
+  UPDATE offers SET supporter_user_id = heir, created_by_user_id = coalesce(created_by_user_id, supporter_user_id) WHERE id = ANY (own_offers) AND supporter_user_id = p_user_id;
 
   INSERT INTO audit_logs (actor_user_id, organization_id, action, target_table, target_id, metadata)
   VALUES (NULL, p_organization_id, 'organization.work_handover', 'users', p_user_id,
@@ -85,6 +91,33 @@ DROP TRIGGER IF EXISTS settle_membership_change ON organization_memberships;
 CREATE TRIGGER settle_membership_change AFTER UPDATE OF role, status ON organization_memberships
   FOR EACH ROW EXECUTE FUNCTION settle_membership_change();
 
+-- ---------------------------------------------------------------------------
+-- 招待を受ける。招待のアドレスの持ち主か・同意と年齢は、API が確かめてから呼ぶ。返すもの: { ok } / { error: NOT_FOUND }
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION accept_organization_invitation(p_invitation_id uuid, p_user_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  taken organization_invitations%ROWTYPE;
+BEGIN
+  UPDATE organization_invitations SET status = 'ACCEPTED', accepted_by_user_id = p_user_id, accepted_at = now(), updated_at = now()
+  WHERE id = p_invitation_id AND status = 'PENDING' AND expires_at > now()
+  RETURNING * INTO taken;
+  IF taken.id IS NULL THEN
+    RETURN jsonb_build_object('error', 'NOT_FOUND');
+  END IF;
+  -- もうメンバーの人は、そのまま(役割は変えない)
+  INSERT INTO organization_memberships (organization_id, user_id, role, status, joined_at)
+  VALUES (taken.organization_id, p_user_id, taken.role, 'ACTIVE', now())
+  ON CONFLICT DO NOTHING;
+  RETURN jsonb_build_object('ok', true);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION accept_organization_invitation(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION accept_organization_invitation(uuid, uuid) TO service_role;
 REVOKE ALL ON FUNCTION settle_membership_change() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION hand_over_member_work(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION hand_over_member_work(uuid, uuid) TO service_role;
