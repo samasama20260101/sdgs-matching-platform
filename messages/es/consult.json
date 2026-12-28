@@ -311,7 +311,7 @@
     "submit": "Cancelar la consulta",
     "back": "Volver",
     "failed": "No se pudo cancelar. Inténtalo de nuevo.",
-    "leadMatched": "Si la terminas, ya no podrás escribirte con quienes te apoyan.",
+    "leadMatched": "Si terminas esta consulta, ya no podrás escribirte con quienes te apoyan. Podrás seguir leyendo los mensajes anteriores. Una consulta terminada no se puede reabrir.",
     "submitMatched": "Terminar la consulta",
     "failedMatched": "No se pudo terminar la consulta. Inténtalo de nuevo."
   }
