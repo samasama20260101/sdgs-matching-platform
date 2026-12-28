@@ -173,6 +173,20 @@ test('時計が戻っても、あとに付けた記録が最新になる', { ski
   assertBoth('先の時刻の記録がある')
 })
 
+test('「足す」をもう一度押しても、決めた人も操作の記録も変わらない', { skip }, async () => {
+  await decide('4.1.1', 'ADD')
+  const decided = () => ok(`SELECT decided_at FROM case_indicators WHERE source = 'ADMIN'`)
+  const first = [decided(), points()]
+  assert.equal((await decide('4.1.1', 'ADD')).status, 200)
+  assert.deepEqual([decided(), points()], first)
+  assert.equal(ok('SELECT count(*) FROM audit_logs'), '1')
+  // 外したものは、もう一度足せる
+  ok(`UPDATE case_indicators SET status = 'REJECTED' WHERE source = 'ADMIN'`)
+  await decide('4.1.1', 'ADD')
+  assert.equal(states(), '1.2.1 AI PROPOSED, 4.1.1 ADMIN CONFIRMED, 4.1.1 AI PROPOSED')
+  assert.equal(ok('SELECT count(*) FROM audit_logs'), '2')
+})
+
 test('記録の付け直しに失敗したら、指標も元のままで、失敗と返す', { skip }, async () => {
   await decide('1.2.1', 'CONFIRM')
   ok(`ALTER TABLE contributions ADD CONSTRAINT broken CHECK (points >= 0) NOT VALID`)

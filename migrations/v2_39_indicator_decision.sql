@@ -142,7 +142,9 @@ BEGIN
     INSERT INTO case_indicators (case_id, indicator_code, source, status, decided_by_user_id, decided_at)
     VALUES (p_case_id, p_code, 'ADMIN', 'CONFIRMED', p_admin_id, now())
     ON CONFLICT (case_id, indicator_code, source)
-    DO UPDATE SET status = 'CONFIRMED', decided_by_user_id = p_admin_id, decided_at = now();
+    DO UPDATE SET status = 'CONFIRMED', decided_by_user_id = p_admin_id, decided_at = now()
+    -- もう足してあれば変えない(changed が 0 になり、操作の記録も残らない)
+    WHERE case_indicators.status <> 'CONFIRMED';
   ELSIF p_decision IN ('CONFIRM', 'REJECT') THEN
     -- 同じ番号の候補(AI・v2 の初めの本人・取り消して戻したもの)をまとめて決める
     UPDATE case_indicators
