@@ -1,6 +1,6 @@
 // やりとり(相談する側と、選ばれた支え手)。GET ?lang=xx で、その言語の訳があれば一緒に返す。
 // ?after=<日時> を付けると、その時刻より後のものだけを返す(画面の 20 秒ごとの読み直し)
-import { NextResponse, after } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { caseBlockedResponse } from '@/lib/server/supportAuth'
@@ -10,6 +10,7 @@ import { isThreadOpen, listThread, MESSAGE_MAX, postUserMessage } from '@/lib/se
 import { locales } from '@/i18n/routing'
 import { chosenSupporterUserIds, consulteeUserIds, notifyUsers } from '@/lib/server/notifyUser'
 import { parseThreadAfter } from '@/lib/domain/thread'
+import { findSubmitted, submissionKeyOf } from '@/lib/server/submission'
 
 const schema = z.object({ content: z.string().transform((v) => v.trim()).pipe(z.string().min(1).max(MESSAGE_MAX)) })
 
@@ -44,14 +45,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const access = await resolveCaseAccess(auth, id)
     if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
     if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    // 返事が届かずに押し直された文には、1 回目の結果を返す(そのあいだに相談が終わっていても)
+    const submissionKey = await submissionKeyOf(request, 'message', auth.appUser.id, { caseId: id, ...parsed.data })
+    const first = await findSubmitted('messages', submissionKey)
+    if (first) return NextResponse.json({ id: first.id })
     // やりとりは、支え手を選んで「一緒に進める」ようになってから(受付中は申し出のメッセージだけ)
     if (access.caseRow.status !== 'MATCHED') return NextResponse.json({ error: 'いまはメッセージを送れません', code: 'NOT_MATCHED' }, { status: 409 })
-    const messageId = await postUserMessage(access, auth.appUser.id, parsed.data.content)
     const sender = auth.appUser.id
-    // 1 通ごとの知らせなので、団体の連絡先のメールには送らない(organizationContact.ts)
-    after(async () => {
+    const messageId = await postUserMessage(access, sender, parsed.data.content, submissionKey, async () => {
+      // 1 通ごとの知らせなので、団体の連絡先のメールには送らない(organizationContact.ts)
       const to = access.role === 'CONSULTEE' ? await chosenSupporterUserIds(id) : await consulteeUserIds(id)
-      await notifyUsers(to.filter((u) => u !== sender), 'NEW_MESSAGE').catch(() => undefined)
+      await notifyUsers(to.filter((u) => u !== sender), 'NEW_MESSAGE')
     })
     return NextResponse.json({ id: messageId })
   } catch (e) {

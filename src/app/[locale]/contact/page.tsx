@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { ApiError, apiFetch } from '@/lib/client/api'
+import { useSubmission } from '@/lib/client/submission'
 import { useGoogleLoginMode } from '@/lib/client/googleLogin'
 import { useOfferLineLogin } from '@/lib/client/lineLogin'
 import { AppFrame } from '@/components/app/AppShell'
@@ -40,6 +41,7 @@ export default function ContactPage() {
   const [doneId, setDoneId] = useState<string | null>(null)
   const [captchaFailed, setCaptchaFailed] = useState(false)
   const { turnstileRef, getToken } = useTurnstile()
+  const submitOnce = useSubmission()
 
   const submit = async () => {
     if (!category || !message.trim() || (!loggedIn && !name.trim()) || (needsReplyEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
@@ -51,10 +53,11 @@ export default function ContactPage() {
     setCaptchaFailed(false)
     try {
       const turnstileToken = loggedIn ? null : await getToken()
-      const res = await apiFetch<{ display_id: string }>('/api/contact', {
+      const res = await submitOnce((submissionId) => apiFetch<{ display_id: string }>('/api/contact', {
         method: 'POST',
+        submissionId,
         json: loggedIn ? (needsReplyEmail ? { category, message, email } : { category, message }) : { name, email, organization, category, message, turnstileToken },
-      })
+      }))
       setDoneId(res.display_id)
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined

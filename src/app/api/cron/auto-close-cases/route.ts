@@ -2,8 +2,9 @@
 // 1. 支え手の解決の報告から 14 日たった支援中の相談 → 解決。社会貢献の記録は手で確定したときと同じ関数で付ける
 //    (v1 の「自動で解決になった相談にはバッジが付かない」課題の手当て)
 // 2. 解決の報告がなく、最後の動きから 30 日たった支援中の相談 → 終了
-// 2.5. 契約が終わった団体の、まだ選ばれていない申し出を取り下げる(#212)。相談を「申し出待ち」に戻すので、3 より先に行う
-// 3. 24 時間申し出のない受付中の相談 → コーディネーターの一覧に回す印(escalated_at)を付け、運営に件数と番号を知らせる
+// 2.5. いま支えられない団体(止めた・閉じた・契約が終わった)の、まだ選ばれていない申し出を取り下げる(#212)。相談を「申し出待ち」に戻すので、3 より先に行う
+// 3. 24 時間申し出のない受付中の相談 → コーディネーターの一覧に回す印(escalated_at)を付け、運営に件数と番号を知らせる。
+//    申し出がなくなった相談は、DB が印を外し(v2_36 の settle_unsupported_cases)、その直後にも同じ処理(unmatchedCases.ts)が動く。そこで漏れたものはここで拾う
 // 3.5. 退会のときに消せなかった Auth のアカウント(メールアドレス)と Storage のファイルを消し直す(#224)
 // 4. 届けたときに AI で分類できなかった相談を分類し直す(緊急・機微は上げる方向だけ)。
 //    規約が変わったあと、まだ同意し直していない人の相談は AI に送らない(4 と 5。同意したあとの回で拾う)。
@@ -16,7 +17,6 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { isValidCronAuthorization } from '@/lib/api/cronAuth'
-import { notifyOps } from '@/lib/server/opsNotify'
 import { reclassifyCase } from '@/lib/server/caseAi'
 import { generateSuggestions } from '@/lib/server/suggestions'
 import { autoCloseCutoffs } from '@/lib/domain/schedule'
@@ -24,8 +24,9 @@ import { mapInBatches } from '@/lib/concurrency'
 import { withCurrentConsent } from '@/lib/server/consents'
 import { pruneRateLimitHits } from '@/lib/server/rateLimit'
 import { summarizeMissedCases } from '@/lib/server/caseKnowledge'
-import { withdrawOffersOfEndedContracts } from '@/lib/server/offerStanding'
+import { withdrawOffersOfUnableOrganizations } from '@/lib/server/offerStanding'
 import { retryWithdrawalLeftovers } from '@/lib/server/withdraw'
+import { escalateUnmatchedCases } from '@/lib/server/unmatchedCases'
 
 // 1 回の実行で扱う件数の上限と、同時に進める件数。残りは次の日に回る(相談が積もっても 1 回が長くなりすぎない)
 const CRON_BATCH_MAX = 200
@@ -98,34 +99,11 @@ export async function GET(request: Request) {
   })
   const closed = closedFlags.filter(Boolean).length
 
-  // 2.5. 契約が終わった団体の申し出を取り下げる
-  const withdrawn = await withdrawOffersOfEndedContracts().catch((e: unknown) => { console.error('[cron] ended contracts:', e); return 0 })
+  // 2.5. いま支えられない団体の申し出を取り下げる
+  const { withdrawn } = await withdrawOffersOfUnableOrganizations().catch((e: unknown) => { console.error('[cron] unable organizations:', e); return { withdrawn: 0 } })
 
   // 3. 申し出のない相談をコーディネーターの一覧に回す
-  const { data: waiting, error: waitingError } = await supabaseAdmin
-    .from('cases')
-    .select('id, display_id')
-    .eq('status', 'OPEN')
-    .is('escalated_at', null)
-    .lt('created_at', cut.escalateBefore)
-    .limit(500)
-  if (waitingError) console.error('[cron] waiting fetch:', waitingError)
-  let escalated: { displayId: string; caseId: string }[] = []
-  const waitingIds = (waiting ?? []).map((c) => c.id as string)
-  if (waitingIds.length > 0) {
-    const { data: withOffers } = await supabaseAdmin.from('offers').select('case_id').in('case_id', waitingIds).in('status', ['PENDING', 'INVITED', 'ACCEPTED'])
-    const offered = new Set((withOffers ?? []).map((o) => o.case_id as string))
-    const targets = waitingIds.filter((id) => !offered.has(id))
-    if (targets.length > 0) {
-      const { error } = await supabaseAdmin.from('cases').update({ escalated_at: new Date().toISOString() }).in('id', targets)
-      if (error) console.error('[cron] escalate:', error)
-      else {
-        const displayIds = new Map((waiting ?? []).map((c) => [c.id as string, c.display_id as string]))
-        escalated = targets.map((id) => ({ caseId: id, displayId: displayIds.get(id) ?? id }))
-      }
-    }
-  }
-  if (escalated.length > 0) await notifyOps({ kind: 'UNMATCHED', cases: escalated }).catch(() => undefined)
+  const escalated = await escalateUnmatchedCases().catch((e: unknown) => { console.error('[cron] escalate:', e); return 0 })
 
   // 3.5. 退会で消し残したものを消し直す
   const erased = await retryWithdrawalLeftovers().catch((e: unknown) => { console.error('[cron] withdrawal leftovers:', e); return { accounts: 0, files: 0 } })
@@ -181,6 +159,6 @@ export async function GET(request: Request) {
   // 7. 抜けた解決の要約を作る
   const summarized = await summarizeMissedCases(new Date()).catch((e: unknown) => { console.error('[cron] summaries:', e); return 0 })
 
-  console.log(`[cron] resolved=${resolved} closed=${closed} withdrawn=${withdrawn} escalated=${escalated.length} erasedAccounts=${erased.accounts} erasedFiles=${erased.files} classified=${classified} suggested=${suggested} summarized=${summarized}`)
-  return NextResponse.json({ resolved, closed, withdrawn, escalated: escalated.length, erased, classified, suggested, summarized })
+  console.log(`[cron] resolved=${resolved} closed=${closed} withdrawn=${withdrawn} escalated=${escalated} erasedAccounts=${erased.accounts} erasedFiles=${erased.files} classified=${classified} suggested=${suggested} summarized=${summarized}`)
+  return NextResponse.json({ resolved, closed, withdrawn, escalated, erased, classified, suggested, summarized })
 }

@@ -18,13 +18,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!parsed.success) return NextResponse.json({ error: 'メールアドレスを確かめてください', code: 'INVALID' }, { status: 400 })
   const role = await myOrgRole(auth.appUser.id, id)
   if (!role || !canInvite(role)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  // 期限の切れた招待が返事待ちのまま残っていると、同じ人を招き直せない(DB は、返事待ちを 1 つのアドレスに 1 つだけ許す)
+  const now = new Date()
+  const { error: expireError } = await supabaseAdmin
+    .from('organization_invitations')
+    .update({ status: 'EXPIRED', updated_at: now.toISOString() })
+    .eq('organization_id', id)
+    .eq('status', 'PENDING')
+    .lte('expires_at', now.toISOString())
+  if (expireError) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   const { error } = await supabaseAdmin.from('organization_invitations').insert({
     organization_id: id,
     email: parsed.data.email,
     role: parsed.data.role,
     status: 'PENDING',
     invited_by_user_id: auth.appUser.id,
-    expires_at: new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+    expires_at: new Date(now.getTime() + INVITE_DAYS * 24 * 60 * 60 * 1000).toISOString(),
   })
   if (error) {
     if (error.code === '23505') return NextResponse.json({ error: 'もう招いています', code: 'ALREADY' }, { status: 409 })

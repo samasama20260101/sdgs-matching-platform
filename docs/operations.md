@@ -191,7 +191,7 @@ Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今ま�
 
 **入れる順番(環境ごと)。画面が先、Auth の設定があと。** 逆にすると、前の画面は 1 つ目のコードだけで「変えました」と出すのに、アドレスは変わらない。
 
-1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33` → `v2_34`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できず(`v2_31`)、支える側のホームとやりとりの一覧が開かない(`v2_34`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)
+1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33` → `v2_34` → `v2_35` → `v2_36` → `v2_37`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できず(`v2_31`)、支える側のホームとやりとりの一覧が開かず(`v2_34`)、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できず(`v2_35`)、申し出を取り下げも見送りもできず(`v2_36`)、団体への招待を受けられない(`v2_37`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)
 2. アプリを出す。新しい画面は、Auth の設定が古いままでもメールアドレスを変えられる(そのあいだは今までどおり、新しいアドレスのコードだけで確定する)
 3. Auth の設定を入れる。`ops/supabase-auth/<環境>` で先に `config diff` を見て、変わるのが `auth.email.double_confirm_changes`・`auth.email.enable_confirmations`・`auth.rate_limit.email_sent`・`auth.email.template.email_change` だけなのを確かめてから push する。**文面の中身は diff に出ない**ので、`login-code.html` と `email-changed-notification.html` が変わっていないことを git で見る
    - 本番の `config.toml` には送信(smtp)を書いていないので、`email_sent` は CLI では流れない。**push の前に** Supabase の画面(Authentication → Rate Limits)で、1 時間のメールの数を 300 以上にする
@@ -338,7 +338,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 | `coordinator_plans`・`coordinator_contracts`・`coordinator_invoices` | コーディネーターの契約の種類(料金・月数)・契約・請求と入金の記録(#212) |
 | `coordinator_teams`・`coordinator_team_members` | 担当(名前のない行が団体全体)とチームのメンバー |
 | `coordinator_nudges`・`coordinator_recruits`・`coordinator_invites`・`coordinator_invite_uses` | 声かけ・未登録の団体への連絡の頼まれごと・招待リンクと、そこから申し込んだ団体 |
-| `organization_invitations` | 団体への招待(テーブルだけあり、コードは使っていない) |
+| `organization_invitations` | 団体への招待。14 日で切れ、管理の人が取り消せる。出した人が管理でなくなると DB が取り消す(`v2_37`) |
 
 - 保存場所: 非公開の `case-photos`(相談の写真)。
 - RLS は有効。アプリはサーバーから `service_role` で読み書きするので、**認可は API のコードで行う**(§7)。
@@ -387,6 +387,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 - 2026-12-25 に、`v2_29` までの 29 本を同じやり方で 2 回通して流した。エラーなし、件数と表・関数・トリガーの形は 2 回とも同じ。退会(`v2_29`)は、同意していない人・「相談の内容も消す」を選んだ人・選ばない人の 3 通りで、消えるもの・残るものを確かめた
 - 2026-12-25 に、`v2_32` までの 32 本を同じやり方で 2 回通して流した。エラーなし、表・関数・トリガーの形は 2 回とも同じ。取り消した理由(`v2_30`)は、理由のない取り消し(前の版のアプリ)が通ること、退会で題・本文と同じに残る・消えることを確かめた。`v2_32` の通すもの・断るものは `scripts/tests/loginIdentity.test.ts` が毎回確かめる
 - 2026-12-27 に、`v2_34` までの 34 本を同じやり方で 2 回通して流した。エラーなし、件数と表・関数・トリガーの形は 2 回とも同じ。`v2_34` の数え方と、2 通送らないことは `scripts/tests/replyAndNewsMailDb.test.ts` が毎回確かめる
+- 2026-12-28 に、`v2_37` までの 37 本を空の DB に同じやり方で 2 回通して流した。エラーなし。`v2_35`〜`v2_37` の働きは `scripts/tests/submissionOnce.test.ts`・`offersAndMembersDb.test.ts` が毎回確かめる。`v2_36` と `v2_37` は、すでにずれている行を直すので、流す前にファイルの冒頭の SQL で件数を見る
 - 掲載台帳の取り込み(17,872 行)と埋め込み(1,788 行)は Staging で流してあり、合わせて数分。DB は 80 MB ほど増える
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
@@ -413,7 +414,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_34` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない
+4. `migrations/v2_01`〜`v2_37` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない。`v2_35` の前に出すと、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できない。`v2_36` の前に出すと、申し出を取り下げも見送りもできない。`v2_37` の前に出すと、団体への招待を受けられない
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ

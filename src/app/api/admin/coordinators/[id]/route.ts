@@ -1,5 +1,5 @@
 // 運営｜契約を確認して使えるようにする・見送る・期間を直す・更新する・終える(#212)。操作はすべて監査ログに残す
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
@@ -7,7 +7,8 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { todayInTokyo } from '@/lib/domain/age'
 import { CONTRACT_PLANS } from '@/lib/domain/coordinator'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
-import { withdrawOffersOfEndedContracts } from '@/lib/server/offerStanding'
+import { withdrawOffersOfUnableOrganizations } from '@/lib/server/offerStanding'
+import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v)
 const period = { startsOn: day, endsOn: day }
@@ -79,7 +80,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
     }
     // 終えた・期間を過去に縮めた団体の、まだ選ばれていない申し出を取り下げる。失敗しても毎日の処理で拾う
-    if (p.action === 'END' || p.action === 'CHANGE_PERIOD') await withdrawOffersOfEndedContracts([contract.organization_id as string]).catch((e: unknown) => console.error('[api/admin/coordinators/:id] offers:', e))
+    if (p.action === 'END' || p.action === 'CHANGE_PERIOD') await withdrawOffersOfUnableOrganizations([contract.organization_id as string]).then(({ caseIds }) => after(() => escalateSoon(caseIds))).catch((e: unknown) => console.error('[api/admin/coordinators/:id] offers:', e))
   }
   await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.appUser.id, organization_id: contract.organization_id, action: 'admin.coordinator_contract', target_table: 'coordinator_contracts', target_id: targetId, metadata: { ...p, from: contract.status } })
   return NextResponse.json({ ok: true })

@@ -6,8 +6,8 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { requireFace } from '@/lib/server/supportAuth'
 import { loadSupportCase } from '@/lib/server/supportCases'
 import { OFFER_MESSAGE_MAX } from '@/lib/domain/offers'
-import { postSystemMessage } from '@/lib/server/systemMessages'
 import { notifyConsultees } from '@/lib/server/organizationContact'
+import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const postSchema = z.object({
   face: z.string(),
@@ -45,8 +45,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   // 取り下げた・見送られた申し出は出し直せる(同じ行を使う)
   if (loaded.mine && ['WITHDRAWN', 'DECLINED'].includes(loaded.mine.status)) {
-    const { error } = await supabaseAdmin.from('offers').update(row).eq('id', loaded.mine.id)
+    // 読んだあとに、もう出し直されて選ばれていることがある。選ばれた申し出を待っている状態に戻さない
+    const { data: again, error } = await supabaseAdmin.from('offers').update(row).eq('id', loaded.mine.id).in('status', ['WITHDRAWN', 'DECLINED']).select('id').maybeSingle()
     if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+    if (!again) return NextResponse.json({ error: 'もう申し出ています', code: 'ALREADY' }, { status: 409 })
     after(() => notifyConsultees(id, 'NEW_OFFER').catch((e) => console.error('[api/support/offer] notify', e)))
     return NextResponse.json({ id: loaded.mine.id })
   }
@@ -70,19 +72,19 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const loaded = await loadSupportCase(auth.rf, id).catch(() => null)
   const mine = loaded?.mine
   if (!loaded?.caseRow || !mine || !['PENDING', 'ACCEPTED'].includes(mine.status)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  // 支援中の取り下げは理由が必須。解決の報告が相談した人の返事待ちのあいだは取り下げられない(v1 と同じ)
-  if (mine.status === 'ACCEPTED') {
-    if (!body.data.reason?.trim()) return NextResponse.json({ error: '理由を書いてください', code: 'REASON_REQUIRED' }, { status: 400 })
-    if (loaded.caseRow.supporter_resolved_at) return NextResponse.json({ error: '解決の報告への返事を待っています', code: 'REPORT_PENDING' }, { status: 409 })
+  // 取り下げと後始末(理由の確かめ・やりとりの知らせ・受付中に戻す)は、相談の行に鍵をかけて DB で一度に行う。相談者が選ぶのと重なることがある(migrations/v2_36)
+  const { data, error } = await supabaseAdmin.rpc('withdraw_offer', { p_offer_id: mine.id, p_user_id: auth.userId, p_reason: body.data.reason ?? null })
+  if (error) {
+    console.error('[api/support/offer] withdraw', error)
+    return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   }
-  const now = new Date().toISOString()
-  const { error } = await supabaseAdmin.from('offers').update({ status: 'WITHDRAWN', withdrawn_at: now, withdrawn_by_user_id: auth.userId, withdrawal_reason: body.data.reason?.trim() || null, updated_at: now }).eq('id', mine.id)
-  if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
-  if (mine.status === 'ACCEPTED') {
-    await postSystemMessage(id, auth.userId, 'offerWithdrawn')
-    // 選ばれた支え手が誰もいなくなったら受付中に戻す
-    const { count } = await supabaseAdmin.from('offers').select('id', { count: 'exact', head: true }).eq('case_id', id).eq('status', 'ACCEPTED')
-    if ((count ?? 0) === 0) await supabaseAdmin.from('cases').update({ status: 'OPEN', updated_at: now }).eq('id', id).eq('status', 'MATCHED')
+  const result = data as { ok?: boolean; error?: string }
+  if (result.ok) {
+    after(() => escalateSoon([id]))
+    return NextResponse.json({ ok: true })
   }
-  return NextResponse.json({ ok: true })
+  if (result.error === 'REASON_REQUIRED') return NextResponse.json({ error: '理由を書いてください', code: 'REASON_REQUIRED' }, { status: 400 })
+  if (result.error === 'REPORT_PENDING') return NextResponse.json({ error: '解決の報告への返事を待っています', code: 'REPORT_PENDING' }, { status: 409 })
+  if (result.error === 'CASE_NOT_ACTIVE') return NextResponse.json({ error: 'この相談は終わっています', code: 'CASE_NOT_ACTIVE' }, { status: 409 })
+  return NextResponse.json({ error: 'Not found' }, { status: 404 })
 }

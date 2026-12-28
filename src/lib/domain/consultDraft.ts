@@ -4,6 +4,7 @@
 //   - 読むときは形を確かめ、主体が違う・古い・壊れた下書きは捨てる
 //   - 困りごとを選ぶ段はなくなった(#133)。前の形の下書き(選んだもの・近いものを持つ)も、書いた言葉だけを読む
 import { DESCRIPTION_MAX, EXTRA_MAX, type SubjectType } from './intake'
+import { parseSubmissionId } from './submission'
 
 export const DRAFT_STORAGE_KEY = 'samasama.consultDraft'
 // ログインの往復に足りる長さ。これより古い下書きは捨てる
@@ -14,6 +15,8 @@ export type ConsultDraft = {
   words: string
   since: string
   wish: string
+  // 届けるときの印。返事が届かずに画面を開き直しても、同じ相談を 2 件にしない(前の形の下書きにはない)
+  submissionId: string | null
 }
 
 type StoredDraft = ConsultDraft & { v: 1; savedAt: number }
@@ -48,5 +51,5 @@ export function parseDraft(raw: string | null | undefined, subject: SubjectType,
   if (words === null || since === null || wish === null) return null
   // 「いつから」などから先に書く人もいるので、どれか 1 つでも書いてあれば返す
   if (![words, since, wish].some((v) => v.trim().length > 0)) return null
-  return { subject, words, since, wish }
+  return { subject, words, since, wish, submissionId: parseSubmissionId(d.submissionId) }
 }

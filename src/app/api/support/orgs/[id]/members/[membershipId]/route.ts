@@ -1,11 +1,13 @@
 // メンバーの役割を変える・団体から外す(管理だけ)。外した日から、その人は団体の相談を読めない(盤 65)。
-// 最後の管理者は外せない(DB の prevent_last_active_organization_owner_removal が止める)
+// 最後の管理者は外せない(DB の prevent_last_active_organization_owner_removal が止める)。
+// 外した人の担当と受け持ちは残る管理の人に替わり、管理でなくなった人が出した招待は取り消される(DB の settle_membership_change。migrations/v2_37)
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { myOrgRole } from '@/lib/server/orgAccess'
+import { retryDeadlock } from '@/lib/server/retryDeadlock'
 
 const schema = z.union([z.object({ role: z.enum(['OWNER', 'MEMBER']) }), z.object({ remove: z.literal(true) })])
 
@@ -20,9 +22,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const update = 'remove' in parsed.data
     ? { status: 'LEFT', left_at: new Date().toISOString() }
     : { role: parsed.data.role }
-  const { data, error } = await supabaseAdmin.from('organization_memberships').update(update).eq('id', membershipId).eq('organization_id', id).in('status', ['ACTIVE', 'SUSPENDED']).select('id').maybeSingle()
+  const { data, error } = await retryDeadlock(() => supabaseAdmin.from('organization_memberships').update(update).eq('id', membershipId).eq('organization_id', id).in('status', ['ACTIVE', 'SUSPENDED']).select('id').maybeSingle())
   if (error) {
-    // 最後の管理者を外そうとした
+    // RAISE EXCEPTION(P0001)は、最後の管理者を外そうとしたとき
+    if (error.code !== 'P0001') {
+      console.error('[api/support/orgs/members]', error)
+      return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+    }
     return NextResponse.json({ error: '最後の管理者は外せません', code: 'LAST_OWNER' }, { status: 409 })
   }
   if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 })

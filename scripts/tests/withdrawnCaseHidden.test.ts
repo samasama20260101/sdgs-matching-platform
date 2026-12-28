@@ -382,7 +382,7 @@ const READERS: Record<string, string> = {
   // AI に送る前に consulteeWithdrew で止める
   'lib/server/caseAi.ts': 'consulteeWithdrew', 'lib/server/caseKnowledge.ts': 'consulteeWithdrew',
   // 中身を返さない(件数・番号・宛先・状態だけ)
-  'app/api/cases/route.ts': '届ける・件数', 'app/api/support/proxy/route.ts': '届ける', 'app/api/handover/route.ts': '番号だけ', 'app/api/cron/auto-close-cases/route.ts': '番号と状態だけ',
+  'app/api/cases/route.ts': '届ける・件数', 'app/api/support/proxy/route.ts': '届ける', 'app/api/handover/route.ts': '番号だけ', 'app/api/cron/auto-close-cases/route.ts': '番号と状態だけ', 'lib/server/unmatchedCases.ts': '番号だけ',
   'app/api/support/invitations/[offerId]/route.ts': '状態だけ', 'app/api/support/indicators/[code]/route.ts': '解決した相談の数だけ',
   'lib/server/coordinatorStats.ts': '5 件未満を伏せた数だけ(coordinatorStats.ts)。相談ごとの行は出さない', 'lib/server/offerStanding.ts': '状態だけ', 'lib/server/notifyUser.ts': '宛先だけ',
   'lib/server/organizationContact.ts': '宛先だけ', 'lib/server/systemMessages.ts': '知らせの書き込みだけ', 'lib/server/withdraw.ts': '件数だけ',

@@ -4,7 +4,7 @@
 // 申し込みで掲載台帳の行を選んだ支援団体は、承認したときにその行と結ぶ(#140)。
 //   directoryEntry: 'UNLINK' = 選んだ行を申し込みから外す(面談で別の団体と分かったとき。結んだあとは外さない)
 //   directoryEntry: 'LINK'   = 承認済みでまだ結べていない行を結ぶ(承認のときに結べなかったときのやり直し)
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
@@ -12,6 +12,8 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { VETTING_STATUSES, isVettedPurpose, vettingTargets } from '@/lib/domain/orgVetting'
 import { directoryEntryIdOf, withDirectoryEntry } from '@/lib/domain/directoryClaim'
 import { linkDirectoryEntry, type LinkResult } from '@/lib/server/directoryClaim'
+import { withdrawOffersOfUnableOrganizations } from '@/lib/server/offerStanding'
+import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const schema = z.object({
   vettingStatus: z.enum(VETTING_STATUSES).optional(),
@@ -82,6 +84,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   // 申し込みの中身(application)は記録に写さない(選んだ行を外したことは directoryEntry で分かる)
   const { application: _application, ...logged } = update
   await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.appUser.id, organization_id: id, action: 'admin.organization_vetting', target_table: 'organizations', target_id: id, metadata: { ...logged, directoryEntry: p.directoryEntry, directoryEntryId: entryId } })
+  // 止めた団体の、まだ選ばれていない申し出を取り下げ、相談を申し出待ちに戻す(失敗しても止めることは取り消さない。毎日の処理が取り下げ直す)
+  if (p.vettingStatus && p.vettingStatus !== 'APPROVED') {
+    await withdrawOffersOfUnableOrganizations([id]).then(({ caseIds }) => after(() => escalateSoon(caseIds))).catch((e: unknown) => console.error('[api/admin/orgs/[id]] offers', e))
+  }
   // 承認した支援団体が掲載台帳の行を選んでいれば、その行と結ぶ(結べなくても承認は取り消さない。結果を画面に返す)
   let directoryLink: LinkResult | 'FAILED' | null = null
   if (entryId && supporter && p.directoryEntry !== 'UNLINK' && (p.directoryEntry === 'LINK' || p.vettingStatus === 'APPROVED')) {
