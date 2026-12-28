@@ -28,7 +28,7 @@
 | 相談者が退会した相談の中身を読めるのは運営だけ。関わっていた支え手には「相談者が退会しました」とだけ出し(`WITHDRAWN`)、AI にも送らない(#224) | 同上の `consulteeWithdrew`・`src/lib/server/caseAccess.ts` |
 | 代理登録の相談(本人が引き継ぐまで)を読めるのは、登録した団体のメンバーのうち、支える側と同じ関門(団体の承認と契約・18歳以上・支え手向け利用規約への同意・機微と18歳未満の相談の2段階認証)を通った人だけ。一覧では、まだ読めない相談の題と本文を返さず、済ませることだけを案内する(#229) | 同上の `proxyCaseAccess`・`src/lib/server/caseAccess.ts`・`src/lib/server/myCases.ts` |
 | 支え手は1件の相談に3者まで。最初に選ばれた1者が中心。中心は相談者の同意を得てほかの支え手を招ける | `accept_sos_offer`(DB)・`MAX_SUPPORTERS_PER_CASE` |
-| 支え手がだれもいなくなった相談は受付中に戻り、待っている申し出もなければ、次の毎日の処理が「申し出がない相談」としてもう一度知らせる(運営・コーディネーターの一覧・朝のメール)。いま支えられない団体(止めた・閉じた・契約が終わった)の、まだ選ばれていない申し出は取り下げる。中心の支え手が抜けたあとの引き継ぎは未決 | `settle_unsupported_cases`・`withdraw_offer`(DB)・`src/lib/server/offerStanding.ts` |
+| 支え手がだれもいなくなった相談は受付中に戻り、待っている申し出もなければ、その直後に「申し出がない相談」としてもう一度知らせる(運営・コーディネーターの一覧・朝のメール。届いて 24 時間たたない相談は、これまでどおり毎日の処理が拾う)。いま支えられない団体(止めた・閉じた・契約が終わった)の、まだ選ばれていない申し出は取り下げる。中心の支え手が抜けたあとの引き継ぎは未決 | `settle_unsupported_cases`・`withdraw_offer`・`decline_offer`(DB)・`src/lib/server/offerStanding.ts`・`unmatchedCases.ts` |
 | 団体を離れた人の担当(会社・地域の相談、代理の相談)と受け持ちは、いちばん前からいる管理の人に替わる。管理でなくなった人が出した返事待ちの招待は取り消される | `settle_membership_change`(DB の trigger) |
 | 相談・代理の登録・書き足し・やりとり・お問い合わせは、画面が付けた印・送った人・中身が同じ送信を 1 回だけ受け、2 回目には 1 回目の結果を返す | `src/lib/domain/submission.ts`・`src/lib/server/submission.ts` |
 | 個人の支え手が申し出るには電話番号の確認(SMS)が要る | `src/lib/domain/visibility.ts` の `canOffer` |
