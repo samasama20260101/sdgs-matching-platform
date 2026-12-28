@@ -1,5 +1,6 @@
 // 支える｜自分の応募(#242)。GET: 募集の中身と、団体に渡した写し(プライバシーポリシー 第9条2項)。
-// PATCH { action }: WITHDRAW = 返事の前に取り下げる(写しをその場で消す) / CANCEL = 参加が決まったあとに、参加できなくなったと伝える
+// PATCH { action }: WITHDRAW = 返事の前に取り下げる(写しをその場で消す) / CANCEL = 決まった参加を取り消す。
+// どれも、規約に同意し直していない人もできる
 import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { isUuid } from '@/lib/api/validation'
@@ -7,14 +8,14 @@ import { applicantPhotoShown, applicationView } from '@/lib/domain/recruitment'
 import { todayInTokyo } from '@/lib/domain/age'
 import { withFacePhoto } from '@/lib/server/individualIdentity'
 import { tellLeft } from '@/lib/server/recruitmentNotices'
-import { callRecruitmentRpc, loadRecruitment, myApplication, recruitmentItems, refuse, regionNames, requirePerson, serverError, sharedCopy } from '@/lib/server/recruitments'
+import { callRecruitmentRpc, loadRecruitment, myApplication, recruitmentItems, refuse, regionNames, requireApplicant, serverError, sharedCopy } from '@/lib/server/recruitments'
 
 const schema = z.object({ action: z.enum(['WITHDRAW', 'CANCEL']) })
 type Context = { params: Promise<{ id: string }> }
 
 export async function GET(request: Request, { params }: Context) {
   const { id } = await params
-  const auth = await requirePerson(request, true)
+  const auth = await requireApplicant(request)
   if ('response' in auth) return auth.response
   if (!isUuid(id)) return refuse('NOT_FOUND')
   try {
@@ -42,7 +43,7 @@ export async function GET(request: Request, { params }: Context) {
 
 export async function PATCH(request: Request, { params }: Context) {
   const { id } = await params
-  const auth = await requirePerson(request, true)
+  const auth = await requireApplicant(request)
   if ('response' in auth) return auth.response
   const body = schema.safeParse(await request.json().catch(() => null))
   if (!body.success) return refuse('INVALID')

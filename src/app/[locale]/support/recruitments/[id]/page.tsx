@@ -10,6 +10,7 @@ import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { RequireMe } from '@/components/app/RequireMe'
+import { useReadyMe } from '@/components/app/SessionProvider'
 import { Button, Chip, ErrorNote, Heading, SectionLabel, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { BackLink, Check } from '@/components/support/formParts'
 import { RecruitmentFacts, useHomeRegionText, useSkillText } from '@/components/support/recruit'
@@ -17,28 +18,32 @@ import { APPLICATION_NOTE_MAX, type ApplicationStatus } from '@/lib/domain/recru
 import type { RecruitmentItem, RegionName } from '@/lib/server/recruitments'
 
 type Share = { name: string; photo: boolean; skillAreas: string[]; region: { country: string; code: string | null; name: RegionName | null }; remoteOk: boolean }
-type Detail = { recruitment: RecruitmentItem; match: boolean; application: { id: string; status: ApplicationStatus } | null; ownOrganization: boolean; phoneVerified: boolean; share: Share }
+type Detail = { recruitment: RecruitmentItem; match: boolean; application: { id: string; status: ApplicationStatus } | null; ownOrganization: boolean; phoneVerified: boolean; mailOff: boolean; share: Share }
 
 const CODES = ['CLOSED', 'FULL', 'DECIDED', 'OWN_ORGANIZATION', 'PHONE_REQUIRED', 'RATE_LIMIT'] as const
 
-function ApplyForm({ id, share, organization, onDone }: { id: string; share: Share; organization: string; onDone: (applied: boolean) => Promise<void> }) {
+type Result = 'APPLIED' | 'APPLIED_WITHOUT_MAIL' | 'REFUSED'
+
+// mail: 「メール」の通知がオフの人に、結果をメールで受け取るかを聞く(ASK)。アドレスのない人には、見る場所だけを書く(NO_ADDRESS)
+function ApplyForm({ id, share, organization, mail, onDone }: { id: string; share: Share; organization: string; mail: 'ON' | 'ASK' | 'NO_ADDRESS'; onDone: (result: Result) => Promise<void> }) {
   const t = useTranslations('support.recruit')
   const [regionText, skillText] = [useHomeRegionText(), useSkillText()]
   const [picked, setPicked] = useState({ shareSkills: false, shareRegion: false, shareRemote: false })
   const [note, setNote] = useState('')
+  const [wantsMail, setWantsMail] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const apply = async () => {
     setBusy(true)
     setError(null)
     try {
-      await apiFetch(`/api/support/recruitments/${id}/application`, { method: 'POST', json: { ...picked, note } })
-      await onDone(true)
+      const { mailSaved } = await apiFetch<{ mailSaved: boolean }>(`/api/support/recruitments/${id}/application`, { method: 'POST', json: { ...picked, note, mail: wantsMail } })
+      await onDone(mailSaved ? 'APPLIED' : 'APPLIED_WITHOUT_MAIL')
     } catch (e) {
       const code = CODES.find((c) => e instanceof ApiError && e.code === c)
       setError(code ? t(`errors.${code}`) : t('applyFailed'))
       // 締め切り・満員など、今の状態を読み直す
-      if (e instanceof ApiError && e.status === 409) await onDone(false)
+      if (e instanceof ApiError && e.status === 409) await onDone('REFUSED')
     } finally {
       setBusy(false)
     }
@@ -56,6 +61,12 @@ function ApplyForm({ id, share, organization, onDone }: { id: string; share: Sha
         <Check checked={picked.shareRemote} onChange={(v) => setPicked({ ...picked, shareRemote: v })}>{t('pair', { name: t('shared.remote'), value: share.remoteOk ? t('shared.can') : t('shared.cannot') })}</Check>
       </div>
       <TextArea compact label={t('share.note')} value={note} maxLength={APPLICATION_NOTE_MAX} onChange={(e) => setNote(e.target.value)} />
+      {mail !== 'ON' && (
+        <div className="flex flex-col gap-1">
+          {mail === 'ASK' && <Check checked={wantsMail} onChange={setWantsMail}>{t('share.mail')}</Check>}
+          <span className="text-note leading-[1.7] text-mist">{mail === 'ASK' ? t('share.mailNote') : t('share.noAddress')}</span>
+        </div>
+      )}
       <ErrorNote>{error}</ErrorNote>
       <Button disabled={busy} onClick={() => void apply()}>{t('apply')}</Button>
       <span className="text-note text-mist">{t('share.canWithdraw')}</span>
@@ -67,7 +78,8 @@ function Detail({ id }: { id: string }) {
   const t = useTranslations('support.recruit')
   const load = useCallback(() => apiFetch<Detail>(`/api/support/recruitments/${id}`), [id])
   const { data, error, reload } = useLoad(load)
-  const [applied, setApplied] = useState(false)
+  const [result, setResult] = useState<Result>('REFUSED')
+  const hasAddress = Boolean(useReadyMe()?.email)
   if (!data) return error ? <ErrorNote>{error instanceof ApiError && error.status === 404 ? t('notFound') : t('loadFailed')}</ErrorNote> : <Spinner />
   const { recruitment: r, application } = data
   // 応募できない理由。取り下げた人は、募集中ならもう一度応募できる
@@ -80,14 +92,15 @@ function Detail({ id }: { id: string }) {
         {data.match && <Chip color="leaf">{t('match')}</Chip>}
       </div>
       <RecruitmentFacts r={r} />
-      {applied && <span role="status" className="text-body text-leaf-ink">{t('applied')}</span>}
+      {result !== 'REFUSED' && <span role="status" className="text-body text-leaf-ink">{t('applied')}</span>}
+      {result === 'APPLIED_WITHOUT_MAIL' && <ErrorNote>{t('mailNotSaved')}</ErrorNote>}
       {application && application.status !== 'WITHDRAWN' ? <ButtonLink href={`/support/applications/${application.id}`} variant="outline">{t('viewMine')}</ButtonLink>
         : blocked ? (
           <>
             <ErrorNote>{t(`errors.${blocked}`)}</ErrorNote>
             {blocked === 'PHONE_REQUIRED' && <ButtonLink href="/support/join">{t('verifyPhone')}</ButtonLink>}
           </>
-        ) : <ApplyForm id={id} share={data.share} organization={r.organizationName} onDone={async (done) => { await reload(); setApplied(done) }} />}
+        ) : <ApplyForm id={id} share={data.share} organization={r.organizationName} mail={!data.mailOff ? 'ON' : hasAddress ? 'ASK' : 'NO_ADDRESS'} onDone={async (done) => { await reload(); setResult(done) }} />}
     </>
   )
 }

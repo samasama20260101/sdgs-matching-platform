@@ -1035,7 +1035,8 @@
       "withdraw": "Retirar mi solicitud",
       "cancel": "Cancelar mi participación",
       "cancelNote": "Si cancelas, no podrás volver a presentarte a esta oportunidad.",
-      "cancelDo": "Cancelar mi participación"
+      "cancelDo": "Cancelar mi participación",
+      "withoutConsent": "Ver o retirar mis solicitudes sin aceptar"
     },
     "share": {
       "canWithdraw": "Puedes retirarla hasta que se confirme tu participación.",
@@ -1045,7 +1046,10 @@
       "tip": "Si añades una foto tuya después de presentarte, los miembros de la organización también la verán. Si la quitas, dejarán de verla. La organización usa lo que recibe solo para comunicarse sobre esta oportunidad.",
       "name": "{organization} verá tu nombre real, «{name}», lo que elijas abajo y tu mensaje.",
       "nameAndPhoto": "{organization} verá tu nombre real, «{name}», tu foto, lo que elijas abajo y tu mensaje.",
-      "note": "Un mensaje breve (opcional)"
+      "note": "Un mensaje breve (opcional)",
+      "mail": "Recibir un correo con el resultado de mi solicitud o si se cancela la oportunidad",
+      "mailNote": "Si lo eliges, se activan los avisos por «Correo» en Mi página y también recibirás los demás avisos por correo. Si no, consulta «Mis solicitudes» en la app.",
+      "noAddress": "No recibirás correos porque no has registrado un correo electrónico. Consulta «Mis solicitudes» en la app para saber el resultado o si se cancela la oportunidad."
     },
     "title": "Oportunidades para ayudar",
     "findTitle": "Buscar oportunidades",
@@ -1189,9 +1193,10 @@
       "close": "Cerrar las solicitudes",
       "reopen": "Reabrir las solicitudes",
       "cancel": "Cancelar la oportunidad",
-      "cancelNote": "No se puede deshacer. Avisaremos a todas las personas que se presentaron.",
+      "cancelNote": "No se puede deshacer. Quienes se presentaron podrán ver en la app que se canceló. Solo recibirán un correo quienes tengan activados los avisos por correo.",
       "cancelDo": "Cancelarla",
       "content": "Detalles"
-    }
+    },
+    "mailNotSaved": "Te has presentado, pero no pudimos activar los avisos por correo. Actívalos en Mi página."
   }
 }

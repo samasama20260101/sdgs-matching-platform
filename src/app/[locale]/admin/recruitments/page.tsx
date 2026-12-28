@@ -42,7 +42,7 @@ function Recruitment({ r, onStopped }: { r: Item; onStopped: () => Promise<void>
       error={error}
       side={!running ? undefined : reason === null ? <Button variant="danger" onClick={() => setReason('')}>この募集を停止する</Button> : (
         <Inset title="募集を停止する">
-          <Lead>停止すると元に戻せません。応募した全員に通知します。</Lead>
+          <Lead>停止すると元に戻せません。応募した人には、募集の中止として伝わります。アプリで確認できるほか、メールの通知をオンにしている人にはメールも届きます。</Lead>
           <TextArea compact label="理由(運営の記録にだけ残ります)" maxLength={STOP_REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="grid grid-cols-2 gap-4">
             <Button variant="outline" disabled={busy} onClick={() => setReason(null)}>戻る</Button>

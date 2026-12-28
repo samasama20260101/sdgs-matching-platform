@@ -19,12 +19,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       myApplication(auth.userId, { recruitment_id: row.id }),
     ])
     if (recruitment.phase !== 'OPEN' && !mine) return refuse('NOT_FOUND')
-    const [{ data: profile, error }, withPhoto, role] = await Promise.all([
+    const [{ data: profile, error }, withPhoto, role, { data: prefs, error: prefsError }] = await Promise.all([
       supabaseAdmin.from('supporter_profiles').select('real_name, skill_areas, region_country, region_code, remote_ok').eq('user_id', auth.userId).single(),
       withFacePhoto([auth.userId]),
       myOrgRole(auth.userId, row.organization_id),
+      supabaseAdmin.from('notification_prefs').select('email_enabled').eq('user_id', auth.userId).maybeSingle(),
     ])
-    if (error) throw error
+    if (error || prefsError) throw error ?? prefsError
     const code = profile.region_code as string | null
     return NextResponse.json({
       recruitment,
@@ -32,6 +33,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       application: mine ? { id: mine.id, status: mine.status } : null,
       ownOrganization: role !== null,
       phoneVerified: auth.rf.phoneVerified,
+      // 「メール」の通知がオフの人(既定)には、応募の欄で、結果をメールで受け取るかを聞く
+      mailOff: prefs?.email_enabled !== true,
       share: {
         name: profile.real_name as string,
         photo: withPhoto.has(auth.userId),

@@ -95,12 +95,12 @@ test('人 × API の総当たり: できる人だけができ、できない人�
     応募した本人: [P.花子, [200, 200, 200, 200, 200, 200, 404, 404, 404, 404, 404, 404, 403, 403]],
     ほかの応募者: [P.次郎, [200, 200, 200, 200, 404, 404, 404, 404, 404, 404, 404, 404, 403, 403]],
     ほかの支え手: [P.三郎, [200, 200, 200, 200, 404, 404, 404, 404, 404, 404, 404, 404, 403, 403]],
-    管理者: [P.管理者, [403, 403, 403, 403, 403, 403, 200, 200, 200, 200, 200, 200, 403, 403]],
-    メンバー: [P.メンバー, [403, 403, 403, 403, 403, 403, 200, 403, 200, 403, 200, 200, 403, 403]],
-    脱退した人: [P.脱退した人, [403, 403, 403, 403, 403, 403, 404, 404, 404, 404, 404, 404, 403, 403]],
-    他団体の管理者: [P.他団体の管理者, [403, 403, 403, 403, 403, 403, 404, 404, 404, 404, 404, 404, 403, 403]],
-    契約だけの団体の人: [P.契約だけの団体の人, [403, 403, 403, 403, 403, 403, 404, 404, 404, 404, 404, 404, 403, 403]],
-    相談者: [P.相談者, [403, 403, 403, 403, 403, 403, 404, 404, 404, 404, 404, 404, 403, 403]],
+    管理者: [P.管理者, [403, 403, 403, 200, 404, 404, 200, 200, 200, 200, 200, 200, 403, 403]],
+    メンバー: [P.メンバー, [403, 403, 403, 200, 404, 404, 200, 403, 200, 403, 200, 200, 403, 403]],
+    脱退した人: [P.脱退した人, [403, 403, 403, 200, 404, 404, 404, 404, 404, 404, 404, 404, 403, 403]],
+    他団体の管理者: [P.他団体の管理者, [403, 403, 403, 200, 404, 404, 404, 404, 404, 404, 404, 404, 403, 403]],
+    契約だけの団体の人: [P.契約だけの団体の人, [403, 403, 403, 200, 404, 404, 404, 404, 404, 404, 404, 404, 403, 403]],
+    相談者: [P.相談者, [403, 403, 403, 200, 404, 404, 404, 404, 404, 404, 404, 404, 403, 403]],
     運営: [P.運営, [403, 403, 403, 403, 403, 403, 403, 403, 403, 403, 403, 403, 200, 200]],
     ログインしていない人: [null, Array(14).fill(401)],
   }
@@ -151,17 +151,49 @@ test('停止・見送り・閉鎖の団体、利用停止・18歳未満・規約
     [`DELETE FROM user_consents WHERE user_id = '${P.花子}' AND document = 'SUPPORTER_TERMS'`, 'SUPPORTER_CONSENT_REQUIRED'], [`DELETE FROM user_consents WHERE user_id = '${P.花子}'`, 'TERMS_CONSENT_REQUIRED']]) {
     reset()
     ok(change)
-    for (const a of [actions.find(P.花子), actions.apply(P.花子), actions.application(P.花子)]) {
+    for (const a of [actions.find(P.花子), actions.open(P.花子), actions.apply(P.花子)]) {
       const { status, body } = await a
       assert.deepEqual([status, body.code], [403, code])
     }
   }
+  // 止められた人は、自分の応募も開けない
+  ok(`UPDATE users SET is_suspended = true WHERE id = '${P.花子}'`)
+  assert.deepEqual([(await actions.application(P.花子)).status, (await actions.leave(P.花子)).status], [403, 403])
   // 登録が止まっている人は、探せず応募もできないが、自分の応募は見られる
   reset()
   ok(`UPDATE supporter_profiles SET status = 'SUSPENDED' WHERE user_id = '${P.花子}'`)
   assert.deepEqual([(await actions.find(P.花子)).status, (await actions.apply(P.花子)).status, (await actions.mine(P.花子)).status, (await actions.application(P.花子)).body.view], [403, 403, 200, 'ENDED'])
   const { status, body } = await callApi(ADMIN, 'GET', { headers: { Authorization: `Bearer ${tokenOf(P.運営, 'aal1')}` } })
   assert.deepEqual([status, body.code], [403, 'MFA_REQUIRED'])
+})
+
+test('規約に同意し直していない人も、自分の応募を見て、取り下げと参加の取り消しができる(支え手向け利用規約 第5条4項)', { skip }, async () => {
+  for (const documents of ["'SUPPORTER_TERMS'", "'TERMS', 'PRIVACY', 'SUPPORTER_TERMS'"]) {
+    reset()
+    ok(`DELETE FROM user_consents WHERE document IN (${documents}) AND user_id IN ('${P.花子}', '${P.次郎}')`)
+    assert.deepEqual([((await actions.mine(P.花子)).body.applications as unknown[]).length, (await actions.application(P.花子)).body.canWithdraw, (await actions.application(P.次郎)).status, (await actions.leave(P.次郎)).status], [1, true, 404, 404])
+    assert.deepEqual([(await actions.leave(P.花子)).body.status, (await actions.leave(P.次郎, confirmed, 'CANCEL')).body.status], ['WITHDRAWN', 'CANCELLED'])
+    await runAfter()
+    assert.equal(notices.length, 1)
+  }
+})
+
+test('「メール」の通知がオフの人には、応募のときに受け取るかを聞き、選んだときだけオンにする。団体と運営には設定を返さない', { skip }, async () => {
+  const setting = (u: string) => ok(`SELECT email_enabled FROM notification_prefs WHERE user_id = '${u}'`)
+  assert.equal((await actions.open(P.三郎, JOB_B)).body.mailOff, true)
+  assert.equal((await actions.apply(P.三郎, JOB_B)).body.mailSaved, true)
+  assert.equal(setting(P.三郎), '')
+  // 断られた応募では、設定を変えない
+  await actions.change(P.管理者, { action: 'CLOSE' }, JOB)
+  assert.equal((await actions.apply(P.三郎, JOB, { ...SHARE, mail: true })).status, 409)
+  assert.equal(setting(P.三郎), '')
+  assert.equal((await actions.apply(P.三郎, OTHER_JOB, { ...SHARE, mail: true })).body.mailSaved, true)
+  assert.deepEqual([setting(P.三郎), (await actions.open(P.三郎, JOB_B)).body.mailOff], ['t', false])
+  // ほかの設定は変えない
+  ok(`INSERT INTO notification_prefs (user_id, email_enabled, match_email_enabled) VALUES ('${P.花子}', false, false)`)
+  await actions.apply(P.花子, OTHER_JOB, { ...SHARE, mail: true })
+  assert.equal(ok(`SELECT email_enabled || ' ' || match_email_enabled FROM notification_prefs WHERE user_id = '${P.花子}'`), 'true false')
+  assert.doesNotMatch((await actions.job(P.管理者)).text + (await actions.watch(P.運営)).text, /mail/i)
 })
 
 type Applicant = { id: string; status: string; name: string | null; copy: Record<string, unknown> | null; photo: boolean }
@@ -282,6 +314,18 @@ test('中止と運営の停止: 応募した人に 1 回ずつ知らせ、記録
   // 理由が空なら止めない。止めた理由は、団体にも応募した人にも返さない
   assert.equal((await actions.stop(P.運営, ' ', JOB)).status, 400)
   assert.doesNotMatch((await actions.job(P.管理者)).text + (await actions.application(P.花子)).text, /通報/)
+})
+
+test('まとめての取り消しは、残りがなくなるまで知らせる。同じ人には 1 回だけ', { skip }, async () => {
+  // 1 回に取り出す 200 件より多い応募を、2 件の募集に作る
+  ok(`INSERT INTO users (id, auth_user_id, role, display_name) SELECT u, u, 'PERSON', 'よびな' FROM generate_series(1, 230) n, LATERAL (SELECT ('00000000-0000-4000-9000-' || lpad(n::text, 12, '0'))::uuid AS u) x;
+    INSERT INTO recruitment_applications (recruitment_id, user_id, status, shared_name) SELECT j::uuid, u.id, 'APPLIED', '本名' FROM users u, unnest(ARRAY['${JOB}', '${JOB_B}']) j WHERE u.id::text LIKE '00000000-0000-4000-9000-%'`)
+  ok(`UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'`, 'service_role')
+  const { sendRecruitmentNotices } = (await import('../../src/lib/server/recruitmentNotices')) as typeof import('../../src/lib/server/recruitmentNotices')
+  assert.equal(await sendRecruitmentNotices(), 462)
+  assert.equal(ok('SELECT count(*) FROM recruitment_applications WHERE notice_due IS NOT NULL'), '0')
+  // 花子・次郎と、足した 230 人
+  assert.equal(notices.map((n) => n.replace('RECRUIT_DECIDED ', '').split('・').length).reduce((a, b) => a + b, 0), 232)
 })
 
 test('募集を出す・編集する: 二重に出ない。応募した人がいれば、人数と締め切りだけを変えられる', { skip }, async () => {

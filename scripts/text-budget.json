@@ -31,7 +31,7 @@
   "src/app/[locale]/support/page.tsx": {"sentences":22,"ja":560,"en":1400,"es":1550,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
   "src/app/[locale]/support/photo/page.tsx": {"sentences":2,"ja":160,"en":350,"es":400,"why":"手伝いの募集 (#242) を開けているあいだは、応募先の支援団体も含めた文に替わる。出るのは 1 文だけ (2026-12-29)"},
   "src/app/[locale]/support/proxy/page.tsx": {"sentences":5,"ja":160,"en":500,"es":550},
-  "src/app/[locale]/support/recruitments/[id]/page.tsx": {"sentences":5,"ja":160,"en":350,"es":350,"why":"本名などを団体に渡す前の、伝わる物・伝わらない物・取り下げられること (支え手向け利用規約 第5条)。伝わる物の文は、顔写真の有無で 1 つだけ出る (#242、2026-12-29)"},
+  "src/app/[locale]/support/recruitments/[id]/page.tsx": {"sentences":12,"ja":340,"en":800,"es":750,"why":"本名などを団体に渡す前の、伝わる物・伝わらない物・取り下げられること (支え手向け利用規約 第5条)。「メール」の通知がオフの人にだけ、結果の受け取り方を 1 組出す (プライバシーポリシー 第2条6項。#275、2026-12-29)"},
   "src/app/[locale]/trial/layout.tsx": {"sentences":2,"ja":40,"en":150,"es":150},
   "src/app/[locale]/trial/page.tsx": {"sentences":31,"ja":720,"en":1850,"es":1950,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
   "src/components/app/ConsentPanel.tsx": {"sentences":23,"ja":720,"en":1850,"es":1950,"why":"同意の要点。相談を個人の支え手も読むこと・相談と翻訳する文が AI の会社に渡ること・自分の文も相手が押すと送られることを、開かなくても分かるようにした。病気や家庭の事情が渡る国の名前を、要点の 1 行に書いた。会社ごとの表は、たたんで出すが見える文として数えている (2026-12-29)"},

@@ -8,7 +8,7 @@ import 'server-only'
 //   - 運営に返すのは、募集の中身と、状態ごとの人数だけ。応募の行は読まない(プライバシーポリシー 第10条・第11条1項)
 // 写しを読むファイルは scripts/tests/recruitmentReaders.test.ts が固定する
 import { NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/api/auth'
+import { requireActiveAppUser, requireAdmin } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { recruitmentsOpen } from '@/lib/recruitmentsOpen'
@@ -64,15 +64,23 @@ export async function callRecruitmentRpc<T>(name: string, args: Record<string, u
 // ---------------------------------------------------------------------------
 // 関門
 // ---------------------------------------------------------------------------
-type Person = { userId: string; rf: ResolvedFace; active: boolean }
-// 個人の支え手。registered: 登録が止まっている人も通す(自分の応募を見る・取り下げるときだけ)
-export async function requirePerson(request: Request, registered = false): Promise<Person | Refused> {
+type Person = { userId: string; rf: ResolvedFace }
+// 個人の支え手(募集を探す・見る・応募する)
+export async function requirePerson(request: Request): Promise<Person | Refused> {
   const closed = closedResponse()
   if (closed) return { response: closed }
   const auth = await requireFace(request, 'individual')
   if ('response' in auth) return auth
-  const active = auth.rf.face.kind === 'INDIVIDUAL' && auth.rf.face.profileActive
-  return active || registered ? { ...auth, active } : { response: refuse('NOT_ALLOWED') }
+  return auth.rf.face.kind === 'INDIVIDUAL' && auth.rf.face.profileActive ? auth : { response: refuse('NOT_ALLOWED') }
+}
+
+// 自分の応募を見る・取り下げる・参加を取り消す人。いつでもできる約束(支え手向け利用規約 第5条4項)なので、規約に同意し直していない人・
+// 支え手の登録が止まった人も通す。読む行は、必ず本人の応募だけに絞る
+export async function requireApplicant(request: Request): Promise<{ userId: string } | Refused> {
+  const closed = closedResponse()
+  if (closed) return { response: closed }
+  const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: true })
+  return 'response' in auth ? auth : { userId: auth.appUser.id }
 }
 
 type Member = { userId: string; organizationId: string; owner: boolean }

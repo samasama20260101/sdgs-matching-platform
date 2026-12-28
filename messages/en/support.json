@@ -1035,7 +1035,8 @@
       "withdraw": "Withdraw my application",
       "cancel": "Cancel my place",
       "cancelNote": "If you cancel, you can't apply to this opportunity again.",
-      "cancelDo": "Cancel my place"
+      "cancelDo": "Cancel my place",
+      "withoutConsent": "View or withdraw my applications without agreeing"
     },
     "share": {
       "canWithdraw": "You can withdraw until your place is confirmed.",
@@ -1045,7 +1046,10 @@
       "tip": "If you add a photo of yourself after applying, members of the organization can see it too. If you delete it, they no longer can. The organization uses what it receives only to contact you about this opportunity.",
       "name": "{organization} will see your real name, “{name}”, the items you choose below and your message.",
       "nameAndPhoto": "{organization} will see your real name, “{name}”, your photo, the items you choose below and your message.",
-      "note": "A short message (optional)"
+      "note": "A short message (optional)",
+      "mail": "Get an email about the result of my application, or if the opportunity is cancelled",
+      "mailNote": "If you choose this, “Email” notifications on My page are turned on, and you will also get other notifications by email. If you don't, check “My applications” in the app.",
+      "noAddress": "You won't get emails because you haven't registered an email address. Check “My applications” in the app for the result, or to see if the opportunity is cancelled."
     },
     "title": "Volunteer opportunities",
     "findTitle": "Find opportunities",
@@ -1189,9 +1193,10 @@
       "close": "Close applications",
       "reopen": "Reopen applications",
       "cancel": "Cancel opportunity",
-      "cancelNote": "This can't be undone. Everyone who applied will be notified.",
+      "cancelNote": "This can't be undone. People who applied can see in the app that it was cancelled. Only those who turned on email notifications will get an email.",
       "cancelDo": "Cancel it",
       "content": "Details"
-    }
+    },
+    "mailNotSaved": "You've applied, but we couldn't turn on email notifications. Please set them on My page."
   }
 }

@@ -15,6 +15,7 @@ import { recruitmentsOpen } from '@/lib/recruitmentsOpen'
 import { consentStatus } from '@/lib/domain/consents'
 import { recordConsents, setTranslateConsent } from '@/lib/server/consents'
 import { sendRecruitmentNoticesSoon } from '@/lib/server/recruitmentNotices'
+import { retryDeadlock } from '@/lib/server/retryDeadlock'
 import { municipalityAllowed, municipalityName } from '@/lib/server/municipalities'
 
 const USER_COLUMNS = 'id, display_id, role, display_name, age_years, age_base_date, region_country, region_code, municipality_code, locale, is_suspended, translate_consent_at'
@@ -207,13 +208,14 @@ export async function PATCH(request: Request) {
   }
   if (input.locale !== undefined) update.locale = input.locale
 
-  const { data, error } = await supabaseAdmin
+  // 年齢を変えると、相談の中心・手伝いの応募の行にも鍵がかかる(v2_41・v2_45 の trigger)
+  const { data, error } = await retryDeadlock(() => supabaseAdmin
     .from('users')
     .update(update)
     .eq('auth_user_id', auth.authUser.id)
     .or('is_suspended.is.null,is_suspended.eq.false')
     .select('id')
-    .maybeSingle()
+    .maybeSingle())
   if (error) return serverError('update', error)
   if (!data) return NextResponse.json({ error: 'User profile not found', code: 'ONBOARDING_REQUIRED' }, { status: 404 })
   // 18歳未満になると、DB が手伝いの応募を取り消す(migrations/v2_45)。参加が決まっていた団体に知らせる

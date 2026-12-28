@@ -1,11 +1,11 @@
-// 支える｜自分が応募した手伝いの募集(#242)。新しい順。支え手の登録が止まっている人も、自分の応募は見られる
+// 支える｜自分が応募した手伝いの募集(#242)。新しい順。支え手の登録が止まっている人も、規約に同意し直していない人も、自分の応募は見られる
 import { NextResponse } from 'next/server'
 import { applicationView } from '@/lib/domain/recruitment'
 import { todayInTokyo } from '@/lib/domain/age'
-import { loadRecruitments, myApplications, recruitmentItems, requirePerson, serverError } from '@/lib/server/recruitments'
+import { loadRecruitments, myApplications, recruitmentItems, requireApplicant, serverError } from '@/lib/server/recruitments'
 
 export async function GET(request: Request) {
-  const auth = await requirePerson(request, true)
+  const auth = await requireApplicant(request)
   if ('response' in auth) return auth.response
   try {
     const mine = await myApplications(auth.userId)

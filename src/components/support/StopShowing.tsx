@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useReadyMe } from '@/components/app/SessionProvider'
 import { Button, ErrorNote, Frame, Lead } from '@/components/app/ui'
+import { ButtonLink } from '@/components/app/ButtonLink'
 
 function Item({ kind, text, path }: { kind: 'photo' | 'name'; text: string; path: string }) {
   const t = useTranslations('support.stopShowing')
@@ -50,4 +51,11 @@ export function StopShowing() {
       ))}
     </Frame>
   )
+}
+
+// 同意しなくても、自分の手伝いの応募を見て取り下げられるようにする入口(#242)
+export function MyApplicationsLink() {
+  const t = useTranslations('support.recruit.mine')
+  const me = useReadyMe()
+  return me?.recruitmentsOpen && me.faces.individual ? <ButtonLink href="/support/applications" variant="quiet" className="text-left">{t('withoutConsent')}</ButtonLink> : null
 }
