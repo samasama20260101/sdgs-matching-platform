@@ -102,15 +102,16 @@ export default function StoryPage() {
         </Part>
 
         <section className="flex flex-col gap-6 border-t border-line pt-8">
+          {/* この段落は運営チームの詩。文言の見直しや表記の統一では直さない */}
           <p className="m-0 text-lead leading-[1.9] [word-break:auto-phrase]">
             ひとりで抱えきれない問題に向き合うとき、<br />
             答えがわからないままでは、<br />
-            <strong>明日を迎えるのがつらいと思う人</strong>が<br />
+            <strong>明日が来ることが困難だと思う人</strong>が<br />
             きっといるとしたら。<br /><br />
             情報がその答えならば、<br />
             <strong>知りたいときに手が届く場所</strong>になければならない。<br /><br />
             答えがあるならば、<br />
-            <strong>必要とする人のもとに届か</strong>なければならない。<br /><br />
+            <strong>必要とする人のもとに伝わら</strong>なければならない。<br /><br />
             今日も、明日も、変わらずその先も。<br /><br />
             それでは、また明日も、<strong>samasama</strong>。
           </p>
