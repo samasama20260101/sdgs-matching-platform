@@ -66,6 +66,31 @@ export function supporterCaseAccess(
   return needsSecondCheck(c, face, options.requireMfaForSensitive) ? 'LOCKED' : 'FULL'
 }
 
+// この顔が、機微な相談と18歳未満の相談の中身を見られるか(見られる範囲に入る相談のうちで)
+export function opensSensitive(face: SupporterFace, requireMfaForSensitive: boolean): boolean {
+  return face.kind === 'ORGANIZATION' && (face.mfaVerified || !requireMfaForSensitive)
+}
+
+// 一覧・検索・並べ替え・件数・知らせの土台。相談を絞ったり数えたり、分野や地域と突き合わせたりする前に、必ずここを通す。
+//   open = 中身を見せてよい相談。分野・地域などでの絞り込み・並べ替え・件数は、これだけに対して行う
+//   lockedCount = 2段階認証がまだで伏せている相談の数。相談ごとの行は返さないので、分野や地域と突き合わせられない。
+//     画面には、選んだ絞り込みにかかわらず同じ数を出す(絞り込みで数が変わると、伏せた相談の分野や地域が分かる)
+// 見えない相談と、相談者が退会した相談は、どちらにも入らない
+export function visibleCases<T extends CaseForVisibility>(
+  cases: readonly T[],
+  face: SupporterFace,
+  options: { requireMfaForSensitive: boolean; offerOf?: (c: T) => { involved: boolean; supporting: boolean } },
+): { open: T[]; lockedCount: number } {
+  const open: T[] = []
+  let lockedCount = 0
+  for (const c of cases) {
+    const access = supporterCaseAccess(c, face, { ...(options.offerOf?.(c) ?? { involved: false }), requireMfaForSensitive: options.requireMfaForSensitive })
+    if (access === 'FULL') open.push(c)
+    else if (access === 'LOCKED') lockedCount += 1
+  }
+  return { open, lockedCount }
+}
+
 type OrganizationSupporterFace = Extract<SupporterFace, { kind: 'ORGANIZATION' }>
 
 // 団体として相談を開ける立場か: 今いるメンバーで、団体が使える状態。契約が終わった団体は、受け持っている(ongoing)支援中の相談だけ

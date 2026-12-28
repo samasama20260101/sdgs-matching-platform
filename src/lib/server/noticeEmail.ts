@@ -119,6 +119,8 @@ export type MorningSection = {
   fresh: { total: number; region: number; area: number; both: number }
   // 前からの分と合わせた、申し出を待っている担当の相談
   waiting: number
+  // 2段階認証をすると見られる、申し出を待っている相談(全国の数。担当に入るかは書かない)
+  locked: number
 }
 
 type MorningText = {
@@ -129,6 +131,7 @@ type MorningText = {
   area: (n: number) => string
   both: (n: number) => string
   waiting: (n: number) => string
+  locked: (n: number) => string
   footer: string
 }
 
@@ -141,6 +144,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `・担当の社会課題の相談 ${n} 件`,
     both: (n) => `・地域と社会課題の両方に当てはまる相談 ${n} 件(上の 2 つにも含みます)`,
     waiting: (n) => `前からの分と合わせて、申し出を待っている相談は ${n} 件です。`,
+    locked: (n) => `ほかに、認証アプリで2段階認証をすると見られる相談が、全国で ${n} 件あります。担当の相談かどうかは、2段階認証をしたあとの画面で分かります。`,
     footer: 'このメールを止めるときは、コーディネーターの画面の「設定」でオフにしてください。',
   },
   en: {
@@ -151,6 +155,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `- On your social issues: ${n}`,
     both: (n) => `- Matching both (also counted above): ${n}`,
     waiting: (n) => `Including earlier ones, requests waiting for an offer: ${n}`,
+    locked: (n) => `Other requests nationwide, visible after you verify with an authenticator app: ${n}. Once you verify, the coordinator page shows which ones are assigned to you.`,
     footer: 'To stop these emails, turn them off under Settings on the coordinator page.',
   },
   es: {
@@ -161,6 +166,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `- De tus temas sociales: ${n}`,
     both: (n) => `- De ambos (también incluidas arriba): ${n}`,
     waiting: (n) => `Con las anteriores, consultas que esperan un ofrecimiento: ${n}`,
+    locked: (n) => `Otras consultas de todo el país, visibles tras verificar con una app de autenticación: ${n}. Después de verificar, la página de coordinación muestra cuáles están asignadas a tu organización.`,
     footer: 'Para dejar de recibir estos correos, desactívalos en Ajustes, en la página de coordinación.',
   },
 }
@@ -181,7 +187,8 @@ export function buildCoordinatorMorningEmail(locale: string, sections: readonly 
     `${origin}${localePath(l, `/support/coordinator?face=org:${s.organizationId}`)}`,
   ].join('\n'))
   // 2 つ以上のチームに入っている人は、同じ相談を 2 度数えることがあるので、件名には一番多い担当の件数を書く
-  return { subject: m.subject(Math.max(...shown.map((s) => s.fresh.total))), text: `${blocks.join('\n\n----\n\n')}\n\n${m.footer}\n` }
+  const locked = Math.max(...shown.map((s) => s.locked))
+  return { subject: m.subject(Math.max(...shown.map((s) => s.fresh.total))), text: `${blocks.join('\n\n----\n\n')}\n\n${locked > 0 ? `${m.locked(locked)}\n\n` : ''}${m.footer}\n` }
 }
 
 // ---------------------------------------------------------------------------

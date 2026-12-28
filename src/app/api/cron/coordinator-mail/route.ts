@@ -1,13 +1,16 @@
 // 朝のメール(JST 8:00、#212)。担当の相談に、申し出のないものが新しく加わった日だけ、件数を知らせる。
 // 「新しく加わった」= 前の日の朝のメールのあとに、24 時間申し出がないと分かった相談(JST 2:00 の自動処理が escalated_at を付ける)。
+// メールは2段階認証をしなくても読めるので、画面を2段階認証の前に開いたときと同じに数える: 担当の件数に入れるのは伏せない相談だけで、
+// 伏せる相談(機微・18歳未満)は、担当に入るかを書かずに全国の数だけを添える
 // 担当はメンバーごとに決まる: 入っているチーム(2 つ以上ならそれぞれ)、入っていなければ団体全体
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { isValidCronAuthorization } from '@/lib/api/cronAuth'
 import { canSupportAtAge, currentAge, todayInTokyo } from '@/lib/domain/age'
 import { assignmentMatch, isAssigned, isContractActive, mailCounts } from '@/lib/domain/coordinator'
-import { isOwnCase } from '@/lib/domain/visibility'
+import { visibleCases } from '@/lib/domain/visibility'
 import { loadTeams, unmatchedCases } from '@/lib/server/coordinator'
+import { requireMfaForSensitive } from '@/lib/server/mfaPolicy'
 import { sendCoordinatorMorning } from '@/lib/server/notifyUser'
 import type { MorningSection } from '@/lib/server/noticeEmail'
 
@@ -42,14 +45,14 @@ export async function GET(request: Request) {
       if (!canSupportAtAge(currentAge(age?.age_years ?? null, age?.age_base_date ?? null, today))) continue
       const all = teams.get(organizationId) ?? []
       const own = all.filter((t) => t.name !== null && t.memberIds.includes(userId))
-      const face = { kind: 'ORGANIZATION' as const, userId, organizationId, organizationApproved: true, membershipActive: true, mfaVerified: true }
-      const visible = cases.filter((c) => !isOwnCase(c, face))
+      const face = { kind: 'ORGANIZATION' as const, userId, organizationId, organizationApproved: true, membershipActive: true, mfaVerified: false }
+      const { open, lockedCount } = visibleCases(cases, face, { requireMfaForSensitive: requireMfaForSensitive() })
       for (const team of own.length > 0 ? own : all.filter((t) => t.name === null)) {
-        const waiting = visible.map((c) => ({ fresh: c.escalated_at > since, match: assignmentMatch(c.assignable, team) })).filter((c) => isAssigned(c.match, team))
+        const waiting = open.map((c) => ({ fresh: c.escalated_at > since, match: assignmentMatch(c.assignable, team) })).filter((c) => isAssigned(c.match, team))
         const fresh = mailCounts(waiting.filter((c) => c.fresh).map((c) => c.match), team)
         if (fresh.total === 0) continue
         sections.set(userId, [...(sections.get(userId) ?? []), {
-          organizationId, label: team.name ?? (org.name as string), breakdown: team.regionCodes.length > 0 && team.issueAreas.length > 0, fresh, waiting: waiting.length,
+          organizationId, label: team.name ?? (org.name as string), breakdown: team.regionCodes.length > 0 && team.issueAreas.length > 0, fresh, waiting: waiting.length, locked: lockedCount,
         }])
       }
     }
