@@ -77,6 +77,7 @@
 | `v2_35_submission_keys.sql` | 同じ送信を 2 回受けないための値 `submission_key` と一意の索引を、`cases`・`messages`・`inquiries`・`case_addenda` に足す(2026-12-28、公開前の点検) |
 | `v2_36_offer_withdrawal.sql` | 申し出の取り下げ `withdraw_offer`、支えられない団体の申し出の取り下げ `withdraw_waiting_offers`、相談者の見送り `decline_offer`、支え手がいなくなった相談の後始末 `settle_unsupported_cases`(受付中に戻し、返事のない招待を取り下げ、`escalated_at` を外す)。`accept_sos_offer` は鍵を取ったあとに申し出を読む。支え手のいない「支援中」などを直す(2026-12-28) |
 | `v2_37_member_handover.sql` | 団体を離れた人の担当と受け持ちを、いちばん前からいる管理の人に替える `hand_over_member_work`。管理でなくなった人が出した招待を取り消す。所属の行の trigger で動く。招待を受ける `accept_organization_invitation`。期限切れの招待などを直す(2026-12-28) |
+| `v2_38_identity_email_matches_login.sql` | つないだ Google などの identity が持つアドレスを、いつもログインのアドレスにそろえる(`auth.identities` の trigger `match_identity_email` と、`auth.users` の trigger `match_identities_to_login_email`。identity の日時は変えない)。アドレスの変更は、いつもの `supabase` の方式で始めたものだけを受け付ける(`auth.users` の trigger `check_email_change_method`)。すでにある行もそろえる(2026-12-28、公開前の点検) |
 | `v2_90_drop_pii.sql`(未作成) | 規約とポリシーの施行のあとで、相談者の氏名・電話・住所・性別・生年月日の列を消す |
 
 Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を取り込んだ(`scripts/import-directory-entries.mts`、データは directory-data の出力)。
