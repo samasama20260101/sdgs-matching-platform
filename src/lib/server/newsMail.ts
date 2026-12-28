@@ -8,22 +8,12 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { mapInBatches } from '@/lib/concurrency'
 import { newsMailProgress, type NewsMailAudience, type NewsMailProgress, type NewsMailState } from '@/lib/domain/newsMail'
 import { buildNewsEmail } from './buttonEmail'
+import { allRows } from './readAll'
 import { mayReceiveBulkMail, openMailer } from './notifyUser'
 
 const PAGE = 1000
 const CLAIM_SIZE = 20
 const SEND_CONCURRENCY = 5
-
-async function allRows<T>(read: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
-  const all: T[] = []
-  for (;;) {
-    const { data, error } = await read(all.length, all.length + PAGE - 1)
-    if (error) throw error
-    const rows = (data ?? []) as T[]
-    all.push(...rows)
-    if (rows.length < PAGE) return all
-  }
-}
 
 // 確かめたメールアドレスのある Auth の利用者
 async function authIdsWithEmail(): Promise<Set<string>> {

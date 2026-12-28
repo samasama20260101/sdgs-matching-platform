@@ -1,6 +1,6 @@
-// ボタンのあるメール(#241): 支え手への返事のリマインドと、お知らせのメール。文章だけの版(text)と、見た目を付けた版(html)を同じ文から作る(純粋関数)。
+// ボタンのあるメール(#241): 支え手への返事のリマインド・合う相談の件数・お知らせのメール。文章だけの版(text)と、見た目を付けた版(html)を同じ文から作る(純粋関数)。
 // 件名は、ほかの知らせと同じ 1 つだけ(プライバシーポリシー 第6条の表に書いてある)。
-// リマインドには件数だけを書き、相談の題・中身・番号・相手の名前を書かない
+// リマインドと合う相談のメールには件数だけを書き、相談の題・中身・番号・相手の名前を書かない
 import type { NewsMailAudience } from '@/lib/domain/newsMail'
 import type { ReplyCounts } from '@/lib/domain/replyReminder'
 import { CONTACT_FOOTER, FOOTER, localePath, SUBJECT, type ContactOf } from './noticeEmail'
@@ -127,6 +127,33 @@ export function buildReplyReminderEmail(locale: string, counts: ReplyCounts, ori
     `${stop(contactOf.name)}\n${origin}${localePath(l, `/support/org/${contactOf.id}`)}`,
     `${ask}\n${origin}${localePath(l, '/contact')}`,
   ])
+}
+
+// ---------------------------------------------------------------------------
+// 合う相談の件数(朝 8 時)。分野・地域・緊急かどうかも書かない
+// ---------------------------------------------------------------------------
+const MATCH: Record<string, { fresh: (n: number) => string; button: string; stop: string }> = {
+  ja: {
+    fresh: (n) => `あなたに合う新しい相談が${n}件あります。`,
+    button: '相談の一覧を見る',
+    stop: 'このメールを止めるときは、アプリの「わたし」→「お知らせの受け取り方」で「あなたに合う相談」をオフにしてください。',
+  },
+  en: {
+    fresh: (n) => (n === 1 ? 'There is 1 new request that matches you.' : `There are ${n} new requests that match you.`),
+    button: 'See the list of requests',
+    stop: 'To stop these emails, turn off “Requests for you” in Me → Notifications in the app.',
+  },
+  es: {
+    fresh: (n) => (n === 1 ? 'Hay 1 consulta nueva que coincide contigo.' : `Hay ${n} consultas nuevas que coinciden contigo.`),
+    button: 'Ver la lista de consultas',
+    stop: 'Para dejar de recibir estos correos, desactiva «Consultas para ti» en Yo → Avisos dentro de la app.',
+  },
+}
+
+export function buildMatchEmail(locale: string, count: number, origin: string): ButtonEmail {
+  const l = known(locale)
+  const m = MATCH[l]
+  return render(l, [{ kind: 'text', text: m.fresh(count) }, { kind: 'button', label: m.button, url: `${origin}${localePath(l, '/support/find')}` }], [m.stop])
 }
 
 // ---------------------------------------------------------------------------

@@ -41,7 +41,7 @@ export function supabaseOn(db: Db, onInsert: (table: string) => void = () => und
     is(k: string, v: null) { this.where.push(`${k} IS ${lit(v)}`); return this }
     not(k: string, op: 'is', v: null) { this.where.push(`${k} ${op.toUpperCase()} NOT ${lit(v)}`); return this }
     in(k: string, v: unknown[]) { this.where.push(v.length ? `${k} IN (${v.map(lit).join(', ')})` : 'false'); return this }
-    order(k: string, o: { ascending: boolean }) { this.tail += `${this.tail ? ',' : ' ORDER BY'} ${k} ${o.ascending ? 'ASC' : 'DESC'}`; return this }
+    order(k: string, o: { ascending: boolean } = { ascending: true }) { this.tail += `${this.tail ? ',' : ' ORDER BY'} ${k} ${o.ascending ? 'ASC' : 'DESC'}`; return this }
     limit(n: number) { this.tail += ` LIMIT ${n}`; return this }
     range(from: number, to: number) { this.tail += ` LIMIT ${to - from + 1} OFFSET ${from}`; return this }
     single() { this.one = 'single'; return this }
@@ -51,9 +51,9 @@ export function supabaseOn(db: Db, onInsert: (table: string) => void = () => und
       this.write = `INSERT INTO ${this.table} (${Object.keys(list[0]).join(', ')}) VALUES ${list.map((r) => `(${Object.values(r).map(lit).join(', ')})`).join(', ')}`
       return this
     }
-    upsert(values: Row | Row[], _options: { onConflict: string; ignoreDuplicates: true }) {
+    upsert(values: Row | Row[], options: { onConflict: string; ignoreDuplicates?: boolean }) {
       this.insert(values)
-      this.write += ' ON CONFLICT DO NOTHING'
+      this.write += options.ignoreDuplicates ? ' ON CONFLICT DO NOTHING' : ` ON CONFLICT (${options.onConflict}) DO UPDATE SET ${Object.keys([values].flat()[0]).map((k) => `${k} = EXCLUDED.${k}`).join(', ')}`
       return this
     }
     update(values: Row) { this.write = `UPDATE ${this.table} SET ${Object.entries(values).map(([k, v]) => `${k} = ${lit(v)}`).join(', ')}`; return this }
@@ -71,7 +71,7 @@ export function supabaseOn(db: Db, onInsert: (table: string) => void = () => und
   }
   return {
     from: (table: string) => new Query(table),
-    rpc: (name: string, args: Row) => run(`SELECT to_json(${name}(${Object.entries(args).map(([k, v]) => `${k} => ${lit(v)}`).join(', ')}))`),
+    rpc: (name: string, args: Row = {}) => run(`SELECT to_json(${name}(${Object.entries(args).map(([k, v]) => `${k} => ${lit(v)}`).join(', ')}))`),
     auth: { getUser: async () => ({ data: { user: null }, error: null }), admin: { deleteUser: async () => ({ error: null }) } },
   }
 }

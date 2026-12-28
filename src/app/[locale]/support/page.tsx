@@ -16,6 +16,7 @@ import { FacePicker, useFace } from '@/components/support/useFace'
 import { regionText, useSupportCaseTitle, useWaitingText } from '@/components/support/caseText'
 import { Invitations } from '@/components/support/Invitations'
 import { messageTime, TalkRow } from '@/components/thread/TalkRow'
+import { matchMailGuide } from '@/lib/domain/matchMail'
 import { waitingLabel } from '@/lib/domain/schedule'
 import { sortTalks, talkTurn } from '@/lib/domain/talk'
 import { coordinatorHref } from '@/components/coordinator/CoordinatorPage'
@@ -49,6 +50,7 @@ function Home() {
   // どの立場の声かけかと一緒に持つ(立場を切り替えたら、前の団体の分を出さない)
   const [received, setReceived] = useState<{ face: string; nudges: ReceivedNudge[] } | null>(null)
   const [waiting, setWaiting] = useState<{ face: string; count: number } | null>(null)
+  const [mailSetup, setMailSetup] = useState<{ face: string; matchable: boolean; email: boolean } | null>(null)
   // 顔の key(文字列)で読み直す。/api/me を読み直すたびに顔の中身が作り直されても、同じ顔なら読み直さない
   const faceKey = current?.key ?? null
   const coordinator = current?.coordinator === true
@@ -61,6 +63,8 @@ function Home() {
     apiFetch<{ cases: SupportCaseItem[] }>(`/api/support/cases?face=${face}&involvement=notOffered`).then((d) => setFresh(d.cases)).catch(() => setFresh([]))
     // コーディネーターから声がかかった相談(#212)。個人の支え手には空で返る
     apiFetch<{ nudges: ReceivedNudge[] }>(`/api/support/nudges?face=${face}`).then((d) => setReceived({ face: faceKey, nudges: d.nudges })).catch(() => setReceived(null))
+    // 合う相談を知らせるメールの案内。読めなければ出さない
+    apiFetch<{ matchable: boolean; email: boolean }>(`/api/support/match-mail?face=${face}`).then((d) => setMailSetup({ face: faceKey, ...d })).catch(() => setMailSetup(null))
     // コーディネーターの札に出す、担当の申し出のない相談の件数。読めなくても札は出す
     if (coordinator) apiFetch<{ counts: { mine: number } }>(`/api/support/coordinator?face=${face}`).then((d) => setWaiting({ face: faceKey, count: d.counts.mine })).catch(() => setWaiting(null))
   }, [faceKey, coordinator])
@@ -99,6 +103,7 @@ function Home() {
   const candidates = fresh.filter((c) => !nudgedIds.has(c.id))
   const hero = turnItems.length === 0 && nudges.length === 0 ? candidates[0] ?? null : null
   const forYou = candidates.filter((c) => c !== hero).slice(0, 3)
+  const guide = mailSetup?.face === faceKey ? matchMailGuide(current, mailSetup) : null
   // 契約のない団体(コーディネーターの契約だけの団体の、確認待ち・終わったあと)には、新しい相談が見えないので出さない
   const seesNew = !(pendingOrg && current.contractOnly)
   // 審査中の団体と、コーディネーターの契約だけの団体(確認待ち・終わった・申し込んでいない)で、次に起きることが違う
@@ -182,7 +187,10 @@ function Home() {
             <Link href="/support/find" className="ml-auto inline-flex min-h-[44px] items-center text-body text-night underline underline-offset-4">{t('findMore')}</Link>
           </div>
           {forYou.length > 0 ? <Rows>{forYou.map((c) => <CaseRow key={c.id} item={c} face={face} />)}</Rows>
-            : !hero && <p className="m-0 text-body text-mist">{pendingOrg ? t('noneUntilApproved') : t('noneForYou')}</p>}
+            : !hero && (guide === null || guide === 'EMAIL') && <p className="m-0 text-body text-mist">{pendingOrg ? t('noneUntilApproved') : t('noneForYou')}</p>}
+          {guide === 'ASK_ADMIN' && <p className="m-0 text-body text-mist">{t('matchAskAdmin')}</p>}
+          {guide === 'AREAS' && <Rows><EntryRow href={`/support/org/${current.organizationId}`}>{t('matchAreas')}</EntryRow></Rows>}
+          {guide === 'EMAIL' && <Rows><EntryRow href="/me">{t('matchByEmail')}</EntryRow></Rows>}
         </section>
       )}
       <Rows>

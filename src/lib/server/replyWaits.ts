@@ -8,8 +8,8 @@ import { offerMemberUserId } from '@/lib/domain/caseMember'
 import { supportStanding } from '@/lib/domain/coordinator'
 import type { ReplyWait } from '@/lib/domain/replyReminder'
 import { supporterCaseAccess, type CaseForVisibility, type SupporterFace } from '@/lib/domain/visibility'
-import { mapInBatches } from '@/lib/concurrency'
 import { loadContractPeriods } from './coordinatorContracts'
+import { allRows, byIds } from './readAll'
 
 export type OpenReplyWait = {
   offer_id: string
@@ -29,29 +29,6 @@ export async function openReplyWaits(caseIds: readonly string[]): Promise<OpenRe
   return (data ?? []) as OpenReplyWait[]
 }
 
-// PostgREST は 1 回に 1,000 行までしか返さないので、続きを読む
-const PAGE = 1000
-async function allOpenReplyWaits(): Promise<OpenReplyWait[]> {
-  const all: OpenReplyWait[] = []
-  for (;;) {
-    const { data, error } = await supabaseAdmin.rpc('open_reply_waits', { p_case_ids: null }).range(all.length, all.length + PAGE - 1)
-    if (error) throw error
-    all.push(...((data ?? []) as OpenReplyWait[]))
-    if ((data ?? []).length < PAGE) return all
-  }
-}
-
-// id が多いと URL が長くなりすぎるので、分けて読む
-async function byIds<T>(ids: readonly (string | null)[], read: (ids: string[]) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
-  const unique = [...new Set(ids.filter((v): v is string => Boolean(v)))]
-  const chunks = Array.from({ length: Math.ceil(unique.length / 100) }, (_, i) => unique.slice(i * 100, (i + 1) * 100))
-  return (await mapInBatches(chunks, 3, async (chunk) => {
-    const { data, error } = await read(chunk)
-    if (error) throw error
-    return (data ?? []) as T[]
-  })).flat()
-}
-
 type UserRow = { id: string; age_years: number | null; age_base_date: string | null; is_suspended: boolean | null; withdrawn_at: string | null }
 
 // リマインドを送る相手。userId = 受け持つメンバー(個人の支え手は本人) / organizationId = 団体(連絡先のメールに送る)
@@ -59,7 +36,7 @@ export type RemindableWait = ReplyWait & { userId: string | null; organizationId
 
 // いまその相談を開ける支え手の分だけを返す(止めた団体・抜けたメンバー・18 歳未満になった登録などには送らない)
 export async function remindableWaits(): Promise<RemindableWait[]> {
-  const waits = await allOpenReplyWaits()
+  const waits = await allRows<OpenReplyWait>((from, to) => supabaseAdmin.rpc('open_reply_waits', { p_case_ids: null }).range(from, to))
   if (waits.length === 0) return []
   const today = todayInTokyo()
   const memberIds = waits.map((w) => (w.supporter_kind === 'INDIVIDUAL' ? w.supporter_user_id : offerMemberUserId(w)))

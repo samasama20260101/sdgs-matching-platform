@@ -5,6 +5,7 @@ import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { mapInBatches } from '@/lib/concurrency'
 import { hasAuthenticator } from '@/lib/domain/authenticator'
+import { byIds } from './readAll'
 
 const READ_CONCURRENCY = 5
 
@@ -13,17 +14,19 @@ const READ_CONCURRENCY = 5
 export async function usersWithAuthenticator(userIds: readonly string[]): Promise<Set<string>> {
   const ids = [...new Set(userIds)]
   if (ids.length === 0) return new Set()
-  const { data: users, error } = await supabaseAdmin.from('users').select('id, auth_user_id').in('id', ids)
-  if (error) {
-    console.error('[mfaEnrollment] users', error.message)
+  let users: { id: string; auth_user_id: string | null }[]
+  try {
+    users = await byIds(ids, (some) => supabaseAdmin.from('users').select('id, auth_user_id').in('id', some))
+  } catch (e) {
+    console.error('[mfaEnrollment] users', (e as { message?: string }).message)
     return new Set()
   }
-  const found = await mapInBatches(users ?? [], READ_CONCURRENCY, async (u): Promise<string | null> => {
+  const found = await mapInBatches(users, READ_CONCURRENCY, async (u): Promise<string | null> => {
     if (!u.auth_user_id) return null
     try {
-      const { data, error: authError } = await supabaseAdmin.auth.admin.getUserById(u.auth_user_id as string)
+      const { data, error: authError } = await supabaseAdmin.auth.admin.getUserById(u.auth_user_id)
       if (authError) throw authError
-      return hasAuthenticator(data.user?.factors) ? (u.id as string) : null
+      return hasAuthenticator(data.user?.factors) ? u.id : null
     } catch (e) {
       console.error('[mfaEnrollment] auth', e instanceof Error ? e.message : 'unknown')
       return null
