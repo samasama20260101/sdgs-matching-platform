@@ -1,13 +1,15 @@
 // 運営｜メールアドレスの変更(#155): 古いアドレスでログインできなくなった支援団体のメンバーのアドレスを、運営が変える。
 // 運営は先に団体の管理の人へ本人からの依頼か確かめる(画面で確かめたことを送らせる)。変えてよい人の決まりは
 // src/lib/domain/accountEmail.ts の adminEmailChangeBlocker だけで判定する(相談者・運営のアカウントは変えない)。
-// 新しいアドレスは運営が本人と確かめたものなので、確認のメールを送らずに確定する。変えたことは audit_logs に残す(アドレスは残さない)
+// 新しいアドレスは運営が本人と確かめたものなので、確認のメールを送らずに確定する。変えたことは audit_logs に残す(アドレスは残さない)。
+// 変え終えたら、今までのアドレスにも知らせる。知らせを送れなくても変更は成功のままで、送れたかを previousNotified で返す(アドレスがなかった人は null)
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { adminEmailChangeBlocker, normalizeEmail } from '@/lib/domain/accountEmail'
 import { authUserIdsByEmail } from '@/lib/server/authUsers'
+import { notifyEmailChanged } from '@/lib/server/emailChangedNotice'
 
 const schema = z.object({
   organizationId: z.uuid(),
@@ -35,7 +37,7 @@ export async function POST(request: Request) {
   if (!email) return NextResponse.json({ error: 'メールアドレスの形を確かめてください', code: 'INVALID_EMAIL' }, { status: 400 })
 
   const [{ data: user, error: uError }, { data: org, error: oError }, { data: membership, error: mError }] = await Promise.all([
-    supabaseAdmin.from('users').select('id, auth_user_id, role, is_suspended').eq('id', userId).maybeSingle(),
+    supabaseAdmin.from('users').select('id, auth_user_id, role, is_suspended, locale').eq('id', userId).maybeSingle(),
     supabaseAdmin.from('organizations').select('id, application, status').eq('id', organizationId).maybeSingle(),
     supabaseAdmin.from('organization_memberships').select('status').eq('organization_id', organizationId).eq('user_id', userId).eq('status', 'ACTIVE').maybeSingle(),
   ])
@@ -64,6 +66,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'このメールアドレスは、ほかのアカウントで使われています', code: 'TAKEN' }, { status: 409 })
   }
 
+  // 変えると読めなくなるので、今までのアドレスを先に読む(LINE だけの人にはない)。読めないときは、知らせられないまま変えない
+  const { data: before, error: beforeError } = await supabaseAdmin.auth.admin.getUserById(user.auth_user_id as string)
+  if (beforeError) {
+    console.error('[api/admin/accounts/email] current', beforeError.code, beforeError.status)
+    return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  }
+  const previous = before.user.email || null
+
   const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(user.auth_user_id as string, { email, email_confirm: true })
   if (updateError) {
     if (updateError.code === 'email_exists' || updateError.status === 422) {
@@ -80,5 +90,6 @@ export async function POST(request: Request) {
     metadata: { organization_id: organizationId, confirmed_with_organization: true },
   })
   if (logError) console.error('[api/admin/accounts/email] audit', logError.code)
-  return NextResponse.json({ ok: true })
+  const previousNotified = previous ? await notifyEmailChanged(previous, user.locale as string) : null
+  return NextResponse.json({ ok: true, previousNotified })
 }

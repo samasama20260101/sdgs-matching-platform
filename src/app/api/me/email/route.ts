@@ -15,7 +15,8 @@ import { authUserIdsByEmail } from '@/lib/server/authUsers'
 import { allowedByRateLimit } from '@/lib/server/rateLimit'
 import { phoneNumberSince, phoneRecordToSave, savePhoneRecord } from '@/lib/server/supporterPhone'
 import { openMailer } from '@/lib/server/notifyUser'
-import { buildEmailChangeCodeEmail, buildEmailChangedEmail } from '@/lib/server/noticeEmail'
+import { buildEmailChangeCodeEmail } from '@/lib/server/noticeEmail'
+import { notifyEmailChanged } from '@/lib/server/emailChangedNotice'
 
 const SEND_LIMIT = { bucket: 'email-change-send', windowSeconds: 3600, max: 5 }
 const VERIFY_LIMIT = { bucket: 'email-change-verify', windowSeconds: 3600, max: 10 }
@@ -148,8 +149,7 @@ export async function PUT(request: Request) {
       return fail(500, 'RESTART', 'アドレスを変えられませんでした。はじめからやり直してください')
     }
     // 管理 API で変えたときは Auth が知らせを送らないので、今までのアドレスにアプリから送る(心当たりのない人が気づけるように)
-    const mailer = await openMailer()
-    if (!mailer || !(await mailer.send(current, buildEmailChangedEmail(auth.appUser.locale, mailer.origin)))) console.error('[api/me/email] 今までのアドレスに知らせを送れませんでした')
+    await notifyEmailChanged(current, auth.appUser.locale)
   }
   // アドレスは残さない
   const { error: logError } = await supabaseAdmin.from('audit_logs').insert({
