@@ -573,7 +573,7 @@
   "world": {
     "back": "Mi contribución",
     "title": "Verlo en el mundo",
-    "aboutLabel": "Cómo leer este gráfico",
+    "aboutLabel": "Cómo leer esto y cómo contamos",
     "about": "«El máximo posible» es el número si el problema se extendiera al máximo en el mundo (para un problema personal, la población mundial). «Lo enfrentan hoy» es el número de personas que enfrentan el problema hoy en el mundo. «Resueltas con samasama» es el número de consultas resueltas a través de samasama. El objetivo es cero, cuando el problema ya no existe. Los círculos no están a escala.",
     "diagramLabel": "Un gráfico con las personas que lo enfrentan hoy dentro del máximo posible, y las consultas resueltas con samasama dentro de ellas",
     "insideOutTitle": "Sumar resoluciones hasta el tamaño del mundo",
@@ -584,7 +584,8 @@
     "cases": "{count}",
     "growth": "En los últimos 30 días: {month} ・ En el último año: {year}",
     "mine": "Tú ayudaste en {count}",
-    "footnote": "«El máximo posible» y «lo enfrentan hoy» son estadísticas de la ONU y otros; «resueltas con samasama» es el número de resoluciones sumadas una a una. Lo mostramos como resoluciones sumadas, no como una estimación. Esta forma de contar es propia de samasama y no la ha establecido ni avalado las Naciones Unidas ni nadie más.",
+    "footnote": "Esta forma de contar es propia de samasama y no la ha establecido ni avalado las Naciones Unidas ni nadie más.",
+    "countNote": "«El máximo posible» y «lo enfrentan hoy» son estadísticas de la ONU y otros; «resueltas con samasama» es el número de resoluciones sumadas una a una. Lo mostramos como resoluciones sumadas, no como una estimación.",
     "loadFailed": "No se pudo cargar. Inténtalo de nuevo más tarde",
     "possibleRing": "El máximo posible",
     "facingRing": "Lo enfrentan hoy",
@@ -605,7 +606,8 @@
     "resolvedTitle": "Consultas resueltas a través de samasama",
     "goalTitle": "Objetivo",
     "goalValue": "Cero",
-    "goalNote": "El problema ya no existe en el mundo. Las metas de los ODS dicen cosas como «reducirlo a la mitad», pero samasama apunta a cero.",
+    "goalNote": "El problema ya no existe en el mundo",
+    "goalWhy": "Las metas de los ODS dicen cosas como «reducirlo a la mitad», pero samasama apunta a cero.",
     "few": "Menos de 5",
     "added": "{count}"
   },
@@ -931,10 +933,9 @@
   "terms": {
     "title": "Puntos clave de las Condiciones para personas de apoyo",
     "points": {
-      "age": "Solo pueden apoyar quienes tengan 18 años o más y hayan alcanzado la mayoría de edad en el país donde viven",
       "purpose": "Usa las consultas y los apodos de quienes consultan solo para apoyar y no los compartas nunca",
       "sensitive": "Las consultas sobre peligro para la vida o violencia, y las de menores de 18 años, solo las puede leer el personal de organizaciones que hemos verificado con una entrevista o un contrato",
-      "realName": "Si te registraste a título individual y ofreces apoyo a quien consulta, tu nombre real se muestra a esa persona",
+      "realName": "Cuando alguien registrado a título individual ofrece apoyo, su nombre real se muestra a quien consulta",
       "records": "Los registros de contribución quedan a tu nombre. Se conservan también después de tu baja, separados de tu nombre",
       "stop": "Si no cumples las condiciones, podemos suspender el uso"
     },
@@ -942,7 +943,7 @@
     "adult": "Tengo 18 años o más y he alcanzado la mayoría de edad en el país donde vivo",
     "agree": "Acepto las Condiciones para personas de apoyo",
     "updatedTitle": "Las Condiciones para personas de apoyo han cambiado",
-    "updatedLead": "Hemos reorganizado las Condiciones para personas de apoyo para adaptarlas a la nueva aplicación. No puedes usar las pantallas de apoyo hasta que las aceptes. Las pantallas para consultar se pueden usar sin aceptarlas.",
+    "updatedLead": "No puedes usar las pantallas de apoyo hasta que las aceptes.",
     "continue": "Aceptar y continuar",
     "later": "Ahora no. Ir a las pantallas para consultar",
     "error": "No se pudo guardar tu aceptación. Inténtalo de nuevo."

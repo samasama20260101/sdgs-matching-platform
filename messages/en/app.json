@@ -30,17 +30,17 @@
     "points": {
       "whoSees": {
         "title": "Who reads a request",
-        "summary": "Our team, support organizations, local governments and others",
+        "summary": "Our team, support organizations, and local governments and others under contract",
         "body": "The team running this app, staff of support organizations we have approved, and staff of coordinators under contract with us (such as local governments). Requests made as a company or community are also read by registered individual supporters. Requests about life-threatening situations or violence, and requests from people under 18, are read only by staff who have set up two-step verification and verify each time they sign in."
       },
       "sensitive": {
         "title": "Health and family matters",
-        "summary": "If you write them, these readers and companies receive them",
+        "summary": "If you write them in a request, its readers and the companies above receive them",
         "body": "A request may include information that needs special care, such as illness, disability or family circumstances. The people under “Who reads a request” read this too, and it may be part of what we send to companies in the United States and Singapore. Before sending text to an AI service we hide contact details, but not these circumstances."
       },
       "thread": {
         "title": "Who reads your messages",
-        "summary": "The supporter you choose (also our team under a warrant or in an emergency)",
+        "summary": "The supporter you choose (also our team under a court warrant or in an emergency)",
         "body": "Only you and the supporter you choose. If you choose an organization, its current members can read them. We look at them only when a court warrant requires it or there is an urgent need to protect someone’s life or safety."
       },
       "records": {
@@ -54,7 +54,7 @@
     "abroad": {
       "title": "Sent to companies in the United States and Singapore",
       "summary": "Your registration, requests and messages",
-      "lead": "To run this app we use services from companies in the United States and Singapore. The information we send may include health or family matters written in your request. We hide contact details before sending text to an AI service.",
+      "lead": "To run this app we use services from companies in the United States and Singapore. The information we send may include health or family matters written in your request. In text sent to the AI company, we hide only contact details.",
       "details": "What each company does and receives",
       "supabase": {
         "name": "Supabase (Singapore)",
@@ -83,11 +83,11 @@
     "translate": {
       "title": "About message translation",
       "body": "When you and the other person use different languages, pressing “See translation” sends the messages to an AI company (Anthropic, United States) to translate them. Contact details are hidden first. Messages you write are also sent when the other person presses “See translation”.",
-      "agree": "(Optional) I also agree to sending messages to an AI company (United States) for translation",
+      "agree": "(Optional) I also agree to sending messages to an AI company (United States) to translate them",
       "note": "If you do not agree, your messages are not sent and you cannot see translations. You can change this any time on the “Me” page (settings)."
     },
     "error": "We could not save this. Please try again.",
-    "updatedTitle": "Our Terms and Privacy Policy have changed",
+    "updatedTitle": "Our Terms of Use and Privacy Policy have changed",
     "continue": "Agree and continue",
     "signOut": "Sign out without agreeing",
     "withdraw": "Go to the page to leave samasama",
@@ -294,7 +294,9 @@
     "emailTaken": "This email address is already used by another account",
     "emailNeedsMfa": "Please complete two-step verification, then try again.",
     "linkLine": "Connect LINE",
-    "linkLineNote": "Once connected, you can sign in with LINE. We only receive an identifier that LINE provides for this service, not your name or email address.",
+    "linkLineNote": "Once connected, you can sign in with LINE.",
+    "linkLineTipLabel": "What we receive from LINE",
+    "linkLineTip": "We only receive an identifier that LINE provides for this service, not your name or email address.",
     "linkLineSuggest": "Connect LINE to sign in with LINE from next time.",
     "unlinkLine": "Disconnect LINE",
     "unlinkLineConfirm": "You will sign in to LINE again to confirm, and then it will be disconnected. LY Corporation will be notified, and the connection between this service and LINE will be removed.",
@@ -316,7 +318,9 @@
     "withdrawNoLineBody": "If you can't sign in to LINE, you can delete your account and leave the LINE connection as it is. You can remove the connection in the LINE app under Settings > Account > Authorized apps.",
     "withdrawNoLineYes": "Delete my account and keep the LINE connection",
     "translate": "Message translation",
-    "translateNote": "When this is on, pressing “See translation” sends messages, with contact details hidden, to an AI company (Anthropic, United States). Messages you write are also sent when the other person presses “See translation”. When it is off, your messages are not sent and you cannot see translations.",
+    "translateNote": "When on, viewing a translation sends the messages to an AI company (United States)",
+    "translateTipLabel": "About message translation",
+    "translateTip": "Pressing “See translation” sends messages, with contact details hidden, to an AI company (Anthropic, United States). Messages you write are also sent when the other person presses “See translation”. When this is off, your messages are not sent and you cannot see translations.",
     "translateFailed": "We could not change this. Please try again.",
     "handover": "Enter a handover code",
     "handoverNote": "For those whose consultation was registered by a support organization"

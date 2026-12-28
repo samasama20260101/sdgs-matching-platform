@@ -73,7 +73,8 @@ function OfferCard({ offer, canChoose, full, onAct }: { offer: ConsulteeOffer; c
       {canChoose && (
         <div className="flex flex-col">
           <Button disabled={busy || full} aria-label={offer.invitedByName ? t('agreeInviteLabel', { name: who }) : t('chooseLabel', { name: who })} onClick={() => void act('accept')}>{offer.invitedByName ? t('agreeInvite') : t('choose')}</Button>
-          {opened && <Button variant="quiet" disabled={busy} onClick={() => void act('decline')} className="self-center">{t('pass')}</Button>}
+          {/* 招かれた団体は相談者が呼んだ相手ではないので、断る道をいつも見せる */}
+          {(opened || offer.invitedByName) && <Button variant="quiet" disabled={busy} onClick={() => void act('decline')} className="self-center">{t('pass')}</Button>}
         </div>
       )}
     </article>

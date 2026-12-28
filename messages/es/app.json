@@ -30,12 +30,12 @@
     "points": {
       "whoSees": {
         "title": "Quién lee una consulta",
-        "summary": "Nuestro equipo, organizaciones de apoyo, gobiernos locales y otros",
+        "summary": "Nuestro equipo, organizaciones de apoyo, y gobiernos locales y otros con contrato",
         "body": "El equipo de esta aplicación, el personal de las organizaciones de apoyo que hemos aprobado y el de los coordinadores con contrato (por ejemplo, gobiernos locales). Las consultas hechas como empresa o comunidad también las leen personas registradas para apoyar a título individual. Las consultas sobre peligro de vida o violencia, y las de menores de 18 años, solo las lee el personal que ha configurado la verificación en dos pasos y se verifica cada vez que inicia sesión."
       },
       "sensitive": {
         "title": "Salud y situación familiar",
-        "summary": "Si lo escribes, lo reciben estas personas y empresas",
+        "summary": "Si los escribes en una consulta, los reciben quienes la leen y las empresas de arriba",
         "body": "Una consulta puede incluir datos que requieren un cuidado especial, como enfermedades, discapacidad o la situación familiar. También los leen las personas indicadas en «Quién lee una consulta», y pueden formar parte de lo que enviamos a empresas de Estados Unidos y Singapur. Antes de enviar texto a un servicio de IA ocultamos los datos de contacto, pero no estas circunstancias."
       },
       "thread": {
@@ -54,7 +54,7 @@
     "abroad": {
       "title": "Lo que reciben empresas de Estados Unidos y Singapur",
       "summary": "Tus datos de registro, consultas y mensajes",
-      "lead": "Para que la aplicación funcione usamos servicios de empresas de Estados Unidos y Singapur. Lo que enviamos puede incluir datos de salud o familiares escritos en tu consulta. Antes de enviar texto a un servicio de IA, ocultamos los datos de contacto.",
+      "lead": "Para que la aplicación funcione usamos servicios de empresas de Estados Unidos y Singapur. Lo que enviamos puede incluir datos de salud o familiares escritos en tu consulta. En el texto que enviamos a la empresa de IA solo ocultamos los datos de contacto.",
       "details": "Qué hace y qué recibe cada empresa",
       "supabase": {
         "name": "Supabase (Singapur)",
@@ -87,7 +87,7 @@
       "note": "Si no aceptas, tus mensajes no se envían y no puedes ver traducciones. Puedes cambiarlo cuando quieras en la página «Yo» (ajustes)."
     },
     "error": "No se pudo guardar. Inténtalo de nuevo.",
-    "updatedTitle": "Han cambiado los Términos y la Política de privacidad",
+    "updatedTitle": "Han cambiado los Términos de uso y la Política de privacidad",
     "continue": "Aceptar y continuar",
     "signOut": "Cerrar sesión sin aceptar",
     "withdraw": "Ir a la página para darme de baja",
@@ -294,7 +294,9 @@
     "emailTaken": "Este correo ya lo usa otra cuenta",
     "emailNeedsMfa": "Completa la verificación en dos pasos y vuelve a intentarlo.",
     "linkLine": "Conectar LINE",
-    "linkLineNote": "Una vez conectado, podrás entrar con LINE. Solo recibimos un identificador que LINE proporciona para este servicio, no tu nombre ni tu correo.",
+    "linkLineNote": "Una vez conectado, podrás entrar con LINE.",
+    "linkLineTipLabel": "Qué recibimos de LINE",
+    "linkLineTip": "Solo recibimos un identificador que LINE proporciona para este servicio, no tu nombre ni tu correo.",
     "linkLineSuggest": "Conecta LINE para entrar con LINE la próxima vez.",
     "unlinkLine": "Desconectar LINE",
     "unlinkLineConfirm": "Volverás a entrar en LINE para confirmarlo y luego se desconectará. Se notificará a LY Corporation y se eliminará la conexión entre este servicio y LINE.",
@@ -316,7 +318,9 @@
     "withdrawNoLineBody": "Si no puedes entrar en LINE, puedes borrar tu cuenta dejando la conexión con LINE. Puedes quitar la conexión en la app de LINE, en Ajustes > Cuenta > Apps autorizadas.",
     "withdrawNoLineYes": "Borrar mi cuenta y dejar la conexión con LINE",
     "translate": "Traducción de mensajes",
-    "translateNote": "Si está activado, al pulsar «Ver traducción» enviamos los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos). Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción». Si está desactivado, tus mensajes no se envían y no puedes ver traducciones.",
+    "translateNote": "Si está activado, al ver una traducción se envían los mensajes a una empresa de IA (Estados Unidos)",
+    "translateTipLabel": "Sobre la traducción de mensajes",
+    "translateTip": "Al pulsar «Ver traducción» enviamos los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos). Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción». Si está desactivado, tus mensajes no se envían y no puedes ver traducciones.",
     "translateFailed": "No se pudo cambiar. Inténtalo de nuevo.",
     "handover": "Introducir código de transferencia",
     "handoverNote": "Para quienes registraron su consulta a través de una organización de apoyo"

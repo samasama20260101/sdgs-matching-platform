@@ -573,7 +573,7 @@
   "world": {
     "back": "My contributions",
     "title": "See it in the world",
-    "aboutLabel": "How to read this diagram",
+    "aboutLabel": "How to read this and how we count",
     "about": "\"Most it could reach\" is the number if the problem spread as far as it could in the world (for a personal problem, the world population). \"Facing it now\" is the number of people facing the problem in the world today. \"Resolved through samasama\" is the number of requests resolved through samasama. The goal is zero, where the problem no longer exists. The circles are not drawn to scale.",
     "diagramLabel": "A diagram with the people facing it now inside the most it could reach, and the requests resolved through samasama inside that",
     "insideOutTitle": "Build up resolutions to the size of the world",
@@ -584,7 +584,8 @@
     "cases": "{count}",
     "growth": "In the last 30 days: {month} ・ In the last year: {year}",
     "mine": "You helped with {count}",
-    "footnote": "\"Most it could reach\" and \"facing it now\" are statistics from the UN and others; \"resolved through samasama\" is the number of resolutions added up one by one. We show it as resolutions added up, not as an estimate. This way of counting is samasama's own and is not set or endorsed by the United Nations or anyone else.",
+    "footnote": "This way of counting is samasama's own and is not set or endorsed by the United Nations or anyone else.",
+    "countNote": "\"Most it could reach\" and \"facing it now\" are statistics from the UN and others; \"resolved through samasama\" is the number of resolutions added up one by one. We show it as resolutions added up, not as an estimate.",
     "loadFailed": "Couldn't load. Please try again later",
     "possibleRing": "Most it could reach",
     "facingRing": "Facing it now",
@@ -605,7 +606,8 @@
     "resolvedTitle": "Requests resolved through samasama",
     "goalTitle": "Goal",
     "goalValue": "Zero",
-    "goalNote": "The problem no longer exists in the world. The SDG targets say things like \"halve it\", but samasama aims for zero.",
+    "goalNote": "The problem no longer exists in the world",
+    "goalWhy": "The SDG targets say things like \"halve it\", but samasama aims for zero.",
     "few": "Fewer than 5",
     "added": "{count}"
   },
@@ -931,10 +933,9 @@
   "terms": {
     "title": "Key points of the Terms for Supporters",
     "points": {
-      "age": "You can act as a supporter only if you are 18 or older and have reached the age of adulthood in the country where you live",
       "purpose": "Use requests and requesters' nicknames only to support them, and never share them",
       "sensitive": "Requests about life-threatening situations or violence, and requests from people under 18, can be read only by staff of organizations we have checked through an interview or a contract",
-      "realName": "If you registered as an individual and offer to help a requester, your real name is shown to that requester",
+      "realName": "When someone registered as an individual offers support, their real name is shown to the person seeking help",
       "records": "Contribution records are kept as your own record. They stay after you leave samasama, separated from your name",
       "stop": "If you do not follow the terms, we may suspend your use"
     },
@@ -942,7 +943,7 @@
     "adult": "I am 18 or older and have reached the age of adulthood in the country where I live",
     "agree": "I agree to the Terms for Supporters",
     "updatedTitle": "The Terms for Supporters have changed",
-    "updatedLead": "We have reorganized the Terms for Supporters to match the new app. You cannot use the supporter screens until you agree. You can still use the requester screens without agreeing.",
+    "updatedLead": "You cannot use the supporter screens until you agree.",
     "continue": "Agree and continue",
     "later": "Not now. Go to the requester screens",
     "error": "We could not save your agreement. Please try again."

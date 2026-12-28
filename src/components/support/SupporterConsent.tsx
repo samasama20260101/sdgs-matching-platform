@@ -12,7 +12,8 @@ import { ButtonLink } from '@/components/app/ButtonLink'
 import { FormSection } from './formParts'
 import { StopPublication } from './RecordPublication'
 
-const SUPPORTER_POINTS = ['age', 'purpose', 'sensitive', 'realName', 'records', 'stop'] as const
+// 年齢の決まりは、下の申告の欄と同じことなので要点に入れない
+const SUPPORTER_POINTS = ['purpose', 'sensitive', 'realName', 'records', 'stop'] as const
 
 export type SupporterConsentChoice = { agreed: boolean; adult: boolean }
 export const NO_SUPPORTER_CONSENT: SupporterConsentChoice = { agreed: false, adult: false }

@@ -260,7 +260,7 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
         )}
       </div>
       {!linked && notice === 'suggest' && <p className="m-0 rounded-tool bg-kinari p-4 text-body leading-[1.7] text-ink">{t('linkLineSuggest')}</p>}
-      {!linked && <p className="m-0 text-note leading-[1.7] text-mist">{t('linkLineNote')}</p>}
+      {!linked && <p className="m-0 text-note leading-[1.7] text-mist">{t('linkLineNote')} <span className="ml-1 inline-flex align-middle"><Tip label={t('linkLineTipLabel')}>{t('linkLineTip')}</Tip></span></p>}
       {noticeText && <p className={cx('m-0 text-note', notice === 'inUse' || notice === 'failed' ? 'text-coral-ink' : 'text-leaf-ink')} role="status">{noticeText}</p>}
       {linked && (canUnlinkLine(loginMethods) ? (
         confirming ? (
@@ -333,7 +333,10 @@ function TranslateRow({ on, onChanged }: { on: boolean; onChanged: () => Promise
   }
   return (
     <li className="flex flex-col gap-2 py-4">
-      <Toggle label={t('translate')} description={t('translateNote')} checked={on} disabled={busy} onChange={(v) => void change(v)} />
+      <div className="flex items-center gap-4">
+        <Toggle label={t('translate')} description={t('translateNote')} checked={on} disabled={busy} onChange={(v) => void change(v)} />
+        <Tip label={t('translateTipLabel')}>{t('translateTip')}</Tip>
+      </div>
       <ErrorNote>{error}</ErrorNote>
     </li>
   )
