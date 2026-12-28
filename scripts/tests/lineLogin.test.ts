@@ -13,7 +13,7 @@ import {
   withdrawLineStep,
 } from '../../src/lib/domain/lineLogin'
 
-// ---- 「わたし」で LINE から戻ったときの知らせ ----
+// ---- 「マイページ」で LINE から戻ったときの知らせ ----
 const q = (v: string) => new URLSearchParams(v)
 assert.equal(lineNoticeOf(q('line=linked'), q('')), 'linked')
 assert.equal(lineNoticeOf(q('line=unlinked'), q('')), 'unlinked')

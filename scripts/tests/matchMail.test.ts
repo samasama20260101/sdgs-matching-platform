@@ -62,7 +62,7 @@ test('ホームの案内は 1 つだけ。受け取れている人と、この�
 test('メールには件数・一覧へのボタン・止め方だけを書き、件名はほかの知らせと同じ', () => {
   const mail = buildMatchEmail('ja', 3, 'https://app.example')
   assert.equal(mail.subject, '明日もsamasama からのお知らせ')
-  assert.equal(mail.text, 'あなたに合う新しい相談が3件あります。\n\n相談の一覧を見る\nhttps://app.example/support/find\n\n----\nこのメールを止めるときは、アプリの「わたし」→「お知らせの受け取り方」で「あなたに合う相談」をオフにしてください。\n')
+  assert.equal(mail.text, 'あなたに合う新しい相談が3件あります。\n\n相談の一覧を見る\nhttps://app.example/support/find\n\n----\nこのメールを止めるときは、アプリの「マイページ」→「お知らせの受け取り方」で「あなたに合う相談」をオフにしてください。\n')
   assert.ok(buildMatchEmail('en', 1, 'https://app.example').text.startsWith('There is 1 new request that matches you.'))
   assert.ok(buildMatchEmail('es', 2, 'https://app.example').text.includes('https://app.example/es/support/find'))
 })
@@ -319,7 +319,7 @@ test('移行は、今ある相談をすべて知らせ済みにする。流し�
   }
 })
 
-test('「わたし」の設定: 既定はオン。オフにすると、ほかの設定を変えずに、朝のメールだけが止まる', { skip }, async () => {
+test('「マイページ」の設定: 既定はオン。オフにすると、ほかの設定を変えずに、朝のメールだけが止まる', { skip }, async () => {
   const read = async () => (await callApi('me/notifications', 'GET')).body
   const guide = async () => (await callApi('support/match-mail', 'GET')).body
   assert.deepEqual([await read(), await guide()], [{ email: true, push: false, match: true }, { matchable: true, email: true }])

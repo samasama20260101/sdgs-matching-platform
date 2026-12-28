@@ -1,6 +1,6 @@
 'use client'
 
-// 呼び名・年齢・国と地域・言語(はじめの質問と「わたし」の両方で使う)。
+// 呼び名・年齢・国と地域・言語(はじめの質問と「マイページ」の両方で使う)。
 // 名前・電話番号・住所・性別・生年月日は聞かない(盤 11)。市区町村は一覧から選び、団体コードで持つ(番地まで書けないように。#173)
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'

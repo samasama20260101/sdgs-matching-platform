@@ -16,7 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { audience } = ((await request.json().catch(() => null)) ?? {}) as { audience?: unknown }
   if (!isNewsMailAudience(audience)) return fail(400, 'メールの送信先を選んでください')
   const to = auth.authUser.email
-  if (!to) return fail(409, 'あなたのアカウントにメールアドレスが登録されていないため、テスト送信できませんでした。「わたし」の画面でメールアドレスを登録してから、もう一度お試しください')
+  if (!to) return fail(409, 'あなたのアカウントにメールアドレスが登録されていないため、テスト送信できませんでした。「マイページ」の画面でメールアドレスを登録してから、もう一度お試しください')
   const { data: post, error } = await supabaseAdmin.from('news_posts').select('id, title, body').eq('id', id).maybeSingle()
   if (error) {
     console.error('[admin/news/mail-test]', error)

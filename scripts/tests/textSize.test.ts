@@ -30,7 +30,7 @@ assert.deepEqual(run('large', true), {})
 
 console.log('textSize: ok')
 
-// 画面の文字の大きさは text-body のような名前で書く。text-[13px] と書くと「わたし」の文字の大きさが効かない
+// 画面の文字の大きさは text-body のような名前で書く。text-[13px] と書くと「マイページ」の文字の大きさが効かない
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)

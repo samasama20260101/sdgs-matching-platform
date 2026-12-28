@@ -87,7 +87,7 @@
     },
     "translateNote": "Se envían los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos) para traducirlos.",
     "consentTitle": "Para traducir necesitamos tu consentimiento",
-    "consentBody": "Enviamos los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos) para traducirlos. Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción». Puedes detenerlo cuando quieras en la página «Yo» (ajustes).",
+    "consentBody": "Enviamos los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos) para traducirlos. Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción». Puedes detenerlo cuando quieras en «Mi página».",
     "consentYes": "Aceptar y ver la traducción",
     "consentNo": "Cancelar",
     "noTranslation": "No podemos mostrar la traducción de este mensaje"

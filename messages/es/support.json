@@ -75,7 +75,7 @@
     "notOffered": "Sin ofrecimiento",
     "mine": "Ofrecido / apoyando",
     "everything": "Todas",
-    "locked": "Consultas que requieren la verificación en dos pasos: {count}. Para leerlas, introduce el código de tu app de autenticación en «Verificación en dos pasos», en la página «Yo». Si es la primera vez, configura antes la app. Se pide un código cada vez que inicias sesión.",
+    "locked": "Consultas que requieren la verificación en dos pasos: {count}. Para leerlas, introduce el código de tu app de autenticación en «Verificación en dos pasos», en «Mi página». Si es la primera vez, configura antes la app. Se pide un código cada vez que inicias sesión.",
     "loadFailed": "No se pudo cargar",
     "count": "{count, plural, one {# consulta coincide} other {# consultas coinciden}}",
     "subject": "De quién es la solicitud",
@@ -94,7 +94,7 @@
     "columnOffers": "Ofrecimientos",
     "offersCount": "{count}",
     "lockedShort": "{count, plural, one {Hay # consulta más visible} other {Hay # consultas más visibles}} tras verificar con una app de autenticación",
-    "lockedLink": "Verificar en «Yo» con una app de autenticación",
+    "lockedLink": "Verificar en «Mi página» con una app de autenticación",
     "lockedTipLabel": "Sobre la verificación"
   },
   "case": {
@@ -144,7 +144,7 @@
     "acceptInvitation": "Aceptar",
     "declineInvitation": "Rechazar",
     "notFound": "No encontramos la consulta.",
-    "lockedBody": "Para leer esta consulta, introduce el código de tu app de autenticación en «Verificación en dos pasos», en la página «Yo». Se pide cada vez que inicias sesión, aunque ya lo hayas hecho antes.",
+    "lockedBody": "Para leer esta consulta, introduce el código de tu app de autenticación en «Verificación en dos pasos», en «Mi página». Se pide cada vez que inicias sesión, aunque ya lo hayas hecho antes.",
     "addedOn": "Añadido el {date}",
     "youLeadDone": "Dirigiste el apoyo",
     "youTogetherDone": "Apoyaste junto con otros",
@@ -165,7 +165,7 @@
     "tip": "Pasas a apoyar con la misma cuenta. Tus propias consultas nunca se ven desde la parte de apoyar.",
     "underAgeTitle": "Puedes apoyar a partir de los 18 años",
     "underAgeBody": "La misma norma se aplica en todos los países. Puedes seguir haciendo consultas como siempre.",
-    "underAgeFix": "Si tu edad no es correcta, puedes cambiarla en la página Yo",
+    "underAgeFix": "Si tu edad no es correcta, puedes cambiarla en Mi página",
     "tab": {
       "individual": "Como persona",
       "organization": "Como organización de apoyo"
@@ -395,7 +395,7 @@
     "worldHint": "Toca un indicador para ver cuántas personas en el mundo enfrentan ese problema",
     "perIndicator": "{count}",
     "loadFailed": "No se pudo cargar. Inténtalo de nuevo más tarde",
-    "hiddenIndicators": "En las consultas sobre peligro para la vida, violencia o situaciones similares, y en las de menores de 18 años, los indicadores aparecen cuando completas la verificación en dos pasos en «Yo».",
+    "hiddenIndicators": "En las consultas sobre peligro para la vida, violencia o situaciones similares, y en las de menores de 18 años, los indicadores aparecen cuando completas la verificación en dos pasos en «Mi página».",
     "hiddenIndicatorsNoAccess": "Como no eres miembro de una organización de apoyo, no se muestran los indicadores de las consultas sobre peligro para la vida, violencia o situaciones similares, ni los de las consultas de menores de 18 años.",
     "share": {
       "title": "Publicar o guardar tu registro",

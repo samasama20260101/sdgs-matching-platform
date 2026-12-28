@@ -136,17 +136,17 @@ const MATCH: Record<string, { fresh: (n: number) => string; button: string; stop
   ja: {
     fresh: (n) => `あなたに合う新しい相談が${n}件あります。`,
     button: '相談の一覧を見る',
-    stop: 'このメールの配信を停止するには、アプリの「わたし」→「通知設定」で「あなたに合う相談」をオフにしてください。',
+    stop: 'このメールの配信を停止するには、アプリの「マイページ」→「通知設定」で「あなたに合う相談」をオフにしてください。',
   },
   en: {
     fresh: (n) => (n === 1 ? 'There is 1 new request that matches you.' : `There are ${n} new requests that match you.`),
     button: 'See the list of requests',
-    stop: 'To stop these emails, turn off “Requests for you” in Me → Notifications in the app.',
+    stop: 'To stop these emails, turn off “Requests for you” in My page → Notifications in the app.',
   },
   es: {
     fresh: (n) => (n === 1 ? 'Hay 1 consulta nueva que coincide contigo.' : `Hay ${n} consultas nuevas que coinciden contigo.`),
     button: 'Ver la lista de consultas',
-    stop: 'Para dejar de recibir estos correos, desactiva «Consultas para ti» en Yo → Avisos dentro de la app.',
+    stop: 'Para dejar de recibir estos correos, desactiva «Consultas para ti» en Mi página → Avisos dentro de la app.',
   },
 }
 

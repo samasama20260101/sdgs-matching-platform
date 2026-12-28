@@ -14,14 +14,14 @@ const BODY: Record<string, string> = {
 }
 
 export const FOOTER: Record<string, string> = {
-  ja: 'このメールの配信を停止するには、アプリの「わたし」→「通知設定」でメールをオフにしてください。',
-  en: 'To stop these emails, turn off email in Me → Notifications in the app.',
-  es: 'Para dejar de recibir estos correos, desactiva el correo en Yo → Avisos dentro de la app.',
+  ja: 'このメールの配信を停止するには、アプリの「マイページ」→「通知設定」でメールをオフにしてください。',
+  en: 'To stop these emails, turn off email in My page → Notifications in the app.',
+  es: 'Para dejar de recibir estos correos, desactiva el correo en Mi página → Avisos dentro de la app.',
 }
 
 // 支援団体の連絡先のメール(部署の代表アドレスなど、#229)に送るときの文。アプリを使っていない職員が読むこともあるので、
 // 何のサービスかと、どの団体あてか(宛先の団体自身の名前)、メンバーに伝えてほしいことを書く。
-// 「わたし」の設定では止まらないので、止め方は団体のページの連絡先を消すこと。管理者が分からない人のために、お問い合わせも書く
+// 「マイページ」の設定では止まらないので、止め方は団体のページの連絡先を消すこと。管理者が分からない人のために、お問い合わせも書く
 export type ContactOf = { id: string; name: string }
 const CONTACT_BODY: Record<string, (name: string) => string> = {
   ja: (name) => `「明日もsamasama」は、困りごとの相談を支援団体などにつなぐサービスです。\nこのサービスに登録されている「${name}」に、新しい通知があります。「${name}」でこのサービスを使っている方に、このメールを転送するなどしてお伝えください。通知は、次のページにログインすると確認できます。`,
@@ -85,7 +85,7 @@ export function buildNewOwnerEmail(locale: string, organization: { id: string; n
 
 // ---------------------------------------------------------------------------
 // コーディネーターからの声かけ(#212)。支援団体のメンバー宛てなので、相談の番号とコーディネーターの団体名は本文に書く。相談の内容は書かない。
-// 件名は、ほかの知らせと同じ 1 つだけ(プライバシーポリシー 第6条の表と、「わたし」の受け取り方の説明に書いてある)
+// 件名は、ほかの知らせと同じ 1 つだけ(プライバシーポリシー 第6条の表と、「マイページ」の受け取り方の説明に書いてある)
 // ---------------------------------------------------------------------------
 const NUDGE: Record<string, (name: string, displayId: string) => string> = {
   ja: (name, id) => `申し出のない相談を支援団体につなぐコーディネーターの${name}から、相談 ${id} を見てほしいと声がかかりました。内容は「明日もsamasama」で確認してください。`,
@@ -136,7 +136,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `・担当の社会課題の相談 ${n} 件`,
     both: (n) => `・地域と社会課題の両方に当てはまる相談 ${n} 件(上の 2 つにも含まれます)`,
     waiting: (n) => `以前からの相談と合わせて、申し出待ちの相談は ${n} 件です。`,
-    locked: (n) => `ほかに、2段階認証をすると見られる相談が、全国で ${n} 件あります。担当の相談が含まれているかを確認するには、ログインして、「わたし」の画面で認証アプリを登録してください。`,
+    locked: (n) => `ほかに、2段階認証をすると見られる相談が、全国で ${n} 件あります。担当の相談が含まれているかを確認するには、ログインして、「マイページ」の画面で認証アプリを登録してください。`,
     footer: 'このメールの配信を停止するには、コーディネーターの画面の「設定」でオフにしてください。',
   },
   en: {
@@ -147,7 +147,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `- On your social issues: ${n}`,
     both: (n) => `- Matching both (also counted above): ${n}`,
     waiting: (n) => `Including earlier ones, requests waiting for an offer: ${n}`,
-    locked: (n) => `Other requests nationwide that need two-step verification to view: ${n}. To check whether any are assigned to you, sign in and register an authenticator app on the Me page.`,
+    locked: (n) => `Other requests nationwide that need two-step verification to view: ${n}. To check whether any are assigned to you, sign in and register an authenticator app on My page.`,
     footer: 'To stop these emails, turn them off under Settings on the coordinator page.',
   },
   es: {
@@ -158,7 +158,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `- De tus temas sociales: ${n}`,
     both: (n) => `- De ambos (también incluidas arriba): ${n}`,
     waiting: (n) => `Con las anteriores, consultas que esperan un ofrecimiento: ${n}`,
-    locked: (n) => `Otras consultas de todo el país que requieren la verificación en dos pasos: ${n}. Para comprobar si alguna está asignada a tu organización, inicia sesión y registra una app de autenticación en la página Yo.`,
+    locked: (n) => `Otras consultas de todo el país que requieren la verificación en dos pasos: ${n}. Para comprobar si alguna está asignada a tu organización, inicia sesión y registra una app de autenticación en Mi página.`,
     footer: 'Para dejar de recibir estos correos, desactívalos en Ajustes, en la página de coordinación.',
   },
 }

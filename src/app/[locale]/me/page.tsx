@@ -1,6 +1,6 @@
 'use client'
 
-// わたし(盤 17): 呼び名・地域・言語・年齢 / 知らせの受け取り方 / ログインの方法(メールアドレスの変更 #155、LINE をつなぐ・外す #181) / 支える側にもなる / 退会
+// マイページ(盤 17): 呼び名・地域・言語・年齢 / 知らせの受け取り方 / ログインの方法(メールアドレスの変更 #155、LINE をつなぐ・外す #181) / 支える側にもなる / 退会
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'

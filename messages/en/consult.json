@@ -87,7 +87,7 @@
     },
     "translateNote": "This sends the messages, with contact details hidden, to an AI company (Anthropic, United States) for translation.",
     "consentTitle": "Translation needs your consent",
-    "consentBody": "We send messages, with contact details hidden, to an AI company (Anthropic, United States) for translation. Messages you write are also sent when the other person presses “See translation”. You can stop this any time on the “Me” page (settings).",
+    "consentBody": "We send messages, with contact details hidden, to an AI company (Anthropic, United States) for translation. Messages you write are also sent when the other person presses “See translation”. You can stop this any time on “My page”.",
     "consentYes": "Agree and see translation",
     "consentNo": "Cancel",
     "noTranslation": "We cannot show a translation of this message"

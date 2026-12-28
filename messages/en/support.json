@@ -75,7 +75,7 @@
     "notOffered": "Not offered yet",
     "mine": "Offered / supporting",
     "everything": "All",
-    "locked": "Requests that need two-step verification: {count}. To read them, enter your authenticator app code under \"Two-step verification\" on the Me page. If this is your first time, set up the app first. You need a code each time you log in.",
+    "locked": "Requests that need two-step verification: {count}. To read them, enter your authenticator app code under \"Two-step verification\" on My page. If this is your first time, set up the app first. You need a code each time you log in.",
     "loadFailed": "Couldn't load",
     "count": "{count, plural, one {# matching request} other {# matching requests}}",
     "subject": "Whose request",
@@ -94,7 +94,7 @@
     "columnOffers": "Offers",
     "offersCount": "{count}",
     "lockedShort": "{count, plural, one {# more request is} other {# more requests are}} visible after you verify with an authenticator app",
-    "lockedLink": "Verify in “Me” with an authenticator app",
+    "lockedLink": "Verify in “My page” with an authenticator app",
     "lockedTipLabel": "About verification"
   },
   "case": {
@@ -144,7 +144,7 @@
     "acceptInvitation": "Accept",
     "declineInvitation": "Decline",
     "notFound": "Request not found.",
-    "lockedBody": "To read this request, enter your authenticator app code under \"Two-step verification\" on the Me page. You need to do this each time you log in, even if you have done it before.",
+    "lockedBody": "To read this request, enter your authenticator app code under \"Two-step verification\" on My page. You need to do this each time you log in, even if you have done it before.",
     "addedOn": "Added on {date}",
     "youLeadDone": "You led the support",
     "youTogetherDone": "You supported together with others",
@@ -165,7 +165,7 @@
     "tip": "You become a supporter with the same account. Your own requests are never visible from the supporter side.",
     "underAgeTitle": "You can become a supporter from age 18",
     "underAgeBody": "The same rule applies in every country. You can still ask for help as usual.",
-    "underAgeFix": "If your age is wrong, you can correct it on the Me page",
+    "underAgeFix": "If your age is wrong, you can correct it on My page",
     "tab": {
       "individual": "As an individual",
       "organization": "As a support organization"
@@ -395,7 +395,7 @@
     "worldHint": "Tap an indicator to see how many people in the world face that problem",
     "perIndicator": "{count}",
     "loadFailed": "Couldn't load. Please try again later",
-    "hiddenIndicators": "For requests involving danger to life, violence or similar concerns, and requests from people under 18, indicators appear after you complete two-step verification under “Me”.",
+    "hiddenIndicators": "For requests involving danger to life, violence or similar concerns, and requests from people under 18, indicators appear after you complete two-step verification under “My page”.",
     "hiddenIndicatorsNoAccess": "Because you are not a member of a support organization, indicators are not shown for requests involving danger to life, violence or similar concerns, or for requests from people under 18.",
     "share": {
       "title": "Publish or save your record",

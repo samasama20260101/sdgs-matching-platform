@@ -24,7 +24,7 @@ function Contributions() {
   const tBadge = useTranslations('sdgs.badge')
   const [thanksOpen, setThanksOpen] = useState(false)
   const { data, error } = useLoad(fetchContributions)
-  // 2段階認証を「わたし」でできるのは、支援団体のメンバーだけ
+  // 2段階認証を「マイページ」でできるのは、支援団体のメンバーだけ
   const canVerify = useReadyMe()?.faces.organizations.some((o) => o.supporter) === true
   const label = (code: string) => { const key = recordLabelKey(code); return key ? tSdgs(key) : code }
   // 記録を読めなかったときも、公開は止められるようにする

@@ -50,7 +50,7 @@ test('リマインドの文: 件数・目安・開く先・止め方。件名は
     const mail = buildReplyReminderEmail(locale, { waiting: 3, overdue: 1 }, ORIGIN)
     for (const w of words) assert.ok(mail.text.includes(w) && mail.html.includes(w), `${locale} ${w}`)
   }
-  // 団体の連絡先には、「わたし」でなく団体のページでの止め方を書く
+  // 団体の連絡先には、「マイページ」でなく団体のページでの止め方を書く
   const contact = buildReplyReminderEmail('ja', { waiting: 1, overdue: 0 }, ORIGIN, { id: 'o-9', name: 'テスト町 <福祉課>' })
   assert.ok(contact.text.includes('/support/org/o-9') && contact.text.includes('テスト町 <福祉課>') && !contact.text.includes('あなたの') && !contact.text.includes('お知らせの受け取り方'))
   assert.ok(contact.html.includes('テスト町 &#60;福祉課&#62;') && !contact.html.includes('<福祉課>'))

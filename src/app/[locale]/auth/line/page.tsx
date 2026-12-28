@@ -1,7 +1,7 @@
 'use client'
 
 // LINE に入り直したあとに戻る先(#181)。退会と「LINE を外す」の前に、LINE の権限を取り消すために入り直してもらう。
-// LINE が付けた code と state をそのまま /api/me/line/complete に渡し、結果に合わせて「わたし」かトップへ移る。
+// LINE が付けた code と state をそのまま /api/me/line/complete に渡し、結果に合わせて「マイページ」かトップへ移る。
 // コードは 1 回しか使えないので、二重に送らない(開発時の副作用の二度呼びは startedRef で止める。読み直したときは LINE が断るので「確かめられませんでした」になる)
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
@@ -42,7 +42,7 @@ export default function LineReauthPage() {
           await signOut()
           router.replace('/')
         } else {
-          // 画面の中の移動で戻るので、共有している「わたし」の情報(ログインの方法)を読み直してから移る
+          // 画面の中の移動で戻るので、共有している「マイページ」の情報(ログインの方法)を読み直してから移る
           await refresh()
           router.replace('/me?line=unlinked')
         }

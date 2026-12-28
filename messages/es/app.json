@@ -17,7 +17,7 @@
     "talk": "Mensajes",
     "learn": "Conocer",
     "find": "Buscar",
-    "me": "Yo"
+    "me": "Mi página"
   },
   "gate": {
     "suspended": "Esta cuenta no se puede usar ahora. Escríbenos desde el formulario de contacto.",
@@ -87,7 +87,7 @@
       "title": "Traducción de mensajes (puedes usar la aplicación sin aceptar)",
       "body": "Si tú y la otra persona usáis idiomas distintos, al pulsar «Ver traducción» enviamos los mensajes a una empresa de IA (Anthropic, Estados Unidos) para traducirlos. Antes ocultamos los datos de contacto. Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción».",
       "agree": "Acepto que los mensajes se envíen a una IA para traducirlos",
-      "note": "Si no aceptas, tus mensajes no se envían y no puedes ver traducciones. Puedes cambiarlo cuando quieras en la página «Yo» (ajustes)."
+      "note": "Si no aceptas, tus mensajes no se envían y no puedes ver traducciones. Puedes cambiarlo cuando quieras en «Mi página»."
     },
     "error": "No se pudo guardar. Inténtalo de nuevo.",
     "updatedTitle": "Han cambiado los Términos de uso y la Política de privacidad",
@@ -123,7 +123,7 @@
     "loginTitleEmailOnly": "Continúa con tu correo electrónico",
     "codeTitle": "Escribe el código que te enviamos",
     "loginTipLabel": "Cómo funciona el acceso",
-    "loginTip": "No hay contraseña. La próxima vez entra de la misma forma. Tu correo se usa para entrar y para los avisos que actives en «Yo». Nunca se muestra a quienes ofrecen apoyo. Si te registras con un correo que vayas a usar durante mucho tiempo, no tendrás que cambiarlo después. No hace falta que sea una dirección de tu empresa u organización.",
+    "loginTip": "No hay contraseña. La próxima vez entra de la misma forma. Tu correo se usa para entrar y para los avisos que actives en «Mi página». Nunca se muestra a quienes ofrecen apoyo. Si te registras con un correo que vayas a usar durante mucho tiempo, no tendrás que cambiarlo después. No hace falta que sea una dirección de tu empresa u organización.",
     "google": "Continuar con Google",
     "googleTrouble": "Si no puedes continuar con Google, escribe tu correo electrónico abajo. Si antes entraste con Google, escribe el mismo correo que usaste entonces para entrar en la misma cuenta. Para usar Google, pulsa «Continuar con Google en otra página».",
     "googleOtherWay": "Continuar con Google en otra página",
@@ -162,9 +162,9 @@
     "smsSentTo": "Enviamos un código por SMS a {phone}.",
     "backToEmail": "Entrar con el correo",
     "line": "Iniciar sesión con LINE",
-    "linkLineAfterNote": "Después de entrar con tu correo, conecta LINE en «Formas de entrar», dentro de Yo. A partir de entonces podrás entrar con LINE.",
+    "linkLineAfterNote": "Después de entrar con tu correo, conecta LINE en «Formas de entrar», dentro de Mi página. A partir de entonces podrás entrar con LINE.",
     "returningEmailUser": "¿Ya usabas el servicio con tu correo?",
-    "returningEmailUserBody": "Si continúas, será una cuenta distinta de la anterior. Borraremos la cuenta que se acaba de crear con LINE. Vuelve a entrar con tu correo y luego conecta LINE en Yo. Tus consultas y registros anteriores siguen en la cuenta de tu correo.",
+    "returningEmailUserBody": "Si continúas, será una cuenta distinta de la anterior. Borraremos la cuenta que se acaba de crear con LINE. Vuelve a entrar con tu correo y luego conecta LINE en Mi página. Tus consultas y registros anteriores siguen en la cuenta de tu correo.",
     "returningEmailUserRestart": "Volver a entrar con mi correo",
     "returningEmailUserCancel": "Cerrar"
   },
@@ -252,7 +252,7 @@
     "noNews": "Todavía no hay noticias."
   },
   "me": {
-    "title": "Yo",
+    "title": "Mi página",
     "checkInput": "Revisa lo que escribiste",
     "saveFailed": "No pudimos guardarlo",
     "save": "Guardar",
@@ -310,7 +310,7 @@
     "lineInUse": "Esta cuenta de LINE ya la usa otra cuenta. Entra con esa cuenta o conecta otra cuenta de LINE.",
     "lineFailed": "No pudimos confirmarlo con LINE. Inténtalo de nuevo.",
     "lineMismatch": "Entraste con una cuenta de LINE distinta de la conectada. Vuelve a entrar con la cuenta de LINE conectada.",
-    "backToMe": "Volver a Yo",
+    "backToMe": "Volver a Mi página",
     "addEmail": "Añadir un correo",
     "noEmailNote": "Añade un correo para recibir invitaciones de organizaciones y avisos por correo.",
     "emailNeedsAddress": "Añade un correo en «Formas de entrar» para recibirlos",
@@ -369,7 +369,7 @@
     "lostCannotWithoutLine": "Si no usas LINE, no puedes cambiar el correo, porque no tenemos forma de confirmar que eres tú. {rejoin}",
     "lostCannotRelogin": "Si no puedes ver los correos de tu dirección actual y tampoco puedes entrar con {methods}, no puedes cambiar el correo, porque no tenemos forma de confirmar que eres tú. Si cierras la sesión ahora, no tendrás forma de volver a entrar. No cierres la sesión. Si decides borrar tu cuenta, hazlo antes de cerrarla.",
     "lostCannot": "Si no puedes ver los correos de tu dirección actual, no puedes cambiar el correo, porque no tenemos forma de confirmar que eres tú. Si cierras la sesión ahora, no tendrás forma de volver a entrar. No cierres la sesión. Si decides borrar tu cuenta, hazlo antes de cerrarla.",
-    "lostRejoin": "Para usar una dirección nueva, tienes que borrar tu cuenta y registrarte otra vez. Al borrarla, ya no podrás ver tus consultas ni tus mensajes, y no los recuperarás aunque te registres de nuevo. Si aun así quieres continuar, borra tu cuenta con «Darme de baja» en la pantalla «Yo» y después regístrate con la dirección nueva.",
+    "lostRejoin": "Para usar una dirección nueva, tienes que borrar tu cuenta y registrarte otra vez. Al borrarla, ya no podrás ver tus consultas ni tus mensajes, y no los recuperarás aunque te registres de nuevo. Si aun así quieres continuar, borra tu cuenta con «Darme de baja» en la pantalla «Mi página» y después regístrate con la dirección nueva.",
     "stopChange": "Dejar de cambiar el correo",
     "codeWrongCurrent": "El código no es correcto o ha caducado. Comprueba que has escrito el código que llegó a tu dirección actual. A la dirección nueva te enviamos otro código.",
     "codeWrongNew": "El código no es correcto o ha caducado. Comprueba que has escrito el código que llegó a la dirección nueva. Es distinto del que llegó a tu dirección actual."
@@ -404,7 +404,7 @@
     "submit": "Darme de baja",
     "needSuccessor": "Elige quién administrará para continuar",
     "needConfirm": "Marca «Entiendo que no se puede deshacer» para continuar",
-    "back": "Volver a «Yo»",
+    "back": "Volver a «Mi página»",
     "failed": "No se pudo completar. Escríbenos desde el formulario de contacto.",
     "loadFailed": "No se pudo cargar. Inténtalo de nuevo."
   },

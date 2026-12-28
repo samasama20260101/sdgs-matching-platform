@@ -3,7 +3,7 @@
 // 画面の枠(盤 04、#219): 上のヘッダー(相談する / 支える の切り替え)と、画面の切り替え。
 // 画面の切り替えは、スマホでは下のタブ、パソコンの幅ではヘッダーの中に出す。
 // よりそいホットライン・119・110 の「いますぐ話したい」は置かない(2026-11-23 代表の要望で外した。#160)
-// 相談する: ホーム・やりとり・知る・わたし / 支える: ホーム・さがす・やりとり・わたし(コーディネーターの契約があれば、パソコンのヘッダーにコーディネーターも)
+// 相談する: ホーム・やりとり・知る・マイページ / 支える: ホーム・さがす・やりとり・マイページ(コーディネーターの契約があれば、パソコンのヘッダーにコーディネーターも)
 import type { ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Link, usePathname, useRouter } from '@/i18n/navigation'
@@ -116,6 +116,7 @@ export function AppHeader({ nav = true }: { nav?: boolean }) {
   )
 }
 
+// 4 つの幅は文字数に合わせて分け、字間は 1 割にそろえる(等分で字間 2 割だと、360px で「マイページ」がはみ出す。文字の大きさ「大きい」も同じ)
 export function BottomTabs() {
   const t = useTranslations('app.tabs')
   const tabs = useTabs()
@@ -127,11 +128,11 @@ export function BottomTabs() {
         {tabs.map((tab) => {
           const on = isHere(pathname, tab.href)
           return (
-            <li key={tab.key} className="flex-1">
+            <li key={tab.key} className="flex-auto">
               <Link
                 href={tab.href}
                 aria-current={on ? 'page' : undefined}
-                className={cx('flex min-h-[56px] flex-col items-center justify-center gap-1 text-note no-underline', spacingOf(t(tab.key)), on ? 'font-bold text-night shadow-[inset_0_2px_0_var(--color-night)]' : 'text-mist')}
+                className={cx('flex min-h-[56px] flex-col items-center justify-center gap-1 text-note no-underline', spacingOf(t(tab.key)) && 'tracking-some', on ? 'font-bold text-night shadow-[inset_0_2px_0_var(--color-night)]' : 'text-mist')}
               >
                 <LineIcon name={tab.icon} size={22} />
                 {t(tab.key)}

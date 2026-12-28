@@ -1,4 +1,4 @@
-// わたし(v2.0)。GET: ログイン中の人の情報と顔 / POST: はじめの質問 / PATCH: 呼び名・年齢・地域・言語の変更
+// マイページ(v2.0)。GET: ログイン中の人の情報と顔 / POST: はじめの質問 / PATCH: 呼び名・年齢・地域・言語の変更
 // 相談する人について持つのは、呼び名・年齢(基準日つき)・国と地域・言語だけ。メールは Auth の中にだけ置く
 import { NextResponse } from 'next/server'
 import { requireAuthUser } from '@/lib/api/auth'
@@ -192,7 +192,7 @@ export async function PATCH(request: Request) {
     if (input.municipalityCode === undefined) update.municipality_code = null
   }
   if (input.municipalityCode !== undefined) {
-    // 市区町村は、同じ送信の都道府県の中のものだけ(わたしの画面は国・都道府県と一緒に送る)
+    // 市区町村は、同じ送信の都道府県の中のものだけ(マイページは国・都道府県と一緒に送る)
     try {
       if (!(await municipalityAllowed(input.municipalityCode, input.country, input.regionCode))) {
         return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
