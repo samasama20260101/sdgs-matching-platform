@@ -340,7 +340,7 @@
         "org": "Los miembros de la organización de apoyo que la registra",
         "team": "El equipo de samasama",
         "others": "Los miembros de otras organizaciones de apoyo, gobiernos locales y otras entidades que nuestro equipo ha verificado con una entrevista o un contrato",
-        "shown": "Además de lo escrito en tu consulta, ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado) y si tienes menos de 18 años. El equipo de samasama también ve tu apodo (no tiene que ser tu nombre real) y tu ciudad o municipio.",
+        "shown": "Además de lo escrito en tu consulta, ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado) y si tienes menos de 18 años. El equipo de samasama también ve tu apodo (no tiene que ser tu nombre real) y tu ciudad o municipio. Si se registra tu ciudad o municipio, el personal de gobiernos locales y otras entidades con contrato también puede llegar a saberlo.",
         "limited": "Las consultas sobre asuntos como peligro para la vida o violencia, y las de menores de 18 años, las pueden leer menos personas: solo el equipo de samasama y, entre los miembros de arriba, quienes usan una comprobación de seguridad adicional al entrar, para que nadie más pueda acceder a su cuenta."
       },
       "untilHandover": {

@@ -340,7 +340,7 @@
         "org": "Members of the support organization registering it",
         "team": "The team running samasama",
         "others": "Members of other support organizations, local governments and others that our team has checked through an interview or a contract",
-        "shown": "Besides what is written in your request, they can see the title and category added by AI, your area (only the prefecture or state) and whether you are under 18. The team running samasama can also see your nickname (it does not have to be your real name) and your city or town.",
+        "shown": "Besides what is written in your request, they can see the title and category added by AI, your area (only the prefecture or state) and whether you are under 18. The team running samasama can also see your nickname (it does not have to be your real name) and your city or town. If your city or town is registered, staff of local governments and others under contract with us may be able to tell that too.",
         "limited": "Fewer people can read requests about matters such as danger to life or violence, and requests from people under 18: only the team running samasama, and those members above who use an extra security check when they sign in, so that nobody else can get into their account."
       },
       "untilHandover": {

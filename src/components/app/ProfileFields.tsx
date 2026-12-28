@@ -99,7 +99,7 @@ export function RegionFields({ value, onChange, countryLabel, countryError = nul
         </SelectField>
       )}
       {municipalities.length > 0 && (
-        <SelectField label={t('city')} hint={t('optional')} value={value.municipalityCode} onChange={(e) => onChange({ country: value.country, regionCode: value.regionCode, municipalityCode: e.target.value })}>
+        <SelectField label={t('city')} hint={t('cityHint')} value={value.municipalityCode} onChange={(e) => onChange({ country: value.country, regionCode: value.regionCode, municipalityCode: e.target.value })}>
           <option value="">{t('choose')}</option>
           {municipalities.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
         </SelectField>
