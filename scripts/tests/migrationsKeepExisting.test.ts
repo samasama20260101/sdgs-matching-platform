@@ -6,10 +6,10 @@
 // v2_45 が、v2_41 の person_may_support を作り直して service_role の実行権を外し、支え手を選べなくなるところだった(#275)
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { recruitmentDb, id, JOB, LIFE, NAME, ORG, P } from './recruitmentFixture'
-import { undoRecords, undoSteps } from './recruitmentUndo'
+import { undoLeadNotices, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
 
 const FIRST = 'v2_45_recruitments.sql'
 // 移行のファイル名: 変えた物の名前。足した物は「足した 」、行の中身や数が変わった表は「行 」で始まる
@@ -24,6 +24,10 @@ const INTENDED: Record<string, string[]> = {
     '足した index contributions.idx_contributions_help_corrected_once', '足した index contributions.idx_contributions_helped_once',
     '足した column recruitments.settle_reminded_at',
   ],
+  // 主担当を引き継いだ支え手に印を付ける。settle_case_leads は v2_41 の定義から、UPDATE の 1 文だけを変えた(下のテスト)
+  'v2_47_lead_notices.sql': ['function settle_case_leads(uuid[])', '足した column offers.lead_handed_at', '足した column offers.lead_notified_at', '足した index offers.idx_offers_lead_notice_due'],
+  // 運営が団体に伝えたことを、相談者に知らせた時刻
+  'v2_48_referral_told_notice.sql': ['足した column case_referrals.told_notified_at'],
 }
 
 const db = recruitmentDb('migrationsKeepExisting', 55451, FIRST)
@@ -94,7 +98,7 @@ test('新しい移行は、前からある物の定義・権限・行を変え�
   seed()
   const files = readdirSync(join(process.cwd(), 'migrations')).filter((f) => f.startsWith('v2_') && f >= FIRST).sort()
   assert.equal(files[0], FIRST)
-  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords }
+  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords, 'v2_47_lead_notices.sql': undoLeadNotices, 'v2_48_referral_told_notice.sql': undoReferralNotice }
   for (const file of files) {
     const then = shoot()
     assert.ok(Object.keys(then.state).length > 900, '比べる物が読めていない')
@@ -113,6 +117,16 @@ test('新しい移行は、前からある物の定義・権限・行を変え�
     }
     if (file === FIRST) seedRecruitment()
   }
+})
+
+// 相談者が選ぶ・取り下げ・退会・停止のすべてが通る関数なので、変える所を 1 文に限る
+test('v2_47 の settle_case_leads は、v2_41 の定義と、主担当にする UPDATE の 1 文だけが違う', () => {
+  const body = (file: string) => readFileSync(join(process.cwd(), 'migrations', file), 'utf8').match(/^CREATE OR REPLACE FUNCTION settle_case_leads[\s\S]*?\n\$\$;/m)![0]
+  const handOver = /UPDATE offers SET accepted_order = 1,[^;]*WHERE id = heir\.id;/
+  const [before, after] = [body('v2_41_lead_handover.sql'), body('v2_47_lead_notices.sql')]
+  assert.match(before, handOver)
+  assert.notEqual(after, before)
+  assert.equal(after.replace(handOver, ''), before.replace(handOver, ''))
 })
 
 test('権限だけ・定義だけの変化も、前からある表に足した物・行の書き換えも見つける', { skip }, () => {
