@@ -1,12 +1,16 @@
 'use client'
 
-// 運営｜指標の仕分け。確定した指標だけが社会貢献の記録と地図に数えられる。解決済みの相談は記録が付け直される
+// 運営｜指標の仕分け。確定した指標だけが社会貢献の記録と地図に数えられる。解決済みの相談は記録が付け直される。
+// 確定は取り消せる。候補をすべて決めて一覧から消えた相談は、相談の画面(/admin/cases/[id])で取り消す
 import { useCallback, useState } from 'react'
 import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
+import { Link } from '@/i18n/navigation'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminItem, AdminList } from '@/components/admin/parts'
 import { Button, Chip, Lead, Rows, SectionLabel, TextField } from '@/components/app/ui'
+
+const SOURCE_LABEL: Record<string, string> = { SELF: '相談者が選んだ', ADMIN: '運営が足した' }
 
 type Item = { code: string; text: string; source?: string; confidence?: number | null; reason?: string | null }
 type CaseQ = { id: string; displayId: string; title: string; status: string; subjectType: string; consulteeWithdrawn: boolean; summary: string; proposed: Item[]; confirmed: Item[] }
@@ -18,10 +22,13 @@ const STATUS_LABEL: Record<string, string> = { OPEN: '受付中', MATCHED: '一�
 export default function IndicatorsPage() {
   const [add, setAdd] = useState<Record<string, string>>({})
   const [error, setError] = useState<{ id: string; text: string } | null>(null)
+  // 最後に決めた相談。一覧から消えたときに、取り消せる所を案内する
+  const [decided, setDecided] = useState<{ id: string; displayId: string } | null>(null)
   const fetchCases = useCallback(() => apiFetch<{ cases: CaseQ[] }>('/api/admin/indicators').then((d) => d.cases, () => [] as CaseQ[]), [])
   const { data: cases, reload } = useLoad(fetchCases)
-  const decide = async (caseId: string, code: string, decision: 'CONFIRM' | 'REJECT' | 'ADD') => {
+  const decide = async (caseId: string, code: string, decision: 'CONFIRM' | 'REJECT' | 'ADD' | 'UNDO') => {
     setError(null)
+    setDecided(null)
     try {
       await apiFetch('/api/admin/indicators', { method: 'POST', json: { caseId, code, decision } })
       if (decision === 'ADD') setAdd((prev) => ({ ...prev, [caseId]: '' }))
@@ -29,10 +36,17 @@ export default function IndicatorsPage() {
       setError({ id: caseId, text: decision === 'ADD' ? '足せませんでした。番号を確かめてください。' : '変えられませんでした。もう一度お試しください。' })
       return
     }
+    setDecided({ id: caseId, displayId: cases?.find((c) => c.id === caseId)?.displayId ?? '' })
     await reload()
   }
   return (
-    <AdminShell title="指標の仕分け" fresh={cases} tip="相談が届いたときに AI が選んだ指標を、確かめて決めます。「相談者」とあるのは、相談フォームに困りごとを選ぶ欄があった頃に相談者が選んだものです。確定した指標だけが、地図と社会貢献の記録に数えられます。">
+    <AdminShell title="指標の仕分け" fresh={cases} tip="相談が届いたときに AI が選んだ指標を、確かめて決めます。「相談者」とあるのは、相談フォームに困りごとを選ぶ欄があった頃に相談者が選んだものです。確定した指標だけが、地図と社会貢献の記録に数えられます。確定を取り消すと、確かめ待ちに戻ります。">
+      {decided && cases && !cases.some((c) => c.id === decided.id) && (
+        <div className="flex flex-wrap items-center gap-x-6">
+          <Lead>{decided.displayId} の指標は、すべて決まりました。確定は、相談の画面で取り消せます。</Lead>
+          <Link href={`/admin/cases/${decided.id}`} className="inline-flex min-h-[44px] items-center text-body text-night underline underline-offset-4">相談を開く</Link>
+        </div>
+      )}
       {cases?.length === 0 && <Lead>確かめ待ちはありません。</Lead>}
       {cases && cases.length > 0 && (
         <AdminList>
@@ -45,7 +59,7 @@ export default function IndicatorsPage() {
               side={
                 <>
                   <SectionLabel>確定した指標</SectionLabel>
-                  {c.confirmed.length === 0 ? <Lead>まだありません。</Lead> : <Rows>{c.confirmed.map((i) => <li key={i.code} className="flex gap-4 py-2 text-body"><span className="shrink-0 text-leaf-ink">{i.code}</span><span>{i.text}</span></li>)}</Rows>}
+                  {c.confirmed.length === 0 ? <Lead>まだありません。</Lead> : <Rows>{c.confirmed.map((i) => <li key={i.code} className="flex items-center gap-4 py-2 text-body"><span className="shrink-0 text-leaf-ink">{i.code}</span><span className="min-w-0 flex-1">{i.text}</span><Button variant="quiet" aria-label={`${i.code} の確定を取り消す`} onClick={() => void decide(c.id, i.code, 'UNDO')} className="shrink-0">取り消す</Button></li>)}</Rows>}
                   <div className="flex items-end gap-2">
                     <TextField label="番号で足す" value={add[c.id] ?? ''} onChange={(e) => setAdd({ ...add, [c.id]: e.target.value.trim() })} className="min-w-0 flex-1" />
                     <Button variant="outline" disabled={!add[c.id]} onClick={() => void decide(c.id, add[c.id], 'ADD')}>足す</Button>
@@ -60,7 +74,7 @@ export default function IndicatorsPage() {
                     <li key={`${p.source}${p.code}`} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
                       <span className="flex min-w-[220px] flex-1 flex-col gap-1">
                         <span className="text-body font-bold">{p.code} {p.text}</span>
-                        <span className="text-note text-mist">{p.source === 'SELF' ? '相談者が選んだ' : 'AI が選んだ'}{p.reason ? `: ${p.reason}` : ''}</span>
+                        <span className="text-note text-mist">{SOURCE_LABEL[p.source ?? ''] ?? 'AI が選んだ'}{p.reason ? `: ${p.reason}` : ''}</span>
                       </span>
                       <span className="flex gap-2">
                         <Button variant="night" onClick={() => void decide(c.id, p.code, 'CONFIRM')}>確定</Button>
