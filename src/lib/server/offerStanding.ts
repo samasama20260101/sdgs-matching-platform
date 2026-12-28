@@ -1,10 +1,11 @@
 import 'server-only'
 
-// 申し出ている団体が、いまも支えられるか(#212)。使えるかどうかの決まりは src/lib/domain/coordinator.ts の supportStanding
+// 申し出ている団体と個人の支え手が、いまも支えられるか(#212)。団体の決まりは src/lib/domain/coordinator.ts の supportStanding
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { supportStanding } from '@/lib/domain/coordinator'
-import { todayInTokyo } from '@/lib/domain/age'
+import { canSupportAtAge, currentAge, todayInTokyo } from '@/lib/domain/age'
 import { loadContractPeriods } from '@/lib/server/coordinatorContracts'
+import { byIds } from '@/lib/server/readAll'
 
 // PostgREST が 1 回に返す行の上限と、1 回の条件に並べる id の数
 const DB_PAGE = 1000
@@ -20,6 +21,48 @@ export async function organizationsAbleToSupport(organizationIds: readonly strin
   if (error) throw error
   const today = todayInTokyo()
   return new Set((data ?? []).filter((o) => supportStanding(o.vetting_status as string, contracts.get(o.id as string) ?? [], today).canSupport).map((o) => o.id as string))
+}
+
+// 渡した人のうち、いま個人の支え手として支え始められる人(運営が止めた人・退会した人・支え手の登録を止めた人・18歳未満の人は入らない)
+async function individualsAbleToSupport(userIds: readonly string[]): Promise<Set<string>> {
+  const [users, profiles] = await Promise.all([
+    byIds<{ id: string; role: string; is_suspended: boolean | null; withdrawn_at: string | null; age_years: number | null; age_base_date: string | null }>(userIds, (ids) => supabaseAdmin.from('users').select('id, role, is_suspended, withdrawn_at, age_years, age_base_date').in('id', ids)),
+    byIds<{ user_id: string }>(userIds, (ids) => supabaseAdmin.from('supporter_profiles').select('user_id').in('user_id', ids).eq('status', 'ACTIVE')),
+  ])
+  const registered = new Set(profiles.map((p) => p.user_id))
+  const today = todayInTokyo()
+  return new Set(users.filter((u) => u.role === 'PERSON' && !u.is_suspended && !u.withdrawn_at && registered.has(u.id) && canSupportAtAge(currentAge(u.age_years, u.age_base_date, today))).map((u) => u.id))
+}
+
+export type OfferedBy = { supporter_kind: string; supporter_user_id: string; supporter_organization_id: string | null }
+
+// まだ選ばれていない申し出のうち、相談者が選べるもの。選べないものは、相談者の画面にも出さない(行は残るので、また支えられるようになれば出る)
+export async function choosableOffers<T extends OfferedBy>(waiting: readonly T[]): Promise<T[]> {
+  const individual = (o: T) => o.supporter_kind === 'INDIVIDUAL'
+  const organizationIds = [...new Set(waiting.flatMap((o) => (!individual(o) && o.supporter_organization_id ? [o.supporter_organization_id] : [])))]
+  const chunks = Array.from({ length: Math.ceil(organizationIds.length / ID_CHUNK) }, (_, i) => organizationIds.slice(i * ID_CHUNK, (i + 1) * ID_CHUNK))
+  const [people, ...organizations] = await Promise.all([
+    individualsAbleToSupport(waiting.filter(individual).map((o) => o.supporter_user_id)),
+    ...chunks.map(organizationsAbleToSupport),
+  ])
+  return waiting.filter((o) => (individual(o) ? people.has(o.supporter_user_id) : organizations.some((able) => able.has(o.supporter_organization_id as string))))
+}
+
+// 相談に付いた申し出から、相談者が選べない待ち(PENDING)を除く。申し出があるかを数えるときと、相談者に見せるときは、これを通す
+// (通さないと、相談者には申し出が見えないのに「申し出あり」と数えられ、コーディネーターと運営に回らない)
+export async function withoutUnchoosable<T extends OfferedBy & { status: string }>(offers: readonly T[]): Promise<T[]> {
+  const choosable = new Set(await choosableOffers(offers.filter((o) => o.status === 'PENDING')))
+  return offers.filter((o) => o.status !== 'PENDING' || choosable.has(o))
+}
+
+// 相談ごとの、返事を待っている申し出の数(相談する側の一覧)
+export async function waitingOfferCounts(caseIds: readonly string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>()
+  if (caseIds.length === 0) return counts
+  const { data, error } = await supabaseAdmin.from('offers').select('case_id, supporter_kind, supporter_user_id, supporter_organization_id').in('case_id', [...caseIds]).in('status', ['PENDING', 'INVITED'])
+  if (error) throw error
+  for (const o of await choosableOffers((data ?? []) as (OfferedBy & { case_id: string })[])) counts.set(o.case_id, (counts.get(o.case_id) ?? 0) + 1)
+  return counts
 }
 
 // いま支えられない団体(止めた・閉じた・契約が終わった)の、まだ選ばれていない申し出を取り下げる。相談は「申し出待ち」に戻り、ほかの支え手につながる。

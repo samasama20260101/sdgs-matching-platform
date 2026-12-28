@@ -14,6 +14,7 @@ import {
 import { requireFace } from './supportAuth'
 import { decorate, loadSupportCase, type ResolvedFace, type SupportCaseItem } from './supportCases'
 import { requireMfaForSensitive } from './mfaPolicy'
+import { withoutUnchoosable, type OfferedBy } from './offerStanding'
 import { myOrgRole, type OrgRole } from './orgAccess'
 import { listPublicSupporters } from './publicSupporters'
 import { loadSuggestions } from './suggestions'
@@ -120,13 +121,13 @@ export async function municipalityParents(codes: readonly (string | null)[]): Pr
   return map
 }
 
-// 申し出(申し出中・招かれた・選ばれた)のある相談の id
+// 申し出(申し出中・招かれた・選ばれた)のある相談の id。止めた支え手などの、相談者が選べない申し出は数えない
 export async function caseIdsWithOffers(caseIds: readonly string[]): Promise<Set<string>> {
   const found = new Set<string>()
   for (let i = 0; i < caseIds.length; i += 200) {
-    const { data, error } = await supabaseAdmin.from('offers').select('case_id').in('case_id', caseIds.slice(i, i + 200)).in('status', ACTIVE_OFFER)
+    const { data, error } = await supabaseAdmin.from('offers').select('case_id, status, supporter_kind, supporter_user_id, supporter_organization_id').in('case_id', caseIds.slice(i, i + 200)).in('status', ACTIVE_OFFER)
     if (error) throw error
-    for (const o of data ?? []) found.add(o.case_id as string)
+    for (const o of await withoutUnchoosable((data ?? []) as (OfferedBy & { case_id: string; status: string })[])) found.add(o.case_id)
   }
   return found
 }
@@ -205,15 +206,16 @@ export async function nudgedCases(rf: ResolvedFace, organizationId: string): Pro
   if (ids.length === 0) return []
   const [{ data: cases, error: cError }, { data: offers, error: oError }] = await Promise.all([
     supabaseAdmin.from('cases').select('id, display_id, title, status, visibility, subject_type, subject_organization_id, owner_user_id, assignee_user_id, is_sensitive, is_minor, consultee_withdrawn_at').in('id', ids),
-    supabaseAdmin.from('offers').select('case_id, supporter_organization_id, status').in('case_id', ids).in('status', ACTIVE_OFFER),
+    supabaseAdmin.from('offers').select('case_id, supporter_kind, supporter_user_id, supporter_organization_id, status').in('case_id', ids).in('status', ACTIVE_OFFER),
   ])
   if (cError ?? oError) throw cError ?? oError
+  const counted = await withoutUnchoosable((offers ?? []) as (OfferedBy & { case_id: string; status: string })[])
   const byId = new Map(((cases ?? []) as (CaseForVisibility & { id: string; display_id: string; title: string })[]).map((c) => [c.id, c]))
   return ids.flatMap((id) => {
     const c = byId.get(id)
     // 自分の相談・自分の団体の相談は、支える側には行ごと出さない(visibility.ts)
     if (!c || isOwnCase(c, rf.face)) return []
-    const caseOffers = (offers ?? []).filter((o) => o.case_id === id)
+    const caseOffers = counted.filter((o) => o.case_id === id)
     const targets = new Set((nudges ?? []).filter((n) => n.case_id === id).map((n) => n.target_organization_id as string))
     const mine = caseOffers.filter((o) => o.supporter_organization_id === organizationId)
     const access = supporterCaseAccess(c, rf.face, { involved: mine.length > 0, supporting: mine.some((o) => o.status === 'ACCEPTED'), requireMfaForSensitive: requireMfaForSensitive() })
@@ -224,7 +226,7 @@ export async function nudgedCases(rf: ResolvedFace, organizationId: string): Pro
       locked: access === 'LOCKED',
       consulteeWithdrawn: consulteeWithdrew(c),
       title: access === 'FULL' ? c.title : null,
-      byNudged: caseOffers.some((o) => o.supporter_organization_id !== null && targets.has(o.supporter_organization_id as string)),
+      byNudged: caseOffers.some((o) => o.supporter_organization_id !== null && targets.has(o.supporter_organization_id)),
       nudgedAt: (nudges ?? []).find((n) => n.case_id === id)?.created_at as string,
     }]
   })

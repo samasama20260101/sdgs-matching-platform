@@ -139,7 +139,7 @@
     "pass": "Esta vez no",
     "full": "Puedes elegir hasta 3",
     "failed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
-    "unavailable": "Esta organización no puede empezar un nuevo apoyo en este momento. Elige otro ofrecimiento o espera a que llegue uno nuevo.",
+    "unavailable": "Esta persona u organización no puede empezar un nuevo apoyo en este momento. Elige otro ofrecimiento o espera a que llegue uno nuevo.",
     "individualShort": "{name}"
   },
   "resolve": {

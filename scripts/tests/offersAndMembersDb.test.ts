@@ -29,7 +29,7 @@ const { runAfter } = stubModules({
   '@/lib/api/auth': { requireActiveAppUser: async () => auth(), requireAdmin: async () => auth() },
   '@/lib/server/supportAuth': { requireFace: async () => ({ userId: me, rf: { face: { kind: 'ORGANIZATION', organizationId: ORG, organizationApproved: true } } }), supporterConsentResponse: () => null },
   '@/lib/server/supportCases': { loadSupportCase: async () => ({ caseRow: { id: CASE, status: 'OPEN' }, item: { canOffer: true }, mine: { id: OFFER, status: seen } }) },
-  '@/lib/server/organizationContact': { notifyConsultees: async (caseId: string, kind: string) => { notices.push([caseId, kind]) } },
+  '@/lib/server/organizationContact': { notifyConsultees: async (caseId: string, kind: string) => { notices.push([caseId, kind]) }, notifyWithContact: async () => undefined },
   '@/lib/server/opsNotify': { notifyOps: async (n: { kind: string; cases: { caseId: string }[] }) => { notices.push([n.kind, ...n.cases.map((c) => c.caseId).sort()]) } },
   '@/lib/server/caseAccess': { resolveCaseAccess: async () => ({ role: 'CONSULTEE', canDecide: true, caseRow: { subject_type: 'PERSON', owner_user_id: ASKER } }) }, '@/lib/faces': { canSupportNow: async () => true },
   '@/lib/server/directoryClaim': {}, '@/lib/server/supporterPhotos': { photoUrlOf: () => null },
@@ -54,7 +54,8 @@ before(() => {
   ok(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role LOGIN;
     CREATE TABLE users (id uuid PRIMARY KEY, auth_user_id uuid, auth_deleted_at timestamptz, withdrawn_at timestamptz, is_suspended boolean, role text DEFAULT 'PERSON', age_years int, age_base_date date);
-    CREATE TABLE supporter_profiles (user_id uuid PRIMARY KEY, status text DEFAULT 'ACTIVE');
+    CREATE TABLE supporter_profiles (user_id uuid PRIMARY KEY, status text DEFAULT 'ACTIVE', real_name text DEFAULT '本名', phone_verified_at timestamptz, remote_ok boolean);
+    CREATE TABLE case_referrals (case_id uuid, directory_entry_id uuid, status text); CREATE TABLE supporter_badges (id uuid, case_id uuid); CREATE TABLE case_addenda (id uuid, case_id uuid, body text, seq int, created_at timestamptz);
     CREATE TABLE organizations (id uuid PRIMARY KEY, display_id text, name text DEFAULT '団体', org_type text DEFAULT 'NPO', status text DEFAULT 'ACTIVE', vetting_status text DEFAULT 'APPROVED', application jsonb DEFAULT '{"purpose":"SUPPORT"}', region_country text, prefecture text, photo_path text, contact_email text, approved_at timestamptz, approved_by_user_id uuid, reception_status text);
     CREATE TABLE organization_memberships (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, user_id uuid, role text DEFAULT 'MEMBER', status text DEFAULT 'ACTIVE', joined_at timestamptz, left_at timestamptz, created_at timestamptz DEFAULT now());
     CREATE TABLE organization_invitations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, email text, role text DEFAULT 'MEMBER', status text DEFAULT 'PENDING', invited_by_user_id uuid, accepted_by_user_id uuid, accepted_at timestamptz, expires_at timestamptz, created_at timestamptz DEFAULT now(), updated_at timestamptz);
@@ -267,6 +268,49 @@ test('退会・団体を閉じるときも、同じ後始末をして、知ら�
   await finishWithdraw(OWNER, OWNER, {}, { newOwners: { membershipIds: [], userIds: [] }, orphanedCases: [] })
   await runAfter()
   assert.deepEqual(notices, [['UNMATCHED', CASE, CASE_B]])
+})
+
+test('止めた個人の支え手・いま支えられない団体の待っている申し出は、相談者に見えず、選べない。戻すと、また選べる', { skip }, async () => {
+  const { buildConsulteeView } = await import('../../src/lib/server/consulteeView')
+  const { waitingOfferCounts } = await import('../../src/lib/server/offerStanding')
+  type CaseRow = Parameters<typeof buildConsulteeView>[0]
+  const shown = async () => (await buildConsulteeView({ id: CASE, subject_organization_id: null, intake_qna: {} } as CaseRow)).offers.map((o) => o.id)
+  const choose = (offerId: string) => callApi('cases/[id]/offers/[offerId]', 'POST', { params: { id: CASE, offerId }, json: { action: 'accept' } })
+  addCase(CASE)
+  addOffer(OFFER, CASE, 'PENDING', { user: HELPER })
+  ok(`INSERT INTO supporter_profiles (user_id) VALUES ('${HELPER}'); UPDATE offers SET supporter_kind = 'INDIVIDUAL', supporter_organization_id = NULL, created_at = now() - interval '1 hour'`)
+  addOffer(OFFER_B, CASE, 'PENDING', { org: OTHER, user: SECOND })
+  const both = [OFFER, OFFER_B]
+  for (const [stop, restore, hidden] of [
+    ['UPDATE users SET is_suspended = true', 'UPDATE users SET is_suspended = false', OFFER],
+    ["UPDATE supporter_profiles SET status = 'SUSPENDED'", "UPDATE supporter_profiles SET status = 'ACTIVE'", OFFER],
+    ['UPDATE users SET age_years = 17, age_base_date = CURRENT_DATE', 'UPDATE users SET age_years = NULL, age_base_date = NULL', OFFER],
+    ["UPDATE organizations SET vetting_status = 'SUSPENDED'", "UPDATE organizations SET vetting_status = 'APPROVED'", OFFER_B],
+  ]) {
+    ok(stop)
+    assert.deepEqual(await shown(), both.filter((o) => o !== hidden), stop)
+    assert.equal((await waitingOfferCounts([CASE])).get(CASE), 1, stop)
+    const refused = await choose(hidden)
+    assert.deepEqual([refused.status, refused.body.code, offerState(hidden), caseState()], [409, 'SUPPORTER_UNAVAILABLE', 'PENDING', 'OPEN'], stop)
+    ok(restore)
+    assert.deepEqual(await shown(), both, restore)
+  }
+  assert.equal((await waitingOfferCounts([CASE])).get(CASE), 2)
+  // 選べない申し出だけになったら、申し出のない相談として運営とコーディネーターに回る。戻すと、申し出ありに戻る
+  const { askable } = await import('../../src/lib/server/coordinator')
+  ok(`UPDATE offers SET status = 'DECLINED' WHERE id = '${OFFER_B}'`)
+  await daily()
+  assert.deepEqual([notices, await askable(CASE)], [[], 'HAS_OFFER'])
+  ok('UPDATE users SET is_suspended = true')
+  await daily()
+  assert.deepEqual([notices, await askable(CASE), caseState(), offerState()], [[['UNMATCHED', CASE]], 'OK', 'OPEN 知らせ済み', 'PENDING'])
+  ok('UPDATE users SET is_suspended = false')
+  assert.equal(await askable(CASE), 'HAS_OFFER')
+  ok(`UPDATE offers SET status = 'PENDING' WHERE id = '${OFFER_B}'`)
+  assert.equal((await choose(OFFER)).status, 200)
+  // 選んだあとに止まった人は、支援中の支え手として見えたまま(やりとりが残っている)
+  ok('UPDATE users SET is_suspended = true')
+  assert.deepEqual(await shown(), both)
 })
 
 test('団体を止めると、まだ選ばれていない申し出だけを取り下げ、相談を申し出待ちに戻す', { skip }, async () => {

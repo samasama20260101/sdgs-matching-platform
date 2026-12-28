@@ -61,6 +61,10 @@ export const mayReceiveBulkMail = (to: string) => bulkMailAllows(to, getDeployEn
 // 送る直前に宛先ごとに呼ぶ。送る処理を返せば送り、null を返せば送らない(1 日 1 通まで・本番のほかの宛先の制限など)
 export type SendGate = (to: string, userId: string | null) => Promise<((mail: Mail) => Promise<boolean>) | null>
 
+// 知らせのメールを送ってよい人か。退会した人と、運営が利用を止めた人には送らない。
+// ログインのコード(Auth が送る)・アドレスの変更のコードと知らせは、本人を守るためのものなので、ここを通さない
+export const mayBeNotified = (u: { withdrawn_at: string | null; is_suspended: boolean | null }): boolean => !u.withdrawn_at && !u.is_suspended
+
 // optIn: 本人が「メール」をオンにしている人だけに送る(利用者への知らせ)。朝のメールは所属ごとの設定で決めるので、呼ぶ側で絞る。
 // 返すのは送れたアドレス(団体の連絡先に同じものを 2 通送らないために使う。organizationContact.ts)
 async function sendMails(userIds: string[], optIn: boolean, build: (locale: string, origin: string, userId: string) => Mail | null, gate?: SendGate): Promise<string[]> {
@@ -70,11 +74,11 @@ async function sendMails(userIds: string[], optIn: boolean, build: (locale: stri
   // 受け取る設定と、宛先の人を並べて読む
   const [{ data: prefs, error: prefsError }, { data: users, error: usersError }] = await Promise.all([
     optIn ? supabaseAdmin.from('notification_prefs').select('user_id').in('user_id', ids).eq('email_enabled', true) : Promise.resolve({ data: ids.map((id) => ({ user_id: id })), error: null }),
-    supabaseAdmin.from('users').select('id, auth_user_id, locale, withdrawn_at').in('id', ids),
+    supabaseAdmin.from('users').select('id, auth_user_id, locale, withdrawn_at, is_suspended').in('id', ids),
   ])
   if (prefsError || usersError) console.error('[notify] recipients', prefsError ?? usersError)
   const enabled = new Set((prefs ?? []).map((p) => p.user_id as string))
-  const targets = (users ?? []).filter((u) => enabled.has(u.id as string) && !u.withdrawn_at)
+  const targets = (users ?? []).filter((u) => enabled.has(u.id as string) && mayBeNotified(u))
   return deliverMails(mailer, targets as MailTarget[], build, gate)
 }
 
