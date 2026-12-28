@@ -6,13 +6,17 @@
 // 並びは社会課題と地域が合う順、同じなら待っている時間が長い順(#211。src/lib/domain/caseRanking.ts)。
 // 大項目の名前は相談した人の種類で変わる(src/lib/domain/supportAreas.ts)ので、大項目は種類を選んでから選ぶ
 import { useEffect, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, cx, ErrorNote, Heading, Lead, Rows, SelectField, Spinner, Tip } from '@/components/app/ui'
+import { useReadyMe } from '@/components/app/SessionProvider'
+import { Button, cx, ErrorNote, Heading, Lead, Rows, Segmented, SelectField, Spinner, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { CaseColumns, CaseHero, CaseRow } from '@/components/support/CaseRow'
+import { Check, Choices } from '@/components/support/formParts'
+import { FindRecruitments } from '@/components/support/recruit'
 import { FacePicker, useFace } from '@/components/support/useFace'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { AREA_GOALS, areaSubjectsForFace, type AreaSubject } from '@/lib/domain/supportAreas'
@@ -20,31 +24,8 @@ import { ButtonLink } from '@/components/app/ButtonLink'
 
 const INVOLVEMENTS = ['notOffered', 'mine', 'all'] as const
 
-// 絞り込みの 1 組。1 つを選ぶ丸いボタンの並び
-function Choices<T extends string>({ name, legend, options, value, onChange }: { name: string; legend: string; options: readonly { key: T; text: string }[]; value: T; onChange: (v: T) => void }) {
-  return (
-    <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0">
-      <legend className="p-0 pb-1 text-note text-mist">{legend}</legend>
-      {options.map((o) => (
-        <label key={o.key} className={cx('flex min-h-[44px] items-center gap-2 text-body desk:min-h-[40px]', o.key === value && 'font-bold')}>
-          <input type="radio" name={name} checked={o.key === value} onChange={() => onChange(o.key)} className="m-0 h-4 w-4 accent-night" />
-          {o.text}
-        </label>
-      ))}
-    </fieldset>
-  )
-}
-
-function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
-  return (
-    <label className="flex min-h-[44px] items-center gap-2 text-body">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="m-0 h-4 w-4 accent-night" />
-      {children}
-    </label>
-  )
-}
-
-function Find() {
+// tabs: 相談と手伝いの募集の切り替え(個人の支え手だけ)
+function FindCases({ tabs }: { tabs: ReactNode }) {
   const t = useTranslations('support.find')
   const tHome = useTranslations('support.home')
   const tSdgs = useTranslations('sdgs')
@@ -125,6 +106,7 @@ function Find() {
           <Heading size={2}>{t('title')}</Heading>
           <Tip label={t('tipLabel')}>{t('tip')}</Tip>
         </div>
+        {tabs}
         <FacePicker options={options} current={current} onChoose={choose} />
         {/* スマホでは絞り込みを 1 つのボタンにまとめ、開いたときだけ出す(縦に積むと最初の結果まで遠い。画面の見直し 所見 9)。
             閉じているときも、いまの絞り込みをボタンの中に書く */}
@@ -180,6 +162,19 @@ function Find() {
       </div>
     </div>
   )
+}
+
+// 手伝いの募集(#242)は、個人の支え手にだけ出す。?tab=recruitments で直接開ける
+function Find() {
+  const t = useTranslations('support.recruit')
+  const me = useReadyMe()
+  const { current } = useFace()
+  const asked = useSearchParams().get('tab') === 'recruitments'
+  const [tab, setTab] = useState<'cases' | 'recruitments'>(asked ? 'recruitments' : 'cases')
+  if (!me?.recruitmentsOpen || current?.kind !== 'INDIVIDUAL' || !current.approved) return <FindCases tabs={null} />
+  // スペイン語の名前は長く、スマホの幅を超えるので折り返す
+  const tabs = <Segmented role="tablist" label={t('tabLabel')} value={tab} onChange={setTab} options={[{ key: 'cases', text: t('tabCases') }, { key: 'recruitments', text: t('title') }]} className="max-w-full self-start [&>button]:whitespace-normal [&>button]:py-1 [&>button]:leading-[1.4]" />
+  return tab === 'recruitments' ? <FindRecruitments tabs={tabs} /> : <FindCases tabs={tabs} />
 }
 
 export default function FindPage() {

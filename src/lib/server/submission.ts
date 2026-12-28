@@ -1,7 +1,7 @@
 import 'server-only'
 
 // 同じ送信を DB に 1 回だけ入れる(決まりは src/lib/domain/submission.ts、列と一意の索引は migrations/v2_35)。
-// 相談・代理の登録・書き足し・やりとり・お問い合わせで使う。DB に残すのは HMAC だけ(鍵を替えたあとの送り直しは、別の送信になる)
+// 相談・代理の登録・書き足し・やりとり・お問い合わせ・手伝いの募集で使う。DB に残すのは HMAC だけ(鍵を替えたあとの送り直しは、別の送信になる)
 import { after } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { parseSubmissionId, SUBMISSION_HEADER, submissionMaterial, type SubmissionKind } from '@/lib/domain/submission'
@@ -13,8 +13,9 @@ type Submitted = {
   messages: { id: string }
   inquiries: { display_id: string }
   case_addenda: { id: string }
+  recruitments: { id: string }
 }
-const COLUMNS: Record<keyof Submitted, string> = { cases: 'id, display_id, urgency', messages: 'id', inquiries: 'display_id', case_addenda: 'id' }
+const COLUMNS: Record<keyof Submitted, string> = { cases: 'id, display_id, urgency', messages: 'id', inquiries: 'display_id', case_addenda: 'id', recruitments: 'id' }
 
 export async function submissionKeyOf(request: Request, kind: SubmissionKind, actorId: string | null, content: unknown): Promise<string | null> {
   const submissionId = parseSubmissionId(request.headers.get(SUBMISSION_HEADER))

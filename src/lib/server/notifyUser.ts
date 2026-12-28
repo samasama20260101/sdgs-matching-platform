@@ -17,7 +17,7 @@ import { getDeployEnv } from '@/lib/deployEnv'
 
 const NOTIFY_CONCURRENCY = 5
 
-export type NoticeKind = 'NEW_OFFER' | 'NEW_MESSAGE' | 'RESOLVE_REPORTED' | 'CHOSEN' | 'INVITED'
+export type NoticeKind = 'NEW_OFFER' | 'NEW_MESSAGE' | 'RESOLVE_REPORTED' | 'CHOSEN' | 'INVITED' | 'RECRUIT_APPLIED' | 'RECRUIT_CANCELLED' | 'RECRUIT_DECIDED'
 
 // wrangler.jsonc の send_email。@cloudflare/workers-types を足さずに使う分だけ書く
 interface SendEmailBinding {
@@ -104,8 +104,9 @@ async function deliverMails(mailer: Mailer, targets: readonly MailTarget[], buil
   return sent.filter((to): to is string => to !== null)
 }
 
-export async function notifyUsers(userIds: string[], kind: NoticeKind): Promise<string[]> {
-  return sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin))
+// path: 開く先。渡さなければ、種類ごとの決まった画面
+export async function notifyUsers(userIds: string[], kind: NoticeKind, path?: string): Promise<string[]> {
+  return sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin, undefined, path))
 }
 
 // 返事のリマインド(#241)。本人が「メール」をオンにしている支え手だけ。送ってよいかと記録は gate(replyReminders.ts)が持つ

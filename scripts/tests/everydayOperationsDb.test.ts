@@ -1,0 +1,92 @@
+// 移行(migrations/)をすべて流した DB で、アプリと同じ service_role として、いつもの操作を動かす。実行: npm run test:units
+// 一部の移行だけの DB や、持ち主(root)で動かすテストでは、あとの移行が権限を外したことに気づけない(#275 で見逃した)。
+// v2_45 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { recruitmentDb, id, today, ORG, OTHER_ORG, P } from './recruitmentFixture'
+import { undoSteps } from './recruitmentUndo'
+
+const MIGRATION = 'v2_45_recruitments.sql'
+const db = recruitmentDb('everydayOperationsDb', 55452)
+const { skip, ok } = db
+before(() => { if (!skip) db.start() })
+after(() => { if (!skip) db.stop() })
+
+// 支援中の相談(花子が中心・団体が 2 人目)と、受付中の相談(次郎と団体が申し出中)
+const MATCHED = id(51), OPEN = id(52)
+const CHOSEN = id(61), CHOSEN_ORG = id(62), WAITING = id(63), WAITING_ORG = id(64)
+const offer = (o: string, c: string, user: string, org: string | null, order: number | null) => `('${o}', '${c}', '${org ? 'ORGANIZATION' : 'INDIVIDUAL'}', '${user}', ${org ? `'${org}'` : 'NULL'}, '${user}', '手伝います', ${order ? `'ACCEPTED', ${order}, now()` : "'PENDING', NULL, NULL"})`
+function reset() {
+  db.people()
+  ok(`
+    INSERT INTO cases (id, title, description_free, owner_user_id, status, display_id, subject_type, subject_organization_id, is_sensitive) VALUES
+      ('${MATCHED}', '題', '本文', '${P.相談者}', 'MATCHED', 'C-1', 'COMPANY', '${OTHER_ORG}', false), ('${OPEN}', '題', '本文', '${P.相談者}', 'OPEN', 'C-2', 'COMPANY', '${OTHER_ORG}', false);
+    INSERT INTO offers (id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, created_by_user_id, message, status, accepted_order, accepted_at) VALUES
+      ${[offer(CHOSEN, MATCHED, P.花子, null, 1), offer(CHOSEN_ORG, MATCHED, P.管理者, ORG, 2), offer(WAITING, OPEN, P.次郎, null, null), offer(WAITING_ORG, OPEN, P.メンバー, ORG, null)].join(', ')};
+    INSERT INTO case_indicators (case_id, indicator_code, status, source) VALUES ('${MATCHED}', 'COMPANY:4', 'CONFIRMED', 'ADMIN');
+    INSERT INTO record_publications (user_id, token) VALUES ('${P.花子}', 'abcdefghijklmnopqrstuv')`)
+}
+
+const status = (o: string) => ok(`SELECT concat_ws(' ', status, accepted_order) FROM offers WHERE id = '${o}'`)
+const caseState = (c: string) => ok(`SELECT status FROM cases WHERE id = '${c}'`)
+// 名前: [service_role で流す SQL, 流したあとの状態, 期待する状態]
+const OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
+  相談者が支え手を選ぶ: [`SELECT accept_sos_offer('${WAITING}', '${P.相談者}', 3)`, () => [status(WAITING), caseState(OPEN)], ['ACCEPTED 1', 'MATCHED']],
+  相談者が団体を選ぶ: [`SELECT accept_sos_offer('${WAITING_ORG}', '${P.相談者}', 3)`, () => [status(WAITING_ORG), caseState(OPEN)], ['ACCEPTED 1', 'MATCHED']],
+  相談者が見送る: [`SELECT decline_offer('${WAITING}', '${P.相談者}')`, () => status(WAITING), 'DECLINED'],
+  申し出を取り下げる: [`SELECT withdraw_offer('${WAITING}', '${P.次郎}', NULL)`, () => status(WAITING), 'WITHDRAWN'],
+  '中心の支え手がやめる(次の人に移る)': [`SELECT withdraw_offer('${CHOSEN}', '${P.花子}', '都合により')`, () => [status(CHOSEN).split(' ')[0], status(CHOSEN_ORG), caseState(MATCHED)], ['WITHDRAWN', 'ACCEPTED 1', 'MATCHED']],
+  団体の待っている申し出をまとめて取り下げる: [`SELECT withdraw_waiting_offers(ARRAY['${ORG}'::uuid])`, () => status(WAITING_ORG), 'WITHDRAWN'],
+  解決する: [`UPDATE cases SET status = 'RESOLVED', resolved_at = now() WHERE id = '${MATCHED}'; SELECT record_case_resolution('${MATCHED}')`, () => ok(`SELECT count(*) FROM contributions WHERE case_id = '${MATCHED}'`), '2'],
+  支え手の退会: [`SELECT withdraw_person('${P.花子}', '{}', false, false)`, () => [status(CHOSEN).split(' ')[0], status(CHOSEN_ORG), ok(`SELECT withdrawn_at IS NOT NULL FROM users WHERE id = '${P.花子}'`)], ['WITHDRAWN', 'ACCEPTED 1', 't']],
+  相談者の退会: [`SELECT withdraw_person('${P.相談者}', '{}', true, false)`, () => ok(`SELECT withdrawn_at IS NOT NULL FROM users WHERE id = '${P.相談者}'`), 't'],
+  '最後の 1 人の退会(団体が閉じる)': [`SELECT withdraw_person('${P.他団体の管理者}')`, () => ok(`SELECT status FROM organizations WHERE id = '${OTHER_ORG}'`), 'ARCHIVED'],
+  利用停止: [`UPDATE users SET is_suspended = true WHERE id = '${P.花子}'`, () => [status(CHOSEN_ORG), ok('SELECT count(*) FROM record_publications')], ['ACCEPTED 1', '0']],
+  '18歳未満への変更': [`UPDATE users SET age_years = 17, age_base_date = ${today} WHERE id = '${P.花子}'`, () => status(CHOSEN_ORG), 'ACCEPTED 1'],
+  支え手の登録の停止: [`UPDATE supporter_profiles SET status = 'SUSPENDED' WHERE user_id = '${P.花子}'`, () => status(CHOSEN_ORG), 'ACCEPTED 1'],
+  支え手の登録を消す: [`DELETE FROM supporter_profiles WHERE user_id = '${P.花子}'`, () => status(CHOSEN_ORG), 'ACCEPTED 1'],
+  団体の停止と解除: [`UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'; UPDATE organizations SET vetting_status = 'APPROVED' WHERE id = '${ORG}'`, () => status(CHOSEN), 'ACCEPTED 1'],
+  メンバーを外す: [`UPDATE organization_memberships SET status = 'LEFT', left_at = now() WHERE organization_id = '${ORG}' AND user_id = '${P.メンバー}'`, () => ok(`SELECT supporter_user_id FROM offers WHERE id = '${WAITING_ORG}'`), P.管理者],
+}
+function runAll(when: string) {
+  for (const [name, [operation, state, expected]] of Object.entries(OPERATIONS)) {
+    reset()
+    const answer = db.sql(operation, 'service_role')
+    assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name}`)
+    assert.deepEqual(state(), expected, `${when}: ${name}`)
+  }
+}
+
+test('すべての移行を流した DB で、いつもの操作が service_role で通る', { skip }, () => runAll('最新'))
+
+test('アプリが呼ぶ DB の関数と、その中から呼ぶ関数を、service_role が実行できる', { skip }, () => {
+  const root = join(process.cwd(), 'src')
+  const called = [...new Set((readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).flatMap((f) => [...readFileSync(join(root, f), 'utf8').matchAll(/(?:\.rpc|callRecruitmentRpc(?:<[^(]*>)?)\(\s*'(\w+)'/g)].map((m) => m[1])))]
+  assert.ok(called.length > 25)
+  // 掲載台帳の検索は pgvector の列を使う移行(v2_18・v2_23)が作るので、この DB にはない
+  const known = JSON.parse(ok(`SELECT json_object_agg(proname, json_build_object('may', may, 'definer', prosecdef, 'body', prosrc)) FROM (SELECT proname, bool_and(has_function_privilege('service_role', oid, 'EXECUTE')) AS may, bool_and(prosecdef) AS prosecdef, string_agg(prosrc, ' ') AS prosrc FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND prokind = 'f' GROUP BY proname) f`)) as Record<string, { may: boolean; definer: boolean; body: string }>
+  assert.deepEqual(called.filter((f) => !known[f]).sort(), ['match_directory_by_embedding', 'match_directory_by_indicators'])
+  const queue = called.filter((f) => known[f])
+  const seen = new Set(queue)
+  // SECURITY DEFINER の関数の中は持ち主の権限で動くので、たどらない
+  for (const f of queue) {
+    assert.ok(known[f].may, `${f} を service_role が実行できない`)
+    if (known[f].definer) continue
+    for (const inner of Object.keys(known)) if (!seen.has(inner) && new RegExp(`\\b${inner}\\(`).test(known[f].body)) { seen.add(inner); queue.push(inner) }
+  }
+  assert.ok(seen.has('person_may_support') && seen.has('settle_case_leads'))
+})
+
+test('v2_45 の戻し方を書いてあるとおりに流しても、いつもの操作が通る', { skip }, () => {
+  const { triggers, all } = undoSteps()
+  db.people()
+  ok(triggers)
+  runAll('trigger だけを外したあと')
+  ok(all)
+  assert.equal(ok("SELECT to_regclass('public.recruitments') IS NULL"), 't')
+  runAll('すべて消したあと')
+  db.migrate(MIGRATION)
+  runAll('流し直したあと')
+})

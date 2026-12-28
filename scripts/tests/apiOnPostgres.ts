@@ -102,9 +102,9 @@ export function stubModules(stubs: Record<string, unknown>) {
 }
 
 type Handler = (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response>
-export async function callApi(path: string, method: string, o: { params?: Record<string, string>; json?: unknown; headers?: Record<string, string> } = {}) {
+export async function callApi(path: string, method: string, o: { params?: Record<string, string>; json?: unknown; headers?: Record<string, string>; query?: string } = {}) {
   const route = (await import(join(process.cwd(), 'src/app/api', path, 'route.ts'))) as Record<string, Handler>
-  const request = new Request(`https://example.invalid/api/${path}`, { method, headers: o.headers, body: o.json === undefined ? undefined : JSON.stringify(o.json) })
+  const request = new Request(`https://example.invalid/api/${path}${o.query ?? ''}`, { method, headers: o.headers, body: o.json === undefined ? undefined : JSON.stringify(o.json) })
   const response = await route[method](request, { params: Promise.resolve(o.params ?? {}) })
   return { status: response.status, body: (await response.json()) as Record<string, unknown> }
 }

@@ -17,7 +17,7 @@ import { useRouter } from '@/i18n/navigation'
 import { localeLabels, locales, type AppLocale } from '@/i18n/routing'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { useSession } from '@/components/app/SessionProvider'
+import { useReadyMe, useSession } from '@/components/app/SessionProvider'
 import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, Rows, SectionLabel, Segmented, SelectField, Spinner, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
 import type { MeOrganizationFace, MePerson, MeResponse } from '@/lib/client/meTypes'
 import { areaSubjectsForFace } from '@/lib/domain/supportAreas'
@@ -106,6 +106,7 @@ function PhoneVerify() {
 function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => void }) {
   const t = useTranslations('support.join')
   const locale = useLocale()
+  const recruitmentsOpen = useReadyMe()?.recruitmentsOpen === true
   const [realName, setRealName] = useState('')
   const [skills, setSkills] = useState<string[]>([])
   const [remote, setRemote] = useState(false)
@@ -138,7 +139,7 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
       <div className="flex flex-col gap-6">
         {/* 読める相談の範囲は、個人で登録するかを決める材料なので 1 行で見せ、残りを i に置く */}
         <p className="m-0 text-pretty text-body leading-[1.7] text-ink-soft">{t('individualLimit')} <span className="ml-1 inline-flex align-middle"><Tip label={t('individualLimitTipLabel')}>{t('individualLimitTip')}</Tip></span></p>
-        <TextField label={<span className="inline-flex items-center gap-2">{t('realName')} <Tip label={t('realNameTipLabel')}>{t('realNameTip')}</Tip></span>} hint={t('realNameHint')} value={realName} maxLength={100} autoComplete="name" onChange={(e) => setRealName(e.target.value)} />
+        <TextField label={<span className="inline-flex items-center gap-2">{t('realName')} <Tip label={t('realNameTipLabel')}>{t('realNameTip')}{recruitmentsOpen && ` ${t('realNameTipRecruit')}`}</Tip></span>} hint={t('realNameHint')} value={realName} maxLength={100} autoComplete="name" onChange={(e) => setRealName(e.target.value)} />
         {/* 得意なことは相談した人の種類ごとに選ぶ(大項目の名前が種類で違う。個人の支え手は会社と地域の相談だけ) */}
         <div className="flex flex-col gap-2">
           <span className="inline-flex items-center gap-2"><FieldName>{t('skills')}</FieldName><Tip label={t('skills')}>{t('skillsNote')}</Tip></span>

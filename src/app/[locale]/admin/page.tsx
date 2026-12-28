@@ -3,7 +3,7 @@
 // 運営の入口。運営はメールのコードで入ったあと、認証アプリのコード(2段階認証)を必ず通す(枠の AdminShell が出す)。
 // 初めてのときはそこで認証アプリを登録する(HANDOFF の申し送り 1: 管理者に MFA がない)。運営の画面は日本語だけ
 import { Link } from '@/i18n/navigation'
-import { ADMIN_TASKS, ADMIN_TOOLS, AdminShell, type AdminCounts } from '@/components/admin/AdminShell'
+import { ADMIN_TASKS, AdminShell, useAdminTools, type AdminCounts } from '@/components/admin/AdminShell'
 import { cx, RowArrow, Rows, SectionLabel } from '@/components/app/ui'
 
 // 紺の面: いま待っている件数(画面の見直し 所見 14)
@@ -55,12 +55,17 @@ function ToolRows({ label, tools }: { label: string; tools: readonly { href: str
   )
 }
 
+// 枠(AdminShell)の中で読む。ログインが済むまでは、どの道具を出すかが決まらない
+function OtherTools() {
+  return <ToolRows label="閲覧・管理" tools={useAdminTools()} />
+}
+
 export default function AdminHomePage() {
   return (
     <AdminShell title="運営のホーム" band={(counts) => <WaitingBand counts={counts} />}>
       <div className="grid gap-8 desk:grid-cols-2 desk:gap-10">
         <ToolRows label="対応するもの" tools={ADMIN_TASKS} />
-        <ToolRows label="閲覧・管理" tools={ADMIN_TOOLS} />
+        <OtherTools />
       </div>
     </AdminShell>
   )

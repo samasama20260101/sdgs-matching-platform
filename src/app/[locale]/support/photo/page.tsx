@@ -27,7 +27,7 @@ function Slot({ label }: { label: string }) {
   )
 }
 
-function Photo({ name, canPost }: { name: string; canPost: boolean }) {
+function Photo({ name, canPost, recruitmentsOpen }: { name: string; canPost: boolean; recruitmentsOpen: boolean }) {
   const t = useTranslations('support.photo')
   const tOffers = useTranslations('consult.offers')
   const input = useRef<HTMLInputElement>(null)
@@ -87,7 +87,7 @@ function Photo({ name, canPost }: { name: string; canPost: boolean }) {
         </div>
         <span aria-hidden className="flex flex-col gap-2"><span className="h-2 rounded-[2px] bg-line" /><span className="h-2 w-3/4 rounded-[2px] bg-line" /><span className="mt-2 h-8 rounded-[2px] bg-line-strong" /></span>
       </Frame>
-      <Lead>{t('whoSees')}</Lead>
+      <Lead>{recruitmentsOpen ? t('whoSeesRecruit') : t('whoSees')}</Lead>
       <input ref={input} type="file" accept={PHOTO_ACCEPT} className="sr-only" tabIndex={-1} aria-label={t('choose')} onChange={(e) => { const f = e.target.files?.[0]; if (f) void pick(f) }} />
       <div className="flex flex-col gap-2">
         {notice && <span role="status" className="text-body text-leaf-ink">{notice}</span>}
@@ -127,7 +127,7 @@ export default function FacePhotoPage() {
               </div>
             </div>
             {!oldEnough && <UnderAge />}
-            {individual ? <Photo name={individual.realName} canPost={oldEnough && individual.status === 'ACTIVE'} /> : (
+            {individual ? <Photo name={individual.realName} canPost={oldEnough && individual.status === 'ACTIVE'} recruitmentsOpen={me.recruitmentsOpen} /> : (
               <>
                 <ErrorNote>{t('notRegistered')}</ErrorNote>
                 <ButtonLink href="/support/join">{tHome('join')}</ButtonLink>

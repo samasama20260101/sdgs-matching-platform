@@ -48,11 +48,21 @@ const isStandalone = (m: number) => m === 0xd8 || m === 0xd9 || m === 0x01 || (m
 const isStartOfFrame = (m: number) => m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc
 const ICC = [0x49, 0x43, 0x43, 0x5f, 0x50, 0x52, 0x4f, 0x46, 0x49, 0x4c, 0x45, 0x00] // "ICC_PROFILE\0"
 
-// 外す区切り: APP1〜APP15(Exif・XMP・撮影機の情報など。色の情報の ICC だけは残す)とコメント
-function dropSegment(marker: number, bytes: Uint8Array, dataStart: number, dataEnd: number): boolean {
-  if (marker === 0xfe) return true
-  if (marker === 0xe2) return !ICC.every((b, i) => dataStart + i < dataEnd && bytes[dataStart + i] === b)
-  return marker >= 0xe1 && marker <= 0xef
+const JFIF = [0x4a, 0x46, 0x49, 0x46, 0x00] // "JFIF\0"
+const JFIF_LENGTH = 14
+
+const startsWith = (data: Uint8Array, head: readonly number[]) => data.length >= head.length && head.every((b, i) => data[i] === b)
+
+// 画像として読むのに要る区切りだけを写す。残すのは、量子化の表(DQT)・符号の表(DHT・DAC)・大きさ(SOF)・区切りの間隔(DRI)と、
+// JFIF の見出し・色の情報(ICC)。Exif・XMP・撮影機の情報・コメント・JFXX の縮小画像・決まりのない区切りは、どれも残さない。
+// JFIF の見出しは、後ろに縮小画像が付くことがあるので、縮小画像なしの形に作り直す
+function neededSegment(marker: number, segment: Uint8Array, data: Uint8Array): Uint8Array | null {
+  if (marker === 0xdb || marker === 0xc4 || marker === 0xcc || marker === 0xdd || isStartOfFrame(marker)) return segment
+  if (marker === 0xe2 && startsWith(data, ICC)) return segment
+  if (marker === 0xe0 && startsWith(data, JFIF) && data.length >= JFIF_LENGTH) {
+    return new Uint8Array([0xff, 0xe0, 0, JFIF_LENGTH + 2, ...data.subarray(0, JFIF_LENGTH - 2), 0, 0])
+  }
+  return null
 }
 
 // JPEG を読み、正方形で一辺が 128〜2048px かを確かめ、付帯情報を外した写しを返す。読めないものは断る
@@ -102,7 +112,8 @@ export function inspectSupporterPhoto(bytes: Uint8Array): PhotoInspection {
       i = k
       continue
     }
-    if (!dropSegment(marker, bytes, dataStart, segEnd)) kept.push(bytes.subarray(segStart, segEnd))
+    const needed = neededSegment(marker, bytes.subarray(segStart, segEnd), bytes.subarray(dataStart, segEnd))
+    if (needed) kept.push(needed)
     i = segEnd
   }
   if (!size || !ended) return { ok: false, reason: 'BROKEN' }

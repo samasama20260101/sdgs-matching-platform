@@ -41,17 +41,22 @@ function Home() {
   const locale = useLocale()
   const tCard = useTranslations('support.card')
   const tPhoto = useTranslations('support.photo')
+  const tRecruit = useTranslations('support.recruit')
   const tCoordinator = useTranslations('support.coordinator')
   const titleOf = useSupportCaseTitle()
   const waitingText = useWaitingText()
   const { options, current, choose } = useFace()
-  const applicationsOpen = useReadyMe()?.coordinatorApplicationsOpen === true
+  const me = useReadyMe()
+  const applicationsOpen = me?.coordinatorApplicationsOpen === true
+  const recruitmentsOpen = me?.recruitmentsOpen === true
   const [involved, setInvolved] = useState<SupportCaseItem[] | null>(null)
   const [fresh, setFresh] = useState<SupportCaseItem[] | null>(null)
   // どの立場の声かけかと一緒に持つ(立場を切り替えたら、前の団体の分を出さない)
   const [received, setReceived] = useState<{ face: string; nudges: ReceivedNudge[] } | null>(null)
   const [waiting, setWaiting] = useState<{ face: string; count: number } | null>(null)
   const [mailSetup, setMailSetup] = useState<{ face: string; matchable: boolean; email: boolean } | null>(null)
+  // 応募した手伝いの募集(#242)があるか。1 件もない人には入口を出さない
+  const [applied, setApplied] = useState(false)
   // 顔の key(文字列)で読み直す。/api/me を読み直すたびに顔の中身が作り直されても、同じ顔なら読み直さない
   const faceKey = current?.key ?? null
   const coordinator = current?.coordinator === true
@@ -69,6 +74,9 @@ function Home() {
     // コーディネーターの札に出す、担当の申し出のない相談の件数。読めなくても札は出す
     if (coordinator) apiFetch<{ counts: { mine: number } }>(`/api/support/coordinator?face=${face}`).then((d) => setWaiting({ face: faceKey, count: d.counts.mine })).catch(() => setWaiting(null))
   }, [faceKey, coordinator])
+  useEffect(() => {
+    if (recruitmentsOpen && faceKey === 'individual') apiFetch<{ applications: unknown[] }>('/api/support/recruit-applications').then((d) => setApplied(d.applications.length > 0)).catch(() => setApplied(false))
+  }, [faceKey, recruitmentsOpen])
 
   // 声がかかった相談は上の欄に出すので、下の「あなたに合う相談」には重ねて出さない
   const nudges = received?.face === faceKey ? received.nudges : []
@@ -199,6 +207,8 @@ function Home() {
           <EntryRow href={coordinatorHref('', face)}>{waiting?.face === faceKey ? tCoordinator('home.waiting', { count: waiting.count }) : tCoordinator('home.card')}</EntryRow>
         )}
         <EntryRow href="/support/contributions">{t('contributions')}</EntryRow>
+        {current.kind === 'INDIVIDUAL' && recruitmentsOpen && applied && <EntryRow href="/support/applications">{tRecruit('mine.title')}</EntryRow>}
+        {current.kind === 'ORGANIZATION' && recruitmentsOpen && current.vetted && <EntryRow href={`/support/org/${current.organizationId}/recruitments`}>{tRecruit('title')}</EntryRow>}
         {current.kind === 'INDIVIDUAL' && <EntryRow href="/support/photo">{tPhoto('title')}</EntryRow>}
         {current.kind === 'ORGANIZATION' && <EntryRow href={`/support/org/${current.organizationId}`}>{t('orgPage')}</EntryRow>}
         {/* 代理の登録は承認された団体だけ(API も断る)。審査中は押せない形で出し、いつ使えるかを書く(11/11 代表の Staging メモ 3) */}

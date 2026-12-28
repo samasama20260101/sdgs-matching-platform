@@ -1,6 +1,6 @@
 // マイページ(v2.0)。GET: ログイン中の人の情報と顔 / POST: はじめの質問 / PATCH: 呼び名・年齢・地域・言語の変更
 // 相談する人について持つのは、呼び名・年齢(基準日つき)・国と地域・言語だけ。メールは Auth の中にだけ置く
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { requireAuthUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { loadFaces } from '@/lib/faces'
@@ -11,8 +11,11 @@ import {
 } from '@/lib/validation/person'
 import type { MeResponse } from '@/lib/client/meTypes'
 import { coordinatorApplicationsOpen } from '@/lib/coordinatorApplications'
+import { recruitmentsOpen } from '@/lib/recruitmentsOpen'
 import { consentStatus } from '@/lib/domain/consents'
 import { recordConsents, setTranslateConsent } from '@/lib/server/consents'
+import { sendRecruitmentNoticesSoon } from '@/lib/server/recruitmentNotices'
+import { retryDeadlock } from '@/lib/server/retryDeadlock'
 import { municipalityAllowed, municipalityName } from '@/lib/server/municipalities'
 
 const USER_COLUMNS = 'id, display_id, role, display_name, age_years, age_base_date, region_country, region_code, municipality_code, locale, is_suspended, translate_consent_at'
@@ -88,12 +91,13 @@ export async function GET(request: Request) {
       supporterConsentUpToDate: consents.supporter,
       translateConsent: row.translate_consent_at !== null,
       coordinatorApplicationsOpen: coordinatorApplicationsOpen(),
+      recruitmentsOpen: recruitmentsOpen(),
       faces: {
-        organizations: faces.organizations.map(({ organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, keepsOngoing, contractRequested, contractStartsOn, supporter, canApplySupporter }) => ({
-          organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, contractEnded: keepsOngoing && !isCoordinator, contractRequested, contractStartsOn, supporter, canApplySupporter,
+        organizations: faces.organizations.map(({ organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, keepsOngoing, contractRequested, contractStartsOn, supporter, canApplySupporter, publicName }) => ({
+          organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, contractEnded: keepsOngoing && !isCoordinator, contractRequested, contractStartsOn, supporter, canApplySupporter, publicName,
         })),
         individual: faces.individual
-          ? { realName: faces.individual.realName, phoneVerified: faces.individual.phoneVerified, status: faces.individual.status }
+          ? { realName: faces.individual.realName, phoneVerified: faces.individual.phoneVerified, status: faces.individual.status, hasPhoto: faces.individual.hasPhoto }
           : null,
       },
       mfa: { enrolled: factors.some((f) => f.status === 'verified'), verified: auth.aal === 'aal2' },
@@ -204,14 +208,17 @@ export async function PATCH(request: Request) {
   }
   if (input.locale !== undefined) update.locale = input.locale
 
-  const { data, error } = await supabaseAdmin
+  // 年齢を変えると、相談の中心・手伝いの応募の行にも鍵がかかる(v2_41・v2_45 の trigger)
+  const { data, error } = await retryDeadlock(() => supabaseAdmin
     .from('users')
     .update(update)
     .eq('auth_user_id', auth.authUser.id)
     .or('is_suspended.is.null,is_suspended.eq.false')
     .select('id')
-    .maybeSingle()
+    .maybeSingle())
   if (error) return serverError('update', error)
   if (!data) return NextResponse.json({ error: 'User profile not found', code: 'ONBOARDING_REQUIRED' }, { status: 404 })
+  // 18歳未満になると、DB が手伝いの応募を取り消す(migrations/v2_45)。参加が決まっていた団体に知らせる
+  if (isMinorAge(input.age ?? null)) after(sendRecruitmentNoticesSoon)
   return NextResponse.json({ ok: true })
 }

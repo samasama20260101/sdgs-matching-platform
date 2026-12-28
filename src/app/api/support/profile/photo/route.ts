@@ -1,5 +1,5 @@
 // 個人の支え手が、自分の顔写真を見る・載せる・替える・外す(#178 の 2。任意。支え手向け利用規約 第1条12項)。
-// 載せるときだけ、支える側の関門(支え手の登録・18歳以上・規約への同意)を通す。見る・外すのは、本人ならいつでもできる
+// 載せるときだけ、支える側の関門(支え手の登録・18歳以上・規約への同意)を通す。見る・外すのは、本人ならいつでもできる(外すのは、規約に同意し直していなくてもできる)
 import { NextResponse } from 'next/server'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
+  const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: true })
   if ('response' in auth) return auth.response
   const result = await removeFacePhoto(auth.appUser.id)
   if (!result.ok) return photoFailureResponse(result)

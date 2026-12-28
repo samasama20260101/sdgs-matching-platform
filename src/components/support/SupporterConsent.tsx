@@ -11,6 +11,7 @@ import { CheckRow, Button, Disclosure, ErrorNote, Heading, Lead, Screen } from '
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { FormSection } from './formParts'
 import { StopPublication } from './RecordPublication'
+import { MyApplicationsLink, StopShowing } from './StopShowing'
 
 // 要点のうち、相談の内容を漏らさないこと(purpose)は開かなくても見せ、ほかは開いた先に置く。
 // 年齢の決まりは、下の申告の欄と同じことなので要点に入れない
@@ -83,8 +84,10 @@ export function SupporterConsentPanel() {
         <div className="flex flex-col items-start">
           <Button tone="support" variant="quiet" className="text-left" onClick={() => { setMode('consult'); router.push('/home') }}>{t('later')}</Button>
           <ButtonLink href="/me/withdraw" variant="quiet" className="text-left">{tConsent('withdraw')}</ButtonLink>
+          <MyApplicationsLink />
         </div>
         <StopPublication />
+        <StopShowing />
       </div>
     </Screen>
   )

@@ -5,9 +5,10 @@ import 'server-only'
 //   相談する側: 届いている申し出・選んだ支え手(offersShownToConsultee)と、やりとりに本名で書いた支え手
 //   一緒に進める支え手: やりとりに本名で書いた支え手
 //   ほかに見られるのは、本人(/api/support/profile/photo)と運営(/api/admin/supporters/[userId]/photo)だけ
-// 募集(支え手向け利用規約 第5条)を作るときは、応募先の支援団体をここに足す。公開のページ・一覧・メール・運営への知らせには出さない
+//   手伝いの募集(#242): 応募先の支援団体の今のメンバー(photoOfApplicant)。公開のページ・一覧・メール・運営への知らせには出さない
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { namesIndividual, showsOfferToConsultee } from '@/lib/domain/individualName'
+import { applicantPhotoShown, type ApplicationStatus } from '@/lib/domain/recruitment'
 import type { CaseAccess } from './caseAccess'
 import { withoutUnchoosable, type OfferedBy } from './offerStanding'
 
@@ -46,6 +47,17 @@ async function wroteWithName(caseId: string, userId: string): Promise<boolean> {
     .limit(1)
   if (error) throw error
   return (data ?? []).some(namesIndividual)
+}
+
+// 手伝いの募集に応募した人の顔写真を、この団体に見せているか。見せていれば、その人の利用者の id を返す。
+// 呼ぶ側が、その団体の今のメンバーかを先に確かめる(recruitments.ts の requireRecruiter)
+export async function photoOfApplicant(organizationId: string, applicationId: string): Promise<string | null> {
+  const { data, error } = await supabaseAdmin.from('recruitment_applications').select('recruitment_id, user_id, status').eq('id', applicationId).maybeSingle()
+  if (error) throw error
+  if (!data || !applicantPhotoShown(data.status as ApplicationStatus)) return null
+  const { data: own, error: ownError } = await supabaseAdmin.from('recruitments').select('id').eq('id', data.recruitment_id).eq('organization_id', organizationId).maybeSingle()
+  if (ownError) throw ownError
+  return own ? (data.user_id as string) : null
 }
 
 // 顔写真を載せている人

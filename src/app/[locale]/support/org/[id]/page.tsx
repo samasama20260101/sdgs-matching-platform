@@ -7,6 +7,7 @@ import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
+import { useReadyMe } from '@/components/app/SessionProvider'
 import { Button, Chip, ErrorNote, Heading, Lead, Rows, SelectField, Spinner, TextArea, TextField, Tip } from '@/components/app/ui'
 import { ServiceAreaPicker, isAreaChoiceComplete, useRegions, type AreaChoice } from '@/components/support/ServiceAreaPicker'
 import { OrgPhotoEditor } from '@/components/support/OrgPhotoEditor'
@@ -238,6 +239,8 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
 function Org({ id }: { id: string }) {
   const t = useTranslations('support.org')
   const tStatus = useTranslations('support.vetting')
+  const tRecruit = useTranslations('support.recruit')
+  const recruitmentsOpen = useReadyMe()?.recruitmentsOpen === true
   const fetchOrg = useCallback(() => apiFetch<Payload>(`/api/support/orgs/${id}`), [id])
   const { data, error: loadError, reload } = useLoad(fetchOrg)
   const [email, setEmail] = useState('')
@@ -292,6 +295,7 @@ function Org({ id }: { id: string }) {
         <Heading>{o.name}</Heading>
         {!contractOnly && <Chip color={o.vetting_status === 'APPROVED' ? 'leaf' : 'outline'}>{tStatus(o.vetting_status)}</Chip>}
       </div>
+      {recruitmentsOpen && o.listed && <Rows className="border-b-0"><LinkRow href={`/support/org/${id}/recruitments`}>{tRecruit('title')}</LinkRow></Rows>}
       {canManage && o.supporter && <OrgPhotoEditor id={id} name={o.name} photoUrl={o.photoUrl} onSaved={reload} />}
       {canManage && <Profile id={id} o={o} onSaved={reload} />}
       <ServiceAreas id={id} areas={data.areas} canEdit={canManage} onSaved={reload} />

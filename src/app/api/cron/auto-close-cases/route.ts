@@ -6,6 +6,7 @@
 // 3. 24 時間申し出のない受付中の相談 → コーディネーターの一覧に回す印(escalated_at)を付け、運営に件数と番号を知らせる。
 //    申し出がなくなった相談は、DB が印を外し(v2_36 の settle_unsupported_cases)、その直後にも同じ処理(unmatchedCases.ts)が動く。そこで漏れたものはここで拾う
 // 3.5. 退会のときに消せなかった Auth のアカウント(メールアドレス)と Storage のファイルを消し直す(#224)
+// 3.6. 手伝いの募集(#242)で、退会・利用停止・団体の停止で取り消しになったことを、まだ知らせていない人と団体に知らせる
 // 4. 届けたときに AI で分類できなかった相談を分類し直す(緊急・機微は上げる方向だけ)。
 //    規約が変わったあと、まだ同意し直していない人の相談は AI に送らない(4 と 5。同意したあとの回で拾う)。
 //    AI に断られた相談は断りの記録(ai_sdg_suggestion の kind REFUSED、#198)があるので拾わない(毎日呼んでも断られやすい)
@@ -25,6 +26,7 @@ import { withCurrentConsent } from '@/lib/server/consents'
 import { pruneRateLimitHits } from '@/lib/server/rateLimit'
 import { summarizeMissedCases } from '@/lib/server/caseKnowledge'
 import { withdrawOffersOfUnableOrganizations } from '@/lib/server/offerStanding'
+import { sendRecruitmentNotices } from '@/lib/server/recruitmentNotices'
 import { retryWithdrawalLeftovers } from '@/lib/server/withdraw'
 import { escalateSoon, escalateUnmatchedCases } from '@/lib/server/unmatchedCases'
 
@@ -108,6 +110,9 @@ export async function GET(request: Request) {
   // 3.5. 退会で消し残したものを消し直す
   const erased = await retryWithdrawalLeftovers().catch((e: unknown) => { console.error('[cron] withdrawal leftovers:', e); return { accounts: 0, files: 0 } })
 
+  // 3.6. 手伝いの募集の、取り消しの知らせ
+  const recruitNotices = await sendRecruitmentNotices().catch((e: unknown) => { console.error('[cron] recruitment notices:', e); return 0 })
+
   // 4. 分類が抜けた相談を拾い直す(届けたときに AI が使えなかった・時間切れ・打ち切り・壊れた応答だったもの。断られたものは記録があるので拾わない)。
   //    届いて 10 分より前・7 日以内の受付中の相談を、1 回に 10 件まで
   let classified = 0
@@ -162,6 +167,6 @@ export async function GET(request: Request) {
   // 7. 抜けた解決の要約を作る
   const summarized = await summarizeMissedCases(new Date()).catch((e: unknown) => { console.error('[cron] summaries:', e); return 0 })
 
-  console.log(`[cron] resolved=${resolved} closed=${closed} withdrawn=${withdrawn} escalated=${escalated} erasedAccounts=${erased.accounts} erasedFiles=${erased.files} classified=${classified} suggested=${suggested} summarized=${summarized}`)
-  return NextResponse.json({ resolved, closed, withdrawn, escalated, erased, classified, suggested, summarized })
+  console.log(`[cron] resolved=${resolved} closed=${closed} withdrawn=${withdrawn} escalated=${escalated} erasedAccounts=${erased.accounts} erasedFiles=${erased.files} recruitNotices=${recruitNotices} classified=${classified} suggested=${suggested} summarized=${summarized}`)
+  return NextResponse.json({ resolved, closed, withdrawn, escalated, erased, recruitNotices, classified, suggested, summarized })
 }

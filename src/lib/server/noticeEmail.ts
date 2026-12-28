@@ -50,10 +50,12 @@ function footerFor(l: string, origin: string, contactOf?: ContactOf): string {
   return `${stop(contactOf.name)}\n${origin}${localePath(l, `/support/org/${contactOf.id}`)}\n\n${ask}\n${origin}${localePath(l, '/contact')}`
 }
 
-export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: string, contactOf?: ContactOf): { subject: string; text: string } {
+// 種類ごとの、開く画面。募集の応募は、応募した人の画面(notifyWithContact に path で渡す)
+const NOTICE_PATH: Partial<Record<NoticeKind, string>> = { NEW_OFFER: '/home', RESOLVE_REPORTED: '/home', NEW_MESSAGE: '/talk', RECRUIT_DECIDED: '/support/applications' }
+
+export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: string, contactOf?: ContactOf, path: string = NOTICE_PATH[kind] ?? '/support'): { subject: string; text: string } {
   const l = locale in SUBJECT ? locale : 'ja'
-  // 種類によって変えるのは開く先だけ(中身が分かる言葉を入れない)
-  const path = kind === 'NEW_OFFER' || kind === 'RESOLVE_REPORTED' ? '/home' : kind === 'NEW_MESSAGE' ? '/talk' : '/support'
+  // 種類によって変えるのは開く先だけ(中身が分かる言葉を入れない。参加が決まったときも見送られたときも同じメールになる)
   return { subject: SUBJECT[l], text: `${contactOf ? CONTACT_BODY[l](contactOf.name) : BODY[l]}\n\n${origin}${localePath(l, path)}\n\n${footerFor(l, origin, contactOf)}\n` }
 }
 
