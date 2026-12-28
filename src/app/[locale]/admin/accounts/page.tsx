@@ -58,7 +58,7 @@ function MemberRow({ org, member }: { org: Org; member: Member }) {
         </span>
         {!open && !member.suspended && <Button variant="outline" onClick={() => { setDone(null); setOpen(true) }}>メールアドレスを変える</Button>}
       </div>
-      {done && <p className="m-0 rounded-tool bg-leaf-soft px-4 py-3 text-body text-leaf-ink" role="status">変えました。新しいアドレスに届くコードでログインできることを、本人に伝えてください。{done.previousNotified === false && '前のアドレスへの知らせは送れませんでした。'}</p>}
+      {done && <p className="m-0 rounded-tool bg-leaf-soft px-4 py-3 text-body text-leaf-ink" role="status">変えました。新しいアドレスに届くコードでログインできることを、本人に伝えてください。{done.previousNotified === false && '前のアドレスには、変更をお知らせするメールを送れませんでした。アドレスを変えたことも、本人に伝えてください。'}</p>}
       {open && (
         <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
           <Inset>

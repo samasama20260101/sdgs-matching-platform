@@ -12,7 +12,7 @@ import { useLoad } from '@/lib/client/useLoad'
 import { LineIcon } from '@/components/app/LineIcon'
 import { MfaGate } from '@/components/app/MfaGate'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, cx, ErrorNote, Heading, Segmented, SelectField, Spinner, Tip } from '@/components/app/ui'
+import { Button, cx, ErrorNote, Heading, Lead, Segmented, SelectField, Spinner, Tip } from '@/components/app/ui'
 import { CoordinatorBar, CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
 import { dayText } from '@/components/coordinator/parts'
 import { Goal } from '@/components/support/caseText'
@@ -151,7 +151,7 @@ function Stats({ face }: { face: FaceOption }) {
     return (
       <>
         <CoordinatorBar tab="data" face={face} />
-        <div className="p-6 max-[22.5rem]:px-4 desk:p-8"><div className="max-w-[480px]"><MfaGate purpose="member" onVerified={async () => { await refresh(); await reload() }} /></div></div>
+        <div className="p-6 max-[22.5rem]:px-4 desk:p-8"><div className="flex max-w-[480px] flex-col gap-4"><Lead>{t('data.mfaLead')}</Lead><MfaGate purpose="member" onVerified={async () => { await refresh(); await reload() }} /></div></div>
       </>
     )
   }

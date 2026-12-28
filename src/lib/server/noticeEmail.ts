@@ -136,7 +136,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `・担当の社会課題の相談 ${n} 件`,
     both: (n) => `・地域と社会課題の両方に当てはまる相談 ${n} 件(上の 2 つにも含みます)`,
     waiting: (n) => `前からの分と合わせて、申し出を待っている相談は ${n} 件です。`,
-    locked: (n) => `ほかに、認証アプリで2段階認証をすると見られる相談が、全国で ${n} 件あります。担当の相談かどうかは、2段階認証をしたあとの画面で分かります。`,
+    locked: (n) => `ほかに、2段階認証をすると見られる相談が、全国で ${n} 件あります。担当の相談が含まれているかを確かめるには、ログインして、「わたし」の画面で認証アプリを登録してください。`,
     footer: 'このメールを止めるときは、コーディネーターの画面の「設定」でオフにしてください。',
   },
   en: {
@@ -147,7 +147,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `- On your social issues: ${n}`,
     both: (n) => `- Matching both (also counted above): ${n}`,
     waiting: (n) => `Including earlier ones, requests waiting for an offer: ${n}`,
-    locked: (n) => `Other requests nationwide, visible after you verify with an authenticator app: ${n}. Once you verify, the coordinator page shows which ones are assigned to you.`,
+    locked: (n) => `Other requests nationwide that need two-step verification to view: ${n}. To check whether any are assigned to you, sign in and register an authenticator app on the Me page.`,
     footer: 'To stop these emails, turn them off under Settings on the coordinator page.',
   },
   es: {
@@ -158,7 +158,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `- De tus temas sociales: ${n}`,
     both: (n) => `- De ambos (también incluidas arriba): ${n}`,
     waiting: (n) => `Con las anteriores, consultas que esperan un ofrecimiento: ${n}`,
-    locked: (n) => `Otras consultas de todo el país, visibles tras verificar con una app de autenticación: ${n}. Después de verificar, la página de coordinación muestra cuáles están asignadas a tu organización.`,
+    locked: (n) => `Otras consultas de todo el país que requieren la verificación en dos pasos: ${n}. Para comprobar si alguna está asignada a tu organización, inicia sesión y registra una app de autenticación en la página Yo.`,
     footer: 'Para dejar de recibir estos correos, desactívalos en Ajustes, en la página de coordinación.',
   },
 }
