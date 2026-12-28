@@ -1,0 +1,316 @@
+// 手伝いの募集の API(#242)を、移行をすべて流した使い捨ての Postgres と、本物のログインの関門につないで動かす。実行: npm run test:units
+//   1. だれが何を見られるか・できるか(人 × API の総当たり)
+//   2. 団体に渡るのは本人が選んだ物だけ。運営には、名前も写しも渡らない
+//   3. 状態が変わったときの答え・知らせ・操作の記録
+import { test, before, after, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { stubModules, supabaseOn, callApi } from './apiOnPostgres'
+import { recruitmentDb, id, today, COORDINATOR, JOB, JOB_B, NAME, ORG, OTHER_JOB, OTHER_ORG, P } from './recruitmentFixture'
+import { addDays } from '../../src/lib/domain/recruitment'
+import { todayInTokyo } from '../../src/lib/domain/age'
+import { CURRENT_PRIVACY_VERSION, CURRENT_SUPPORTER_TERMS_VERSION, CURRENT_TERMS_VERSION } from '../../src/lib/validation/person'
+
+const db = recruitmentDb('recruitmentApi', 55449)
+const { skip, ok } = db
+const base = supabaseOn(db)
+// 埋め込み(所属に付く団体、利用者に付く同意)は、同じ形のビューで読む
+const VIEWS: Record<string, string> = { organization_memberships: 'memberships_joined', users: 'users_joined' }
+const from = (table: string) => base.from(VIEWS[table] ?? table)
+const tokenOf = (sub: string, aal: string) => `x.${Buffer.from(JSON.stringify({ sub, aal })).toString('base64')}.x`
+const getUser = async (token: string) => ({ data: { user: { id: JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString()).sub } }, error: null })
+let notices: string[] = []
+const names = new Map(Object.entries(P).map(([name, user]) => [user, name]))
+const told = (kind: string, users: string[], more = '') => { notices.push(`${kind} ${users.map((u) => names.get(u)).sort().join('・')}${more}`) }
+const { runAfter } = stubModules({
+  'server-only': {},
+  '@/lib/supabase/server': { supabaseAdmin: { ...base, from, auth: { getUser }, storage: { from: () => ({ download: async () => ({ data: new Blob(['photo']), error: null }) }) } } },
+  '@/lib/server/notifyUser': { notifyUsers: async (users: string[], kind: string) => { if (users.length > 0) told(kind, users); return [] } },
+  '@/lib/server/organizationContact': { notifyWithContact: async (users: string[], org: string, kind: string, path: string) => told(kind, users, ` +連絡先${org === ORG ? '' : '(別の団体)'} ${path}`) },
+  '@/lib/server/keyedHash': { keyedHash: async (scope: string, key: string) => Buffer.from(`${scope}:${key}`).toString('hex').padEnd(64, '0').slice(-64) },
+})
+
+before(() => {
+  if (skip) return
+  db.start()
+  ok(`CREATE VIEW memberships_joined AS SELECT m.*, (SELECT to_json(o) FROM organizations o WHERE o.id = m.organization_id) AS organizations FROM organization_memberships m;
+    CREATE VIEW users_joined AS SELECT u.*, (SELECT coalesce(json_agg(c), '[]') FROM user_consents c WHERE c.user_id = u.id) AS user_consents FROM users u;
+    GRANT SELECT ON memberships_joined, users_joined TO service_role;
+    INSERT INTO regions (code, country, level, name_local, name_en) VALUES ('JP-13', 'JP', 'prefecture', '東京都', 'Tokyo') ON CONFLICT DO NOTHING`)
+})
+after(() => { if (!skip) db.stop() })
+
+// 花子: 定員 3 人の募集に応募中(得意なことだけを選んだ)。顔写真を載せている / 次郎: 同じ募集で参加が決まった(何も選んでいない)
+let waiting = '', confirmed = ''
+function reset() {
+  notices = []
+  db.reset()
+  ok(`INSERT INTO user_consents (user_id, document, version) SELECT u.id, d.document, d.version FROM users u, (VALUES ('TERMS', '${CURRENT_TERMS_VERSION}'), ('PRIVACY', '${CURRENT_PRIVACY_VERSION}'), ('SUPPORTER_TERMS', '${CURRENT_SUPPORTER_TERMS_VERSION}')) AS d (document, version);
+    UPDATE supporter_profiles SET photo_path = user_id || '/${id(91)}.jpg' WHERE user_id IN ('${P.花子}', '${P.次郎}')`)
+  waiting = db.apply(JOB_B, P.花子, [true, false, false], 'よろしくお願いします').application_id as string
+  confirmed = db.applied(JOB_B, P.次郎)
+  db.decide(confirmed, 'CONFIRM')
+}
+beforeEach(() => {
+  if (skip) return
+  process.env.RECRUITMENTS_OPEN = 'true'
+  reset()
+})
+
+type Answer = { status: number; body: Record<string, unknown>; text: string }
+async function call(user: string | null, path: string, method = 'GET', params: Record<string, string> = {}, json?: unknown, headers: Record<string, string> = {}, query = ''): Promise<Answer> {
+  const login: Record<string, string> = user ? { Authorization: `Bearer ${tokenOf(user, 'aal2')}` } : {}
+  const { status, body } = await callApi(path, method, { params, json, headers: { ...login, ...headers }, query })
+  return { status, body, text: JSON.stringify(body) }
+}
+const day = (n: number) => addDays(todayInTokyo(), n)
+const NEW = { title: '会場の受付', body: '受付をします', dateKind: 'DAY', heldOn: day(20), startsAt: '09:00', endsAt: '11:00', capacity: 2, applyBy: day(15), regionCode: 'JP-13', place: '見本公園', remoteOk: false, payment: null, insurance: 'NONE' }
+const SHARE = { shareSkills: false, shareRegion: false, shareRemote: false, note: '' }
+const PERSON = 'support/recruitments', MINE = 'support/recruit-applications', TEAM = 'support/orgs/[id]/recruitments', ADMIN = 'admin/recruitments'
+const actions = {
+  find: (u: string | null, query = '') => call(u, PERSON, 'GET', {}, undefined, {}, query),
+  open: (u: string | null, job = JOB) => call(u, `${PERSON}/[id]`, 'GET', { id: job }),
+  apply: (u: string | null, job = JOB, share: object = SHARE) => call(u, `${PERSON}/[id]/application`, 'POST', { id: job }, share),
+  mine: (u: string | null) => call(u, MINE),
+  application: (u: string | null, a = waiting) => call(u, `${MINE}/[id]`, 'GET', { id: a }),
+  leave: (u: string | null, a = waiting, action = 'WITHDRAW') => call(u, `${MINE}/[id]`, 'PATCH', { id: a }, { action }),
+  team: (u: string | null, org = ORG) => call(u, TEAM, 'GET', { id: org }),
+  post: (u: string | null, input: object = NEW, org = ORG, headers = {}) => call(u, TEAM, 'POST', { id: org }, input, headers),
+  job: (u: string | null, job = JOB_B, org = ORG) => call(u, `${TEAM}/[rid]`, 'GET', { id: org, rid: job }),
+  change: (u: string | null, change: object = { action: 'CLOSE' }, job = JOB_B, org = ORG) => call(u, `${TEAM}/[rid]`, 'PATCH', { id: org, rid: job }, change),
+  decide: (u: string | null, a = waiting, action = 'CONFIRM', job = JOB_B, org = ORG) => call(u, `${TEAM}/[rid]/applications/[aid]`, 'PATCH', { id: org, rid: job, aid: a }, { action }),
+  watch: (u: string | null) => call(u, ADMIN),
+  stop: (u: string | null, reason = '通報があったため', job = JOB_B) => call(u, `${ADMIN}/[id]`, 'PATCH', { id: job }, { action: 'STOP', reason }),
+}
+// 顔写真は画像を返すので、状態だけを見る
+async function photo(user: string | null, a = waiting): Promise<number> {
+  const { GET } = (await import('../../src/app/api/support/recruit-applications/[id]/photo/route')) as { GET: (r: Request, c: { params: Promise<{ id: string }> }) => Promise<Response> }
+  const headers: Record<string, string> = user ? { Authorization: `Bearer ${tokenOf(user, 'aal2')}` } : {}
+  return (await GET(new Request('https://example.invalid/api', { headers }), { params: Promise.resolve({ id: a }) })).status
+}
+
+test('人 × API の総当たり: できる人だけができ、できない人には募集・応募があることも教えない', { skip }, async () => {
+  const columns = ['find', 'open', 'apply', 'mine', 'application', 'leave', 'team', 'post', 'job', 'change', 'decide', 'photo', 'watch', 'stop'] as const
+  const table: Record<string, [string | null, number[]]> = {
+    //                       探す 詳細 応募 一覧 自分 取下 団体 出す 詳細 変更 返事 写真 運営 停止
+    応募した本人: [P.花子, [200, 200, 200, 200, 200, 200, 404, 404, 404, 404, 404, 404, 403, 403]],
+    ほかの応募者: [P.次郎, [200, 200, 200, 200, 404, 404, 404, 404, 404, 404, 404, 404, 403, 403]],
+    ほかの支え手: [P.三郎, [200, 200, 200, 200, 404, 404, 404, 404, 404, 404, 404, 404, 403, 403]],
+    管理者: [P.管理者, [403, 403, 403, 403, 403, 403, 200, 200, 200, 200, 200, 200, 403, 403]],
+    メンバー: [P.メンバー, [403, 403, 403, 403, 403, 403, 200, 403, 200, 403, 200, 200, 403, 403]],
+    脱退した人: [P.脱退した人, [403, 403, 403, 403, 403, 403, 404, 404, 404, 404, 404, 404, 403, 403]],
+    他団体の管理者: [P.他団体の管理者, [403, 403, 403, 403, 403, 403, 404, 404, 404, 404, 404, 404, 403, 403]],
+    契約だけの団体の人: [P.契約だけの団体の人, [403, 403, 403, 403, 403, 403, 404, 404, 404, 404, 404, 404, 403, 403]],
+    相談者: [P.相談者, [403, 403, 403, 403, 403, 403, 404, 404, 404, 404, 404, 404, 403, 403]],
+    運営: [P.運営, [403, 403, 403, 403, 403, 403, 403, 403, 403, 403, 403, 403, 200, 200]],
+    ログインしていない人: [null, Array(14).fill(401)],
+  }
+  const readsName: string[] = []
+  for (const [who, [user, expected]] of Object.entries(table)) {
+    const got: number[] = []
+    for (const column of columns) {
+      const answer = column === 'photo' ? { status: await photo(user), text: '' } : await actions[column](user)
+      got.push(answer.status)
+      if (answer.text.includes(NAME.花子)) readsName.push(`${who} ${column}`)
+      // どの答えにも、選んでいない項目・応募した人の利用者の番号・自己紹介は出ない
+      if (user !== P.花子) assert.doesNotMatch(answer.text, new RegExp(`COMMUNITY:11.*JP-13|ひみつ|${P.花子}|${P.次郎}|phone_verified|auth_user_id|photo_path`), `${who} ${column}`)
+      if (answer.status === 200 && ['apply', 'leave', 'post', 'change', 'decide', 'stop'].includes(column)) { await runAfter(); reset() }
+    }
+    assert.deepEqual(got, expected, who)
+  }
+  // 花子の本名を読めるのは、本人(応募の画面の、伝わる内容)と、応募した先の団体の今のメンバーだけ
+  assert.deepEqual(readsName, ['応募した本人 open', '応募した本人 application', '管理者 job', 'メンバー job'])
+})
+
+test('ほかの団体の番号と組み合わせても、募集・応募・写真に届かない', { skip }, async () => {
+  const other = P.他団体の管理者
+  // 自分の団体の番号に、よその募集・応募を付ける
+  for (const a of [actions.job(other, JOB_B, OTHER_ORG), actions.change(other, { action: 'CANCEL' }, JOB_B, OTHER_ORG), actions.decide(other, waiting, 'CONFIRM', JOB_B, OTHER_ORG), actions.decide(other, waiting, 'CONFIRM', OTHER_JOB, OTHER_ORG),
+    // 同じ団体の、別の募集の番号 / 形の違う番号
+    actions.decide(P.管理者, waiting, 'CONFIRM', JOB), actions.job(P.管理者, 'x'), actions.decide(P.管理者, 'x'), actions.open(P.花子, 'x'), actions.application(P.花子, 'x'), actions.stop(P.運営, '理由', id(99))]) {
+    assert.equal((await a).status, 404)
+  }
+  assert.deepEqual([db.state(waiting), db.jobState(JOB_B)], ['APPLIED', 'OPEN'])
+  // 契約だけの団体は、管理の人でも募集を出せず、見られない(支援団体として承認されていない)
+  for (const a of [actions.team(P.契約だけの団体の人, COORDINATOR), actions.post(P.契約だけの団体の人, NEW, COORDINATOR)]) {
+    const { status, body } = await a
+    assert.deepEqual([status, body.code], [403, 'NOT_LISTED'])
+  }
+  // 契約だけの団体が支援団体として承認されれば、使える
+  ok(`UPDATE organizations SET application = '{"purpose":"SUPPORT"}', vetting_status = 'APPROVED' WHERE id = '${COORDINATOR}'`)
+  assert.equal((await actions.post(P.契約だけの団体の人, NEW, COORDINATOR)).status, 200)
+})
+
+test('停止・見送り・閉鎖の団体、利用停止・18歳未満・規約に同意していない人・2段階認証がまだの運営は使えない', { skip }, async () => {
+  for (const change of [`vetting_status = 'SUSPENDED'`, `vetting_status = 'REJECTED'`, `vetting_status = 'APPLIED'`, `status = 'ARCHIVED'`]) {
+    reset()
+    ok(`UPDATE organizations SET ${change} WHERE id = '${ORG}'`)
+    for (const a of [actions.team(P.管理者), actions.job(P.管理者), actions.decide(P.管理者, confirmed, 'CANCEL'), actions.post(P.管理者)]) assert.ok([403, 404].includes((await a).status), change)
+    assert.notEqual(await photo(P.管理者), 200, change)
+  }
+  for (const [change, code] of [[`UPDATE users SET is_suspended = true WHERE id = '${P.花子}'`, 'SUSPENDED'], [`UPDATE users SET age_years = 17 WHERE id = '${P.花子}'`, 'UNDER_SUPPORTER_AGE'],
+    [`DELETE FROM user_consents WHERE user_id = '${P.花子}' AND document = 'SUPPORTER_TERMS'`, 'SUPPORTER_CONSENT_REQUIRED'], [`DELETE FROM user_consents WHERE user_id = '${P.花子}'`, 'TERMS_CONSENT_REQUIRED']]) {
+    reset()
+    ok(change)
+    for (const a of [actions.find(P.花子), actions.apply(P.花子), actions.application(P.花子)]) {
+      const { status, body } = await a
+      assert.deepEqual([status, body.code], [403, code])
+    }
+  }
+  // 登録が止まっている人は、探せず応募もできないが、自分の応募は見られる
+  reset()
+  ok(`UPDATE supporter_profiles SET status = 'SUSPENDED' WHERE user_id = '${P.花子}'`)
+  assert.deepEqual([(await actions.find(P.花子)).status, (await actions.apply(P.花子)).status, (await actions.mine(P.花子)).status, (await actions.application(P.花子)).body.view], [403, 403, 200, 'ENDED'])
+  const { status, body } = await callApi(ADMIN, 'GET', { headers: { Authorization: `Bearer ${tokenOf(P.運営, 'aal1')}` } })
+  assert.deepEqual([status, body.code], [403, 'MFA_REQUIRED'])
+})
+
+type Applicant = { id: string; status: string; name: string | null; copy: Record<string, unknown> | null; photo: boolean }
+const applicants = async (): Promise<Applicant[]> => (await actions.job(P.メンバー)).body.applicants as Applicant[]
+
+test('団体に渡るのは、本名と本人が選んだ項目だけ。あとから登録を変えても写しは変わらない', { skip }, async () => {
+  const [hanako, jiro] = await applicants()
+  assert.deepEqual(hanako, { id: waiting, status: 'APPLIED', cancelledBy: null, appliedAt: (hanako as unknown as { appliedAt: string }).appliedAt, name: NAME.花子, copy: { skillAreas: ['COMPANY:4', 'COMMUNITY:11'], region: null, remoteOk: null, note: 'よろしくお願いします' }, photo: true })
+  assert.deepEqual([jiro.name, jiro.copy], [NAME.次郎, { skillAreas: null, region: null, remoteOk: null, note: null }])
+  ok(`UPDATE supporter_profiles SET real_name = 'あとの名前', skill_areas = '{COMPANY:1}' WHERE user_id = '${P.花子}'`)
+  assert.deepEqual((await applicants())[0], hanako)
+  // 本人は、渡した写しを見られる
+  const own = (await actions.application(P.花子)).body
+  assert.deepEqual([own.view, own.canWithdraw, own.canCancel, own.shared], ['WAITING', true, false, { name: NAME.花子, ...hanako.copy }])
+  // 地域と、離れた場所からできるかを選んだとき
+  await actions.apply(P.三郎, JOB_B, { ...SHARE, shareRegion: true, shareRemote: true })
+  assert.deepEqual((await applicants()).find((a) => a.name === NAME.三郎)?.copy, { skillAreas: null, region: { country: 'JP', code: null, name: null }, remoteOk: false, note: null })
+  await actions.leave(P.花子)
+  await actions.apply(P.花子, JOB_B, { ...SHARE, shareRegion: true })
+  assert.deepEqual((await applicants()).find((a) => a.id === waiting)?.copy, { skillAreas: null, region: { country: 'JP', code: 'JP-13', name: { local: '東京都', en: 'Tokyo' } }, remoteOk: null, note: null })
+})
+
+test('取り下げた人・見送った人は団体の画面から消え、決まったあとに抜けた人は本名だけが残る。写真は今載せている物だけ', { skip }, async () => {
+  assert.deepEqual([await photo(P.メンバー), await photo(P.メンバー, confirmed)], [200, 200])
+  ok(`UPDATE supporter_profiles SET photo_path = NULL WHERE user_id = '${P.花子}'`)
+  assert.deepEqual([await photo(P.メンバー), (await applicants())[0].photo], [404, false])
+  await actions.leave(P.次郎, confirmed, 'CANCEL')
+  await actions.decide(P.メンバー, waiting, 'DECLINE')
+  assert.deepEqual((await applicants()).map((a) => [a.status, a.name, a.copy, a.photo]), [['CANCELLED', NAME.次郎, null, false]])
+  assert.deepEqual([await photo(P.メンバー, confirmed), (await actions.application(P.花子)).body.view], [404, 'DECLINED'])
+  // 退会した人は、名前も残らない
+  ok(`SELECT withdraw_person('${P.次郎}')`)
+  assert.deepEqual((await applicants()).map((a) => [a.status, a.name]), [['CANCELLED', null]])
+})
+
+test('運営の一覧は、募集の中身と人数だけ', { skip }, async () => {
+  const { body, text } = await actions.watch(P.運営)
+  const item = (body.recruitments as Record<string, unknown>[]).find((r) => r.id === JOB_B)!
+  assert.deepEqual(Object.keys(item).sort(), ['applyBy', 'body', 'capacity', 'createdAt', 'dateKind', 'endsAt', 'heldOn', 'id', 'insurance', 'organizationId', 'organizationName', 'payment', 'phase', 'place', 'regionCode', 'regionName', 'remoteOk', 'startsAt', 'taken', 'title', 'waiting'])
+  assert.deepEqual([item.taken, item.waiting, body.nextOffset], [1, 1, null])
+  assert.doesNotMatch(text, /本名|よろしくお願いします|COMPANY|applicant|shared|message/)
+})
+
+test('探す: 募集中の物だけを、日にちが近い順に返す。応募した人のことは、決まった人数だけ', { skip }, async () => {
+  ok(`UPDATE recruitments SET held_on = ${today} + 8 WHERE id = '${OTHER_JOB}'; UPDATE recruitments SET region_code = 'JP-14' WHERE id = '${JOB}'`)
+  const { body } = await actions.find(P.花子)
+  const items = body.items as Record<string, unknown>[]
+  assert.deepEqual([body.total, body.nextOffset, items.map((r) => r.id), items.map((r) => r.match), items.map((r) => r.taken)], [3, null, [OTHER_JOB, JOB, JOB_B], [false, true, true], [0, 0, 1]])
+  assert.ok(!Object.keys(items[2]).some((k) => /waiting|applic|issue/i.test(k)))
+  assert.deepEqual([((await actions.find(P.花子, '?local=1')).body.items as { id: string }[]).map((r) => r.id), (await actions.find(P.三郎, '?local=1')).body.total], [[OTHER_JOB, JOB_B], 0])
+  // 締め切った募集は、応募した人にだけ見える
+  await actions.change(P.管理者)
+  assert.deepEqual([(await actions.find(P.花子)).body.total, (await actions.open(P.三郎, JOB_B)).status, (await actions.open(P.花子, JOB_B)).status], [2, 404, 200])
+})
+
+test('応募: 同じ応募は 1 件のまま。できないときは理由の印を返す', { skip }, async () => {
+  const codes: string[] = []
+  const tryApply = async (u: string, job: string, share: object = SHARE) => { const r = await actions.apply(u, job, share); codes.push(`${r.status} ${r.body.code ?? r.body.status}`); return r }
+  const first = await tryApply(P.三郎, JOB)
+  assert.equal((await tryApply(P.三郎, JOB)).body.id, first.body.id)
+  await runAfter()
+  assert.deepEqual(notices, [`RECRUIT_APPLIED 管理者 +連絡先 /support/org/${ORG}/recruitments/${JOB}`])
+  await actions.decide(P.メンバー, first.body.id as string, 'CONFIRM', JOB)
+  await tryApply(P.花子, JOB)
+  await tryApply(P.花子, JOB, { ...SHARE, note: 'あ'.repeat(501) })
+  await tryApply(P.花子, JOB, {})
+  ok(`UPDATE supporter_profiles SET phone_verified_at = NULL WHERE user_id = '${P.花子}'`)
+  await tryApply(P.花子, OTHER_JOB)
+  ok(`UPDATE supporter_profiles SET phone_verified_at = now() WHERE user_id = '${P.花子}'; UPDATE recruitments SET apply_by = ${today} - 1 WHERE id = '${OTHER_JOB}';
+    INSERT INTO supporter_profiles (user_id, real_name, phone_verified_at) VALUES ('${P.メンバー}', '本名 団子', now())`)
+  await tryApply(P.花子, OTHER_JOB)
+  await tryApply(P.メンバー, JOB_B)
+  await actions.decide(P.メンバー, waiting, 'DECLINE')
+  await tryApply(P.花子, JOB_B)
+  assert.deepEqual(codes, ['200 APPLIED', '200 APPLIED', '409 FULL', '400 INVALID', '400 INVALID', '403 PHONE_REQUIRED', '409 CLOSED', '403 OWN_ORGANIZATION', '409 DECIDED'])
+})
+
+test('知らせ: 応募は同じ募集で 1 日 1 通。決定と見送りは同じ種類。決まった人が抜けたら団体に、返事の前の取り下げは知らせない', { skip }, async () => {
+  await actions.apply(P.三郎, JOB_B)
+  await actions.leave(P.花子)
+  await actions.apply(P.花子, JOB_B)
+  await runAfter()
+  assert.equal(notices.filter((n) => n.startsWith('RECRUIT_APPLIED')).length, 1)
+  notices = []
+  await actions.leave(P.三郎, (await actions.mine(P.三郎)).body.applications ? ((await actions.mine(P.三郎)).body.applications as { id: string }[])[0].id : '')
+  await runAfter()
+  assert.deepEqual(notices, [])
+  await actions.decide(P.メンバー)
+  await runAfter()
+  await actions.leave(P.花子, waiting, 'CANCEL')
+  await runAfter()
+  assert.deepEqual(notices, ['RECRUIT_DECIDED 花子', `RECRUIT_CANCELLED 管理者 +連絡先 /support/org/${ORG}/recruitments/${JOB_B}`])
+  // 断られた操作では、だれにも知らせない
+  notices = []
+  const again = await actions.leave(P.花子, waiting, 'CANCEL')
+  await runAfter()
+  assert.deepEqual([again.status, again.body.code, again.body.status, notices], [409, 'CHANGED', 'CANCELLED', []])
+  // 出した人が団体を抜けていれば、管理者に知らせる
+  ok(`UPDATE recruitments SET created_by_user_id = '${P.脱退した人}'`)
+  await actions.leave(P.次郎, confirmed, 'CANCEL')
+  await runAfter()
+  assert.match(notices[0], /^RECRUIT_CANCELLED 管理者 /)
+})
+
+test('中止と運営の停止: 応募した人に 1 回ずつ知らせ、記録を残す。2 回目は「終わりました」', { skip }, async () => {
+  for (const [stop, change] of [[() => actions.change(P.管理者, { action: 'CANCEL' }), 'recruitment.change'], [() => actions.stop(P.運営), 'admin.recruitment_stop']] as const) {
+    reset()
+    assert.equal((await stop()).status, 200)
+    await runAfter()
+    assert.deepEqual(notices, ['RECRUIT_DECIDED 次郎・花子'])
+    assert.deepEqual([(await actions.application(P.花子)).body.view, (await actions.application(P.次郎, confirmed)).body.view], ['STOPPED', 'STOPPED'])
+    const again = await stop()
+    await runAfter()
+    assert.deepEqual([again.status, again.body.code, notices.length], [409, 'FINISHED', 1])
+    assert.equal(ok(`SELECT count(*) FROM audit_logs WHERE action = '${change}' AND target_id = '${JOB_B}'`), '1')
+  }
+  assert.equal(ok(`SELECT metadata ->> 'reason' FROM audit_logs WHERE action = 'admin.recruitment_stop'`), '通報があったため')
+  // 理由が空なら止めない。止めた理由は、団体にも応募した人にも返さない
+  assert.equal((await actions.stop(P.運営, ' ', JOB)).status, 400)
+  assert.doesNotMatch((await actions.job(P.管理者)).text + (await actions.application(P.花子)).text, /通報/)
+})
+
+test('募集を出す・編集する: 二重に出ない。応募した人がいれば、人数と締め切りだけを変えられる', { skip }, async () => {
+  const key = { 'Idempotency-Key': '11111111-1111-4111-8111-111111111111' }
+  const [a, b] = [await actions.post(P.管理者, NEW, ORG, key), await actions.post(P.管理者, NEW, ORG, key)]
+  assert.deepEqual([a.status, b.body.id], [200, a.body.id])
+  const job = a.body.id as string
+  const wrong = await actions.post(P.管理者, { ...NEW, payment: '', capacity: 0 })
+  assert.deepEqual([wrong.status, wrong.body.code, wrong.body.fields], [400, 'INVALID', ['capacity', 'payment']])
+  assert.equal((await actions.change(P.管理者, { recruitment: { ...NEW, title: '会場の案内' } }, job)).status, 200)
+  assert.equal(((await actions.job(P.メンバー, job)).body.recruitment as { title: string }).title, '会場の案内')
+  await actions.apply(P.三郎, job)
+  const edit = async (change: object) => { const r = await actions.change(P.管理者, change, job); return r.body.code ?? r.status }
+  assert.equal(await edit({ recruitment: { ...NEW, title: '別の手伝い' } }), 'HAS_APPLICANTS')
+  assert.equal(await edit({ recruitment: { ...NEW, title: '会場の案内', capacity: 9, applyBy: day(16) } }), 200)
+  // 団体の番号・状態は、編集では変えられない
+  assert.equal(await edit({ recruitment: { ...NEW, title: '会場の案内', organization_id: OTHER_ORG, status: 'CANCELLED' } }), 200)
+  assert.equal(ok(`SELECT organization_id || status FROM recruitments WHERE id = '${job}'`), `${ORG}OPEN`)
+  assert.deepEqual([await edit({ action: 'CLOSE' }), (await actions.apply(P.花子, job)).body.code, await edit({ action: 'REOPEN' }), (await actions.apply(P.花子, job)).status], [200, 'CLOSED', 200, 200])
+})
+
+test('回数の上限: 募集は 1 団体 1 日 10 件、応募は 1 人 1 日 20 件', { skip }, async () => {
+  const statuses: number[] = []
+  for (let n = 0; n < 11; n++) statuses.push((await actions.post(P.管理者, { ...NEW, title: `手伝い ${n}` })).status)
+  assert.deepEqual(statuses, [...Array(10).fill(200), 429])
+  const applied: number[] = []
+  for (let n = 0; n < 21; n++) {
+    applied.push((await actions.apply(P.三郎, JOB)).status)
+    ok(`UPDATE recruitment_applications SET status = 'WITHDRAWN', shared_name = NULL WHERE user_id = '${P.三郎}'`)
+  }
+  assert.deepEqual(applied, [...Array(20).fill(200), 429])
+})

@@ -36,4 +36,14 @@ for (const locale of ['ja', 'en', 'es'] as const) {
   // メンバーあての文には、団体の名前を入れない
   assert.ok(!member.text.includes(CONTACT.name))
 }
+// 手伝いの募集(#242)の知らせは、ほかの知らせと同じ件名と本文で、開く先だけが違う。参加が決まったときも見送られたときも同じ
+for (const locale of ['ja', 'en', 'es']) {
+  const base = buildNoticeEmail(locale, 'CHOSEN', ORIGIN)
+  const page = '/support/org/1/recruitments/2'
+  for (const [mail, to] of [[buildNoticeEmail(locale, 'RECRUIT_DECIDED', ORIGIN), '/support/applications'], [buildNoticeEmail(locale, 'RECRUIT_APPLIED', ORIGIN, undefined, page), page], [buildNoticeEmail(locale, 'RECRUIT_CANCELLED', ORIGIN, undefined, page), page]] as const) {
+    assert.equal(mail.subject, base.subject)
+    assert.equal(mail.text.replace(`${ORIGIN}${locale === 'ja' ? '' : `/${locale}`}${to}\n`, `${ORIGIN}${locale === 'ja' ? '' : `/${locale}`}/support\n`), base.text)
+    assert.ok(mail.text.includes(`${to}\n`), mail.text)
+  }
+}
 console.log('organizationContact: ok')

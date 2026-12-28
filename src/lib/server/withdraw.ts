@@ -13,6 +13,7 @@ import { organizationsToSettle, type OrganizationToLeave, type Successors, type 
 import { notifyNewOwner } from '@/lib/server/notifyUser'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { removePendingFiles } from '@/lib/server/pendingFiles'
+import { sendRecruitmentNotices } from '@/lib/server/recruitmentNotices'
 import { retryDeadlock } from '@/lib/server/retryDeadlock'
 import { escalateUnmatchedCases } from '@/lib/server/unmatchedCases'
 import type { OpsCaseRef } from '@/lib/server/opsNotifyFormat'
@@ -99,6 +100,7 @@ export async function finishWithdraw(appUserId: string, authUserId: string, meta
       removePendingFiles(),
       tellNewOwners(followUp.newOwners),
       escalateLeftCases(appUserId),
+      sendRecruitmentNotices(),
       followUp.orphanedCases.length > 0 ? notifyOps({ kind: 'PROXY_ORG_CLOSED', cases: followUp.orphanedCases }) : undefined,
     ])
     for (const r of results) if (r.status === 'rejected') console.error('[withdraw] follow-up:', r.reason)

@@ -49,6 +49,8 @@ export type MeResponse =
       translateConsent: boolean
       // コーディネーターの新しい申し込みを受け付けているか(#212)
       coordinatorApplicationsOpen: boolean
+      // 手伝いの募集の入口を開けているか(#242)
+      recruitmentsOpen: boolean
       faces: { organizations: MeOrganizationFace[]; individual: { realName: string; phoneVerified: boolean; status: 'ACTIVE' | 'SUSPENDED'; hasPhoto: boolean } | null }
       mfa: { enrolled: boolean; verified: boolean }
       loginMethods: string[]

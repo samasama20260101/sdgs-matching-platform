@@ -39,8 +39,8 @@ async function withContact(members: Promise<string[]>, organizationId: string | 
   await sendToContact(organizationId, sent, build)
 }
 
-export function notifyWithContact(userIds: string[], organizationId: string | null, kind: ContactNoticeKind): Promise<void> {
-  return withContact(notifyUsers(userIds, kind), organizationId, (locale, origin, org) => buildNoticeEmail(locale, kind, origin, org))
+export function notifyWithContact(userIds: string[], organizationId: string | null, kind: ContactNoticeKind, path?: string): Promise<void> {
+  return withContact(notifyUsers(userIds, kind, path), organizationId, (locale, origin, org) => buildNoticeEmail(locale, kind, origin, org, path))
 }
 
 // 相談する側への知らせ(申し出・解決の報告)。団体の相談と、引き継ぐ前の代理の相談では、その団体の連絡先にも送る

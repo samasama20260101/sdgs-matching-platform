@@ -1,0 +1,46 @@
+// 手伝いの募集の入口(src/lib/recruitmentsOpen.ts、#242)。閉じているあいだは、どの API もログインを見る前に断る。実行: npm run test:units
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { stubModules } from './apiOnPostgres'
+import { recruitmentsOpen } from '../../src/lib/recruitmentsOpen'
+
+const never = () => { throw new Error('閉じているのに、中まで動いた') }
+stubModules({
+  'server-only': {}, '@/lib/supabase/server': { supabaseAdmin: { from: never, rpc: never, auth: { getUser: never } } },
+  '@/lib/api/auth': { requireActiveAppUser: never, requireAdmin: never },
+})
+
+test('開くのは「true」のときだけ。設定がなければ閉じている', () => {
+  for (const [value, open] of [[undefined, false], ['', false], ['false', false], ['1', false], ['TRUE', false], ['true', true], [' true\n', true]] as const) assert.equal(recruitmentsOpen({ RECRUITMENTS_OPEN: value }), open, String(value))
+})
+
+const API = join(process.cwd(), 'src/app/api')
+const routes = (readdirSync(API, { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('/route.ts') && /recruitments|recruit-applications/.test(f)).sort()
+
+test('閉じているとき、募集と応募の API はすべて 403', async () => {
+  delete process.env.RECRUITMENTS_OPEN
+  const seen: string[] = []
+  for (const f of routes) {
+    const route = (await import(join(API, f))) as Record<string, (r: Request, c: unknown) => Promise<Response>>
+    for (const method of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'].filter((m) => typeof route[m] === 'function')) {
+      const response = await route[method](new Request('https://example.invalid/api', { method, body: method === 'GET' ? undefined : '{}' }), { params: Promise.resolve({ id: 'x', rid: 'x', aid: 'x' }) })
+      assert.deepEqual([response.status, ((await response.json()) as { code: string }).code], [403, 'RECRUITMENTS_CLOSED'], `${method} ${f}`)
+      seen.push(`${method} ${f.replace('/route.ts', '')}`)
+    }
+  }
+  assert.deepEqual(seen.sort(), [
+    'GET admin/recruitments', 'PATCH admin/recruitments/[id]',
+    'GET support/orgs/[id]/recruitments', 'POST support/orgs/[id]/recruitments', 'GET support/orgs/[id]/recruitments/[rid]', 'PATCH support/orgs/[id]/recruitments/[rid]', 'PATCH support/orgs/[id]/recruitments/[rid]/applications/[aid]',
+    'GET support/recruit-applications', 'GET support/recruit-applications/[id]', 'PATCH support/recruit-applications/[id]', 'GET support/recruit-applications/[id]/photo',
+    'GET support/recruitments', 'GET support/recruitments/[id]', 'POST support/recruitments/[id]/application',
+  ].sort())
+})
+
+test('設定を読むのはサーバーだけで、画面は /api/me の値を使う', () => {
+  const src = join(process.cwd(), 'src')
+  const users = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && readFileSync(join(src, f), 'utf8').includes('@/lib/recruitmentsOpen')).sort()
+  assert.deepEqual(users, ['app/api/me/route.ts', 'lib/server/recruitments.ts'])
+  assert.match(readFileSync(join(src, 'app/api/me/route.ts'), 'utf8'), /recruitmentsOpen: recruitmentsOpen\(\)/)
+})
