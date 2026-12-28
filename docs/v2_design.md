@@ -71,12 +71,13 @@
 | `v2_29_withdrawal_keep_contents.sql` | 退会しても、相談の題・本文と社会貢献の記録を残すように `withdraw_person(p_user_id, p_successors, p_erase_contents, p_erase_records)` を作り直す。やりとりは今までどおり消す。相談の内容は、本人が選べば消す。今の規約に同意していない人の分は、すべて消す。退会した人の求めで消す `erase_withdrawn_case` も足す。残した相談は、退会したときのまま凍らせる(2026-12-25、#224) |
 | `v2_30_case_cancel_reason.sql` | 相談を取り消した理由(`cases.cancel_reason`・`cancel_reason_note`)。理由のない取り消しも DB は通し、断るのは API(前の版のアプリを壊さないため)。退会では、選んだ理由も文章も題・本文と同じに扱う(`freeze_withdrawn_case`・`erase_case_contents` を作り直す)(2026-12-25、#241) |
 | `v2_31_email_change_state.sql` | メールアドレスの変更で、Auth が今のアドレスのコードを待っているかを返す `email_change_waits_for_current`(サーバーだけが呼べる)と、支え手が確かめた電話番号をいつから使っているか(`supporter_profiles.phone_key`・`phone_key_at`。番号そのものは持たず HMAC だけ)(2026-12-25、#241) |
-| `v2_32_keep_login_identity.sql` | ログインのアドレスの元になっている identity は、利用者が残っている間は外せない(`auth.identities` の trigger `keep_login_identity`)(2026-12-25、#241) |
+| `v2_32_keep_login_identity.sql` | ログインのアドレスと同じアドレスを持つ identity は、利用者が残っている間、最後の 1 つを外せない(`auth.identities` の trigger `keep_login_identity`)(2026-12-25、#241) |
 | `v2_33_v1_cases_sensitive.sql` | v1 で届いた相談を機微として扱う(v2 の分類を通っていないので、理由 `AI_UNAVAILABLE`)。`v2_06` は本人が選んだ指標だけを見るので、本文にだけ書いた相談を拾えなかった(2026-12-25、#191) |
 | `v2_34_reply_reminders_and_news_mail.sql` | 支え手が返事をしていないやりとりを数える `open_reply_waits`、24 時間の知らせを出した記録(`reply_reminders`)と 1 日 1 通の記録(`reply_reminder_mails`。アドレスそのものは持たない)、お知らせのメールの宛先と送り具合(`news_mailings`・`news_mail_recipients`。1 つのお知らせに 1 回だけ)(2026-12-27、#241) |
 | `v2_35_submission_keys.sql` | 同じ送信を 2 回受けないための値 `submission_key` と一意の索引を、`cases`・`messages`・`inquiries`・`case_addenda` に足す(2026-12-28、公開前の点検) |
 | `v2_36_offer_withdrawal.sql` | 申し出の取り下げ `withdraw_offer`、支えられない団体の申し出の取り下げ `withdraw_waiting_offers`、相談者の見送り `decline_offer`、支え手がいなくなった相談の後始末 `settle_unsupported_cases`(受付中に戻し、返事のない招待を取り下げ、`escalated_at` を外す)。`accept_sos_offer` は鍵を取ったあとに申し出を読む。支え手のいない「支援中」などを直す(2026-12-28) |
 | `v2_37_member_handover.sql` | 団体を離れた人の担当と受け持ちを、いちばん前からいる管理の人に替える `hand_over_member_work`。管理でなくなった人が出した招待を取り消す。所属の行の trigger で動く。招待を受ける `accept_organization_invitation`。期限切れの招待などを直す(2026-12-28) |
+| `v2_38_identity_email_matches_login.sql` | つないだ Google などの identity が持つアドレスを、いつもログインのアドレスにそろえる。ログインのアドレスがまだない人のものは、アドレスを持たせない(`auth.identities` の trigger `match_identity_email` と、`auth.users` の trigger `match_identities_to_login_email`。identity の日時は変えない)。アドレスの変更は、いつもの `supabase` の方式で始めたものだけを受け付ける(`auth.users` と `auth.flow_state` の trigger `check_email_change_method`)。すでにある行もそろえる(2026-12-28、公開前の点検) |
 | `v2_90_drop_pii.sql`(未作成) | 規約とポリシーの施行のあとで、相談者の氏名・電話・住所・性別・生年月日の列を消す |
 
 Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を取り込んだ(`scripts/import-directory-entries.mts`、データは directory-data の出力)。
