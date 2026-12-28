@@ -325,7 +325,7 @@
     "translateTip": "Pressing “See translation” sends messages, with contact details hidden, to an AI company (Anthropic, United States). Messages you write are also sent when the other person presses “See translation”. When this is off, your messages are not sent and you cannot see translations.",
     "translateFailed": "We could not change this. Please try again.",
     "handover": "Enter a handover code",
-    "handoverNote": "For those whose consultation was registered by a support organization"
+    "handoverNote": "For those whose request was registered by a support organization"
   },
   "emailChange": {
     "note": "To confirm it is you, we will send a different 6-digit code to your current address {current} and to your new address.",
@@ -500,10 +500,8 @@
     "resolved": "{count} resolved",
     "thanks": "{count} thanks",
     "showMore": "Show more ({count})",
-    "joinTitle": "Would you like to help?",
-    "joinBody": "Support organizations can read requests after they apply, have an interview with our team and are approved. Individuals can also help with company and community requests.",
     "joinCta": "Register as a supporter",
-    "consultCta": "Write a consultation",
+    "consultCta": "Write a request",
     "detail": {
       "backToList": "Support organizations",
       "since": "Joined {date}",
@@ -518,18 +516,20 @@
       "thanksCount": "{count} times",
       "website": "Website",
       "line": "LINE: {id}",
-      "ctaTitle": "If you want to ask this support organization for help",
-      "ctaBody": "When you write a request, support organizations that fit it send you offers (not necessarily this one). You choose who to talk to.",
       "notFoundTitle": "This support organization page was not found",
       "notFoundLead": "The support organization is no longer listed, or the URL is wrong.",
-      "ctaConsult": "Write a consultation",
+      "ctaConsult": "Write a request",
       "issueAreasTitle": "Social issues we work on",
       "issueAreasFor": {
         "PERSON": "Requests from individuals",
         "COMPANY": "Requests from companies",
         "COMMUNITY": "Requests from communities"
-      }
+      },
+      "ctaTitle": "If you want to ask this support organization for help",
+      "ctaBody": "When you write a request, support organizations that fit it send you offers (not necessarily this one). You choose who to talk to."
     },
-    "loadFailed": "We could not load the list of support organizations. Please try again later."
+    "loadFailed": "We could not load the list of support organizations. Please try again later.",
+    "joinTitle": "Would you like to help?",
+    "joinBody": "Support organizations can read requests after they apply, have an interview with our team and are approved. Individuals can also help with company and community requests."
   }
 }
