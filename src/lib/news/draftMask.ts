@@ -27,5 +27,5 @@ export function confirmHiddenParts(text: string): string {
 // 下書きができたときの知らせに添える文。何も伏せていなければ空
 export function hiddenNote(hidden: HiddenCounts): string {
   const parts = (Object.keys(PII_PLACEHOLDERS) as PiiCategory[]).flatMap((cat) => (hidden[cat] ? [`${label(cat)} ${hidden[cat]}件`] : []))
-  return parts.length === 0 ? '' : `材料の連絡先などは、AI に送る前に伏せました(${parts.join('・')})。記事に載せるものは、材料を見て書き足してください。`
+  return parts.length === 0 ? '' : `材料の連絡先などは、AI に送る前に伏せました(${parts.join('・')})。伏せたもののうち、記事に載せるものは、材料を見て書き入れてください。`
 }

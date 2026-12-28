@@ -67,7 +67,7 @@ const draft = confirmHiddenParts('お問い合わせは【電話番号】か【�
 assert.equal(draft, 'お問い合わせは[要確認: 電話番号]か[要確認: メールアドレス]へ。【会場】は公民館')
 assert.ok(hasUnresolvedPlaceholder(draft))
 // 何を伏せたかを運営に知らせる
-assert.equal(hiddenNote({ phone: 2, url: 1 }), '材料の連絡先などは、AI に送る前に伏せました(URL 1件・電話番号 2件)。記事に載せるものは、材料を見て書き足してください。')
+assert.equal(hiddenNote({ phone: 2, url: 1 }), '材料の連絡先などは、AI に送る前に伏せました(URL 1件・電話番号 2件)。伏せたもののうち、記事に載せるものは、材料を見て書き入れてください。')
 assert.equal(hiddenNote({}), '')
 
 // 本物の下書きの処理に、AI の答えだけを差し替えて通す

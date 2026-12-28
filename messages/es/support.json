@@ -652,7 +652,7 @@
       "applyAnyway": "Puedes solicitar como organización de apoyo sin invitación."
     },
     "data": {
-      "mfaLead": "Estas cifras incluyen consultas sobre situaciones de peligro para la vida o de violencia, y consultas de menores de 18 años. Para verlas necesitas la verificación en dos pasos.",
+      "mfaLead": "Estas cifras incluyen consultas sobre situaciones de peligro para la vida o de violencia, y consultas de menores de 18 años. Para verlas necesitas la verificación en dos pasos. Sigue los pasos de abajo e introduce el código de tu app de autenticación.",
       "periodLabel": "Periodo",
       "period": {
         "month": "Este mes",
