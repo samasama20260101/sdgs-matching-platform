@@ -90,7 +90,8 @@ export function Lamps({ count, lit, labels, current, label, onNight = false, str
         // 名前を出すときは、名前の長さに合わせて幅を分ける(等分だと、スペイン語の長い名前が隣に重なる)
         <li key={i} className={cx('flex min-w-0 flex-col gap-2', labels ? 'flex-auto hyphens-auto' : 'flex-1')} aria-current={current === i ? 'step' : undefined}>
           <span aria-hidden className={bar(i)} />
-          {labels && <span className={cx('text-note', spacingOf(labels[i]), current === i ? 'font-bold' : onNight ? 'text-on-night' : 'text-mist')}>{labels[i]}</span>}
+          {/* 文字「大きい」では字間を広げない(360px で、段の名前が途中で折れる) */}
+          {labels && <span className={cx('text-note in-data-[text-size=large]:tracking-normal!', spacingOf(labels[i]), current === i ? 'font-bold' : onNight ? 'text-on-night' : 'text-mist')}>{labels[i]}</span>}
         </li>
       ))}
     </ol>

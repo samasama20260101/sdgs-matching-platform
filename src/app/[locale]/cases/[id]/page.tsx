@@ -318,7 +318,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
       {c.status === 'RESOLVED' && !c.thanked && data.canDecide && c.canThank && <ThanksPanel caseId={c.id} onDone={reload} />}
 
       {choosing && (
-        <Frame kind="turn" title={tOffers('arrived', { count: waiting.length })} aside={<span className="flex items-center gap-2 text-note">{room}<Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip></span>} list>
+        <Frame kind="turn" title={<span className="whitespace-nowrap">{tOffers('arrived', { count: waiting.length })}</span>} aside={<span className="flex items-center gap-2 text-note">{room}<Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip></span>} list>
           {waiting.map((o) => <OfferCard key={o.id} offer={o} canChoose={data.canDecide} full={full} onAct={(a) => actOnOffer(o.id, a)} />)}
         </Frame>
       )}
