@@ -8,6 +8,7 @@ import { jstTime } from '@/lib/domain/jstDate'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminItem, AdminList, AdminTabs, Details } from '@/components/admin/parts'
 import { Button, FieldName, Lead, Segmented, TextArea } from '@/components/app/ui'
+import { contactCategoryLabel } from '@/lib/domain/contactCategories'
 
 type Inquiry = { id: string; display_id: string; role: string | null; name: string | null; email: string; organization: string | null; category: string; message: string; status: string; admin_memo: string | null; created_at: string; users: { display_name: string | null } | null }
 const STATUS = [{ key: 'OPEN', text: '未対応' }, { key: 'IN_PROGRESS', text: '対応中' }, { key: 'CLOSED', text: '完了' }] as const
@@ -28,7 +29,7 @@ function Item({ q, onSaved }: { q: Inquiry; onSaved: () => Promise<void> }) {
   }
   return (
     <AdminItem
-      title={q.category}
+      title={contactCategoryLabel(q.category)}
       facts={<><span>{q.display_id}</span><span>{jstTime(q.created_at)}</span></>}
       error={error}
       side={
@@ -56,7 +57,7 @@ export default function InquiriesPage() {
     <AdminShell
       title="お問い合わせ"
       fresh={items}
-      tip="メールアドレスの変更の依頼は、支援団体のメンバーなら団体の管理者に確かめてから「メールアドレスの変更」で行い、メモに確かめた内容を残します。相談者は本人と確かめる手がかりがないので、新しいアドレスで登録し直していただきます。電話番号を確認した個人の支え手には、ログインの画面の「メールアドレスが使えなくなった方」を案内します。"
+      tip="メールアドレスの変更を依頼されたときの対応は、依頼した人によって違います。支援団体のメンバーの場合は、団体の管理者に確認してから「メールアドレスの変更」で変更し、確認した内容をメモに残します。相談者の場合は、本人確認の手がかりがないので変更せず、新しいアドレスで登録し直してもらいます。電話番号の確認を済ませた個人の支え手には、ログインの画面の「メールアドレスが使えなくなった方」を案内します。"
     >
       <AdminTabs label="状態" options={STATUS} value={status} onChange={setStatus} />
       {items?.length === 0 && <Lead>ありません。</Lead>}

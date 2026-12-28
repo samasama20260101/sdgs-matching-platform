@@ -1,4 +1,4 @@
-// はじめの質問と「わたし」の変更の入力(純粋。API と画面の両方で使う)
+// はじめの質問と「マイページ」の変更の入力(純粋。API と画面の両方で使う)
 import { z } from 'zod'
 import { MAX_AGE } from '@/lib/domain/age'
 import { locales } from '@/i18n/routing'

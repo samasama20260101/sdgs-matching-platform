@@ -18,7 +18,7 @@ import { isAreaChoiceComplete, ServiceAreaPicker, useRegions, type AreaChoice } 
 import { UnderAge } from '@/components/support/UnderAge'
 import { canSupportAtAge } from '@/lib/domain/age'
 import { AREA_SUBJECTS } from '@/lib/domain/supportAreas'
-import { CONTRACT_PLANS, COORDINATOR_ORG_TYPES, type ContractPlan, type CoordinatorOrgType } from '@/lib/domain/coordinator'
+import { CONTRACT_PLANS, COORDINATOR_ORG_TYPES, feeWithTax, type ContractPlan, type CoordinatorOrgType } from '@/lib/domain/coordinator'
 import { ButtonLink } from '@/components/app/ButtonLink'
 
 type Info = {
@@ -109,7 +109,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
   const annual = info.plans.ANNUAL
   const planNote: Record<ContractPlan, string> = {
     TRIAL: t('apply.trialNote', { months: trial?.months ?? 6 }),
-    ANNUAL: annual?.feeYen ? t('apply.annualNote', { amount: new Intl.NumberFormat(locale).format(annual.feeYen) }) : t('apply.annualNoteNoFee'),
+    ANNUAL: annual?.feeYen ? t('apply.annualNote', { amount: new Intl.NumberFormat(locale).format(feeWithTax(annual.feeYen)) }) : t('apply.annualNoteNoFee'),
   }
   const blocked = existing && existing.state !== 'NONE' ? existing.state : null
   return (

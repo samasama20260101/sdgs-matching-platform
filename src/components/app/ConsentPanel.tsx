@@ -21,7 +21,7 @@ import { ButtonAnchor, ButtonLink } from '@/components/app/ButtonLink'
 
 // 画面に出す要点(5 つまで)。abroad だけは中身の形が違う
 const CONSENT_POINTS = ['whoSees', 'abroad', 'sensitive', 'thread', 'records'] as const
-// 規約が変わったあとの画面で「変更」の印を付ける要点(2027-01-04 の版。やりとりの訳にも付ける)。
+// 規約が変わったあとの画面で「変更あり」の印を付ける要点(2027-01-04 の版。やりとりの訳にも付ける)。
 // 印のない行は変わっていないと読めるので、版を上げるときは、前の版と比べて直す(docs/operations.md §4.1)
 const CHANGED_POINTS: readonly string[] = ['whoSees', 'abroad', 'records']
 // 日本の外にある会社(ポリシー 第6条の表)

@@ -9,7 +9,9 @@ import {
   NEIGHBOR_CATEGORY,
   indicatorMessageKey,
 } from '../../src/lib/constants/intakeIndicators'
-import { COMMUNITY_INTAKE_INDICATORS, COMPANY_INTAKE_INDICATORS } from '../../src/lib/constants/orgIntakeIndicators.generated'
+import { COMMUNITY_INTAKE_INDICATORS, COMPANY_INTAKE_INDICATORS, NATION_INTAKE_INDICATORS } from '../../src/lib/constants/orgIntakeIndicators.generated'
+import { SUPPORT_AREA_LABELS_JA } from '../../src/lib/constants/supportAreas.generated'
+import { AREA_LABEL_WORDING, orgIndicatorWording } from '../ledger/orgWording'
 
 // ID の重複なし・大項目が定義済み・18 には選択肢がない
 const ids = INTAKE_INDICATORS.map((i) => i.id)
@@ -55,6 +57,16 @@ for (const [subject, options] of [['COMPANY', COMPANY_INTAKE_INDICATORS], ['COMM
       const text = data.orgIndicator[subject][key]
       assert.ok(typeof text === 'string' && text.trim() !== '' && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(text), `messages/${locale} の ${subject} ${o.id} に訳がない`)
     }
+  }
+}
+
+// アプリで直した文言が、取り込みで前の文に戻っていない
+for (const o of [...COMPANY_INTAKE_INDICATORS, ...COMMUNITY_INTAKE_INDICATORS, ...NATION_INTAKE_INDICATORS]) {
+  assert.equal(orgIndicatorWording(o.text), o.text, `${o.id} の直した文言が前の文に戻っている`)
+}
+for (const [subject, labels] of Object.entries(AREA_LABEL_WORDING)) {
+  for (const [goal, label] of Object.entries(labels)) {
+    assert.equal((SUPPORT_AREA_LABELS_JA as Record<string, Record<string, string>>)[subject][goal], label, `${subject} の大項目 ${goal} が前の名前に戻っている`)
   }
 }
 

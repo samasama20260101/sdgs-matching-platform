@@ -4,7 +4,7 @@
     "crisisBody": "Puedes seguir escribiendo esta consulta.",
     "wordsTitle": "¿Qué te preocupa?",
     "wordsTipLabel": "Qué pasa con lo que escribes",
-    "wordsTip": "Antes de enviar algo a la IA, ocultamos solo lo que parecen datos de contacto. Quienes ofrecen apoyo ven tu texto tal como lo escribes. Pueden leer tu consulta el equipo de esta app y los miembros de las organizaciones de apoyo que hemos verificado con una entrevista o un contrato. Las consultas de empresas y comunidades también las pueden leer quienes ofrecen apoyo a título individual. Quienes la leen también ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado) y si tienes menos de 18 años. Si consultas como empresa o comunidad, también ven el nombre registrado. Tu apodo solo lo ven quienes elijas para apoyarte. Puedes escribir en cualquier idioma.",
+    "wordsTip": "Antes de enviar algo a la IA, ocultamos solo lo que parecen datos de contacto. Quienes ofrecen apoyo ven tu texto tal como lo escribes. Pueden leer tu consulta el equipo de esta app y los miembros de las organizaciones de apoyo, gobiernos locales y otras entidades que hemos verificado con una entrevista o un contrato. Las consultas de empresas y comunidades también las pueden leer quienes ofrecen apoyo a título individual. Quienes la leen también ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado; si registraste tu ciudad o municipio, el personal de gobiernos locales y otras entidades con contrato también puede llegar a saberlo) y si tienes menos de 18 años. Si consultas como empresa o comunidad, también ven el nombre registrado. Tu apodo solo lo ven el equipo de esta app y quienes elijas para apoyarte. Puedes escribir en cualquier idioma.",
     "noPersonalInfo": "No escribas tu nombre, teléfono ni dirección",
     "words": "Con tus palabras",
     "charCount": "{count} caracteres",
@@ -49,7 +49,7 @@
     "communityGroup": "Asociación de vecinos u otra similar",
     "employees": "Número de personas que trabajan allí",
     "residents": "Número de personas que viven en la zona",
-    "populationHint": "(basta un número aproximado; el equipo de esta app lo usa para conocer el tamaño de tu empresa o comunidad)",
+    "populationHint": "(opcional; basta un número aproximado. El equipo de esta app lo usa para conocer el tamaño de tu empresa o comunidad)",
     "corporateNumber": "Número de empresa (13 dígitos)",
     "optional": "(opcional)",
     "nameRequired": "Escribe un nombre",
@@ -71,7 +71,7 @@
     "sendFailed": "No se pudo enviar",
     "translateFailed": "No se pudo traducir",
     "system": {
-      "resolvedConfirmed": "Quien consulta confirmó que está resuelto",
+      "resolvedConfirmed": "Quien consulta respondió «Está resuelto»",
       "resolvedNotYet": "Quien consulta dijo que todavía no está resuelto",
       "resolveReported": "Quien apoya informó que está resuelto",
       "offerWithdrawn": "Quien apoya retiró su ofrecimiento",
@@ -81,13 +81,13 @@
       "autoClosed": "Esta consulta se cerró tras 30 días sin actividad"
     },
     "systemSelf": {
-      "resolvedConfirmed": "Confirmaste que se resolvió",
+      "resolvedConfirmed": "Respondiste «Está resuelto»",
       "resolvedNotYet": "Respondiste «aún no se resolvió»",
       "cancelled": "Cancelaste la consulta"
     },
     "translateNote": "Se envían los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos) para traducirlos.",
     "consentTitle": "Para traducir necesitamos tu consentimiento",
-    "consentBody": "Enviamos los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos) para traducirlos. Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción». Puedes detenerlo cuando quieras en la página «Yo» (ajustes).",
+    "consentBody": "Enviamos los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos) para traducirlos. Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción». Puedes detenerlo cuando quieras en «Mi página».",
     "consentYes": "Aceptar y ver la traducción",
     "consentNo": "Cancelar",
     "noTranslation": "No podemos mostrar la traducción de este mensaje"
@@ -98,15 +98,15 @@
       "written": "Escrita",
       "delivered": "Entregada",
       "offers": "Ofrecimientos",
-      "together": "Juntos",
+      "together": "Mensajes",
       "resolved": "Resuelta"
     },
     "subjectOrg": "Consulta de {name}",
     "delivered": "Tu consulta se entregó",
     "deliveredLead": "Los ofrecimientos aparecerán aquí.",
     "deliveredTipLabel": "Quién puede verla",
-    "deliveredTip": "Pueden leer tu consulta el equipo de esta app y los miembros de las organizaciones que hemos verificado con una entrevista o un contrato. Las consultas de empresas y comunidades también las pueden leer quienes apoyan a título individual. Aparte del equipo de esta app, las consultas sobre asuntos como peligro para la vida o violencia solo las pueden leer los miembros de esas organizaciones que además hayan completado la verificación en dos pasos (una segunda comprobación al entrar). Además de lo que escribiste, quienes ofrecen apoyo ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado) y si tienes menos de 18 años. En las consultas de empresas y comunidades también ven el nombre registrado. Tu apodo solo lo ven quienes elijas para apoyarte.",
-    "deliveredTipMinor": "Pueden leer tu consulta el equipo de esta app y los miembros de las organizaciones que hemos verificado con una entrevista o un contrato. Esos miembros solo pueden leerla si además han completado la verificación en dos pasos (una segunda comprobación al entrar). Además de lo que escribiste, ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado) y que tienes menos de 18 años. Tu apodo solo lo ven quienes elijas para apoyarte.",
+    "deliveredTip": "Pueden leer tu consulta el equipo de esta app y los miembros de las organizaciones de apoyo, gobiernos locales y otras entidades que hemos verificado con una entrevista o un contrato. Las consultas de empresas y comunidades también las pueden leer quienes apoyan a título individual. Aparte del equipo de esta app, las consultas sobre asuntos como peligro para la vida o violencia solo las pueden leer los miembros de esas organizaciones que además hayan completado la verificación en dos pasos (una segunda comprobación al entrar). Además de lo que escribiste, quienes ofrecen apoyo ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado; si registraste tu ciudad o municipio, el personal de gobiernos locales y otras entidades con contrato también puede llegar a saberlo) y si tienes menos de 18 años. En las consultas de empresas y comunidades también ven el nombre registrado. Tu apodo solo lo ven el equipo de esta app y quienes elijas para apoyarte.",
+    "deliveredTipMinor": "Pueden leer tu consulta el equipo de esta app y los miembros de las organizaciones de apoyo, gobiernos locales y otras entidades que hemos verificado con una entrevista o un contrato. Esos miembros solo pueden leerla si además han completado la verificación en dos pasos (una segunda comprobación al entrar). Además de lo que escribiste, ven el título y la categoría que añade la IA, tu zona (solo la prefectura o el estado; si registraste tu ciudad o municipio, el personal de gobiernos locales y otras entidades con contrato también puede llegar a saberlo) y que tienes menos de 18 años. Tu apodo solo lo ven el equipo de esta app y quienes elijas para apoyarte.",
     "resolved": "Esta consulta está resuelta",
     "together": "Quienes te apoyan",
     "whatYouWrote": "Lo que escribiste",
@@ -150,7 +150,7 @@
   "resolve": {
     "title": "Quien te apoya dice que está resuelto",
     "thanks": "Dar las gracias (elige las que quieras)",
-    "confirm": "Confirmar que está resuelto",
+    "confirm": "Está resuelto",
     "notYet": "Todavía no está resuelto",
     "failed": "Algo salió mal. Inténtalo de nuevo.",
     "thanksLaterTitle": "Puedes dar las gracias a quienes te apoyaron",
@@ -191,7 +191,7 @@
     "add": {
       "label": "Añadir detalles",
       "placeholder": "Ej.: Empezó hace seis meses. Me gustaría resolverlo hablando, sin mudarme.",
-      "note": "Las organizaciones de apoyo que te hagan una oferta también verán lo que añadas. No podrás modificarlo después de enviarlo.",
+      "note": "Todas las personas que pueden leer tu consulta también verán lo que añadas. No podrás modificarlo después de enviarlo.",
       "submit": "Enviar",
       "cancel": "Cancelar",
       "failed": "No se pudo añadir. Inténtalo de nuevo más tarde."
@@ -214,15 +214,15 @@
       "lead": "Nuestro equipo dará tu apodo y lo que escribiste a la recepción de la organización (teléfono o formulario). No compartimos tus datos de contacto.",
       "yes": "Transmitirlo",
       "no": "Cancelar",
-      "failed": "No se pudo enviar. Inténtalo de nuevo."
+      "failed": "No se pudo enviar la petición al equipo. Inténtalo de nuevo."
     }
   },
   "talk": {
     "title": "Mensajes",
     "emptyState": {
       "namiaAlt": "Namia, el personaje de Ashita mo samasama",
-      "title": "Aquí conversas con las organizaciones de apoyo",
-      "body": "Cuando llegue un ofrecimiento o una respuesta, aparecerá una luz en Inicio.",
+      "title": "Aquí conversas con quienes te apoyan",
+      "body": "Cuando llegue un ofrecimiento o una respuesta, aparecerá una marca de aviso en Inicio.",
       "field": "Desde el terreno"
     },
     "due": "{count, plural, one {# consulta espera tu respuesta} other {# consultas esperan tu respuesta}}",
@@ -231,9 +231,9 @@
   },
   "handover": {
     "title": "Introducir un código de traspaso",
-    "lead": "Introduce el código que te dio la organización de apoyo para que la consulta que registraron por ti pase a ser tuya.",
+    "lead": "Introduce el código que te dio la organización de apoyo para continuar tú la consulta que registraron por ti.",
     "code": "Código de traspaso",
-    "submit": "Hacerla mía",
+    "submit": "Continuar la consulta",
     "wrong": "El código no es correcto o ha caducado",
     "rateLimit": "Demasiados códigos incorrectos. Espera un poco"
   },
@@ -250,7 +250,7 @@
       "wish": "Quiero seguir viviendo en nuestra casa. Escríbanme a hanako.yamada@example.com o al LINE ID: hanako_0123"
     },
     "needsWords": "Escribe aunque sea unas palabras para probar a enviar",
-    "submit": "Probar a enviar (prueba; no llega a organizaciones de apoyo)",
+    "submit": "Ver el resultado de la prueba",
     "resultTitle": "Resultado de la prueba",
     "resultLead": "En el servicio real, al enviar la consulta, la IA la lee y la clasifica para que llegue a las organizaciones de apoyo adecuadas. Antes de entregar el texto a la IA, se oculta todo lo que parezca un dato de contacto, como ves abajo.",
     "beforeTitle": "Lo que escribiste",
@@ -272,7 +272,7 @@
     },
     "limitTitle": "Hay cosas que no se pueden ocultar automáticamente",
     "limitBody": "Los nombres, escuelas y lugares de trabajo no se detectan automáticamente. Además, solo se oculta el texto que recibe la IA; quienes apoyan ven lo que escribiste tal cual. En el servicio real, no escribas tu nombre, teléfono ni dirección.",
-    "readerTitle": "En el servicio real, nuestro equipo y los miembros de organizaciones que hemos verificado con una entrevista o un contrato pueden leer este contenido",
+    "readerTitle": "En el servicio real, leen las consultas el equipo de esta app y los miembros de organizaciones de apoyo, gobiernos locales y otras entidades que hemos verificado con una entrevista o un contrato",
     "readerBody": "Nunca se publica en internet.",
     "aiNote": "La IA que usamos tiene condiciones que no permiten usar lo que enviamos para entrenarla.",
     "guardTitle": "Cómo usamos la IA de forma segura",
@@ -290,7 +290,7 @@
     "nextLead": "Las pantallas de los pasos 2 y 3 son ejemplos. No tienen relación con lo que escribiste.",
     "exampleTag": "Ejemplo",
     "next1Title": "La clasificamos nosotros y la enviamos a organizaciones de apoyo adecuadas",
-    "next1": "Entre las organizaciones de apoyo, solo las que hemos verificado pueden leer las consultas sobre la vida o la violencia. Las de menores de 18 años también llegan solo a organizaciones que hemos verificado.",
+    "next1": "Las consultas sobre peligro para la vida o violencia, y las de menores de 18 años, solo las pueden leer el equipo de esta app y los miembros de organizaciones de apoyo que han completado la verificación en dos pasos.",
     "next2Title": "Cuando lleguen ofrecimientos, tú eliges",
     "next2": "Elige con quién quieres hablar. Si dices que no, no se les explica el motivo.",
     "next3Title": "Hablas solo con quienes elegiste",
@@ -309,8 +309,8 @@
   },
   "cancel": {
     "lead": "Si la cancelas, ya no recibirás ofrecimientos de quienes apoyan.",
-    "reasonLabel": "Elige un motivo para cancelar",
-    "reasonRequired": "Elige un motivo para cancelar.",
+    "reasonLabel": "Elige un motivo",
+    "reasonRequired": "Elige un motivo.",
     "reasons": {
       "SOLVED_ELSEWHERE": "Lo resolví en otro lugar",
       "NO_MATCH": "No encontré a nadie adecuado para apoyarme",
@@ -322,6 +322,9 @@
     "whoReads": "Solo el equipo de samasama lee el motivo. A quienes apoyan solo se les dice «La consulta se canceló».",
     "submit": "Cancelar la consulta",
     "back": "Volver",
-    "failed": "No se pudo cancelar. Inténtalo de nuevo."
+    "failed": "No se pudo cancelar. Inténtalo de nuevo.",
+    "leadMatched": "Si terminas esta consulta, ya no podrás escribirte con quienes te apoyan. Podrás seguir leyendo los mensajes anteriores. Una consulta terminada no se puede reabrir.",
+    "submitMatched": "Terminar la consulta",
+    "failedMatched": "No se pudo terminar la consulta. Inténtalo de nuevo."
   }
 }

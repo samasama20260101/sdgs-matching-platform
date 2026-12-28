@@ -1,6 +1,6 @@
 'use client'
 
-// ログイン状態と「わたし」(/api/me)を全画面で共有する。1人1アカウントで「相談する / 支える」を切り替える(盤 03・04)。
+// ログイン状態と「マイページ」(/api/me)を全画面で共有する。1人1アカウントで「相談する / 支える」を切り替える(盤 03・04)。
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { useLocale } from 'next-intl'
@@ -96,7 +96,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const setMode = useCallback((next: Mode) => storeMode(next), [storeMode])
 
-  // 立場は開いている画面から決め、保存の値は両方で使う画面(わたし)と入口のためだけに使う。
+  // 立場は開いている画面から決め、保存の値は両方で使う画面(マイページ)と入口のためだけに使う。
   // 開いている画面の立場を端末に覚えておく(端末の保存という外の仕組みに合わせる副作用)
   const shownMode: Mode = canSupport ? modeForPath(pathname, mode) : 'consult'
   useEffect(() => {

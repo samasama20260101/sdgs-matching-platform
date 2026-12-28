@@ -132,7 +132,7 @@ export async function verifyLineReauthState(token: string, key: string, nowSecon
   return null
 }
 
-// 「わたし」で LINE から戻ったときに出す知らせ。?line=linked・unlinked・cancelled・link と、
+// 「マイページ」で LINE から戻ったときに出す知らせ。?line=linked・unlinked・cancelled・link と、
 // つなごうとした LINE がほかのアカウントのもの(Supabase が戻り先のクエリかハッシュに error_code を付ける)
 export type LineNotice = 'linked' | 'unlinked' | 'cancelled' | 'inUse' | 'failed' | 'suggest'
 

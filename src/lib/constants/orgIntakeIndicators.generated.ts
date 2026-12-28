@@ -7,7 +7,7 @@ export const COMPANY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "1.a.1",
     "category": 1,
-    "text": "途上国の貧困削減事業に必要な公的援助を確保できない"
+    "text": "開発途上国の貧困削減事業に必要な公的援助を確保できない"
   },
   {
     "id": "1.a.2",
@@ -27,7 +27,7 @@ export const COMPANY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "2.5.2",
     "category": 2,
-    "text": "絶滅が心配される種を守りたいが、生育を続ける体制が足りない"
+    "text": "絶滅が心配される家畜の品種を守りたいが、飼育を続ける体制が足りない"
   },
   {
     "id": "2.a.1",
@@ -37,7 +37,7 @@ export const COMPANY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "3.b.2",
     "category": 3,
-    "text": "発展途上国で医薬品研究や基礎的な保健活動を進めるための公的援助が足りない"
+    "text": "開発途上国で医薬品研究や基礎的な保健活動を進めるための公的援助が足りない"
   },
   {
     "id": "5.5.2",
@@ -52,7 +52,7 @@ export const COMPANY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "8.2.1",
     "category": 8,
-    "text": "事業価値を増したいが、方法が見つからない"
+    "text": "事業の価値を高めたいが、方法が見つからない"
   },
   {
     "id": "8.7.1",
@@ -112,7 +112,7 @@ export const COMPANY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "10.b.1",
     "category": 10,
-    "text": "途上国の開発事業を進めたいが、公的援助や海外からの投資を確保できない"
+    "text": "開発途上国の開発事業を進めたいが、公的援助や海外からの投資を確保できない"
   },
   {
     "id": "10.c.1",
@@ -207,7 +207,7 @@ export const COMPANY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "17.3.1",
     "category": 17,
-    "text": "開発途上国の開発事業に必要な資金を、投資・融資・助成など十分な複数財源から集められていない"
+    "text": "開発途上国の開発事業に必要な資金を、投資・融資・助成など複数の財源から十分に集められていない"
   },
   {
     "id": "17.4.1",
@@ -290,7 +290,7 @@ export const COMMUNITY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "6.4.2",
     "category": 6,
-    "text": "地域で利用できる水に対して取水が多い"
+    "text": "地域で利用できる水の量に対して、取水量が多すぎる"
   },
   {
     "id": "6.5.1",
@@ -330,7 +330,7 @@ export const COMMUNITY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "8.9.2",
     "category": 8,
-    "text": "観光産業で地域の安定雇用につなげたいが、仕事づくりや人材育成が進まない"
+    "text": "観光産業を地域の安定した雇用につなげたいが、仕事づくりや人材育成が進まない"
   },
   {
     "id": "9.1.2",
@@ -370,7 +370,7 @@ export const COMMUNITY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "12.4.2",
     "category": 12,
-    "text": "地域で出る有害廃棄物の量や処理状況を把握できていない・適正処理の体制が足りない"
+    "text": "地域で出る有害廃棄物の量や処理状況を把握できていない、または適正に処理する体制が足りない"
   },
   {
     "id": "12.5.1",
@@ -395,7 +395,7 @@ export const COMMUNITY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "14.3.1",
     "category": 14,
-    "text": "地域の海の酸性化を抑える方法がわからない"
+    "text": "地域の海の酸性化を抑える方法が分からない"
   },
   {
     "id": "14.4.1",
@@ -465,12 +465,12 @@ export const COMMUNITY_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "17.3.1",
     "category": 17,
-    "text": "地域で進める途上国の開発事業に、公的援助以外も含めた資金を呼び込めない"
+    "text": "地域で進める開発途上国の開発事業に、公的援助以外も含めた資金を呼び込めない"
   },
   {
     "id": "17.3.2",
     "category": 17,
-    "text": "海外で働く人から地域の家族への送金が滞り、受取りを支える仕組みが足りない"
+    "text": "海外で働く人から地域の家族への送金が滞り、受け取りを支える仕組みが足りない"
   },
   {
     "id": "17.7.1",
@@ -593,7 +593,7 @@ export const NATION_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "10.a.1",
     "category": 10,
-    "text": "途上国からの輸入品に対する無関税措置の整備・拡充が進まない"
+    "text": "開発途上国からの輸入品に対する無関税措置の整備・拡充が進まない"
   },
   {
     "id": "11.3.2",
@@ -718,7 +718,7 @@ export const NATION_INTAKE_INDICATORS: OrgIntakeIndicator[] = [
   {
     "id": "17.2.1",
     "category": 17,
-    "text": "国際的な目標を踏まえ、途上国や後発開発途上国へのODAを十分確保できていない"
+    "text": "国際的な目標を踏まえ、開発途上国や後発開発途上国へのODAを十分確保できていない"
   },
   {
     "id": "17.5.1",

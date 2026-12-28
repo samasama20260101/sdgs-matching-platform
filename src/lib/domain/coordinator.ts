@@ -63,6 +63,12 @@ export function supportStanding(vettingStatus: string, contracts: readonly Contr
 
 // 契約の終了日の初期値。開始日から数えて months か月後の前の日(1/8 から 6 か月なら 7/7)。
 // 月末で同じ日がない月は、その月の末日まで(8/31 から 6 か月なら 2/28)
+// 契約の料金(DB の coordinator_plans.fee_yen)は税別で持つ。画面には、申し込みでも契約のページでも税込で出す(請求額と同じ数字にする)
+const TAX_PERCENT = 10
+export function feeWithTax(feeYen: number): number {
+  return Math.floor((feeYen * (100 + TAX_PERCENT)) / 100)
+}
+
 export function contractEndsOn(startsOn: string, months: number): string {
   const [y, m, d] = startsOn.split('-').map(Number)
   const monthIndex = m - 1 + months

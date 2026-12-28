@@ -281,7 +281,7 @@ test('朝のメール: 登録を済ませた人には、伏せる相談も担当
   factorsOf = { 'auth-me': TOTP }
   const mail = (await morning())!
   assert.deepEqual([mail.section.fresh, mail.section.waiting, mail.section.locked], [{ total: 4, region: 3, area: 3, both: 2 }, 4, 0])
-  assert.match(mail.text, /新しく加わった相談 4 件/)
+  assert.match(mail.text, /新しい相談 4 件/)
   assert.doesNotMatch(mail.text, LOCKED_LINE)
 })
 

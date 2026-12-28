@@ -1,4 +1,4 @@
-// ログイン状態と「わたし」の読み込みの順番。実行: npm run test:units
+// ログイン状態と「マイページ」の読み込みの順番。実行: npm run test:units
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { createMeLoader, meFailureOf, type SessionState } from '../../src/lib/client/meLoader'

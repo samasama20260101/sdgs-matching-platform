@@ -1,6 +1,6 @@
 'use client'
 
-// ログインに使うメールアドレスを本人が変える(#155・#241)。「わたし」のログインの方法の欄に置く。
+// ログインに使うメールアドレスを本人が変える(#155・#241)。「マイページ」のログインの方法の欄に置く。
 // 今のアドレスに届いた 6 けたのコード → 新しいアドレスに届いたコード、の順に聞く。両方を確かめるのは Auth(double_confirm_changes = true)で、
 // Auth は 2 通を同時に送るため、新しいアドレスは初めに書いてもらう。順番と、人ごとの決まりは src/lib/domain/accountEmail.ts。
 // LINE だけで入っている人(#181)はアドレスがないので、新しいアドレスのコードだけで「登録する」になる。
@@ -25,14 +25,14 @@ const RESEND_SECONDS = 60
 type ChangeState = ReloginMethods & { confirmedBy: ReloginMethod | null; currentCodeSent: boolean }
 const NOTHING: ChangeState = { confirmedBy: null, ready: [], waiting: [], currentCodeSent: false }
 
-// 「わたし」の LINE の行。追加の案内から、ここへ移る
+// 「マイページ」の LINE の行。追加の案内から、ここへ移る
 export const LINE_ROW_ID = 'login-line'
 // ログインし直した人が戻ってくるときの目印。このときは初めから、新しいアドレスのコードだけで変える画面にする
 const RELOGIN_QUERY = '?email=change'
 
 type Props = {
   current: string | null
-  // 支援団体のメンバーか・この人の「わたし」に LINE を追加する入口が出ているか
+  // 支援団体のメンバーか・この人の「マイページ」に LINE を追加する入口が出ているか
   supporterMember: boolean
   canAddLine: boolean
   open: boolean

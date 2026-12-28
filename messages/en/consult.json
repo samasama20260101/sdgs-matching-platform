@@ -4,7 +4,7 @@
     "crisisBody": "You can keep writing this request.",
     "wordsTitle": "What is troubling you?",
     "wordsTipLabel": "How your words are handled",
-    "wordsTip": "Before anything goes to AI, we hide only what looks like contact details. Supporters see your text exactly as you write it. Your request can be read by the team running this app and by members of support organizations we have checked through an interview or a contract. Requests from companies and communities can also be read by individual supporters. Readers can also see the title and category added by AI, your area (only the prefecture or state) and whether you are under 18. If you ask as a company or community, they also see its registered name. Only the supporters you choose see your nickname. You can write in any language.",
+    "wordsTip": "Before anything goes to AI, we hide only what looks like contact details. Supporters see your text exactly as you write it. Your request can be read by the team running this app and by members of support organizations, local governments and others we have checked through an interview or a contract. Requests from companies and communities can also be read by individual supporters. Readers can also see the title and category added by AI, your area (only the prefecture or state; if you registered your city or town, staff of local governments and others under contract with us may be able to tell that too) and whether you are under 18. If you ask as a company or community, they also see its registered name. Only the team running this app and the supporters you choose see your nickname. You can write in any language.",
     "noPersonalInfo": "Please don't write your name, phone number or address",
     "words": "In your own words",
     "charCount": "{count} characters",
@@ -49,7 +49,7 @@
     "communityGroup": "Neighborhood or residents’ association",
     "employees": "Number of people working there",
     "residents": "Number of people living in the area",
-    "populationHint": "(a rough number is fine; the team running this app uses it to understand the size of your company or community)",
+    "populationHint": "(optional; a rough number is fine. The team running this app uses it to understand the size of your company or community)",
     "corporateNumber": "Corporate number (13 digits)",
     "optional": "(optional)",
     "nameRequired": "Please enter a name",
@@ -71,7 +71,7 @@
     "sendFailed": "Couldn't send",
     "translateFailed": "Couldn't translate",
     "system": {
-      "resolvedConfirmed": "The requester confirmed it is solved",
+      "resolvedConfirmed": "The requester answered “It's solved”",
       "resolvedNotYet": "The requester said it is not solved yet",
       "resolveReported": "A supporter reported that it is solved",
       "offerWithdrawn": "A supporter withdrew their offer",
@@ -81,13 +81,13 @@
       "autoClosed": "This request was closed after 30 days without activity"
     },
     "systemSelf": {
-      "resolvedConfirmed": "You confirmed it was solved",
+      "resolvedConfirmed": "You answered “It's solved”",
       "resolvedNotYet": "You replied \"not solved yet\"",
       "cancelled": "You cancelled the request"
     },
     "translateNote": "This sends the messages, with contact details hidden, to an AI company (Anthropic, United States) for translation.",
     "consentTitle": "Translation needs your consent",
-    "consentBody": "We send messages, with contact details hidden, to an AI company (Anthropic, United States) for translation. Messages you write are also sent when the other person presses “See translation”. You can stop this any time on the “Me” page (settings).",
+    "consentBody": "We send messages, with contact details hidden, to an AI company (Anthropic, United States) for translation. Messages you write are also sent when the other person presses “See translation”. You can stop this any time on “My page”.",
     "consentYes": "Agree and see translation",
     "consentNo": "Cancel",
     "noTranslation": "We cannot show a translation of this message"
@@ -98,15 +98,15 @@
       "written": "Written",
       "delivered": "Delivered",
       "offers": "Offers",
-      "together": "Together",
+      "together": "Messages",
       "resolved": "Solved"
     },
     "subjectOrg": "Request from {name}",
     "delivered": "Your request has been delivered",
     "deliveredLead": "Offers will appear here.",
     "deliveredTipLabel": "Who can see it",
-    "deliveredTip": "Your request can be read by the team running this app and by members of organizations we have checked through an interview or a contract. Requests from companies and communities can also be read by individual supporters. Apart from the team running this app, requests about matters such as danger to life or violence can be read only by organization members who have also completed two-step verification (a second check when they sign in). Besides what you wrote, supporters can see the title and category added by AI, your area (only the prefecture or state) and whether you are under 18. For companies and communities, they also see the registered name. Only the supporters you choose see your nickname.",
-    "deliveredTipMinor": "Your request can be read by the team running this app and by members of organizations we have checked through an interview or a contract. Those members can read it only after completing two-step verification (a second check when they sign in). Besides what you wrote, they can see the title and category added by AI, your area (only the prefecture or state) and that you are under 18. Only the supporters you choose see your nickname.",
+    "deliveredTip": "Your request can be read by the team running this app and by members of support organizations, local governments and others we have checked through an interview or a contract. Requests from companies and communities can also be read by individual supporters. Apart from the team running this app, requests about matters such as danger to life or violence can be read only by organization members who have also completed two-step verification (a second check when they sign in). Besides what you wrote, supporters can see the title and category added by AI, your area (only the prefecture or state; if you registered your city or town, staff of local governments and others under contract with us may be able to tell that too) and whether you are under 18. For companies and communities, they also see the registered name. Only the team running this app and the supporters you choose see your nickname.",
+    "deliveredTipMinor": "Your request can be read by the team running this app and by members of support organizations, local governments and others we have checked through an interview or a contract. Those members can read it only after completing two-step verification (a second check when they sign in). Besides what you wrote, they can see the title and category added by AI, your area (only the prefecture or state; if you registered your city or town, staff of local governments and others under contract with us may be able to tell that too) and that you are under 18. Only the team running this app and the supporters you choose see your nickname.",
     "resolved": "This request is solved",
     "together": "Supporters working with you",
     "whatYouWrote": "What you wrote",
@@ -150,7 +150,7 @@
   "resolve": {
     "title": "A supporter says it is solved",
     "thanks": "Send thanks (choose any)",
-    "confirm": "Confirm it is solved",
+    "confirm": "It's solved",
     "notYet": "Not solved yet",
     "failed": "Something went wrong. Please try again.",
     "thanksLaterTitle": "You can send thanks to your supporters",
@@ -191,7 +191,7 @@
     "add": {
       "label": "Add details",
       "placeholder": "e.g. It started six months ago. I'd like to settle it by talking, without moving out.",
-      "note": "Support organizations that make you an offer can also see what you add. You can't edit it after sending.",
+      "note": "Everyone who can read your request can also see what you add. You can't edit it after sending.",
       "submit": "Send",
       "cancel": "Cancel",
       "failed": "We couldn't add this. Please try again later."
@@ -214,15 +214,15 @@
       "lead": "Our team will give your nickname and what you wrote to the organization’s reception (phone or form). We do not share your contact details.",
       "yes": "Pass it on",
       "no": "Cancel",
-      "failed": "Could not send this. Please try again."
+      "failed": "Couldn't ask our team. Please try again."
     }
   },
   "talk": {
     "title": "Messages",
     "emptyState": {
       "namiaAlt": "Namia, the Ashita mo samasama character",
-      "title": "This is where you talk with support organizations",
-      "body": "When an offer or a reply arrives, a lamp mark appears on Home.",
+      "title": "This is where you talk with your supporters",
+      "body": "When an offer or a reply arrives, a notification mark appears on Home.",
       "field": "From the field"
     },
     "due": "{count, plural, one {# request is waiting for your reply} other {# requests are waiting for your reply}}",
@@ -231,9 +231,9 @@
   },
   "handover": {
     "title": "Enter a handover code",
-    "lead": "Enter the code you received from a support organization to make the request they registered for you your own.",
+    "lead": "Enter the code you received from a support organization to take over the request they registered for you.",
     "code": "Handover code",
-    "submit": "Make it mine",
+    "submit": "Take over the request",
     "wrong": "The code is wrong or has expired",
     "rateLimit": "Too many wrong codes. Please wait a little"
   },
@@ -250,7 +250,7 @@
       "wish": "I want to keep living in our current home. Please contact me at hanako.yamada@example.com or LINE ID: hanako_0123"
     },
     "needsWords": "Write even a few words to try sending",
-    "submit": "Try sending (trial; nothing reaches support organizations)",
+    "submit": "See the trial result",
     "resultTitle": "Trial result",
     "resultLead": "In the real service, when you send a request, AI reads it and sorts it so it reaches support organizations that fit. Before the text is passed to AI, anything that looks like contact details is hidden as shown below.",
     "beforeTitle": "What you wrote",
@@ -272,7 +272,7 @@
     },
     "limitTitle": "Some things cannot be hidden automatically",
     "limitBody": "Names, schools and workplaces cannot be found automatically. Also, only the text passed to AI is hidden; supporters see what you wrote as it is. In the real service, please do not write your name, phone number or address.",
-    "readerTitle": "In the real service, our team and members of organizations we have checked through an interview or a contract can read this",
+    "readerTitle": "In the real service, requests are read by the team running this app and by members of support organizations, local governments and others we have checked through an interview or a contract",
     "readerBody": "It is never made public on the internet.",
     "aiNote": "The AI we use is under terms that do not use what we send for training.",
     "guardTitle": "How we keep AI safe",
@@ -290,7 +290,7 @@
     "nextLead": "The screens in steps 2 and 3 are samples. They are not related to what you wrote.",
     "exampleTag": "Example",
     "next1Title": "We sort it on our side and send it to support organizations that fit",
-    "next1": "Among support organizations, only those we have checked can read requests about life or violence. Requests from people under 18 also go only to organizations we have checked.",
+    "next1": "Requests involving danger to life or violence, and requests from people under 18, can be read only by the team running this app and by members of support organizations who have completed two-step verification.",
     "next2Title": "When offers arrive, you choose",
     "next2": "Choose who you would like to talk to. If you pass, they are not told why.",
     "next3Title": "You talk only with the ones you chose",
@@ -309,8 +309,8 @@
   },
   "cancel": {
     "lead": "If you cancel, you won't receive offers from supporters anymore.",
-    "reasonLabel": "Choose one reason for cancelling",
-    "reasonRequired": "Please choose one reason for cancelling.",
+    "reasonLabel": "Choose one reason",
+    "reasonRequired": "Please choose one reason.",
     "reasons": {
       "SOLVED_ELSEWHERE": "I solved it somewhere else",
       "NO_MATCH": "I couldn't find a supporter who suited me",
@@ -322,6 +322,9 @@
     "whoReads": "Only the samasama team reads your reason. Supporters are only told “The request was cancelled”.",
     "submit": "Cancel this request",
     "back": "Back",
-    "failed": "Couldn't cancel. Please try again."
+    "failed": "Couldn't cancel. Please try again.",
+    "leadMatched": "If you end this consultation, you won't be able to message your supporters anymore. You can still read past messages. A consultation can't be reopened once it has ended.",
+    "submitMatched": "End this request",
+    "failedMatched": "Couldn't end the request. Please try again."
   }
 }

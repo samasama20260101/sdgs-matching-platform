@@ -13,8 +13,8 @@ import { FormSection } from '@/components/support/formParts'
 import type { FaceOption } from '@/components/support/useFace'
 import type { CoordinatorSettings } from '@/lib/server/coordinatorSettings'
 import { ButtonLink } from '@/components/app/ButtonLink'
+import { feeWithTax } from '@/lib/domain/coordinator'
 
-const TAX_PERCENT = 10
 type Contact = { department: string; name: string; email: string }
 
 function ContactSection({ face, contact, canEdit, onSaved }: { face: string; contact: Contact; canEdit: boolean; onSaved: () => Promise<void> }) {
@@ -103,7 +103,7 @@ function Contract({ face }: { face: FaceOption }) {
           <Row label={t('contract.period')}>{day(c.startsOn)} 〜 {day(c.endsOn)}</Row>
           {trial ? <Row label={t('contract.feeTrial')}>{t('contract.free')}</Row> : (
             <>
-              {fee !== null && <Row label={t('contract.fee')}>{yen(Math.floor((fee * (100 + TAX_PERCENT)) / 100))}</Row>}
+              {fee !== null && <Row label={t('contract.fee')}>{yen(feeWithTax(fee))}</Row>}
               <Row label={t('contract.method')}>{t('contract.methodInvoice')}</Row>
             </>
           )}

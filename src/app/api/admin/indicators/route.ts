@@ -56,7 +56,7 @@ export async function POST(request: Request) {
   const auth = await requireAdmin(request)
   if ('response' in auth) return auth.response
   const parsed = decideSchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: '入力内容を確認してください', code: 'INVALID' }, { status: 400 })
   const { caseId, code, decision } = parsed.data
   if (decision === 'ADD') {
     // 足せるのは、その相談の種類の選択肢にある番号だけ(打ち間違いを、記録と地図に数えない)

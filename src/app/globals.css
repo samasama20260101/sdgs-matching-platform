@@ -57,7 +57,7 @@
    note 補足 / body 本文とボタン / lead まとまりの名前と読ませる文 / head 題 / title 画面の題 / hero 入口の題。画面が使うのはこの 6 つだけ(単体テストが見る)。
    大きさは場所で変える(--size-*)。相談する側と公開の画面は、差を小さく、全体を大きくする(16・18・20px。2026-12-23 代表)。
    支える側と運営は、一覧や表を 1 画面で見比べるので小さくする(data-side="support"。support/layout.tsx と admin/layout.tsx が付ける)。
-   「わたし」で「大きい」を選ぶと <html data-text-size="large"> になり、文字だけが 1.2 倍になる(余白・幅・ボタンの高さは変えない)。
+   「マイページ」で「大きい」を選ぶと <html data-text-size="large"> になり、文字だけが 1.2 倍になる(余白・幅・ボタンの高さは変えない)。
    inline にして、大きさと倍率は使う要素の側で読む */
 @theme inline {
   --text-note: calc(var(--size-note) * var(--text-scale, 1));

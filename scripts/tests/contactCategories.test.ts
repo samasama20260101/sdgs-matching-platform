@@ -2,7 +2,7 @@
 // 値(日本語が正本)と messages/ja の表示がそろい、en・es に訳があることを見る(#175)
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CONTACT_CATEGORIES, knownContactCategory } from '../../src/lib/domain/contactCategories'
+import { CONTACT_CATEGORIES, contactCategoryLabel, knownContactCategory } from '../../src/lib/domain/contactCategories'
 
 type Messages = { contact: { categories: Record<string, string> } }
 const read = (locale: string) => JSON.parse(readFileSync(new URL(`../../messages/${locale}/app.json`, import.meta.url), 'utf8')) as Messages
@@ -22,8 +22,14 @@ for (const list of [CONTACT_CATEGORIES.guest, CONTACT_CATEGORIES.person]) assert
 
 // 一覧にある種類だけを名前として返す
 assert.equal(knownContactCategory('アプリへの意見・要望'), 'アプリへの意見・要望')
-assert.equal(knownContactCategory('使い方がわからない'), '使い方がわからない')
+assert.equal(knownContactCategory('使い方が分からない'), '使い方が分からない')
 assert.equal(knownContactCategory('自由に書いた種類'), null)
 assert.equal(knownContactCategory(''), null)
+// 前の名前で届いた種類は、今の名前で出す(DB に残っている行と、開いたままの画面からの送信)
+for (const [before, now] of [['使い方がわからない', '使い方が分からない'], ['ログインの方法を付け替えたい', 'ログイン方法を変更したい']]) {
+  assert.equal(contactCategoryLabel(before), now)
+  assert.equal(knownContactCategory(before), now)
+}
+assert.equal(contactCategoryLabel('自由に書いた種類'), '自由に書いた種類')
 
 console.log('contactCategories: ok')

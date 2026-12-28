@@ -62,10 +62,10 @@ const REPLY: Record<string, ReplyText> = {
     guide: '返事の目安は、3営業日以内です。',
     button: 'アプリで返事を書く',
     tip: 'すぐに答えられないときは、いつごろ答えられるかだけでも伝えてください。',
-    daily: '返事を待っている相談が3営業日を過ぎているあいだ、このメールは1日1回届きます。土日・祝日と年末年始(12月29日〜1月3日)は届きません。',
+    daily: '3営業日を過ぎても返事をしていない相談がある間、このメールは1日1回届きます。土日・祝日と年末年始(12月29日〜1月3日)は届きません。',
     service: '「明日もsamasama」は、困りごとの相談を支援団体などにつなぐサービスです。',
     forward: (name) => `「${name}」でこのサービスを使っている方に、このメールを転送するなどしてお伝えください。`,
-    contactTip: '返事を書く方へ: すぐに答えられないときは、いつごろ答えられるかだけでも、相談した方に伝えてください。',
+    contactTip: '返事を書く方へ: すぐに答えられないときは、いつごろ答えられるかだけでも、相談者に伝えてください。',
     contactButton: 'ログインして返事を書く',
   },
   en: {
@@ -96,7 +96,7 @@ const REPLY: Record<string, ReplyText> = {
 
 // 連絡先のメールの件数の文(「あなたの」を使わない)
 const CONTACT_WAITING: Record<string, (name: string, n: number) => string> = {
-  ja: (name, n) => `このサービスに登録されている「${name}」に、返事を待っている相談が${n}件あります。`,
+  ja: (name, n) => `このサービスに登録されている「${name}」の返事を待っている相談が、${n}件あります。`,
   en: (name, n) => (n === 1 ? `1 request is waiting for a reply from ${name}, which is registered with samasama.` : `${n} requests are waiting for a reply from ${name}, which is registered with samasama.`),
   es: (name, n) => (n === 1 ? `1 consulta espera una respuesta de ${name}, organización registrada en samasama.` : `${n} consultas esperan una respuesta de ${name}, organización registrada en samasama.`),
 }
@@ -136,17 +136,17 @@ const MATCH: Record<string, { fresh: (n: number) => string; button: string; stop
   ja: {
     fresh: (n) => `あなたに合う新しい相談が${n}件あります。`,
     button: '相談の一覧を見る',
-    stop: 'このメールを止めるときは、アプリの「わたし」→「お知らせの受け取り方」で「あなたに合う相談」をオフにしてください。',
+    stop: 'このメールの配信を停止するには、アプリの「マイページ」→「通知設定」で「あなたに合う相談」をオフにしてください。',
   },
   en: {
     fresh: (n) => (n === 1 ? 'There is 1 new request that matches you.' : `There are ${n} new requests that match you.`),
     button: 'See the list of requests',
-    stop: 'To stop these emails, turn off “Requests for you” in Me → Notifications in the app.',
+    stop: 'To stop these emails, turn off “Requests for you” in My page → Notifications in the app.',
   },
   es: {
     fresh: (n) => (n === 1 ? 'Hay 1 consulta nueva que coincide contigo.' : `Hay ${n} consultas nuevas que coinciden contigo.`),
     button: 'Ver la lista de consultas',
-    stop: 'Para dejar de recibir estos correos, desactiva «Consultas para ti» en Yo → Avisos dentro de la app.',
+    stop: 'Para dejar de recibir estos correos, desactiva «Consultas para ti» en Mi página → Avisos dentro de la app.',
   },
 }
 
@@ -161,7 +161,7 @@ export function buildMatchEmail(locale: string, count: number, origin: string): 
 // ---------------------------------------------------------------------------
 // 全員に送るときの、最後の一文(受け取りをオフにしている人に、届いた訳を伝える)
 export const NEWS_TO_ALL: Record<string, string> = {
-  ja: '大切なお知らせのため、メールをオフにしている方にもお送りしています。',
+  ja: '大切なお知らせのため、メール通知をオフにしている方にもお送りしています。',
   en: 'Because this notice is important, we are also sending it to people who have turned off email notifications.',
   es: 'Como este aviso es importante, también lo enviamos a quienes han desactivado los avisos por correo.',
 }

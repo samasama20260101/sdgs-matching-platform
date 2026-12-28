@@ -110,14 +110,14 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
     // ログアウトしてもブラウザの Google のログインは残るので、毎回アカウントを選ぶ画面を出す
     // (出さないと前の Google アカウントで自動的に入り、別のアカウントに替えられない)
     const moved = await startOAuthLogin({ provider: 'google', redirectTo: callbackUrl(), queryParams: { prompt: 'select_account' } })
-    if (!moved) setError(t('sendFailed'))
+    if (!moved) setError(t('callbackFailed'))
   }
 
   // LINE から受け取るのは LINE の内部の ID だけ(scope は openid。メールアドレスは受け取らない)
   const line = async () => {
     setError(null)
     const moved = await startOAuthLogin({ provider: LINE_PROVIDER, redirectTo: callbackUrl('line') })
-    if (!moved) setError(t('sendFailed'))
+    if (!moved) setError(t('callbackFailed'))
   }
 
   const social = (offerGoogle || offerLine) && !sentTo
@@ -133,7 +133,7 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
       {social && (
         <>
           {offerLine && <LineLoginButton onClick={() => void line()}>{t('line')}</LineLoginButton>}
-          {/* LINE をつなぐために入り直した人は、メールのコードで入ったときと同じ「わたし」の LINE の欄に着く */}
+          {/* LINE をつなぐために入り直した人は、メールのコードで入ったときと同じ「マイページ」の LINE の欄に着く */}
           {googleMode === 'gis' && <GoogleLogin next={linkLineAfter ? LINK_LINE_PATH : next} onRedirect={() => void google()} />}
           {googleMode === 'oauth' && <Button variant="outline" onClick={() => void google()}>{t('google')}</Button>}
           <div className="flex items-center gap-4 text-note text-mist" aria-hidden>
@@ -184,7 +184,7 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
 }
 
 // メールアドレスが使えなくなった人の入口(#155)。電話番号を確認済みの人(個人の支え手)は、その番号に届く SMS のコードで入れる。
-// 電話番号での新規登録は受け付けない(shouldCreateUser: false)。入ったあとは「わたし」の変える欄を開いて着く(StartInner)
+// 電話番号での新規登録は受け付けない(shouldCreateUser: false)。入ったあとは「マイページ」の変える欄を開いて着く(StartInner)
 function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVerify: () => void }) {
   const t = useTranslations('app.start')
   const [phone, setPhone] = useState('')
@@ -286,7 +286,7 @@ function PhoneLogin({ onBack, onBeforeVerify }: { onBack: () => void; onBeforeVe
 }
 
 // LINE で入ったばかりの人のうち、前にメールアドレスで使っていた人(#181)。このまま進むと別のアカウントになるので、
-// いまのアカウントを消してメールアドレスで入り直し、「わたし」で LINE をつないでもらう
+// いまのアカウントを消してメールアドレスで入り直し、「マイページ」で LINE をつないでもらう
 function ReturningEmailUser({ onRestart }: { onRestart: () => void }) {
   const t = useTranslations('app.start')
   const { signOut } = useSession()
@@ -379,9 +379,9 @@ function StartInner() {
   const next = safeNext(params.get('next'))
   const t = useTranslations('app.start')
   const [phoneMode, setPhoneMode] = useState(false)
-  // 電話番号で入り直した人の着く先。メールアドレスを変えるために入ったので、「わたし」の変える欄を開いて着く
+  // 電話番号で入り直した人の着く先。メールアドレスを変えるために入ったので、「マイページ」の変える欄を開いて着く
   const [afterLogin, setAfterLogin] = useState<string | null>(null)
-  // LINE で入ったが前にメールで使っていた人。メールで入り直したら、LINE をつなぐ欄を開いた「わたし」に着く(#181)
+  // LINE で入ったが前にメールで使っていた人。メールで入り直したら、LINE をつなぐ欄を開いた「マイページ」に着く(#181)
   const [linkLineAfter, setLinkLineAfter] = useState(false)
 
   useEffect(() => {

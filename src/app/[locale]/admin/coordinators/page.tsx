@@ -97,7 +97,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
       </SelectField>
       <DateRange value={period} onChange={(p, changed) => setPeriod(changed === 'startsOn' && p.startsOn ? { ...p, endsOn: endsFor(plan, p.startsOn) } : p)} />
       <label className="flex min-h-[44px] items-center gap-3 text-body font-bold"><input type="checkbox" className="h-5 w-5 shrink-0 accent-night" checked={signed} onChange={(e) => setSigned(e.target.checked)} />契約書を取り交わした</label>
-      <Button variant="night" disabled={busy || !signed || !validPeriod(period)} onClick={() => void act({ action: 'CONFIRM', plan, signed: true, ...period })}>契約を確認して、使えるようにする</Button>
+      <Button variant="night" disabled={busy || !signed || !validPeriod(period)} onClick={() => void act({ action: 'CONFIRM', plan, signed: true, ...period })}>契約を有効にする</Button>
       {form === 'decline'
         ? <FormButtons onCancel={() => setForm(null)}><Button variant="danger" disabled={busy} onClick={() => void act({ action: 'DECLINE' })}>申し込みを見送る</Button></FormButtons>
         : <Button variant="quiet" className="self-start" onClick={() => setForm('decline')}>見送る</Button>}
@@ -119,20 +119,20 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
           <FormButtons onCancel={() => setForm(null)}><Button variant="night" disabled={busy || !Number(invoice.amount) || !invoice.billedOn || !invoice.dueOn || invoice.billedOn > invoice.dueOn} onClick={() => void run(`/api/admin/coordinators/${c.id}/invoices`, 'POST', { amountYen: Number(invoice.amount), billedOn: invoice.billedOn, dueOn: invoice.dueOn })}>記録する</Button></FormButtons>
         </Inset>
       )}
-      {form === 'period' && c.startsOn && c.endsOn && <PeriodForm initial={{ startsOn: c.startsOn, endsOn: c.endsOn }} label="期間を変える" busy={busy} onCancel={() => setForm(null)} onSubmit={(p) => act({ action: 'CHANGE_PERIOD', ...p })} />}
+      {form === 'period' && c.startsOn && c.endsOn && <PeriodForm initial={{ startsOn: c.startsOn, endsOn: c.endsOn }} label="期間を変更する" busy={busy} onCancel={() => setForm(null)} onSubmit={(p) => act({ action: 'CHANGE_PERIOD', ...p })} />}
       {form === 'renew' && c.renewal && <PeriodForm initial={c.renewal} label="本契約で更新する" busy={busy} onCancel={() => setForm(null)} onSubmit={(p) => act({ action: 'RENEW', ...p })} />}
       {form === 'end' && (
-        <Inset title="契約を終える">
-          <Lead>終了日が今日になり、コーディネーターの画面はすぐに使えなくなります。まだ選ばれていない申し出は取り下げになります。いま支援している相談は、支える側の画面で最後まで続けられます。終えた契約は元に戻せません。もう一度使うときは、新しく申し込んでもらいます。</Lead>
-          <FormButtons onCancel={() => setForm(null)}><Button variant="danger" disabled={busy} onClick={() => void act({ action: 'END' })}>契約を終える</Button></FormButtons>
+        <Inset title="契約を終了する">
+          <Lead>終了日が今日になり、コーディネーターの画面はすぐに使えなくなります。まだ選ばれていない申し出は取り下げられます。支援中の相談は、支える側の画面で最後まで続けられます。終了した契約は元に戻せません。もう一度利用するときは、新しく申し込んでもらいます。</Lead>
+          <FormButtons onCancel={() => setForm(null)}><Button variant="danger" disabled={busy} onClick={() => void act({ action: 'END' })}>契約を終了する</Button></FormButtons>
         </Inset>
       )}
       {form === null && !paying && (
         <div className="flex flex-col gap-2">
           {c.plan === 'ANNUAL' && <Button variant="outline" onClick={() => setForm('invoice')}>請求を記録する</Button>}
           {c.status === 'ACTIVE' && c.renewal && <Button variant="outline" onClick={() => setForm('renew')}>契約を更新する</Button>}
-          {c.status === 'ACTIVE' && <Button variant="outline" onClick={() => setForm('period')}>期間を変える</Button>}
-          {c.status === 'ACTIVE' && c.state !== 'OVER' && <Button variant="danger" onClick={() => setForm('end')}>契約を終える</Button>}
+          {c.status === 'ACTIVE' && <Button variant="outline" onClick={() => setForm('period')}>期間を変更する</Button>}
+          {c.status === 'ACTIVE' && c.state !== 'OVER' && <Button variant="danger" onClick={() => setForm('end')}>契約を終了する</Button>}
         </div>
       )}
     </>
@@ -199,16 +199,16 @@ function RecruitCard({ r, onChanged }: { r: Recruit; onChanged: () => Promise<vo
   return (
     <AdminItem
       title={r.entry.name}
-      facts={r.handledAt ? <Chip color="leaf">{jstDay(r.handledAt)} 連絡済み</Chip> : <Chip color="tomoshibi">連絡していない</Chip>}
+      facts={r.handledAt ? <Chip color="leaf">{jstDay(r.handledAt)} 連絡済み</Chip> : <Chip color="tomoshibi">未連絡</Chip>}
       error={error}
-      side={!r.handledAt && <Button variant="outline" onClick={() => void done()}>連絡したと記録する</Button>}
+      side={!r.handledAt && <Button variant="outline" onClick={() => void done()}>連絡済みにする</Button>}
     >
       <Details rows={[
         ['電話', r.entry.phone],
         ['サイト', r.entry.website && <a href={r.entry.website} target="_blank" rel="noopener noreferrer" className="break-all text-night">{r.entry.website}</a>],
         ['相談', r.caseDisplayId],
-        ['頼んだ人', r.coordinatorName],
-        ['頼まれた日', jstDay(r.createdAt)],
+        ['依頼者', r.coordinatorName],
+        ['依頼日', jstDay(r.createdAt)],
       ]} />
     </AdminItem>
   )
@@ -226,8 +226,8 @@ export default function AdminCoordinatorsPage() {
     <AdminShell title="コーディネーター" fresh={data}>
       <AdminTabs label="契約の状態" options={TABS.map(([key, text]) => ({ key, text, count: data ? count(key) : undefined }))} value={tab} onChange={setTab} />
       {error !== null && <ErrorNote>読み込めませんでした</ErrorNote>}
-      {missingFee && tab !== 'RECRUIT' && <Lead>本契約の年額がまだ設定されていません。申し込みの画面には「金額は運営からご案内します」と出ています。</Lead>}
-      {tab === 'RECRUIT' && <Lead>コーディネーターから頼まれた、登録していない団体への連絡です。団体に伝えてよいのは、相談の社会課題と都道府県だけです。</Lead>}
+      {missingFee && tab !== 'RECRUIT' && <Lead>本契約の年額がまだ設定されていません。申し込みの画面には「金額は運営からご案内します」と表示されています。</Lead>}
+      {tab === 'RECRUIT' && <Lead>コーディネーターから依頼された、未登録の団体への連絡です。団体に伝えてよいのは、相談の社会課題と都道府県だけです。</Lead>}
       {data && empty && <Lead>ありません。</Lead>}
       {data && !empty && (
         <AdminList>

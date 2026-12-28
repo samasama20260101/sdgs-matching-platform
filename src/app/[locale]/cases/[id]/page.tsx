@@ -156,7 +156,8 @@ function ThanksWords({ words, onChange }: { words: ThanksWord[]; onChange: (next
 }
 
 // 相談を取り消す(#241)。理由を 1 つ選んでもらう。文章は書かなくてもよい。初めはどれも選んでおかない(選び間違いを数えないため)
-function CancelPanel({ caseId, title, onBack, onDone }: { caseId: string; title: string; onBack: () => void; onDone: () => Promise<void> }) {
+// matched: 支援中(支え手とやりとりしている)。申し出を待っているときと、説明とボタンの言葉を分ける
+function CancelPanel({ caseId, matched, title, onBack, onDone }: { caseId: string; matched: boolean; title: string; onBack: () => void; onDone: () => Promise<void> }) {
   const t = useTranslations('consult.cancel')
   const [reason, setReason] = useState<CancelReason | null>(null)
   const [note, setNote] = useState('')
@@ -173,14 +174,14 @@ function CancelPanel({ caseId, title, onBack, onDone }: { caseId: string; title:
       await apiFetch(`/api/cases/${caseId}/actions`, { method: 'POST', json: { action: 'cancel', reason, note } })
       await onDone()
     } catch {
-      setError(t('failed'))
+      setError(t(matched ? 'failedMatched' : 'failed'))
     } finally {
       setBusy(false)
     }
   }
   return (
     <Frame kind="alert" title={title}>
-      <Lead>{t('lead')}</Lead>
+      <Lead>{t(matched ? 'leadMatched' : 'lead')}</Lead>
       <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0">
         <legend className={cx('p-0 text-body font-bold', spacingOf(t('reasonLabel')))}>{t('reasonLabel')}</legend>
         {CANCEL_REASONS.map((r) => (
@@ -194,7 +195,7 @@ function CancelPanel({ caseId, title, onBack, onDone }: { caseId: string; title:
       <p className="m-0 text-note leading-[1.8] text-mist">{t('whoReads')}</p>
       <ErrorNote>{error}</ErrorNote>
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
-        <Button variant="danger" disabled={busy} onClick={() => void cancel()}>{t('submit')}</Button>
+        <Button variant="danger" disabled={busy} onClick={() => void cancel()}>{t(matched ? 'submitMatched' : 'submit')}</Button>
         <Button variant="outline" disabled={busy} onClick={onBack}>{t('back')}</Button>
       </div>
     </Frame>
@@ -284,6 +285,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
         <Opened label={endLabel}>
           <CancelPanel
             caseId={c.id}
+            matched={c.status === 'MATCHED'}
             title={endLabel}
             onBack={() => setCancelOpen(false)}
             onDone={async () => {

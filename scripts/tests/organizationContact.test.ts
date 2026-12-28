@@ -14,10 +14,10 @@ assert.equal(contactAddress('Office@example.org', ['staff@example.org']), 'Offic
 assert.equal(contactAddress(' Office@example.org ', ['office@example.org']), null)
 for (const empty of [null, '', '  ']) assert.equal(contactAddress(empty, []), null)
 
-// 連絡先への文: 件名は同じ。止め方は団体のページで、「わたし」の設定は案内しない
+// 連絡先への文: 件名は同じ。止め方は団体のページで、「マイページ」の設定は案内しない
 const ORIGIN = 'https://app.example'
 const CONTACT = { id: 'o-9', name: 'テスト町 福祉課' }
-const STOP = { ja: '「わたし」', en: 'Me →', es: 'Yo →' }
+const STOP = { ja: '「マイページ」', en: 'My page →', es: 'Mi página →' }
 for (const locale of ['ja', 'en', 'es'] as const) {
   const prefix = locale === 'ja' ? '' : `/${locale}`
   const member = buildNoticeEmail(locale, 'CHOSEN', ORIGIN)
