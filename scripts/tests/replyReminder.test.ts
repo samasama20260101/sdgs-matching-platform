@@ -42,17 +42,17 @@ const ORIGIN = 'https://app.example'
 test('リマインドの文: 件数・目安・開く先・止め方。件名は 1 つだけ', () => {
   const ja = buildReplyReminderEmail('ja', { waiting: 2, overdue: 1 }, ORIGIN)
   assert.equal(ja.subject, '明日もsamasama からのお知らせ')
-  for (const s of ['あなたの返事を待っている相談が2件あります。そのうち1件は、返事の目安の3営業日を過ぎています。', 'https://app.example/support\n', '1日1回', '「お知らせの受け取り方」']) assert.ok(ja.text.includes(s), s)
+  for (const s of ['あなたの返事を待っている相談が2件あります。そのうち1件は、返事の目安の3営業日を過ぎています。', 'https://app.example/support\n', '1日1回', '「通知設定」']) assert.ok(ja.text.includes(s), s)
   assert.ok(buildReplyReminderEmail('ja', { waiting: 2, overdue: 2 }, ORIGIN).text.includes('2件とも、返事の目安'))
   const first = buildReplyReminderEmail('ja', { waiting: 1, overdue: 0 }, ORIGIN).text
   assert.ok(first.includes('3営業日以内') && !first.includes('1日1回'))
-  for (const [locale, words] of [['en', ['3 business days', '/en/support', 'Me → Notifications']], ['es', ['3 días hábiles', '/es/support', 'Yo → Avisos']]] as const) {
+  for (const [locale, words] of [['en', ['3 business days', '/en/support', 'My page → Notifications']], ['es', ['3 días hábiles', '/es/support', 'Mi página → Avisos']]] as const) {
     const mail = buildReplyReminderEmail(locale, { waiting: 3, overdue: 1 }, ORIGIN)
     for (const w of words) assert.ok(mail.text.includes(w) && mail.html.includes(w), `${locale} ${w}`)
   }
   // 団体の連絡先には、「マイページ」でなく団体のページでの止め方を書く
   const contact = buildReplyReminderEmail('ja', { waiting: 1, overdue: 0 }, ORIGIN, { id: 'o-9', name: 'テスト町 <福祉課>' })
-  assert.ok(contact.text.includes('/support/org/o-9') && contact.text.includes('テスト町 <福祉課>') && !contact.text.includes('あなたの') && !contact.text.includes('お知らせの受け取り方'))
+  assert.ok(contact.text.includes('/support/org/o-9') && contact.text.includes('テスト町 <福祉課>') && !contact.text.includes('あなたの') && !contact.text.includes('通知設定'))
   assert.ok(contact.html.includes('テスト町 &#60;福祉課&#62;') && !contact.html.includes('<福祉課>'))
 })
 
@@ -60,9 +60,9 @@ test('お知らせの文: 題と本文を全部書き、選び方で止め方を
   const post = { id: 'n-1', title: '規約を変えます <1月4日>', body: '## 変わること\n一つ目\n\n二つ目 & 三つ目' }
   const all = buildNewsEmail('ja', post, 'ALL', ORIGIN)
   assert.equal(all.subject, '明日もsamasama からのお知らせ')
-  for (const s of [post.title, '■ 変わること\n一つ目', '二つ目 & 三つ目', 'https://app.example/news/n-1', 'メールをオフにしている方にも']) assert.ok(all.text.includes(s), s)
+  for (const s of [post.title, '■ 変わること\n一つ目', '二つ目 & 三つ目', 'https://app.example/news/n-1', 'メール通知をオフにしている方にも']) assert.ok(all.text.includes(s), s)
   assert.ok(all.html.includes('<b>変わること</b><br>一つ目') && all.html.includes('&#60;1月4日&#62;') && !all.html.includes('<1月'))
-  assert.ok(buildNewsEmail('ja', post, 'OPTED_IN', ORIGIN).text.includes('「お知らせの受け取り方」'))
+  assert.ok(buildNewsEmail('ja', post, 'OPTED_IN', ORIGIN).text.includes('「通知設定」'))
   const en = buildNewsEmail('en', post, 'ALL', ORIGIN)
   assert.ok(en.text.startsWith('This notice is written in Japanese.') && en.text.includes('https://app.example/en/news/n-1'))
 })

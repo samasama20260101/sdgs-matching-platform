@@ -62,7 +62,7 @@ test('ホームの案内は 1 つだけ。受け取れている人と、この�
 test('メールには件数・一覧へのボタン・止め方だけを書き、件名はほかの知らせと同じ', () => {
   const mail = buildMatchEmail('ja', 3, 'https://app.example')
   assert.equal(mail.subject, '明日もsamasama からのお知らせ')
-  assert.equal(mail.text, 'あなたに合う新しい相談が3件あります。\n\n相談の一覧を見る\nhttps://app.example/support/find\n\n----\nこのメールを止めるときは、アプリの「マイページ」→「お知らせの受け取り方」で「あなたに合う相談」をオフにしてください。\n')
+  assert.equal(mail.text, 'あなたに合う新しい相談が3件あります。\n\n相談の一覧を見る\nhttps://app.example/support/find\n\n----\nこのメールの配信を停止するには、アプリの「マイページ」→「通知設定」で「あなたに合う相談」をオフにしてください。\n')
   assert.ok(buildMatchEmail('en', 1, 'https://app.example').text.startsWith('There is 1 new request that matches you.'))
   assert.ok(buildMatchEmail('es', 2, 'https://app.example').text.includes('https://app.example/es/support/find'))
 })
