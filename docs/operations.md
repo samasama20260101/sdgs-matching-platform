@@ -160,7 +160,7 @@ Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今ま�
 3. GitHub の Environment `staging` の変数 `NEXT_PUBLIC_GOOGLE_CLIENT_ID` に、`ops/supabase-auth/staging` の `[auth.external.google]` の `client_id` と同じ値を入れ、デプロイし直す(違うクライアントの ID を入れると、Supabase が断る)
 4. 確かめる: Google の画面のアドレスとアプリの名前の所に `supabase.co` が出ない。新しいアカウントで同意とはじめの質問に進む。前から使っているアカウントで同じアカウントに入る。書きかけの相談が、戻ったあとに残っている。ログアウトして別のアカウントを選べる。iPhone の Safari・Android の Chrome・パソコンで同じに動く。LINE の中で開くとメールの案内が出る。入口パスワードを入れたあとに、もう一度聞かれずに戻る
 
-**本番**: 1〜5・7〜9 を公開の前に、6(ブランドの確認)を公開のあとに行う。ブランドの確認が済んでいなくても、4 で「本番環境」にすれば、だれでも Google でログインできる(使うのは基本の 3 つの情報だけなので、人数の上限と「確認されていないアプリ」の画面は付かない。[対象と公開](https://support.google.com/cloud/answer/15549945))。済むまでは、Google の画面にアプリの名前とロゴの代わりにドメインが出る([ブランドの確認](https://support.google.com/cloud/answer/15549049)。2026-12-23 に確認)。**プライバシーポリシーの第8条に Google のログインの部品の行を足してから始める**(ログインの画面を開くだけで、Google に IP アドレスなどが届くため)
+**本番**: 1〜5・7〜9 を公開の前に、6(ブランドの確認)を公開のあとに行う。**1〜5・7 と、8 の設定ファイルは 2026-12-28 に済んだ**(`info@samasama.site` の Google アカウントで、プロジェクト `samasama-app-production`。所有を確かめた TXT は消さない)。残りは、切り替えの日の 8 の push と 9、公開のあとの 6。ブランドの確認が済んでいなくても、4 で「本番環境」にすれば、だれでも Google でログインできる(使うのは基本の 3 つの情報だけなので、人数の上限と「確認されていないアプリ」の画面は付かない。[対象と公開](https://support.google.com/cloud/answer/15549945))。済むまでは、Google の画面にアプリの名前とロゴの代わりにドメインが出る([ブランドの確認](https://support.google.com/cloud/answer/15549049)。2026-12-23 に確認)。**プライバシーポリシーの第8条に Google のログインの部品の行を足してから始める**(ログインの画面を開くだけで、Google に IP アドレスなどが届くため)
 
 1. https://console.cloud.google.com/projectcreate で本番用のプロジェクトを作る(Staging の `samasama-app` と分ける)
 2. https://search.google.com/search-console で `samasama.site` をドメインとして追加し、出てきた TXT の値を Cloudflare の DNS に足して所有を確かめる。1 と同じ Google アカウントで行う
@@ -172,7 +172,7 @@ Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今ま�
 5. データアクセス(Data Access)は足さない。使うのは最初から入っている `openid`・`email`・`profile` だけ
 6. ブランディングに戻り、「ブランディングを確認」(Verify Branding)を押す。ふつうは数分で終わる。「問題を修正」(Need to fix issues)になったら「問題を表示」(View issues)で直して出し直す。自動で決まらないと追加の審査になり、日数がかかる。**通ったら 7 日のうちに「ブランディングを公開」(Publish branding)を押す**(押さないと名前とロゴが出ず、確認のやり直しになる)
 7. https://console.cloud.google.com/auth/clients で「クライアントを作成」→「ウェブ アプリケーション」を選び、名前を `samasama-app-production` にして、表の本番の 2 列を入れて作る。クライアント ID とシークレットを控える(シークレットはリポジトリに書かない)
-8. `ops/supabase-auth/production` の `config.toml` に、Staging と同じ形の `[auth.external.google]`(`skip_nonce_check = false`)を本番のクライアント ID で足し、シークレットを環境変数で渡して push する
+8. `ops/supabase-auth/production` の `config.toml` に、Staging と同じ形の `[auth.external.google]`(`skip_nonce_check = false`)を本番のクライアント ID で足し、シークレットを環境変数 `GOOGLE_OAUTH_CLIENT_SECRET` で渡して push する(§5.6 の当日の 4 と一緒に。シークレットは岡本の Mac の Keychain の `SAMASAMA_GOOGLE_CLIENT_SECRET_PRODUCTION`。渡さずに push すると、ほかの項目だけを直すときでも Google のログインが壊れる)
 9. GitHub の Environment `production` の変数に `NEXT_PUBLIC_GOOGLE_CLIENT_ID` と `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED`(`true`)を入れてデプロイし、Staging の 4 と同じことを確かめる
 
 **止めるとき**: `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を消してデプロイし直すと今までの方式に、`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` を消すと Google の入口なしに戻る。
@@ -452,7 +452,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 
 #### 前日までに済ませること
 
-1. GitHub の Environment `production` の変数: `NEXT_PUBLIC_SUPABASE_URL`・`NEXT_PUBLIC_SUPABASE_ANON_KEY`(本番の公開キー)・`NEXT_PUBLIC_TURNSTILE_SITE_KEY`(本番用の部品)。`NEXT_PUBLIC_LINE_LOGIN_ENABLED` は本番の LINE のチャネルができたら `true`。`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED`(`true`)と `NEXT_PUBLIC_GOOGLE_CLIENT_ID` は、本番用のクライアントを作り、ポリシーを直したら入れる(§2.4。ブランドの確認は待たなくてよい)。どちらも、間に合わなければ入れない(ボタンが出ないだけで、メールのコードで入れる)
+1. GitHub の Environment `production` の変数: `NEXT_PUBLIC_SUPABASE_URL`・`NEXT_PUBLIC_SUPABASE_ANON_KEY`(本番の公開キー)・`NEXT_PUBLIC_TURNSTILE_SITE_KEY`(本番用の部品)。`NEXT_PUBLIC_LINE_LOGIN_ENABLED` は本番の LINE のチャネルができたら `true`。`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED`(`true`)と `NEXT_PUBLIC_GOOGLE_CLIENT_ID`(`ops/supabase-auth/production` の `client_id` と同じ値)は、ポリシーを直したら入れる(§2.4。本番用のクライアントは 2026-12-28 に作った。ブランドの確認は待たなくてよい)。どちらも、間に合わなければ入れない(ボタンが出ないだけで、メールのコードで入れる)
 2. Worker の Secret(`npx wrangler secret put <名前> --env production`): `SUPABASE_SERVICE_ROLE_KEY`・`ANTHROPIC_API_KEY`・`DISCORD_OPS_WEBHOOK_URL`・`DISCORD_OPS_APPLICATION_WEBHOOK_URL`・`MAINTENANCE_MODE`(`true`)・`MAINTENANCE_BYPASS_TOKEN`(長い乱数)。LINE を使うなら `LINE_LOGIN_CHANNEL_SECRET`(ID は `wrangler.jsonc` の production の vars)。**`CRON_SECRET` と `TURNSTILE_SECRET_KEY` はまだ入れない。`DEV_PASSWORD` は入れない**
 3. Vercel の Production の環境変数に `MAINTENANCE_BYPASS_TOKEN` があるかを見る(`MAINTENANCE_MODE` は当日に入れる)
 4. `migrations/` の `v2_01` から最後の番号までを、本番と同じ形の作り物のデータに手元で通しで流す(§5.5)
