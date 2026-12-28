@@ -8,11 +8,13 @@
 //   思考整理の列、人数の推計の列は読まない。公開リポジトリに入るのは画面に出す文言だけ(NDA と指標台帳の約束)
 // - 個人の選択肢(列P)は書き換えない。正本は docs/intake_indicators.md と src/lib/constants/intakeIndicators.ts。
 //   列P とのずれは一覧で出すだけにし、直すかは運営が決める
+// - アプリで直した文言は orgWording.ts を通して書き出す(取り込みで前の文に戻さない)
 // - OneDrive の原本は開かずに、写しを渡す(sama2 は双方向同期で、書き込むと久保さんの側も変わる)
 import ExcelJS from 'exceljs'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { INTAKE_INDICATORS } from '../../src/lib/constants/intakeIndicators'
+import { AREA_LABEL_WORDING, orgIndicatorWording } from './orgWording'
 
 const SHEET = 'AI教師データ用'
 const FIRST_DATA_ROW = 5
@@ -91,7 +93,7 @@ async function main() {
     const pairs: [Subject, keyof typeof READ_COLUMNS][] = [['COMPANY', 'company'], ['COMMUNITY', 'community'], ['NATION', 'nation']]
     for (const [subject, key] of pairs) {
       const text = usable(cellText(row.getCell(READ_COLUMNS[key].col).value))
-      if (text) sets[subject].push({ id: code, category: goal, text })
+      if (text) sets[subject].push({ id: code, category: goal, text: orgIndicatorWording(text) })
     }
   }
 
@@ -117,7 +119,7 @@ export const NATION_INTAKE_INDICATORS: OrgIntakeIndicator[] = ${JSON.stringify(s
   const areaLabels = Object.fromEntries(
     (Object.keys(areas) as AreaSubject[]).map((subject) => [
       subject,
-      Object.fromEntries([...areas[subject].entries()].sort(([a], [b]) => a - b).map(([goal, labels]) => [goal, labels.join('／')])),
+      Object.fromEntries([...areas[subject].entries()].sort(([a], [b]) => a - b).map(([goal, labels]) => [goal, AREA_LABEL_WORDING[subject]?.[goal] ?? labels.join('／')])),
     ]),
   )
   const areaOut = join(process.cwd(), 'src/lib/constants/supportAreas.generated.ts')
