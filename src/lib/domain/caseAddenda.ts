@@ -15,6 +15,10 @@ export const ADDENDUM_MAX_CHARS = EXTRA_MAX
 // 書き足すたびに分類と提案で AI を 2 回呼ぶので、回数で上限を置く。DB(case_addenda.seq の CHECK)も同じ数で止める
 export const ADDENDUM_MAX_COUNT = 3
 
+// 解決のときか解決のあとに、相談者が書く「講じた対策とその後の経過」(利用規約 第4条3項)。同じ表に種類を分けて入れる(migrations/v2_49)。
+// 1 つの相談に 1 件で、追記の回数に数えない。字数と文の確かめ方は追記と同じ(sanitizeAddendum)
+export const OUTCOME_SEQ = ADDENDUM_MAX_COUNT + 1
+
 export type AddendumBlocker =
   // 相談を決められる人でない(会社・地域の相談の担当者でないメンバー・代理の相談で登録した人でない人)
   | 'NOT_DECIDER'

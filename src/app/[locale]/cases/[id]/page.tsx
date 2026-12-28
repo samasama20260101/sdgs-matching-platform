@@ -3,11 +3,12 @@
 // 相談のホーム(盤 13)・申し出を選ぶ(盤 14)・一緒に進める(盤 15)・解決の確定とありがとう。
 // 一番上に相談の題と進み具合を出し、相談者が次にすることを黄色の枠で囲む(#219、2026-12-23 代表の意見で紺の面をやめた)。
 // 画面は相談の「いま」を映す。決めるのは本人で、大きな行動は1画面に1つ(設計原則 1・2)
-import { Suspense, use, useCallback, useId, useState } from 'react'
+import { Suspense, use, useCallback, useId, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
+import { useSubmission } from '@/lib/client/submission'
 import { facePhotoPath, usePrivateImages } from '@/lib/client/usePrivateImages'
 import { Link } from '@/i18n/navigation'
 import { THANKS_WORDS, type ThanksWord } from '@/lib/domain/offers'
@@ -22,7 +23,7 @@ import { AskedReferrals, Referrals } from '@/components/consult/Referrals'
 import { FacePhoto } from '@/components/supporters/FacePhoto'
 import type { ConsulteeCaseView, ConsulteeOffer } from '@/lib/server/consulteeView'
 import { caseTitle } from '@/lib/domain/intake'
-import { addendumDate } from '@/lib/domain/caseAddenda'
+import { ADDENDUM_MAX_CHARS, addendumDate } from '@/lib/domain/caseAddenda'
 import { CANCEL_NOTE_MAX_CHARS, CANCEL_REASONS, type CancelReason } from '@/lib/domain/cancelReason'
 import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
 
@@ -86,8 +87,28 @@ function OfferCard({ offer, face, canChoose, full, onAct }: { offer: ConsulteeOf
   )
 }
 
-function ResolvePanel({ caseId, onDone }: { caseId: string; onDone: () => Promise<void> }) {
+// 保存できていない経過の下書き。failed: 解決は決まったが、経過の保存に失敗した
+type OutcomeDraft = { text: string; failed: boolean }
+
+// 講じた対策とその後の経過の欄。解決を確定するときと、解決のあとの両方で使う。
+// 書かなくてもよいので、たたんでおく(「解決した」のボタンを、最初の 1 画面から押し出さない)
+function OutcomeField({ title, defaultOpen, value, onChange, children }: { title: string; defaultOpen?: boolean; value: string; onChange: (text: string) => void; children?: ReactNode }) {
+  const t = useTranslations('consult.outcome')
+  return (
+    <div className="border-y border-line">
+      <Disclosure title={title} defaultOpen={defaultOpen}>
+        <TextArea compact style={{ fieldSizing: 'content' }} label={t('label')} placeholder={t('placeholder')} maxLength={ADDENDUM_MAX_CHARS} value={value} onChange={(e) => onChange(e.target.value)} />
+        <p className="m-0 text-note leading-[1.8] text-mist">{t('note')}</p>
+        {children}
+      </Disclosure>
+    </div>
+  )
+}
+
+function ResolvePanel({ caseId, onDone }: { caseId: string; onDone: (unsaved: OutcomeDraft | null) => Promise<void> }) {
   const t = useTranslations('consult.resolve')
+  const tOutcome = useTranslations('consult.outcome')
+  const [outcome, setOutcome] = useState('')
   const [words, setWords] = useState<ThanksWord[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -95,10 +116,12 @@ function ResolvePanel({ caseId, onDone }: { caseId: string; onDone: () => Promis
     setBusy(true)
     setError(null)
     try {
-      await apiFetch(`/api/cases/${caseId}/actions`, { method: 'POST', json: { action, thanks: action === 'confirmResolved' ? words : undefined } })
-      await onDone()
-    } catch {
-      setError(t('failed'))
+      const sent = await apiFetch<{ outcomeSaved?: boolean }>(`/api/cases/${caseId}/actions`, { method: 'POST', json: { action, ...(action === 'confirmResolved' && { thanks: words, outcome }) } })
+      await onDone(sent.outcomeSaved === false ? { text: outcome, failed: true } : null)
+    } catch (e) {
+      // 返事が届かずに押し直したときなど、もう解決になっている。読み直し、書いた経過が保存されていなければ下書きとして残す
+      if (action === 'confirmResolved' && e instanceof ApiError && e.status === 409) await onDone(outcome.trim() ? { text: outcome, failed: false } : null)
+      else setError(t('failed'))
     } finally {
       setBusy(false)
     }
@@ -107,6 +130,7 @@ function ResolvePanel({ caseId, onDone }: { caseId: string; onDone: () => Promis
     <Frame kind="turn" title={t('title')}>
       <Lead>{t('thanks')}</Lead>
       <ThanksWords words={words} onChange={setWords} />
+      <OutcomeField title={tOutcome('writeOptional')} value={outcome} onChange={setOutcome} />
       <ErrorNote>{error}</ErrorNote>
       <div className="flex flex-col">
         <Button disabled={busy} onClick={() => void act('confirmResolved')}>{t('confirm')}</Button>
@@ -141,6 +165,35 @@ function ThanksPanel({ caseId, onDone }: { caseId: string; onDone: () => Promise
       <ErrorNote>{error}</ErrorNote>
       <Button variant="night" disabled={busy || words.length === 0} onClick={() => void send()}>{t('thanksSend')}</Button>
     </Frame>
+  )
+}
+
+// 解決のあと、まだ経過を書いていないときに出す(確定のときに書かなかった人と、自動で解決になった相談のため)
+function OutcomePanel({ caseId, draft, onDone }: { caseId: string; draft: OutcomeDraft | null; onDone: () => Promise<void> }) {
+  const t = useTranslations('consult.outcome')
+  const [text, setText] = useState(draft?.text ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(draft?.failed ? t('failedAfterResolve') : null)
+  const submitOnce = useSubmission()
+  const save = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await submitOnce((submissionId) => apiFetch(`/api/cases/${caseId}/actions`, { method: 'POST', submissionId, json: { action: 'outcome', outcome: text } }))
+      await onDone()
+    } catch (e) {
+      // もう書いてある(別の画面で書いたなど)。読み直して、書いてある経過を出す
+      if (e instanceof ApiError && e.code === 'ALREADY') await onDone()
+      else setError(t('failed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <OutcomeField title={t('write')} defaultOpen={draft !== null} value={text} onChange={setText}>
+      <ErrorNote>{error}</ErrorNote>
+      <Button variant="night" disabled={busy || !text.trim()} onClick={() => void save()}>{t('save')}</Button>
+    </OutcomeField>
   )
 }
 
@@ -223,12 +276,14 @@ type CaseLoad = { data: Payload | null; loadError: unknown; reload: () => Promis
 function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
   const t = useTranslations('consult.case')
   const tOffers = useTranslations('consult.offers')
+  const tOutcome = useTranslations('consult.outcome')
   const tRow = useTranslations('app.talkRow')
   const locale = useLocale()
   const label = useIndicatorLabel()
   const params = useSearchParams()
   const [error, setError] = useState<string | null>(null)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [outcomeDraft, setOutcomeDraft] = useState<OutcomeDraft | null>(null)
   // 相手の書いた言葉で終わっている(こちらが返す番)。やりとりの枠を黄色にする
   const [replyDue, setReplyDue] = useState(false)
   const loadMessage = loadError ? (loadError instanceof ApiError && loadError.status === 404 ? t('notFound') : t('loadFailed')) : null
@@ -315,7 +370,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
 
       {/* いまの段階で次にすること(画面の見直し 所見 6) */}
       {c.status === 'OPEN' && waiting.length === 0 && !justSent && <Lead>{t('nextOpen')}</Lead>}
-      {askingResolved && <ResolvePanel caseId={c.id} onDone={reload} />}
+      {askingResolved && <ResolvePanel caseId={c.id} onDone={async (unsaved) => { setOutcomeDraft(unsaved); await reload() }} />}
       {c.status === 'RESOLVED' && (
         <p className="m-0 flex items-start gap-2 rounded-tool border-2 border-leaf bg-leaf-soft p-4 text-leaf-ink">
           <LineIcon name="check" size={20} className="mt-1 shrink-0" />
@@ -323,6 +378,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
         </p>
       )}
       {c.status === 'RESOLVED' && !c.thanked && data.canDecide && c.canThank && <ThanksPanel caseId={c.id} onDone={reload} />}
+      {c.status === 'RESOLVED' && !c.outcome && data.canDecide && <OutcomePanel caseId={c.id} draft={outcomeDraft} onDone={reload} />}
 
       {choosing && (
         <Frame kind="turn" title={<span className="whitespace-nowrap">{tOffers('arrived', { count: waiting.length })}</span>} aside={<span className="flex items-center gap-2 text-note">{room}<Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip></span>} list>
@@ -357,6 +413,11 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
             </div>
           ))}
         </Disclosure>
+        {c.outcome && (
+          <Disclosure title={tOutcome('title')} defaultOpen>
+            <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{c.outcome.body}</p>
+          </Disclosure>
+        )}
       </div>
 
       {c.status === 'OPEN' && !choosing && <ButtonLink href="/me" variant="quiet" className="justify-self-start text-left">{t('notifyMe')}</ButtonLink>}

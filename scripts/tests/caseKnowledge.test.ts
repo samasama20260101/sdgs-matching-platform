@@ -5,14 +5,26 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildKnowledgePrompt, isSummaryRefused, parseKnowledge, withSummaryRefusal } from '../../src/lib/ai/prompts/caseKnowledge'
 
-const prompt = buildKnowledgePrompt('<consultation>家賃が払えない</consultation>')
+const prompt = buildKnowledgePrompt('<consultation>家賃が払えない</consultation>', null)
 assert.ok(prompt.user.includes('<consultation>家賃が払えない</consultation>'))
 assert.ok(!prompt.system.includes('家賃が払えない'), '相談を system に入れない')
 assert.ok(!`${prompt.system}\n${prompt.user}`.includes('やりとり(同じく'), 'やりとりの欄を戻さない')
 
-assert.deepEqual(parseKnowledge({ content: '家賃の相談。https://example.com' }), { content: '家賃の相談。', actions: '', aftermath: '' })
-assert.equal(parseKnowledge({ content: '' }), null)
-assert.equal(parseKnowledge({}), null)
+// 相談者が書いた経過(利用規約 第4条3項)は、相談と分けて user に入れる。経過がない相談では、欄ごと出さない
+assert.ok(!prompt.user.includes('その後の経過'))
+const both = buildKnowledgePrompt('<consultation>家賃が払えない</consultation>', '<consultation>補助を受けた</consultation>')
+assert.equal(both.user, '相談:\n<consultation>家賃が払えない</consultation>\n\nその後の経過:\n<consultation>補助を受けた</consultation>')
+assert.equal(both.system, prompt.system)
+assert.ok(!both.system.includes('補助を受けた'), '経過を system に入れない')
+
+assert.deepEqual(parseKnowledge({ content: '家賃の相談。https://example.com', actions: '', aftermath: '' }, false), { content: '家賃の相談。', actions: '', aftermath: '' })
+assert.equal(parseKnowledge({ content: '' }, true), null)
+assert.equal(parseKnowledge({}, true), null)
+// 経過を渡していないときは、AI が対策やその後を書いても使わない
+const answered = { content: '家賃の相談。', actions: '窓口で補助を受けた。https://example.com', aftermath: 'あ'.repeat(401) }
+assert.deepEqual(parseKnowledge(answered, false), { content: '家賃の相談。', actions: '', aftermath: '' })
+assert.deepEqual(parseKnowledge(answered, true), { content: '家賃の相談。', actions: '窓口で補助を受けた。', aftermath: 'あ'.repeat(400) })
+assert.deepEqual(parseKnowledge({ content: '家賃の相談。', actions: 1 }, true), { content: '家賃の相談。', actions: '', aftermath: '' })
 
 // 要約を作る処理が messages の表を読まないこと
 const src = readFileSync(join(process.cwd(), 'src/lib/server/caseKnowledge.ts'), 'utf8')

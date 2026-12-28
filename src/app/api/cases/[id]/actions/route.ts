@@ -1,4 +1,4 @@
-// 相談する側の操作: 取り消す / 解決を確定する(ありがとうを贈る) / まだ解決していないと返す / 解決のあとでありがとうを贈る
+// 相談する側の操作: 取り消す / 解決を確定する(ありがとうを贈る・その後の経過を書く) / まだ解決していないと返す / 解決のあとでありがとうを贈る・経過を書く
 import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
@@ -11,13 +11,17 @@ import { sanitizeThanks, type ThanksWord } from '@/lib/domain/offers'
 import { summarizeResolvedCase } from '@/lib/server/caseKnowledge'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
 import { parseCancelReason } from '@/lib/domain/cancelReason'
+import { OUTCOME_SEQ, sanitizeAddendum } from '@/lib/domain/caseAddenda'
+import { insertOnce, submissionKeyOf } from '@/lib/server/submission'
 
 const schema = z.object({
-  action: z.enum(['cancel', 'confirmResolved', 'notYet', 'thanks']),
+  action: z.enum(['cancel', 'confirmResolved', 'notYet', 'thanks', 'outcome']),
   thanks: z.array(z.string()).optional(),
   // 取り消す理由(cancel のときは必須)と、書かなくてもよい文章。parseCancelReason で確かめる
   reason: z.unknown().optional(),
   note: z.unknown().optional(),
+  // 講じた対策とその後の経過(confirmResolved では任意、outcome では必須)。形が違っても解決は止めないので、ここでは確かめない
+  outcome: z.unknown().optional(),
 })
 
 function fail(status: number, error: string, code?: string) {
@@ -49,6 +53,25 @@ async function giveThanks(caseId: string, userId: string, thanks: ThanksWord[]) 
     points: 0,
   }))
   if (thanksRows.length > 0) await supabaseAdmin.from('contributions').insert(thanksRows)
+}
+
+// 経過の行。直せない・消せない(届けた相談への追記と同じ)
+const outcomeRow = (caseId: string, userId: string, body: string) => ({ case_id: caseId, kind: 'OUTCOME', seq: OUTCOME_SEQ, body, created_by_user_id: userId })
+
+const summarize = (caseId: string) => summarizeResolvedCase(caseId).then(() => undefined).catch((e) => console.error('[api/cases/actions] knowledge:', e))
+
+// 解決の確定と一緒に書いた経過を保存する。保存できなくても例外にせず false を返す(解決はもう決まっている)
+async function saveWithResolution(caseId: string, userId: string, outcome: unknown): Promise<boolean> {
+  try {
+    const body = sanitizeAddendum(outcome)
+    if (!body) return false
+    const { data, error } = await supabaseAdmin.from('case_addenda').insert(outcomeRow(caseId, userId, body)).select('id').maybeSingle()
+    if (error) throw error
+    return data !== null
+  } catch (e) {
+    console.error('[api/cases/actions] outcome:', (e as { code?: string }).code ?? 'unknown')
+    return false
+  }
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -99,6 +122,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: true })
   }
 
+  // 解決のあとで経過を書く: 確定のときに書かなかった人と、自動で解決になった相談のため。1 回だけ
+  if (parsed.data.action === 'outcome') {
+    if (c.status !== 'RESOLVED') return fail(409, 'まだ解決していません', 'NOT_RESOLVED')
+    const body = sanitizeAddendum(parsed.data.outcome)
+    if (!body) return fail(400, '入力を確かめてください', 'INVALID')
+    try {
+      const key = await submissionKeyOf(request, 'outcome', userId, { caseId: id, body })
+      await insertOnce('case_addenda', outcomeRow(id, userId, body), key, () => summarize(id))
+    } catch (e) {
+      const code = (e as { code?: string }).code
+      if (code === '23505') return fail(409, 'もう経過を書いています', 'ALREADY')
+      console.error('[api/cases/actions] outcome:', code ?? 'unknown')
+      return fail(500, 'サーバーエラーが発生しました')
+    }
+    return NextResponse.json({ ok: true })
+  }
+
   // 解決を確定する: 支え手が解決を報告してから(相談した人が確定したものだけを社会貢献に数える)
   if (c.status !== 'MATCHED' || !c.supporter_resolved_at) return fail(409, '解決の報告がありません', 'NO_REPORT')
   const now = new Date().toISOString()
@@ -118,6 +158,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   await giveThanks(id, userId, sanitizeThanks(parsed.data.thanks))
 
   await postSystemMessage(id, userId, 'resolvedConfirmed')
-  after(() => summarizeResolvedCase(id).then(() => undefined).catch((e) => console.error('[api/cases/actions] knowledge:', e)))
-  return NextResponse.json({ ok: true })
+  const { outcome } = parsed.data
+  const written = outcome !== undefined && outcome !== null && !(typeof outcome === 'string' && !outcome.trim())
+  const saving = written ? saveWithResolution(id, userId, outcome) : null
+  // 要約には経過も使うので、保存が終わってから作る(保存できなくても作る)
+  after(async () => {
+    await saving
+    await summarize(id)
+  })
+  return NextResponse.json({ ok: true, ...(saving && { outcomeSaved: await saving }) })
 }

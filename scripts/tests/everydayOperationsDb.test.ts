@@ -1,12 +1,12 @@
 // 移行(migrations/)をすべて流した DB で、アプリと同じ service_role として、いつもの操作を動かす。実行: npm run test:units
 // 一部の移行だけの DB や、持ち主(root)で動かすテストでは、あとの移行が権限を外したことに気づけない(#275 で見逃した)。
-// v2_45〜v2_48 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
+// v2_45〜v2_49 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { recruitmentDb, id, today, JOB, ORG, OTHER_ORG, P } from './recruitmentFixture'
-import { undoLeadNotices, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
+import { undoLeadNotices, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
 
 const db = recruitmentDb('everydayOperationsDb', 55452)
 const { skip, ok } = db
@@ -43,6 +43,8 @@ const OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
   '中心の支え手がやめる(次の人に移る)': [`SELECT withdraw_offer('${CHOSEN}', '${P.花子}', '都合により')`, () => [status(CHOSEN).split(' ')[0], status(CHOSEN_ORG), caseState(MATCHED)], ['WITHDRAWN', 'ACCEPTED 1', 'MATCHED']],
   団体の待っている申し出をまとめて取り下げる: [`SELECT withdraw_waiting_offers(ARRAY['${ORG}'::uuid])`, () => status(WAITING_ORG), 'WITHDRAWN'],
   解決する: [`UPDATE cases SET status = 'RESOLVED', resolved_at = now() WHERE id = '${MATCHED}'; SELECT record_case_resolution('${MATCHED}')`, () => ok(`SELECT count(*) FROM contributions WHERE case_id = '${MATCHED}'`), '2'],
+  // 列は src/app/api/cases/[id]/addenda/route.ts と同じ(種類を書かない。前の版のアプリも同じ)
+  相談者が追記する: [`INSERT INTO case_addenda (case_id, seq, body, created_by_user_id, submission_key) SELECT '${OPEN}', n, '追記', '${P.相談者}', 'key-' || n FROM generate_series(1, 3) n`, () => ok(`SELECT string_agg(seq || body, ',' ORDER BY seq) FROM case_addenda WHERE case_id = '${OPEN}'`), '1追記,2追記,3追記'],
   支え手の退会: [`SELECT withdraw_person('${P.花子}', '{}', false, false)`, () => [status(CHOSEN).split(' ')[0], status(CHOSEN_ORG), ok(`SELECT withdrawn_at IS NOT NULL FROM users WHERE id = '${P.花子}'`)], ['WITHDRAWN', 'ACCEPTED 1', 't']],
   相談者の退会: [`SELECT withdraw_person('${P.相談者}', '{}', true, false)`, () => ok(`SELECT withdrawn_at IS NOT NULL FROM users WHERE id = '${P.相談者}'`), 't'],
   '最後の 1 人の退会(団体が閉じる)': [`SELECT withdraw_person('${P.他団体の管理者}')`, () => ok(`SELECT status FROM organizations WHERE id = '${OTHER_ORG}'`), 'ARCHIVED'],
@@ -86,6 +88,23 @@ const LEAD_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
   '主担当の利用停止で移る(まだ知らせていない)': [`UPDATE users SET is_suspended = true WHERE id = '${P.花子}'`, () => [status(CHOSEN_ORG), marked()], ['ACCEPTED 1', '1|0|0']],
   相談者に選ばれて主担当になった人には印を付けない: [`SELECT accept_sos_offer('${WAITING}', '${P.相談者}', 3); SELECT take_lead_notices()`, () => [status(WAITING), marked()], ['ACCEPTED 1', '0|0|0']],
 }
+// 解決のときか解決のあとに、対策とその後の経過を書く(v2_49)。種類の列がある DB でだけ動かす。列は src/app/api/cases/[id]/actions/route.ts と src/lib/server/caseKnowledge.ts と同じ
+const outcome = (seq = 4, kind = 'OUTCOME') => `INSERT INTO case_addenda (case_id, kind, seq, body, created_by_user_id, submission_key) VALUES ('${MATCHED}', '${kind}', ${seq}, '経過', '${P.相談者}', NULL)`
+const summary = (source: string, reviewed: string) => `INSERT INTO case_summaries (case_id, content, actions, aftermath, source, reviewed_at, includes_outcome) VALUES ('${MATCHED}', '前の要約', '', '', '${source}', ${reviewed}, false)`
+const redo = `UPDATE case_summaries SET content = '新しい要約', includes_outcome = true WHERE case_id = '${MATCHED}' AND source = 'AI' AND reviewed_at IS NULL AND includes_outcome = false`
+const written = () => ok(`SELECT string_agg(kind || seq || body, ',' ORDER BY seq) FROM case_addenda WHERE case_id = '${MATCHED}'`)
+const RESOLVE = OPERATIONS.解決する[0]
+// 会社の相談は、出した人が退会しても会社に残る。退会は、個人の相談で見る
+const RESOLVE_PERSONAL = `UPDATE cases SET subject_type = 'PERSON', subject_organization_id = NULL WHERE id = '${MATCHED}'; ${RESOLVE}`
+const OUTCOME_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
+  解決して経過を書く: [`${RESOLVE}; ${outcome()}`, () => [caseState(MATCHED), written()], ['RESOLVED', 'OUTCOME4経過']],
+  '追記を 3 回した相談にも経過を書ける': [`INSERT INTO case_addenda (case_id, seq, body) SELECT '${MATCHED}', n, '追記' FROM generate_series(1, 3) n; ${RESOLVE}; ${outcome()}`, written, 'ADDENDUM1追記,ADDENDUM2追記,ADDENDUM3追記,OUTCOME4経過'],
+  経過を使って要約を作り直す: [`${RESOLVE}; ${summary('AI', 'NULL')}; ${outcome()}; ${redo}`, () => ok('SELECT content FROM case_summaries'), '新しい要約'],
+  運営が見直した要約は作り直さない: [`${RESOLVE}; ${summary('AI', 'now()')}; ${outcome()}; ${redo}`, () => ok('SELECT content FROM case_summaries'), '前の要約'],
+  '経過を書いた人の退会(相談の内容は残す)': [`${RESOLVE_PERSONAL}; ${outcome()}; SELECT withdraw_person('${P.相談者}', '{}', false, false)`, () => ok('SELECT count(*) FROM case_addenda'), '1'],
+  '経過を書いた人の退会(相談の内容も消す)': [`${RESOLVE_PERSONAL}; ${outcome()}; SELECT withdraw_person('${P.相談者}', '{}', true, false)`, () => ok('SELECT count(*) FROM case_addenda'), '0'],
+  '退会した相談には、あとから経過が入らない': [`${RESOLVE_PERSONAL}; SELECT withdraw_person('${P.相談者}', '{}', false, false); ${outcome()}`, () => ok('SELECT count(*) FROM case_addenda'), '0'],
+}
 function runAll(when: string) {
   for (const [name, [operation, state, expected]] of Object.entries(OPERATIONS)) {
     reset()
@@ -98,6 +117,20 @@ function runAll(when: string) {
     const answer = db.sql(operation, 'service_role')
     assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
     assert.deepEqual(state(), expected, `${when}: ${name}`)
+  }
+  if (ok("SELECT count(*) FROM information_schema.columns WHERE table_name = 'case_addenda' AND column_name = 'kind'") === '1') {
+    for (const [name, [operation, state, expected]] of Object.entries(OUTCOME_OPERATIONS)) {
+      reset()
+      const answer = db.sql(operation, 'service_role')
+      assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
+      assert.deepEqual(state(), expected, `${when}: ${name}`)
+    }
+    // 2 件目の経過・種類と回数が合わない行・4 回目の追記・知らない種類は断る
+    for (const [first, second] of [[outcome(), outcome()], ['SELECT 1', outcome(1)], ['SELECT 1', outcome(5)], ['SELECT 1', outcome(4, 'ADDENDUM')], ['SELECT 1', outcome(0, 'ADDENDUM')], ['SELECT 1', outcome(4, 'OTHER')]]) {
+      reset()
+      ok(first, 'service_role')
+      assert.match(db.sql(second, 'service_role'), /case_addenda_(kind_seq|case_id_seq_key)/, `${when}: ${second}`)
+    }
   }
   if (ok("SELECT to_regclass('public.recruitments') IS NULL") === 't') return
   for (const [name, [operation, state, expected]] of Object.entries(HELP_OPERATIONS)) {
@@ -143,6 +176,19 @@ test('v2_47・v2_48 の戻し方を書いてあるとおりに流しても、選
     for (const file of [...from, 'v2_48_referral_told_notice.sql']) db.migrate(file)
     runAll(`${from[0]} から流し直したあと`)
   }
+})
+
+test('v2_49 の戻し方を書いてあるとおりに流すと、経過だけが消え、追記は 3 回までのまま残る。流し直しても、いつもの操作が通る', { skip }, () => {
+  reset()
+  ok(`${OPERATIONS.相談者が追記する[0]}; ${RESOLVE}; ${outcome()}`, 'service_role')
+  ok(undoOutcomes())
+  assert.equal(ok('SELECT count(*) || \' \' || max(seq) FROM case_addenda'), '3 3')
+  assert.match(db.sql(`INSERT INTO case_addenda (case_id, seq, body) VALUES ('${MATCHED}', 4, 'x')`), /case_addenda_seq_check/)
+  runAll('v2_49 を戻したあと')
+  db.migrate('v2_49_case_outcomes.sql')
+  // 前に作った移行(表を作った v2_22)を流し直しても、種類ごとの決まりは変わらない
+  db.migrate('v2_22_case_addenda.sql')
+  runAll('v2_49 を流し直したあと')
 })
 
 test('v2_45・v2_46 の戻し方を書いてあるとおりに流しても、いつもの操作が通る', { skip }, () => {

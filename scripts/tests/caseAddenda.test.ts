@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ADDENDUM_MAX_CHARS, ADDENDUM_MAX_COUNT, addendumBlocker, addendumDate, sanitizeAddendum, suggestionsPending } from '../../src/lib/domain/caseAddenda'
+import { ADDENDUM_MAX_CHARS, ADDENDUM_MAX_COUNT, OUTCOME_SEQ, addendumBlocker, addendumDate, sanitizeAddendum, suggestionsPending } from '../../src/lib/domain/caseAddenda'
 import { EXTRA_MAX, caseBodyForAi, raiseWithAddendum, urgentCodes } from '../../src/lib/domain/intake'
 import { raiseSensitivity } from '../../src/lib/domain/sensitivity'
 
@@ -15,6 +15,9 @@ const sql = readFileSync(join(process.cwd(), 'migrations/v2_22_case_addenda.sql'
 assert.ok(sql.includes(`CHECK (seq BETWEEN 1 AND ${ADDENDUM_MAX_COUNT})`), 'v2_22 の seq の上限が ADDENDUM_MAX_COUNT と違う')
 assert.ok(sql.includes(`CHECK (char_length(body) BETWEEN 1 AND ${ADDENDUM_MAX_CHARS})`), 'v2_22 の字数の上限が ADDENDUM_MAX_CHARS と違う')
 assert.ok(sql.includes('UNIQUE (case_id, seq)'))
+// 解決のあとの経過は、同じ表の別の種類(v2_49)。seq を追記と分け、追記の回数の上限を変えない
+const outcomes = readFileSync(join(process.cwd(), 'migrations/v2_49_case_outcomes.sql'), 'utf8')
+assert.ok(outcomes.includes(`CHECK ((kind = 'ADDENDUM' AND seq BETWEEN 1 AND ${ADDENDUM_MAX_COUNT}) OR (kind = 'OUTCOME' AND seq = ${OUTCOME_SEQ}))`), 'v2_49 の seq が ADDENDUM_MAX_COUNT・OUTCOME_SEQ と違う')
 // 見える範囲は相談の本文と同じ(サーバーだけ。anon・authenticated から読めない)
 assert.ok(sql.includes('ENABLE ROW LEVEL SECURITY'))
 assert.ok(sql.includes('REVOKE ALL ON TABLE case_addenda FROM anon, authenticated'))
@@ -32,6 +35,11 @@ function sourcesUnder(dir: string): string[] {
 const resetters = sourcesUnder('src').filter((path) => /suggestions_generated_at:\s*null/.test(readFileSync(join(process.cwd(), path), 'utf8')))
 assert.deepEqual(resetters, ['src/app/api/cases/[id]/addenda/route.ts'])
 assert.ok(!readFileSync(join(process.cwd(), 'src/app/api/cron/auto-close-cases/route.ts'), 'utf8').includes('regenerateEmptySuggestions'))
+
+// 表を読むのは caseAddenda.ts と、経過の有無だけを見る毎日の処理だけ。種類で絞らずに読むと、経過が分類・提案・追記の回数に混ざる
+const readers = sourcesUnder('src').flatMap((path) => [...readFileSync(join(process.cwd(), path), 'utf8').matchAll(/from\('case_addenda'\)\.select\([^\n]*/g)].map((m) => [path, m[0]] as const))
+assert.deepEqual([...new Set(readers.map(([path]) => path))].sort(), ['src/lib/server/caseAddenda.ts', 'src/lib/server/caseKnowledge.ts'])
+for (const [path, read] of readers) assert.match(read, /\.eq\('kind', '(ADDENDUM|OUTCOME)'\)/, `${path}: ${read}`)
 
 // 書き足せるか: 相談を決められる人が、受付中で、提案を作り終えて 0 件の相談に、回数の上限まで
 const open = { canDecide: true, status: 'OPEN', suggestionsGenerated: true, suggestionCount: 0, addendumCount: 0 }

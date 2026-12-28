@@ -37,6 +37,8 @@ type AdminCase = {
   description: string
   // 届けたあとに相談者が書き足したもの(#193、古い順)
   addenda: { id: string; body: string; createdAt: string }[]
+  // 解決のときか解決のあとに相談者が書いた、対策とその後の経過
+  outcome: { body: string; createdAt: string } | null
   since: string | null
   wish: string | null
   entryChannel: string
@@ -234,6 +236,12 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
               <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{a.body}</p>
             </div>
           ))}
+          {c.outcome && (
+            <div className="flex max-w-[720px] flex-col gap-1 border-t border-line pt-4">
+              <span className="text-note text-mist">その後の経過({jst(c.outcome.createdAt)} に相談者が記入)</span>
+              <p className="m-0 whitespace-pre-wrap text-lead leading-[1.8]">{c.outcome.body}</p>
+            </div>
+          )}
         </Section>
 
         {c.status === 'CANCELLED' && (c.cancelReason || !gone) && (

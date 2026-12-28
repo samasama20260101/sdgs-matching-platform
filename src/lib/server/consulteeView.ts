@@ -5,7 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { MAX_SUPPORTERS_PER_CASE } from '@/lib/domain/offers'
 import type { CaseRow, OfferRow } from './caseAccess'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
-import { loadAddenda, type CaseAddendum } from './caseAddenda'
+import { loadAddenda, loadOutcome, type CaseAddendum } from './caseAddenda'
 import { offersShownToConsultee, withFacePhoto } from './individualIdentity'
 
 export type ConsulteeOffer = {
@@ -41,6 +41,8 @@ export type ConsulteeCaseView = {
   description: string
   // 届けたあとの書き足し(#193、古い順)
   addenda: CaseAddendum[]
+  // 相談者が解決のときか解決のあとに書いた、講じた対策とその後の経過
+  outcome: CaseAddendum | null
   indicators: string[]
   indicatorTexts: string[]
   since: string | null
@@ -63,7 +65,7 @@ export type ConsulteeCaseView = {
 }
 
 export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView> {
-  const [{ data: offerRows, error: oErr }, { data: referrals, error: rErr }, { count: thanksCount, error: tErr }, addenda] = await Promise.all([
+  const [{ data: offerRows, error: oErr }, { data: referrals, error: rErr }, { count: thanksCount, error: tErr }, addenda, outcome] = await Promise.all([
     supabaseAdmin
       .from('offers')
       .select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, message, invited_by_offer_id, created_at')
@@ -73,6 +75,7 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
     supabaseAdmin.from('case_referrals').select('directory_entry_id, status, handled_at').eq('case_id', c.id).neq('status', 'WITHDRAWN').order('consented_at', { ascending: true }),
     supabaseAdmin.from('supporter_badges').select('id', { count: 'exact', head: true }).eq('case_id', c.id),
     loadAddenda(c.id),
+    c.status === 'RESOLVED' ? loadOutcome(c.id) : null,
   ])
   if (oErr) throw oErr
   if (rErr) throw rErr
@@ -146,6 +149,7 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
     subjectName: c.subject_organization_id ? ((orgById.get(c.subject_organization_id)?.name as string | undefined) ?? null) : null,
     description: c.description_free,
     addenda,
+    outcome,
     indicators: selfPicked ? intake.indicators ?? [] : [],
     indicatorTexts: selfPicked ? intake.indicator_texts ?? [] : [],
     since: intake.since ?? null,

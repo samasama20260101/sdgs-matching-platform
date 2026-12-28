@@ -21,7 +21,7 @@ import { CaseWords } from '@/components/support/CaseWords'
 import { ButtonLink } from '@/components/app/ButtonLink'
 
 type Detail = {
-  case: SupportCaseItem & { description: string; addenda: { id: string; body: string; createdAt: string }[]; since: string | null; wish: string | null; supporterResolvedAt: string | null; createdAt: string }
+  case: SupportCaseItem & { description: string; addenda: { id: string; body: string; createdAt: string }[]; outcome: { body: string } | null; since: string | null; wish: string | null; supporterResolvedAt: string | null; createdAt: string }
   myOffer: { id: string; status: string; message: string; acceptedOrder: number | null; invited: boolean } | null
   isLead: boolean
   // 前の主担当から引き継いだ時刻
@@ -170,6 +170,7 @@ function Inner({ id }: { id: string }) {
   const t = useTranslations('support.case')
   const tCard = useTranslations('support.card')
   const tConsult = useTranslations('consult.case')
+  const tOutcome = useTranslations('consult.outcome')
   const waiting = useWaitingText()
   const locale = useLocale()
   const label = useIndicatorLabel()
@@ -248,6 +249,14 @@ function Inner({ id }: { id: string }) {
           <div className="flex flex-col gap-6 pb-6">{words}</div>
         </details>
       ) : <section aria-label={t('words')} className="flex flex-col gap-6">{words}</section>}
+
+      {/* 相談者が解決のあとに書いた経過。選ばれた支え手にだけ届く */}
+      {c.outcome && (
+        <section className="flex flex-col gap-2">
+          <SectionLabel>{tOutcome('title')}</SectionLabel>
+          <p className="m-0 whitespace-pre-wrap text-lead leading-[1.9] wrap-anywhere">{c.outcome.body}</p>
+        </section>
+      )}
 
       {mine?.status === 'INVITED' && (
         <section className="flex flex-col gap-4 rounded-tool bg-kinari p-4">

@@ -160,6 +160,17 @@
     "thanksLaterLead": "Elige las palabras que encajen (las que quieras). Les llegarán a quienes te apoyaron.",
     "thanksSend": "Dar las gracias"
   },
+  "outcome": {
+    "title": "Qué pasó después",
+    "write": "Escribir cómo se resolvió",
+    "label": "¿Cómo se resolvió y qué pasó después?",
+    "writeOptional": "Escribir cómo se resolvió (opcional)",
+    "placeholder": "Ej.: En el ayuntamiento me dieron una ayuda para el alquiler y pude seguir en mi casa",
+    "note": "Lo leerán quienes te apoyaron y el equipo de samasama. El equipo lo resume con IA para mejorar el apoyo futuro. Solo puedes escribirlo una vez y no podrás cambiarlo después.",
+    "save": "Guardar",
+    "failed": "No se pudo guardar. Inténtalo de nuevo.",
+    "failedAfterResolve": "La consulta quedó como resuelta, pero no se pudo guardar lo que escribiste. Pulsa «Guardar»."
+  },
   "referrals": {
     "title": "Organizaciones de apoyo que pueden ayudarte",
     "tipLabel": "Sobre estas sugerencias",
