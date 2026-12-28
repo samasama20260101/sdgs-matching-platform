@@ -2,18 +2,20 @@
 -- v2_36_offer_withdrawal.sql(公開前の点検、2026-12-28)
 -- 目的: 支え手が抜けたあとの相談を、宙に浮かせない。
 --   - withdraw_offer: 申し出の取り下げと「支援をやめる」を、相談の行に鍵をかけて 1 回で行う。相談者が選ぶのと重なっても、支え手のいない「支援中」にならない
+--   - decline_offer: 相談者が見送る。最後の申し出を見送ったときも、同じ後始末をする
 --   - accept_sos_offer: 鍵を取ったあとに申し出を読み直す(番号の決め方は v2_02 のまま)
---   - settle_unsupported_cases: 支え手がいなくなった相談の後始末は、この 1 か所で行う。受付中に戻し、「24 時間申し出がない」の印(escalated_at)を外す。
---     印を外すと、毎日の処理が新しく申し出がない相談として拾い直し、運営への知らせ・コーディネーターの一覧・朝のメールにもう一度出る
+--   - settle_unsupported_cases: 支え手がいなくなった相談の後始末は、この 1 か所で行う。受付中に戻し、返事のない共同支援の招待を取り下げ、「24 時間申し出がない」の印(escalated_at)を外す。
+--     印を外すと、アプリ(src/lib/server/unmatchedCases.ts。直後と毎日の処理)が新しく申し出がない相談として拾い直し、運営への知らせ・コーディネーターの一覧・朝のメールにもう一度出る
 --   - withdraw_waiting_offers: いま支えられない団体(止めた・閉じた・契約が終わった)の、まだ選ばれていない申し出を取り下げる
 --   - stop_supporting(退会): 上の後始末を使う。ほかは v2_28 と同じ
--- 実行場所と順番: v2_35 のあと。**アプリより先に流す**(先にアプリを出すと、申し出の取り下げができず、支えられない団体の申し出も取り下げられない)。
+-- 実行場所と順番: v2_35 のあと。**アプリより先に流す**(先にアプリを出すと、申し出の取り下げも見送りもできず、支えられない団体の申し出も取り下げられない)。
 --   前の版のアプリは、そのまま動く。何度流しても同じ結果
--- 影響: 関数を 3 つ足し、2 つを作り直す。最後に、すでにずれている行を直す。流す前に件数を見る:
+-- 影響: 関数を 4 つ足し、2 つを作り直す。最後に、すでにずれている行を直す。流す前に件数を見る:
 --   支え手のいない支援中: SELECT count(*) FROM cases c WHERE status = 'MATCHED' AND consultee_withdrawn_at IS NULL AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.case_id = c.id AND o.status = 'ACCEPTED');
+--   受付中に戻ったのに残っている招待: SELECT count(*) FROM offers o JOIN cases c ON c.id = o.case_id WHERE o.status = 'INVITED' AND c.status = 'OPEN';
 --   支えられない団体の申し出: SELECT count(*) FROM offers o JOIN organizations g ON g.id = o.supporter_organization_id WHERE o.status IN ('PENDING', 'INVITED') AND (g.status <> 'ACTIVE' OR g.vetting_status = 'SUSPENDED');
 -- 戻し方: アプリを前の版に戻してから、v2_02 の accept_sos_offer と v2_28 の stop_supporting を流し直し、
---   DROP FUNCTION withdraw_offer(uuid, uuid, text), withdraw_waiting_offers(uuid[]), settle_unsupported_cases(uuid[]);
+--   DROP FUNCTION withdraw_offer(uuid, uuid, text), decline_offer(uuid, uuid), withdraw_waiting_offers(uuid[]), settle_unsupported_cases(uuid[]);
 --   (直した行は戻さない。前の状態が誤りのため)
 -- ============================================================================
 
@@ -29,6 +31,12 @@ LANGUAGE plpgsql
 SET search_path = public
 AS $$
 BEGIN
+  -- 共同支援の招待は、中心の支え手が一緒に支える団体を招くもの。支え手が誰もいなければ、返事のない招待は意味がなくなる
+  -- (残すと「申し出あり」と数えられ、申し出がないことを知らせられない)。団体が受けたあとの招待(PENDING)は、相談者が選べる申し出なので残す
+  UPDATE offers i SET status = 'WITHDRAWN', withdrawn_at = now(), updated_at = now()
+  FROM cases c
+  WHERE i.case_id = ANY (p_case_ids) AND i.status = 'INVITED' AND c.id = i.case_id AND c.status IN ('OPEN', 'MATCHED') AND c.consultee_withdrawn_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.case_id = i.case_id AND o.status = 'ACCEPTED');
   -- 選ばれた支え手が誰もいなくなったら受付中に戻す。いなくなった人の解決の報告が残ると、選び直した支え手の相談が 14 日で自動で解決になるので消す
   UPDATE cases c SET status = 'OPEN', supporter_resolved_at = NULL, escalated_at = NULL, updated_at = now()
   WHERE c.id = ANY (p_case_ids) AND c.status = 'MATCHED' AND c.consultee_withdrawn_at IS NULL
@@ -60,16 +68,16 @@ BEGIN
   IF target_offer.id IS NULL OR target_case.consultee_withdrawn_at IS NOT NULL OR target_offer.status NOT IN ('PENDING', 'ACCEPTED') THEN
     RETURN jsonb_build_object('error', 'NOT_FOUND');
   END IF;
-  -- 支援中の取り下げは理由が必須。解決の報告が相談者の返事待ちのあいだは取り下げられない
+  -- 支援をやめられるのは支援中の相談だけ。理由が必須で、解決の報告が相談者の返事待ちのあいだは取り下げられない
   IF target_offer.status = 'ACCEPTED' THEN
+    IF target_case.status <> 'MATCHED' THEN
+      RETURN jsonb_build_object('error', 'CASE_NOT_ACTIVE');
+    END IF;
     IF given_reason IS NULL THEN
       RETURN jsonb_build_object('error', 'REASON_REQUIRED');
     END IF;
     IF target_case.supporter_resolved_at IS NOT NULL THEN
       RETURN jsonb_build_object('error', 'REPORT_PENDING');
-    END IF;
-    IF target_case.status <> 'MATCHED' THEN
-      RETURN jsonb_build_object('error', 'CASE_NOT_ACTIVE');
     END IF;
   END IF;
 
@@ -85,11 +93,32 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 渡した団体の、まだ選ばれていない申し出を取り下げる。支援中の申し出(ACCEPTED)には触らない。取り下げた数を返す。
+-- 相談者が申し出を見送る。だれが見送れるかは API が確かめてから呼ぶ。待っている申し出でなければ、何も変えない
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION decline_offer(p_offer_id uuid, p_user_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  target_case_id uuid;
+BEGIN
+  SELECT id INTO target_case_id FROM cases WHERE id = (SELECT case_id FROM offers WHERE id = p_offer_id) FOR UPDATE;
+  UPDATE offers SET status = 'DECLINED', declined_at = now(), declined_by_user_id = p_user_id, updated_at = now()
+  WHERE id = p_offer_id AND status IN ('PENDING', 'INVITED');
+  IF FOUND THEN
+    PERFORM settle_unsupported_cases(ARRAY[target_case_id]);
+  END IF;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 渡した団体の、まだ選ばれていない申し出を取り下げる。支援中の申し出(ACCEPTED)には触らない。
+-- 返すもの: { withdrawn: 取り下げた数, case_ids: 申し出のあった相談 }。
 -- どの団体が支えられないかは、アプリ(src/lib/server/offerStanding.ts)が決めて渡す
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION withdraw_waiting_offers(p_organization_ids uuid[])
-RETURNS integer
+RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
@@ -104,7 +133,7 @@ BEGIN
   WHERE case_id = ANY (waiting_cases) AND supporter_kind = 'ORGANIZATION' AND supporter_organization_id = ANY (p_organization_ids) AND status IN ('PENDING', 'INVITED');
   GET DIAGNOSTICS withdrawn_count = ROW_COUNT;
   PERFORM settle_unsupported_cases(waiting_cases);
-  RETURN withdrawn_count;
+  RETURN jsonb_build_object('withdrawn', withdrawn_count, 'case_ids', to_jsonb(waiting_cases));
 END;
 $$;
 
@@ -213,6 +242,8 @@ REVOKE ALL ON FUNCTION settle_unsupported_cases(uuid[]) FROM PUBLIC, anon, authe
 GRANT EXECUTE ON FUNCTION settle_unsupported_cases(uuid[]) TO service_role;
 REVOKE ALL ON FUNCTION withdraw_offer(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION withdraw_offer(uuid, uuid, text) TO service_role;
+REVOKE ALL ON FUNCTION decline_offer(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION decline_offer(uuid, uuid) TO service_role;
 REVOKE ALL ON FUNCTION withdraw_waiting_offers(uuid[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION withdraw_waiting_offers(uuid[]) TO service_role;
 REVOKE ALL ON FUNCTION stop_supporting(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -228,9 +259,12 @@ SELECT withdraw_waiting_offers(ARRAY(SELECT id FROM organizations WHERE status <
 SELECT settle_unsupported_cases(ARRAY(
   SELECT c.id FROM cases c WHERE c.status = 'MATCHED' AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.case_id = c.id AND o.status = 'ACCEPTED')
 ));
--- 申し出がないと知らせたあとに支え手が付き、その支え手がやめた受付中の相談。知らせ直したあとは印のほうが新しくなるので、もう一度流しても外れない
+-- 受付中の相談のうち、返事のない招待が残っているものと、申し出がないと知らせたあとに申し出が取り下げ・見送りになったもの。
+-- 知らせ直したあとは印のほうが新しくなるので、もう一度流しても外れない
 SELECT settle_unsupported_cases(ARRAY(
-  SELECT c.id FROM cases c WHERE c.status = 'OPEN' AND EXISTS (SELECT 1 FROM offers o WHERE o.case_id = c.id AND o.status = 'WITHDRAWN' AND o.withdrawn_at > c.escalated_at)
+  SELECT c.id FROM cases c WHERE c.status = 'OPEN' AND EXISTS (
+    SELECT 1 FROM offers o WHERE o.case_id = c.id AND (o.status = 'INVITED'
+      OR (o.status = 'WITHDRAWN' AND o.withdrawn_at > c.escalated_at) OR (o.status = 'DECLINED' AND o.declined_at > c.escalated_at)))
 ));
 
 COMMIT;

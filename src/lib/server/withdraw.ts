@@ -12,6 +12,7 @@ import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { organizationsToSettle, type OrganizationToLeave, type Successors, type WithdrawErasure, type WithdrawOrganization } from '@/lib/domain/withdraw'
 import { notifyNewOwner } from '@/lib/server/notifyUser'
 import { notifyOps } from '@/lib/server/opsNotify'
+import { escalateUnmatchedCases } from '@/lib/server/unmatchedCases'
 import type { OpsCaseRef } from '@/lib/server/opsNotifyFormat'
 
 // 団体の id → 次の管理の人の organization_memberships.id
@@ -95,10 +96,18 @@ export async function finishWithdraw(appUserId: string, authUserId: string, meta
     const results = await Promise.allSettled([
       removePendingFiles(),
       tellNewOwners(followUp.newOwners),
+      escalateLeftCases(appUserId),
       followUp.orphanedCases.length > 0 ? notifyOps({ kind: 'PROXY_ORG_CLOSED', cases: followUp.orphanedCases }) : undefined,
     ])
     for (const r of results) if (r.status === 'rejected') console.error('[withdraw] follow-up:', r.reason)
   })
+}
+
+// 支えるのをやめて申し出がなくなった相談を、申し出がない相談として知らせ直す
+async function escalateLeftCases(appUserId: string): Promise<void> {
+  const { data, error } = await supabaseAdmin.from('offers').select('case_id').eq('status', 'WITHDRAWN').eq('withdrawn_by_user_id', appUserId).order('withdrawn_at', { ascending: false }).limit(200)
+  if (error) throw error
+  await escalateUnmatchedCases([...new Set((data ?? []).map((o) => o.case_id as string))])
 }
 
 // 次の管理の人に知らせる。membershipIds は画面から届いた値なので、DB が実際に引き継いだ人(userIds)のものだけに絞る

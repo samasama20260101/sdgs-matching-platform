@@ -7,6 +7,7 @@ import { requireFace } from '@/lib/server/supportAuth'
 import { loadSupportCase } from '@/lib/server/supportCases'
 import { OFFER_MESSAGE_MAX } from '@/lib/domain/offers'
 import { notifyConsultees } from '@/lib/server/organizationContact'
+import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const postSchema = z.object({
   face: z.string(),
@@ -78,7 +79,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   }
   const result = data as { ok?: boolean; error?: string }
-  if (result.ok) return NextResponse.json({ ok: true })
+  if (result.ok) {
+    after(() => escalateSoon([id]))
+    return NextResponse.json({ ok: true })
+  }
   if (result.error === 'REASON_REQUIRED') return NextResponse.json({ error: '理由を書いてください', code: 'REASON_REQUIRED' }, { status: 400 })
   if (result.error === 'REPORT_PENDING') return NextResponse.json({ error: '解決の報告への返事を待っています', code: 'REPORT_PENDING' }, { status: 409 })
   if (result.error === 'CASE_NOT_ACTIVE') return NextResponse.json({ error: 'この相談は終わっています', code: 'CASE_NOT_ACTIVE' }, { status: 409 })

@@ -11,6 +11,7 @@ import { postSystemMessage } from '@/lib/server/systemMessages'
 import { notifyWithContact } from '@/lib/server/organizationContact'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
 import { organizationsAbleToSupport } from '@/lib/server/offerStanding'
+import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const schema = z.object({ action: z.enum(['accept', 'decline']) })
 
@@ -35,12 +36,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (parsed.data.action === 'decline') {
     // 見送っても、相手に理由は伝わらない(盤 14)
-    const { error: declineError } = await supabaseAdmin
-      .from('offers')
-      .update({ status: 'DECLINED', declined_at: new Date().toISOString(), declined_by_user_id: auth.appUser.id })
-      .eq('id', offerId)
-      .in('status', ['PENDING', 'INVITED'])
-    if (declineError) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+    const { error: declineError } = await supabaseAdmin.rpc('decline_offer', { p_offer_id: offerId, p_user_id: auth.appUser.id })
+    if (declineError) {
+      console.error('[api/cases/offers] decline:', declineError)
+      return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+    }
+    // 最後の申し出を見送ったら、申し出がない相談としてもう一度知らせる
+    after(() => escalateSoon([id]))
     return NextResponse.json({ ok: true })
   }
 

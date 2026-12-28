@@ -21,7 +21,7 @@ let me = OWNER
 let notices: unknown[] = []
 // loadSupportCase が読んだときの申し出の状態(読んだあとに DB が変わったことにする)
 let seen = 'PENDING'
-const auth = () => ({ appUser: { id: me }, authUser: {}, aal: 'aal2', consents: { supporter: true } })
+const auth = () => ({ appUser: { id: me }, authUser: { email: 'a@example.com', email_confirmed_at: '2026-01-01' }, aal: 'aal2', consents: { supporter: true } })
 const { runAfter } = stubModules({
   'server-only': {},
   '@opennextjs/cloudflare': { getCloudflareContext: async () => ({ env: {} }) },
@@ -31,10 +31,10 @@ const { runAfter } = stubModules({
   '@/lib/server/supportCases': { loadSupportCase: async () => ({ caseRow: { id: CASE, status: 'OPEN' }, item: { canOffer: true }, mine: { id: OFFER, status: seen } }) },
   '@/lib/server/organizationContact': { notifyConsultees: async (caseId: string, kind: string) => { notices.push([caseId, kind]) } },
   '@/lib/server/opsNotify': { notifyOps: async (n: { kind: string; cases: { caseId: string }[] }) => { notices.push([n.kind, ...n.cases.map((c) => c.caseId).sort()]) } },
+  '@/lib/server/caseAccess': { resolveCaseAccess: async () => ({ role: 'CONSULTEE', canDecide: true, caseRow: { subject_type: 'PERSON', owner_user_id: ASKER } }) }, '@/lib/faces': { canSupportNow: async () => true },
   '@/lib/server/directoryClaim': {}, '@/lib/server/supporterPhotos': { photoUrlOf: () => null },
   '@/lib/server/caseAi': {}, '@/lib/server/suggestions': {}, '@/lib/server/caseKnowledge': { summarizeMissedCases: async () => 0 },
-  '@/lib/server/consents': { withCurrentConsent: async () => [] }, '@/lib/server/rateLimit': { pruneRateLimitHits: async () => undefined },
-  '@/lib/server/withdraw': { retryWithdrawalLeftovers: async () => ({ accounts: 0, files: 0 }) },
+  '@/lib/server/consents': { withCurrentConsent: async () => [], recordSupporterConsent: async () => undefined }, '@/lib/server/rateLimit': { pruneRateLimitHits: async () => undefined },
 })
 process.env.CRON_SECRET = 'cron'
 
@@ -53,10 +53,11 @@ before(() => {
   const lastOwner = readFileSync(join(process.cwd(), 'migrations/v2_28_withdrawal_erase.sql'), 'utf8').match(/CREATE OR REPLACE FUNCTION prevent_last_active_organization_owner_removal\(\)[\s\S]*?\$\$;/)![0]
   ok(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role LOGIN;
-    CREATE TABLE users (id uuid PRIMARY KEY, withdrawn_at timestamptz, is_suspended boolean);
+    CREATE TABLE users (id uuid PRIMARY KEY, auth_user_id uuid, auth_deleted_at timestamptz, withdrawn_at timestamptz, is_suspended boolean);
     CREATE TABLE organizations (id uuid PRIMARY KEY, display_id text, name text DEFAULT '団体', org_type text DEFAULT 'NPO', status text DEFAULT 'ACTIVE', vetting_status text DEFAULT 'APPROVED', application jsonb DEFAULT '{"purpose":"SUPPORT"}', region_country text, prefecture text, photo_path text, contact_email text, approved_at timestamptz, approved_by_user_id uuid, reception_status text);
     CREATE TABLE organization_memberships (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, user_id uuid, role text DEFAULT 'MEMBER', status text DEFAULT 'ACTIVE', joined_at timestamptz, left_at timestamptz, created_at timestamptz DEFAULT now());
-    CREATE TABLE organization_invitations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, email text, role text DEFAULT 'MEMBER', status text DEFAULT 'PENDING', invited_by_user_id uuid, expires_at timestamptz, created_at timestamptz DEFAULT now(), updated_at timestamptz);
+    CREATE TABLE organization_invitations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, email text, role text DEFAULT 'MEMBER', status text DEFAULT 'PENDING', invited_by_user_id uuid, accepted_by_user_id uuid, accepted_at timestamptz, expires_at timestamptz, created_at timestamptz DEFAULT now(), updated_at timestamptz);
+    CREATE UNIQUE INDEX ON organization_memberships (organization_id, user_id) WHERE status IN ('INVITED', 'ACTIVE', 'SUSPENDED');
     CREATE UNIQUE INDEX ON organization_invitations (organization_id, lower(email)) WHERE status = 'PENDING';
     CREATE TABLE supporter_service_areas (organization_id uuid, region_code text, is_nationwide boolean);
     CREATE TABLE coordinator_contracts (organization_id uuid, status text, starts_on date, ends_on date);
@@ -64,8 +65,9 @@ before(() => {
       supporter_resolved_at timestamptz, escalated_at timestamptz, started_at timestamptz, resolved_at timestamptz, created_at timestamptz DEFAULT now() - interval '5 days', updated_at timestamptz DEFAULT now(),
       ai_sdg_suggestion jsonb, suggestions_generated_at timestamptz);
     CREATE TABLE offers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), supporter_kind text DEFAULT 'ORGANIZATION', supporter_user_id uuid NOT NULL, supporter_organization_id uuid, created_by_user_id uuid, message text DEFAULT '', status text DEFAULT 'PENDING',
-      accepted_order int, accepted_at timestamptz, accepted_by_user_id uuid, declined_at timestamptz, declined_by_user_id uuid, withdrawn_at timestamptz, withdrawn_by_user_id uuid, withdrawal_reason text, updated_at timestamptz);
+      accepted_order int, accepted_at timestamptz, accepted_by_user_id uuid, invited_by_offer_id uuid, declined_at timestamptz, declined_by_user_id uuid, withdrawn_at timestamptz, withdrawn_by_user_id uuid, withdrawal_reason text, updated_at timestamptz);
     CREATE TABLE messages (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), sender_user_id uuid NOT NULL, message_type text, content text, created_at timestamptz DEFAULT now());
+    CREATE TABLE pending_file_deletions (bucket text, path text, created_at timestamptz);
     CREATE TABLE audit_logs (actor_user_id uuid, organization_id uuid, action text, target_table text, target_id uuid, metadata jsonb);
     ${lastOwner}
     CREATE TRIGGER prevent_last_active_organization_owner_removal BEFORE DELETE OR UPDATE ON organization_memberships FOR EACH ROW EXECUTE FUNCTION prevent_last_active_organization_owner_removal();
@@ -97,7 +99,7 @@ const YESTERDAY = new Date(Date.now() - 24 * 3_600_000).toISOString()
 const withdraw = (reason?: string) => callApi('support/cases/[id]/offer', 'DELETE', { params: { id: CASE }, json: { face: 'x', reason } })
 const daily = async () => { notices = []; return callApi('cron/auto-close-cases', 'GET', { headers: { Authorization: 'Bearer cron' } }) }
 
-test('ただ 1 者の支え手がやめると受付中に戻り、次の毎日の処理で、申し出がない相談としてもう一度知らせる', { skip }, async () => {
+test('ただ 1 者の支え手がやめると受付中に戻り、その場で、申し出がない相談としてもう一度だけ知らせる', { skip }, async () => {
   addCase(CASE, { status: 'MATCHED', escalated_at: '2026-12-01' })
   addOffer(OFFER, CASE, 'ACCEPTED', { order: 1 })
   seen = 'ACCEPTED'
@@ -106,12 +108,65 @@ test('ただ 1 者の支え手がやめると受付中に戻り、次の毎日�
   assert.deepEqual([caseState(), offerState()], ['OPEN', 'WITHDRAWN'])
   assert.equal(ok("SELECT content || message_type FROM messages"), '{"key":"offerWithdrawn","params":{}}SYSTEM')
   assert.equal(ok('SELECT withdrawal_reason FROM offers'), '人手が足りない')
-  await daily()
+  await runAfter()
   assert.deepEqual(notices, [['UNMATCHED', CASE]])
   // 朝のメールは、前の日のメールのあとに印が付いた相談を「新しく」と数える
   assert.equal(ok(`SELECT escalated_at > '${YESTERDAY}' FROM cases`), 't')
   await daily()
   assert.deepEqual(notices, [])
+  // その場で知らせられなくても、毎日の処理が拾う
+  ok('UPDATE cases SET escalated_at = NULL')
+  await daily()
+  assert.deepEqual(notices, [['UNMATCHED', CASE]])
+})
+
+test('届いて 24 時間たたない相談は、支え手がやめてもまだ知らせない', { skip }, async () => {
+  addCase(CASE, { status: 'MATCHED', created_at: new Date().toISOString() })
+  addOffer(OFFER, CASE, 'ACCEPTED', { order: 1 })
+  assert.equal((await withdraw('理由')).status, 200)
+  await runAfter()
+  assert.deepEqual([caseState(), notices], ['OPEN', []])
+})
+
+test('ただ 1 者の支え手が、返事のない共同支援の招待を残してやめても、知らせ直す', { skip }, async () => {
+  addCase(CASE, { status: 'MATCHED', escalated_at: '2026-12-01' })
+  addOffer(OFFER, CASE, 'ACCEPTED', { order: 1 })
+  addOffer(OFFER_B, CASE, 'INVITED', { org: OTHER })
+  assert.equal((await withdraw('理由')).status, 200)
+  await runAfter()
+  assert.deepEqual([offerState(OFFER_B), notices], ['WITHDRAWN', [['UNMATCHED', CASE]]])
+
+  // 団体が受けたあとの招待は、相談者が選べる申し出なので残す。ほかの支え手がいれば、招待も残す
+  addCase(CASE_B, { status: 'MATCHED' })
+  addOffer(OFFER_C, CASE_B, 'ACCEPTED', { order: 1 })
+  addOffer(OFFER_D, CASE_B, 'PENDING', { org: OTHER })
+  ok(`SELECT withdraw_offer('${OFFER_C}', '${OWNER}', '理由')`)
+  assert.deepEqual([caseState(CASE_B), offerState(OFFER_D)], ['OPEN', 'PENDING'])
+  addCase(CASE_C, { status: 'MATCHED' })
+  for (const [n, status] of ['ACCEPTED', 'ACCEPTED', 'INVITED'].entries()) addOffer(id(90 + n), CASE_C, status, { org: id(60 + n), order: status === 'ACCEPTED' ? n + 1 : undefined })
+  ok(`SELECT withdraw_offer('${id(90)}', '${OWNER}', '理由')`)
+  assert.deepEqual([caseState(CASE_C), offerState(id(92))], ['MATCHED', 'INVITED'])
+})
+
+test('相談者が最後の申し出を見送ったら、知らせ直す。ほかの申し出や支え手がいれば知らせない', { skip }, async () => {
+  const decline = (offerId: string) => callApi('cases/[id]/offers/[offerId]', 'POST', { params: { id: CASE, offerId }, json: { action: 'decline' } })
+  me = ASKER
+  addCase(CASE, { escalated_at: '2026-12-01' })
+  addOffer(OFFER, CASE, 'PENDING')
+  addOffer(OFFER_B, CASE, 'PENDING', { org: OTHER })
+  assert.equal((await decline(OFFER)).status, 200)
+  await runAfter()
+  assert.deepEqual([offerState(), caseState(), notices], ['DECLINED', 'OPEN 知らせ済み', []])
+  assert.equal(ok(`SELECT escalated_at < '2026-12-02' FROM cases`), 't')
+  assert.equal((await decline(OFFER_B)).status, 200)
+  await runAfter()
+  assert.deepEqual([offerState(OFFER_B), notices], ['DECLINED', [['UNMATCHED', CASE]]])
+  // もう見送った申し出を見送り直しても、選ばれた申し出を見送ろうとしても、何も変わらない
+  assert.equal((await decline(OFFER)).status, 200)
+  ok(`UPDATE offers SET status = 'ACCEPTED' WHERE id = '${OFFER}'; UPDATE cases SET status = 'MATCHED'`)
+  assert.equal((await decline(OFFER)).status, 200)
+  await runAfter()
+  assert.deepEqual([offerState(), notices.length], ['ACCEPTED', 1])
 })
 
 test('選ばれる前の申し出を取り下げたときも、待っている申し出がなくなれば知らせ直す。ほかの支え手がいれば変えない', { skip }, async () => {
@@ -139,6 +194,9 @@ test('解決の報告への返事待ち・終わった相談では、支援を�
   assert.equal((await withdraw('理由')).body.code, 'REPORT_PENDING')
   ok("UPDATE cases SET supporter_resolved_at = NULL, status = 'CLOSED'")
   assert.equal((await withdraw('理由')).body.code, 'CASE_NOT_ACTIVE')
+  // 報告が残ったまま解決した相談も、「返事を待っています」とは言わない
+  ok("UPDATE cases SET supporter_resolved_at = '2026-12-01', status = 'RESOLVED'")
+  assert.equal((await withdraw('理由')).body.code, 'CASE_NOT_ACTIVE')
   assert.equal(offerState(), 'ACCEPTED')
   ok('UPDATE cases SET consultee_withdrawn_at = now()')
   assert.equal((await withdraw('理由')).status, 404)
@@ -154,13 +212,13 @@ test('申し出を読んだあとに選ばれていたら、取り下げも出�
 })
 
 // 片方のトランザクションを開いたまま、もう片方を動かす。返すのは、あとから来たほうの答え
-async function overlapping(first: string, second: string): Promise<string> {
+async function overlapping<T>(first: string, second: () => T | Promise<T>, rest = ''): Promise<T> {
   const child = spawn(db.psql, db.args(), { stdio: ['pipe', 'ignore', 'ignore'] })
-  child.stdin.end(`BEGIN; ${first}; SELECT pg_sleep(0.8); COMMIT;`)
+  child.stdin.end(`BEGIN; ${first}; SELECT pg_sleep(0.8); ${rest}; COMMIT;`)
   const done = new Promise((r) => child.on('exit', r))
   // 先の側が失敗して終わっていたら、待ち続けずに進む
   while (child.exitCode === null && ok("SELECT count(*) FROM pg_stat_activity WHERE query LIKE '%pg_sleep%' AND pid <> pg_backend_pid()") === '0') await new Promise((r) => setTimeout(r, 20))
-  const answer = ok(second)
+  const answer = await second()
   assert.equal(await done, 0)
   return answer
 }
@@ -168,7 +226,7 @@ test('取り下げと「選ぶ」が同時でも、先に済んだほうに合�
   const accept = `SELECT accept_sos_offer('${OFFER}', '${ASKER}', 3)`
   addCase(CASE)
   addOffer(OFFER, CASE, 'PENDING')
-  assert.match(await overlapping(accept, `SELECT withdraw_offer('${OFFER}', '${OWNER}', NULL)`), /REASON_REQUIRED/)
+  assert.match(await overlapping(accept, () => ok(`SELECT withdraw_offer('${OFFER}', '${OWNER}', NULL)`)), /REASON_REQUIRED/)
   assert.deepEqual([caseState(), offerState()], ['MATCHED', 'ACCEPTED'])
   // 同じ申し出を続けて選んでも、2 者目として数えない
   addOffer(OFFER_B, CASE, 'PENDING', { org: OTHER })
@@ -178,7 +236,7 @@ test('取り下げと「選ぶ」が同時でも、先に済んだほうに合�
   ok(`TRUNCATE cases CASCADE`)
   addCase(CASE)
   addOffer(OFFER, CASE, 'PENDING')
-  assert.match(await overlapping(`SELECT withdraw_offer('${OFFER}', '${OWNER}', NULL)`, accept), /OFFER_NOT_PENDING/)
+  assert.match(await overlapping(`SELECT withdraw_offer('${OFFER}', '${OWNER}', NULL)`, () => ok(accept)), /OFFER_NOT_PENDING/)
   assert.deepEqual([caseState(), offerState()], ['OPEN', 'WITHDRAWN'])
 })
 
@@ -192,7 +250,7 @@ test('相談者が選ぶと、今までどおり順番が付き、3 者目で残
   assert.match(ok(`SELECT accept_sos_offer('${OFFER_D}', '${ASKER}', 3)`), /OFFER_NOT_PENDING/)
 })
 
-test('退会・団体を閉じるときも、同じ後始末をする', { skip }, () => {
+test('退会・団体を閉じるときも、同じ後始末をして、知らせ直す', { skip }, async () => {
   addCase(CASE, { status: 'MATCHED', escalated_at: '2026-12-01', supporter_resolved_at: '2026-12-02' })
   addOffer(OFFER, CASE, 'ACCEPTED', { order: 1 })
   addCase(CASE_B, { escalated_at: '2026-12-01' })
@@ -201,6 +259,10 @@ test('退会・団体を閉じるときも、同じ後始末をする', { skip }
   assert.deepEqual([caseState(), caseState(CASE_B), offerState(), offerState(OFFER_B)], ['OPEN', 'OPEN', 'WITHDRAWN', 'WITHDRAWN'])
   assert.equal(ok('SELECT count(*) FROM cases WHERE supporter_resolved_at IS NOT NULL'), '0')
   assert.equal(ok('SELECT count(*) FROM messages'), '1')
+  const { finishWithdraw } = (await import(join(process.cwd(), 'src/lib/server/withdraw.ts'))) as typeof import('../../src/lib/server/withdraw')
+  await finishWithdraw(OWNER, OWNER, {}, { newOwners: { membershipIds: [], userIds: [] }, orphanedCases: [] })
+  await runAfter()
+  assert.deepEqual(notices, [['UNMATCHED', CASE, CASE_B]])
 })
 
 test('団体を止めると、まだ選ばれていない申し出だけを取り下げ、相談を申し出待ちに戻す', { skip }, async () => {
@@ -211,7 +273,7 @@ test('団体を止めると、まだ選ばれていない申し出だけを取�
   addCase(CASE_C)
   addOffer(OFFER_C, CASE_C, 'PENDING', { org: OTHER })
   addCase(CASE_D)
-  addOffer(OFFER_D, CASE_D, 'INVITED')
+  addOffer(OFFER_D, CASE_D, 'PENDING')
   await daily()
   assert.deepEqual(notices, [])
   const patch = (vettingStatus: string) => callApi('admin/orgs/[id]', 'PATCH', { params: { id: ORG }, json: { vettingStatus } })
@@ -219,7 +281,7 @@ test('団体を止めると、まだ選ばれていない申し出だけを取�
   assert.equal(offerState(), 'PENDING')
   assert.equal((await patch('SUSPENDED')).status, 200)
   assert.deepEqual([OFFER, OFFER_B, OFFER_C, OFFER_D].map(offerState), ['WITHDRAWN', 'ACCEPTED', 'PENDING', 'WITHDRAWN'])
-  await daily()
+  await runAfter()
   assert.deepEqual(notices, [['UNMATCHED', CASE, CASE_D]])
 })
 
@@ -336,6 +398,12 @@ test('移行は、すでにずれている行を直す。何度流しても同�
   addCase(CASE_C, { escalated_at: '2026-12-01' })
   addOffer(OFFER_C, CASE_C, 'PENDING', { org: OTHER })
   addCase(CASE_D, { escalated_at: '2026-12-01', subject_organization_id: ORG, owner_user_id: STAFF, assignee_user_id: STAFF })
+  // 支え手がやめて、返事のない招待だけが残っている相談 / 最後の申し出を見送った相談
+  addCase(id(26), { escalated_at: '2026-12-01' })
+  addOffer(id(36), id(26), 'INVITED')
+  addCase(id(27), { escalated_at: '2026-12-01' })
+  addOffer(id(37), id(27), 'DECLINED')
+  ok(`UPDATE offers SET declined_at = '2026-12-03' WHERE id = '${id(37)}'`)
   // 外れた人の受け持ちと、支え手のいる支援中
   addCase(id(25), { status: 'MATCHED' })
   addOffer(OFFER_D, id(25), 'ACCEPTED', { user: STAFF, order: 1 })
@@ -344,7 +412,8 @@ test('移行は、すでにずれている行を直す。何度流しても同�
     ('${ORG}', 'c@example.com', '${STAFF}', '2099-01-01'), ('${ORG}', 'd@example.com', '${OWNER}', '2099-01-01')`)
   const dump = () => ok(`SELECT json_build_object('c', (SELECT json_agg(c ORDER BY id) FROM cases c), 'o', (SELECT json_agg(o ORDER BY id) FROM offers o), 'i', (SELECT json_agg(i ORDER BY email) FROM organization_invitations i), 'm', (SELECT count(*) FROM messages), 'a', (SELECT count(*) FROM audit_logs))`)
   migrate()
-  assert.deepEqual([CASE, CASE_B, CASE_C, CASE_D, id(25)].map(caseState), ['OPEN', 'OPEN', 'OPEN', 'OPEN 知らせ済み', 'MATCHED'])
+  assert.deepEqual([CASE, CASE_B, CASE_C, CASE_D, id(25), id(26), id(27)].map(caseState), ['OPEN', 'OPEN', 'OPEN', 'OPEN 知らせ済み', 'MATCHED', 'OPEN', 'OPEN'])
+  assert.equal(offerState(id(36)), 'WITHDRAWN')
   assert.deepEqual([offerState(OFFER_C), people(CASE_D), ok(`SELECT supporter_user_id FROM offers WHERE id = '${OFFER_D}'`)], ['WITHDRAWN', `${OWNER} ${OWNER}`, OWNER])
   assert.equal(invites(), 'a@example.com EXPIRED, b@example.com EXPIRED, c@example.com CANCELLED, d@example.com PENDING')
   const once = dump()
@@ -362,7 +431,7 @@ test('アプリの役割(service_role)で、取り下げ・外すが通る。後
   addOffer(OFFER, CASE, 'PENDING')
   ok(`SELECT withdraw_offer('${OFFER}', '${OWNER}', NULL); SELECT withdraw_waiting_offers(ARRAY['${ORG}']::uuid[]); UPDATE organization_memberships SET status = 'LEFT' WHERE id = '${id(43)}'`, 'service_role')
   assert.equal(people(CASE), `${OWNER} ${OWNER}`)
-  for (const call of [`withdraw_offer('${OFFER}', '${OWNER}', NULL)`, 'withdraw_waiting_offers(NULL)', 'settle_unsupported_cases(NULL)', `hand_over_member_work('${ORG}', '${OWNER}')`, `accept_sos_offer('${OFFER}', '${ASKER}', 3)`]) {
+  for (const call of [`withdraw_offer('${OFFER}', '${OWNER}', NULL)`, 'withdraw_waiting_offers(NULL)', 'settle_unsupported_cases(NULL)', `decline_offer('${OFFER}', '${ASKER}')`, `hand_over_member_work('${ORG}', '${OWNER}')`, `accept_sos_offer('${OFFER}', '${ASKER}', 3)`]) {
     assert.match(sql(`SET ROLE anon; SELECT ${call}`), /permission denied/, call)
   }
 })
