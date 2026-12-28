@@ -25,7 +25,8 @@ function Contributions() {
   const [thanksOpen, setThanksOpen] = useState(false)
   const { data, error } = useLoad(fetchContributions)
   // 2段階認証を「マイページ」でできるのは、支援団体のメンバーだけ
-  const canVerify = useReadyMe()?.faces.organizations.some((o) => o.supporter) === true
+  const me = useReadyMe()
+  const canVerify = me?.faces.organizations.some((o) => o.supporter) === true
   const label = (code: string) => { const key = recordLabelKey(code); return key ? tSdgs(key) : code }
   // 記録を読めなかったときも、公開は止められるようにする
   if (!data) return error ? <><ErrorNote>{t('loadFailed')}</ErrorNote><Rows><PublicationRow /></Rows></> : null
@@ -98,7 +99,7 @@ function Contributions() {
       {data.indicatorsHidden && <p className="m-0 text-note leading-[1.7] text-mist">{t(canVerify ? 'hiddenIndicators' : 'hiddenIndicatorsNoAccess')}</p>}
       <section className="flex flex-col gap-4">
         <SectionLabel>{t('share.title')}</SectionLabel>
-        {!data.certificate && <Lead>{t('share.empty')}</Lead>}
+        {!data.certificate && <Lead>{t(me?.recruitmentsOpen ? 'share.emptyRecruit' : 'share.empty')}</Lead>}
         <PublicationContents helped={data.helped > 0} />
         <Rows>
           <PublicationRow />

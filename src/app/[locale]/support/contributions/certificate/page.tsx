@@ -9,6 +9,7 @@ import { fetchContributions, fetchRecordState } from '@/lib/client/contributions
 import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
+import { useReadyMe } from '@/components/app/SessionProvider'
 import { Button, CheckRow, ErrorNote, Heading, Lead, SectionLabel, Spinner, TextField } from '@/components/app/ui'
 import { CertificateSheet } from '@/components/support/CertificateSheet'
 import { BackLink } from '@/components/support/formParts'
@@ -26,6 +27,7 @@ function Certificate() {
   const [showOrganizations, setShowOrganizations] = useState(false)
   const [issuedAt] = useState(() => new Date().toISOString())
   const record = data?.certificate
+  const recruitmentsOpen = useReadyMe()?.recruitmentsOpen === true
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -33,7 +35,7 @@ function Certificate() {
         <Heading>{t('title')}</Heading>
         <Lead>{t('lead')}</Lead>
       </div>
-      {!data || (!publication.data && !publication.error) ? (error ? <ErrorNote>{tContrib('loadFailed')}</ErrorNote> : <Spinner />) : !record ? <Lead>{t('noRecord')}</Lead> : (
+      {!data || (!publication.data && !publication.error) ? (error ? <ErrorNote>{tContrib('loadFailed')}</ErrorNote> : <Spinner />) : !record ? <Lead>{t(recruitmentsOpen ? 'noRecordRecruit' : 'noRecord')}</Lead> : (
         <>
           <div className="flex flex-col gap-2">
             <TextField label={t('name')} value={name} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => setName(e.target.value)} />

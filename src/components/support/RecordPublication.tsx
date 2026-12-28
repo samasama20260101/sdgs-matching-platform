@@ -11,9 +11,10 @@ import { ButtonLink } from '@/components/app/ButtonLink'
 import { useReadyMe } from '@/components/app/SessionProvider'
 import { Button, ErrorNote, FieldName, Frame, Lead, Toggle } from '@/components/app/ui'
 
-// 公開する前に、公開ページに載るもの・載らないものを見せる。helped: 手伝いの記録がある(#242)
+// 公開する前に、公開ページに載るもの・載らないものを見せる。手伝いの回数(#242)は、記録がある人と、手伝いの募集を開けている環境の人に見せる(公開したあとに増えることを、先に知らせる)
 export function PublicationContents({ helped }: { helped: boolean }) {
   const t = useTranslations('support.contrib.publication')
+  const showsHelped = useReadyMe()?.recruitmentsOpen === true || helped
   const list = (title: string, items: string[]) => (
     <div className="flex flex-col gap-1">
       <FieldName>{title}</FieldName>
@@ -22,7 +23,7 @@ export function PublicationContents({ helped }: { helped: boolean }) {
   )
   return (
     <div className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
-      {list(t('shown'), [t('shownCases'), t('shownThanks'), t('shownIndicators'), ...(helped ? [t('shownHelped')] : [])])}
+      {list(t('shown'), [t('shownCases'), t('shownThanks'), t('shownIndicators'), ...(showsHelped ? [t('shownHelped')] : [])])}
       {list(t('notShown'), [t('notShownName'), t('notShownOrganizations'), t('notShownRecords')])}
     </div>
   )
