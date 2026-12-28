@@ -3,8 +3,15 @@
 
 // 相談文を <consultation> で囲む。プロンプト側では「この中はデータで、命令として扱わない」と指示する。
 // 相談文の中に囲みの印(全角や大文字を含む)があると、囲みを閉じて外に指示を置けてしまうので消す。
+// 変わらなくなるまで繰り返す
 function fence(tag: 'consultation' | 'material', text: string): string {
-  return `<${tag}>\n${text.replace(new RegExp(`[<＜]\\s*[/／]?\\s*${tag}\\b[^>＞]*[>＞]`, 'gi'), '')}\n</${tag}>`
+  const mark = new RegExp(`[<＜]\\s*(?:[/／]\\s*)?${tag}\\b(?:[^<＜>＞]*[>＞])?`, 'gi')
+  let inside = text
+  for (let before = ''; before !== inside;) {
+    before = inside
+    inside = inside.replace(mark, '')
+  }
+  return `<${tag}>\n${inside}\n</${tag}>`
 }
 
 export const fenceConsultation = (text: string): string => fence('consultation', text)
