@@ -27,6 +27,10 @@ export function recordLabelKey(code: string): string | null {
   return indicatorLabelKey('PERSON', code) ?? indicatorLabelKey('COMPANY', code) ?? indicatorLabelKey('COMMUNITY', code)
 }
 
+// 公開ページの URL に使う番号(128 ビットの乱数を base64url にした 22 文字。DB の CHECK と同じ)
+export const isRecordToken = (value: string): boolean => /^[A-Za-z0-9_-]{22}$/.test(value)
+export const recordPath = (token: string): string => `/records/${token}`
+
 export type OwnRow = ContributionRow & { organization_id: string | null }
 
 export type PublicRecord = {

@@ -89,7 +89,7 @@ stubModules({
   '@/lib/supabase/server': { supabaseAdmin: { from: (t: string) => new Query(t) } },
   '@/lib/api/auth': { requireActiveAppUser: async () => auth },
   '@/lib/faces': { loadFaces: async () => faces, canSupportNow: async () => oldEnough },
-  '@/lib/server/caseAccess': {}, '@/lib/server/supportCases': {},
+  '@/lib/server/caseAccess': {}, '@/lib/server/supportCases': {}, '@/lib/server/recordPublications': { publicationToken: async () => null },
 })
 delete process.env.REQUIRE_MFA_FOR_SENSITIVE
 const as = (aal: 'aal1' | 'aal2', supporter = true) => ({ appUser: { id: 'me' }, aal, consents: { terms: true, supporter } })
@@ -176,9 +176,9 @@ test('支える側の立場がある人には規約への同意を求め、立�
   faces = { organizations: [ORG_FACE], individual: null }
   oldEnough = false
   assert.deepEqual(await paths(), [200, 200])
-  assert.deepEqual(await get('me/record'), { hasRecord: true })
+  assert.deepEqual(await get('me/record'), { hasRecord: true, token: null })
   db.contributions = [contribution(1, { kind: 'THANKS' })]
-  assert.deepEqual(await get('me/record'), { hasRecord: false })
+  assert.deepEqual(await get('me/record'), { hasRecord: false, token: null })
 })
 
 // ---------------------------------------------------------------------------

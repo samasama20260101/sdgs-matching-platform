@@ -13,6 +13,7 @@ import { RequireMe } from '@/components/app/RequireMe'
 import { useReadyMe } from '@/components/app/SessionProvider'
 import { LineIcon } from '@/components/app/LineIcon'
 import { LinkRow } from '@/components/support/formParts'
+import { PublicationContents, PublicationRow } from '@/components/support/RecordPublication'
 import { cx, ErrorNote, Facts, Lead, NightBand, RowArrow, Rows, SectionLabel, Tip } from '@/components/app/ui'
 import { formatNewsDate } from '@/lib/news/format'
 
@@ -91,7 +92,9 @@ function Contributions() {
       <section className="flex flex-col gap-4">
         <SectionLabel>{t('share.title')}</SectionLabel>
         {!data.certificate && <Lead>{t('share.empty')}</Lead>}
+        <PublicationContents />
         <Rows>
+          <PublicationRow />
           {data.certificate ? <LinkRow href="/support/contributions/certificate" note={t('share.certificateNote')}>{t('share.certificate')}</LinkRow> : (
             <li className="flex min-h-[56px] flex-col justify-center py-2 text-mist">
               <span className="text-body">{t('share.certificate')}</span>

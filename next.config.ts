@@ -16,9 +16,19 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
 ];
 
+// 本人が公開した社会貢献の記録。URL を知っている人だけが見るページなので、検索に載せず、リンク先にも URL を渡さない
+const recordHeaders = [
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+];
+
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/records/:path*", headers: recordHeaders },
+      { source: "/:locale/records/:path*", headers: recordHeaders },
+    ];
   },
 };
 

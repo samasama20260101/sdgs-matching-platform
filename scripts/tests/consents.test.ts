@@ -42,10 +42,10 @@ test('画面が読み直すのは、同意し直しを求める印のときだ�
   assert.equal(isConsentOutdatedCode(undefined), false)
 })
 
-test('同意し直していない人を通す API は、同意する・退会するものだけ', () => {
+test('同意し直していない人を通す API は、同意する・退会する・記録の公開を止めるものだけ', () => {
   const root = join(__dirname, '../../src/app/api')
   const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith('route.ts') && readFileSync(join(root, f), 'utf8').includes('allowOutdatedConsent'))
-  assert.deepEqual(files.map((f) => f.replaceAll('\\', '/')).sort(), ['me/consents/route.ts', 'me/line/complete/route.ts', 'me/line/reauth/route.ts', 'me/withdraw/route.ts'])
+  assert.deepEqual(files.map((f) => f.replaceAll('\\', '/')).sort(), ['me/consents/route.ts', 'me/line/complete/route.ts', 'me/line/reauth/route.ts', 'me/record/publication/route.ts', 'me/record/route.ts', 'me/withdraw/route.ts'])
 })
 
 test('相談を開く API は、同意や2段階認証がまだの人を caseBlockedResponse で止める(#229)', () => {

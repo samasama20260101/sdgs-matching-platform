@@ -10,6 +10,7 @@ import { useSession } from '@/components/app/SessionProvider'
 import { CheckRow, Button, ErrorNote, Heading, Lead, Screen } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { FormSection } from './formParts'
+import { StopPublication } from './RecordPublication'
 
 const SUPPORTER_POINTS = ['age', 'purpose', 'sensitive', 'realName', 'records', 'stop'] as const
 
@@ -78,6 +79,7 @@ export function SupporterConsentPanel() {
           <Button tone="support" variant="quiet" className="text-left" onClick={() => { setMode('consult'); router.push('/home') }}>{t('later')}</Button>
           <ButtonLink href="/me/withdraw" variant="quiet" className="text-left">{tConsent('withdraw')}</ButtonLink>
         </div>
+        <StopPublication />
       </div>
     </Screen>
   )

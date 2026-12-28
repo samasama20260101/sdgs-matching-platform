@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { Link, useRouter } from '@/i18n/navigation'
 import { isAppLocale, localeLabels, withLocalePath } from '@/i18n/routing'
 import { apiFetch } from '@/lib/client/api'
+import { fetchRecordState } from '@/lib/client/contributions'
 import { useLoad } from '@/lib/client/useLoad'
 import { countryName } from '@/lib/constants/countries'
 import { AppFrame } from '@/components/app/AppShell'
@@ -338,10 +339,9 @@ function TranslateRow({ on, onChanged }: { on: boolean; onChanged: () => Promise
 const isSupporterMember = (organizations: MeOrganizationFace[]) => organizations.some((o) => o.supporter)
 
 // 社会貢献の記録がある人の入口。団体を抜けた人は支える側のホームから入れないので、ここにも置く
-const fetchHasRecord = () => apiFetch<{ hasRecord: boolean }>('/api/me/record')
 function RecordEntry() {
   const t = useTranslations('support.home')
-  const { data } = useLoad(fetchHasRecord)
+  const { data } = useLoad(fetchRecordState)
   return data?.hasRecord ? <EntryRow href="/support/contributions">{t('contributions')}</EntryRow> : null
 }
 
