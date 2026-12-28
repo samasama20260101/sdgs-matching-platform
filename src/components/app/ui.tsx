@@ -2,7 +2,7 @@
 
 // v2.0 の画面の部品。色・角・書体・文字の大きさは globals.css のトークンの名前だけを使う。
 // 見た目の決まり(紺の面は 1 画面に 1 つ・太字は題と押す所だけ・白い面と線で区切る)は docs/ui_rules.md(#219)
-import { Children, isValidElement, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslations } from 'next-intl'
 import { labelSpacing } from '@/lib/domain/labelSpacing'
@@ -306,6 +306,58 @@ export function Tip({ kind = 'info', label, children }: { kind?: 'info' | 'warn'
         document.body,
       )}
     </>
+  )
+}
+
+// 開いて読む行(docs/ui_rules.md「画面の文の量」)。閉じているあいだも見えるのは、名前(title)と、1 行の要点(summary)だけ。
+// 並べるときは、線を引いた入れ物(divide-y)に入れる。defaultOpen: 最初から開いて出す
+export function Disclosure({ title, summary, mark, defaultOpen = false, children }: { title: ReactNode; summary?: ReactNode; mark?: ReactNode; defaultOpen?: boolean; children: ReactNode }) {
+  return (
+    <details open={defaultOpen} className="group">
+      <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 py-2 [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 flex-col">
+          <span className={cx('flex flex-wrap items-center gap-x-2', summary ? 'text-note text-mist' : 'text-body font-bold')}>{title}{mark}</span>
+          {summary && <span className="text-body leading-[1.6] text-pretty">{summary}</span>}
+        </span>
+        <LineIcon name="down" size={20} className="shrink-0 text-mist group-open:rotate-180" />
+      </summary>
+      <div className="flex flex-col gap-4 pb-4">{children}</div>
+    </details>
+  )
+}
+
+// ふだん使わない操作をまとめる「…」。画面の題の右に置く。中には Button か ButtonLink の quiet を入れる
+export function MoreMenu({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: PointerEvent) => { if (!rootRef.current?.contains(e.target as Node)) setOpen(false) }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      buttonRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  return (
+    <div ref={rootRef} className="relative">
+      <button ref={buttonRef} type="button" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={label} onClick={() => setOpen((v) => !v)} className="-mr-2 inline-flex h-11 w-11 items-center justify-center text-mist">
+        <LineIcon name="more" size={24} />
+      </button>
+      {open && (
+        <div id={id} onClick={() => setOpen(false)} className="absolute right-0 top-full z-10 flex w-max max-w-[min(280px,calc(100vw-48px))] flex-col items-start rounded-tool border border-line-strong bg-paper px-4 py-2 shadow-[0_8px_24px_rgba(15,39,65,0.22)] [&>*]:text-left">
+          {children}
+        </div>
+      )}
+    </div>
   )
 }
 

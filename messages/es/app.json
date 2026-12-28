@@ -28,35 +28,32 @@
   },
   "consent": {
     "points": {
-      "asks": {
-        "title": "Qué preguntamos a quien pide ayuda",
-        "body": "Un apodo, la edad, la zona donde vives y tu idioma. También guardamos tu correo o datos similares para el acceso. No preguntamos tu nombre real, teléfono ni dirección."
-      },
       "whoSees": {
         "title": "Quién lee una consulta",
+        "summary": "Nuestro equipo, organizaciones de apoyo, gobiernos locales y otros",
         "body": "El equipo de esta aplicación, el personal de las organizaciones de apoyo que hemos aprobado y el de los coordinadores con contrato (por ejemplo, gobiernos locales). Las consultas hechas como empresa o comunidad también las leen personas registradas para apoyar a título individual. Las consultas sobre peligro de vida o violencia, y las de menores de 18 años, solo las lee el personal que ha configurado la verificación en dos pasos y se verifica cada vez que inicia sesión."
       },
       "sensitive": {
         "title": "Salud y situación familiar",
-        "body": "Una consulta puede incluir datos que requieren un cuidado especial, como enfermedades, discapacidad o la situación familiar. También los leen las personas indicadas arriba en «Quién lee una consulta», y pueden formar parte de lo que enviamos a empresas en el extranjero (ver más abajo)."
+        "summary": "Si lo escribes, lo reciben estas personas y empresas",
+        "body": "Una consulta puede incluir datos que requieren un cuidado especial, como enfermedades, discapacidad o la situación familiar. También los leen las personas indicadas en «Quién lee una consulta», y pueden formar parte de lo que enviamos a empresas de Estados Unidos y Singapur. Antes de enviar texto a un servicio de IA ocultamos los datos de contacto, pero no estas circunstancias."
       },
       "thread": {
         "title": "Quién lee tus mensajes",
+        "summary": "Quien elijas para apoyarte (y nuestro equipo con orden judicial o en una emergencia)",
         "body": "Solo tú y quien elijas para apoyarte. Si eliges una organización, los leen sus miembros actuales. Nosotros solo los vemos cuando lo exige una orden judicial o es urgente proteger la vida o la integridad de alguien."
       },
-      "onlyChosen": {
-        "title": "Cuando nuestro equipo contacta con una organización sugerida por la aplicación",
-        "body": "Solo compartimos tu apodo y tu consulta cuando eliges que la contactemos. Nunca compartimos tus datos de contacto."
-      },
       "records": {
-        "title": "Qué se borra y qué se conserva si te das de baja",
+        "title": "Si te das de baja",
+        "summary": "Los mensajes se borran. Las consultas se conservan (puedes elegir borrarlas)",
         "body": "Se borra: tu apodo, edad, zona y datos de acceso, y los mensajes entre tú y quienes te apoyaron en las consultas que hiciste a título personal.\nTú eliges: el título, el contenido y la zona de tus consultas. Se borran si eliges «Borrar también lo que escribí» al darte de baja. Si no lo eliges, se conservan separados de tu apodo y solo puede leerlos nuestro equipo. También se quedan los nombres y otros datos que escribiste en el texto.\nSe conserva: tus registros de contribución, los resúmenes de consultas resueltas (sin mostrar de quién eran), los mensajes que enviaste como apoyo y las consultas de una empresa o comunidad con otros miembros."
       }
     },
     "terms": "Términos de uso",
     "privacy": "Política de privacidad",
     "abroad": {
-      "title": "Datos que enviamos a empresas en el extranjero",
+      "title": "Lo que reciben empresas de Estados Unidos y Singapur",
+      "summary": "Tus datos de registro, consultas y mensajes",
       "lead": "Para que la aplicación funcione usamos servicios de empresas de Estados Unidos y Singapur. Lo que enviamos puede incluir datos de salud o familiares escritos en tu consulta. Antes de enviar texto a un servicio de IA, ocultamos los datos de contacto.",
       "details": "Qué hace y qué recibe cada empresa",
       "supabase": {
@@ -79,22 +76,22 @@
         "name": "Discord (Estados Unidos)",
         "body": "Avisos a nuestro equipo. Enviamos el número de la consulta, su tema y datos parecidos. No enviamos tu texto ni tu apodo."
       },
-      "law": "Leyes de protección de datos de Estados Unidos y Singapur (página de la Comisión de Protección de Datos de Japón)",
+      "law": "Leyes de protección de datos de Estados Unidos y Singapur",
       "measures": "Medidas de seguridad de cada empresa (Política de privacidad, artículo 6)"
     },
     "agree": "Acepto los Términos de uso y la Política de privacidad",
     "translate": {
-      "title": "Traducción de mensajes (puedes usar la aplicación sin aceptar)",
+      "title": "Sobre la traducción de mensajes",
       "body": "Si tú y la otra persona usáis idiomas distintos, al pulsar «Ver traducción» enviamos los mensajes a una empresa de IA (Anthropic, Estados Unidos) para traducirlos. Antes ocultamos los datos de contacto. Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción».",
-      "agree": "Acepto que los mensajes se envíen a una IA para traducirlos",
+      "agree": "(Opcional) También acepto que los mensajes se envíen a una empresa de IA (Estados Unidos) para traducirlos",
       "note": "Si no aceptas, tus mensajes no se envían y no puedes ver traducciones. Puedes cambiarlo cuando quieras en la página «Yo» (ajustes)."
     },
     "error": "No se pudo guardar. Inténtalo de nuevo.",
-    "updatedTitle": "Han cambiado los Términos de uso y la Política de privacidad",
-    "updatedLead": "Los hemos cambiado para adaptarlos a la nueva aplicación. Los cambios principales tratan de los datos que enviamos a empresas en el extranjero, la traducción de mensajes y lo que se borra y lo que se conserva al darse de baja. Léelos y acéptalos antes de continuar.",
+    "updatedTitle": "Han cambiado los Términos y la Política de privacidad",
     "continue": "Aceptar y continuar",
     "signOut": "Cerrar sesión sin aceptar",
-    "withdraw": "Ir a la página para darme de baja sin aceptar"
+    "withdraw": "Ir a la página para darme de baja",
+    "changed": "Cambio"
   },
   "guardian": {
     "title": "Si tienes menos de 16 años",

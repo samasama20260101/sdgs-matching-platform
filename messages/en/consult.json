@@ -103,29 +103,30 @@
     },
     "subjectOrg": "Request from {name}",
     "delivered": "Your request has been delivered",
-    "deliveredLead": "It has reached supporters who fit. Offers will appear here.",
+    "deliveredLead": "Offers will appear here.",
     "deliveredTipLabel": "Who can see it",
     "deliveredTip": "Your request can be read by the team running this app and by members of organizations we have checked through an interview or a contract. Requests from companies and communities can also be read by individual supporters. Apart from the team running this app, requests about matters such as danger to life or violence can be read only by organization members who have also completed two-step verification (a second check when they sign in). Besides what you wrote, supporters can see the title and category added by AI, your area (only the prefecture or state) and whether you are under 18. For companies and communities, they also see the registered name. Only the supporters you choose see your nickname.",
     "deliveredTipMinor": "Your request can be read by the team running this app and by members of organizations we have checked through an interview or a contract. Those members can read it only after completing two-step verification (a second check when they sign in). Besides what you wrote, they can see the title and category added by AI, your area (only the prefecture or state) and that you are under 18. Only the supporters you choose see your nickname.",
     "resolved": "This request is solved",
     "together": "Supporters working with you",
-    "whatYouWrote": "Reread what you wrote",
+    "whatYouWrote": "What you wrote",
     "notifyMe": "Let me know when an offer arrives",
     "cancel": "Cancel this request",
     "notFound": "Request not found.",
     "loadFailed": "Couldn't load",
-    "nextOpen": "Waiting for offers from supporters. If we find support organizations that fit your request, they will appear below.",
+    "nextOpen": "Waiting for offers from supporters.",
     "togetherDone": "Supporters who worked with you",
     "cancelMatched": "End this request",
     "thanksSent": "You sent your thanks.",
     "addedOn": "Added on {date}",
-    "home": "Home"
+    "home": "Home",
+    "more": "More actions"
   },
   "offers": {
-    "arrived": "{count} offers have arrived",
+    "arrived": "{count, plural, one {# offer} other {# offers}}",
     "tipLabel": "How to choose",
     "tip": "The first one you choose leads the support. If you pass, they are not told why.",
-    "upTo": "You can choose up to {max} (now {count})",
+    "upTo": "Choose up to {max}",
     "organization": "Support organization",
     "individual": "Individual",
     "individualName": "{name} (individual supporter)",
@@ -134,13 +135,16 @@
     "remote": "You can talk remotely",
     "lead": "Lead",
     "invitedBy": "Suggested by {name}. They join if you agree",
-    "choose": "Start messaging with {name}",
-    "agreeInvite": "Let {name} join this request too",
+    "choose": "Start messaging",
+    "agreeInvite": "Let them join",
     "pass": "Not this time",
     "full": "You can choose up to 3",
     "failed": "Could not send your reply. Please try again.",
     "unavailable": "This supporter cannot start new support at the moment. Please choose another offer or wait for a new one.",
-    "individualShort": "{name}"
+    "individualShort": "{name}",
+    "left": "You can choose {count} more",
+    "chooseLabel": "Start messaging with {name}",
+    "agreeInviteLabel": "Let {name} join this request too"
   },
   "resolve": {
     "title": "A supporter says it is solved",
@@ -155,7 +159,7 @@
   "referrals": {
     "title": "Support organizations that may fit your request",
     "tipLabel": "About these suggestions",
-    "tip": "Based on what you wrote, we suggest up to three support organizations. Some are not registered with samasama yet. If you choose \"Ask the team to pass it on\", the samasama team will contact the organization through its reception (phone or form) and share only your nickname and what you wrote. We never send emails automatically.",
+    "tip": "Based on what you wrote, we suggest up to three support organizations. Some are not registered with samasama yet.",
     "pending": "Looking for support organizations that fit",
     "public": "Public service",
     "organization": "Support organization",
@@ -203,6 +207,12 @@
       "COMPANY": {
         "YOROZU_SUPPORT_CENTER": "A free business consultation center that the national government runs in each prefecture for small and medium-sized businesses. You can ask about anything, from sales and cash flow to staffing and IT."
       }
+    },
+    "titleCount": "Support organizations that may fit your request ({count})",
+    "share": {
+      "lead": "Our team will give your nickname and what you wrote to the organization’s reception (phone or form). We do not share your contact details.",
+      "yes": "Pass it on",
+      "no": "Cancel"
     }
   },
   "talk": {

@@ -1,6 +1,6 @@
 {
   "src/app/[locale]/admin/vetting/page.tsx": {"sentences":2,"ja":100,"en":300,"es":300},
-  "src/app/[locale]/cases/[id]/page.tsx": {"sentences":19,"ja":360,"en":800,"es":850},
+  "src/app/[locale]/cases/[id]/page.tsx": {"sentences":19,"ja":340,"en":700,"es":750},
   "src/app/[locale]/consult/org/page.tsx": {"sentences":5,"ja":160,"en":400,"es":450},
   "src/app/[locale]/contact/page.tsx": {"sentences":3,"ja":120,"en":300,"es":300},
   "src/app/[locale]/handover/page.tsx": {"sentences":1,"ja":60,"en":150,"es":150},
@@ -30,7 +30,7 @@
   "src/app/[locale]/supporters/page.tsx": {"sentences":4,"ja":120,"en":350,"es":400},
   "src/app/[locale]/trial/layout.tsx": {"sentences":2,"ja":40,"en":150,"es":150},
   "src/app/[locale]/trial/page.tsx": {"sentences":37,"ja":840,"en":2000,"es":2150},
-  "src/components/app/ConsentPanel.tsx": {"sentences":31,"ja":1040,"en":2700,"es":2850},
+  "src/components/app/ConsentPanel.tsx": {"sentences":17,"ja":360,"en":950,"es":1000},
   "src/components/app/EmailChange.tsx": {"sentences":29,"ja":700,"en":1450,"es":1500},
   "src/components/app/GoogleLogin.tsx": {"sentences":3,"ja":160,"en":250,"es":250},
   "src/components/app/GuardianConsentNote.tsx": {"sentences":3,"ja":80,"en":250,"es":200},

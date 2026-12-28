@@ -28,35 +28,32 @@
   },
   "consent": {
     "points": {
-      "asks": {
-        "title": "What we ask people seeking help",
-        "body": "A nickname, age, the area you live in and your language. We also keep your email address or similar information for login. We do not ask for your real name, phone number or address."
-      },
       "whoSees": {
         "title": "Who reads a request",
+        "summary": "Our team, support organizations, local governments and others",
         "body": "The team running this app, staff of support organizations we have approved, and staff of coordinators under contract with us (such as local governments). Requests made as a company or community are also read by registered individual supporters. Requests about life-threatening situations or violence, and requests from people under 18, are read only by staff who have set up two-step verification and verify each time they sign in."
       },
       "sensitive": {
         "title": "Health and family matters",
-        "body": "A request may include information that needs special care, such as illness, disability or family circumstances. The people listed above under “Who reads a request” read this too. It may also be part of what we send to companies abroad (see below)."
+        "summary": "If you write them, these readers and companies receive them",
+        "body": "A request may include information that needs special care, such as illness, disability or family circumstances. The people under “Who reads a request” read this too, and it may be part of what we send to companies in the United States and Singapore. Before sending text to an AI service we hide contact details, but not these circumstances."
       },
       "thread": {
         "title": "Who reads your messages",
+        "summary": "The supporter you choose (also our team under a warrant or in an emergency)",
         "body": "Only you and the supporter you choose. If you choose an organization, its current members can read them. We look at them only when a court warrant requires it or there is an urgent need to protect someone’s life or safety."
       },
-      "onlyChosen": {
-        "title": "When our team contacts an organization the app suggested",
-        "body": "We share your nickname and request only when you choose “Have us contact them”. We never share your contact details."
-      },
       "records": {
-        "title": "What is deleted and what stays when you leave",
+        "title": "When you leave",
+        "summary": "Messages are deleted. Requests stay (you can choose to delete them)",
         "body": "Deleted: your nickname, age, area and login information, and the messages between you and supporters on requests you made as an individual.\nYou choose: the title, details and area of your requests. They are deleted if you choose “Also delete what I wrote” when you leave. If you do not, they stay, separated from your nickname, and only our team can read them. Names and other details you wrote in the text also stay.\nKept: your contribution records, summaries of resolved requests (without showing whose they were), messages you sent to others as a supporter, and requests of a company or community that has other members."
       }
     },
     "terms": "Terms of Use",
     "privacy": "Privacy Policy",
     "abroad": {
-      "title": "Information sent to companies abroad",
+      "title": "Sent to companies in the United States and Singapore",
+      "summary": "Your registration, requests and messages",
       "lead": "To run this app we use services from companies in the United States and Singapore. The information we send may include health or family matters written in your request. We hide contact details before sending text to an AI service.",
       "details": "What each company does and receives",
       "supabase": {
@@ -79,22 +76,22 @@
         "name": "Discord (United States)",
         "body": "Notices to our team. We send the request number, its topic and similar items. We do not send your text or nickname."
       },
-      "law": "Personal data protection laws in the United States and Singapore (page of Japan’s Personal Information Protection Commission)",
+      "law": "Data protection laws in the United States and Singapore",
       "measures": "Safety measures of each company (Privacy Policy, Article 6)"
     },
     "agree": "I agree to the Terms of Use and the Privacy Policy",
     "translate": {
-      "title": "Message translation (you can use the app without agreeing)",
+      "title": "About message translation",
       "body": "When you and the other person use different languages, pressing “See translation” sends the messages to an AI company (Anthropic, United States) to translate them. Contact details are hidden first. Messages you write are also sent when the other person presses “See translation”.",
-      "agree": "I agree to sending messages to AI for translation",
+      "agree": "(Optional) I also agree to sending messages to an AI company (United States) for translation",
       "note": "If you do not agree, your messages are not sent and you cannot see translations. You can change this any time on the “Me” page (settings)."
     },
     "error": "We could not save this. Please try again.",
-    "updatedTitle": "Our Terms of Use and Privacy Policy have changed",
-    "updatedLead": "We changed them to match the new app. The main changes are about information sent to companies abroad, message translation, and what is deleted and what stays when you leave. Please read and agree before you continue.",
+    "updatedTitle": "Our Terms and Privacy Policy have changed",
     "continue": "Agree and continue",
     "signOut": "Sign out without agreeing",
-    "withdraw": "Go to the page to leave samasama without agreeing"
+    "withdraw": "Go to the page to leave samasama",
+    "changed": "Changed"
   },
   "guardian": {
     "title": "If you are under 16",

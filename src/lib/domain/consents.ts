@@ -5,6 +5,10 @@
 //     18歳以上で、住んでいる国の成人の年齢に達していることの申告も一緒にもらい、申告がなければ記録しない
 import { CURRENT_PRIVACY_VERSION, CURRENT_SUPPORTER_TERMS_VERSION, CURRENT_TERMS_VERSION } from '@/lib/validation/person'
 
+// 同意の画面で、外国の会社に渡す情報のくわしい説明を、最初から開いて出すか(true)、閉じて出すか(false)。
+// 閉じて出してよいかを弁護士に確かめるまでは、開いて出す。閉じても、国の名前と、その国の制度のページへのリンクは画面に出る(利用規約 第5条3項・ポリシー 第6条4項の約束)
+export const ABROAD_DETAILS_OPEN: boolean = true
+
 export type ConsentRow = { document: string; version: string }
 export type ConsentStatus = { terms: boolean; supporter: boolean }
 
