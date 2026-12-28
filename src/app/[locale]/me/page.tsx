@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { Link, useRouter } from '@/i18n/navigation'
 import { isAppLocale, localeLabels, withLocalePath } from '@/i18n/routing'
 import { apiFetch } from '@/lib/client/api'
+import { useLoad } from '@/lib/client/useLoad'
 import { countryName } from '@/lib/constants/countries'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
@@ -336,6 +337,14 @@ function TranslateRow({ on, onChanged }: { on: boolean; onChanged: () => Promise
 // 2段階認証は支え手の団体のメンバーが機微な相談を見るためのもの。相談のための団体だけの人には出さない(#131)
 const isSupporterMember = (organizations: MeOrganizationFace[]) => organizations.some((o) => o.supporter)
 
+// 社会貢献の記録がある人の入口。団体を抜けた人は支える側のホームから入れないので、ここにも置く
+const fetchHasRecord = () => apiFetch<{ hasRecord: boolean }>('/api/me/record')
+function RecordEntry() {
+  const t = useTranslations('support.home')
+  const { data } = useLoad(fetchHasRecord)
+  return data?.hasRecord ? <EntryRow href="/support/contributions">{t('contributions')}</EntryRow> : null
+}
+
 export default function MePage() {
   const t = useTranslations('app.me')
   const tMfa = useTranslations('app.mfa')
@@ -378,6 +387,7 @@ export default function MePage() {
             {canSupport
               ? <EntryRow href="/support">{t('toSupport')}</EntryRow>
               : <EntryRow href="/support/join" note={t('becomeSupporterNote')}>{t('becomeSupporter')}</EntryRow>}
+            <RecordEntry />
             <EntryRow href="/handover" note={t('handoverNote')}>{t('handover')}</EntryRow>
             {/* ログインしたあとの画面から運営に届く道(最後のセーフティネット)。使ってみての意見もここから(#175) */}
             <EntryRow href="/contact">{t('toContact')}</EntryRow>
