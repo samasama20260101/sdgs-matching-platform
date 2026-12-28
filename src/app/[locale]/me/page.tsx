@@ -143,14 +143,16 @@ function ProfileRow({ person, onSaved }: { person: MePerson; onSaved: () => Prom
   )
 }
 
-function NotificationsSection({ hasEmail }: { hasEmail: boolean }) {
+type Prefs = { email: boolean; push: boolean; match: boolean }
+
+function NotificationsSection({ hasEmail, supporter }: { hasEmail: boolean; supporter: boolean }) {
   const t = useTranslations('app.me')
-  const [prefs, setPrefs] = useState<{ email: boolean; push: boolean } | null>(null)
+  const [prefs, setPrefs] = useState<Prefs | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    apiFetch<{ email: boolean; push: boolean }>('/api/me/notifications').then(setPrefs).catch(() => setError(t('loadFailed')))
+    apiFetch<Prefs>('/api/me/notifications').then(setPrefs).catch(() => setError(t('loadFailed')))
   }, [t])
-  const update = async (patch: Partial<{ email: boolean; push: boolean }>) => {
+  const update = async (patch: Partial<Prefs>) => {
     if (!prefs) return
     const before = prefs
     setPrefs({ ...prefs, ...patch })
@@ -165,7 +167,9 @@ function NotificationsSection({ hasEmail }: { hasEmail: boolean }) {
     <SettingSection title={t('notifications')} tip={<Tip kind="warn" label={t('notificationsTipLabel')}>{t('notificationsTip')}</Tip>}>
       <Rows>
         <SettingRow label={t('inApp')}><RowValue>{t('alwaysOn')}</RowValue></SettingRow>
-        <li className="py-2"><Toggle checked={prefs?.email ?? false} disabled={!prefs} onChange={(v) => void update({ email: v })} label={t('email')} description={hasEmail ? t('emailNote') : t('emailNeedsAddress')} /></li>
+        <li className="py-2"><Toggle checked={prefs?.email ?? false} disabled={!prefs} onChange={(v) => void update({ email: v })} label={t('email')} description={hasEmail ? undefined : t('emailNeedsAddress')} /></li>
+        {/* 合う相談の朝のメール。メールがオフのあいだは届かないので、オフに見せて押せなくする */}
+        {supporter && <li className="py-2"><Toggle checked={prefs !== null && prefs.email && prefs.match} disabled={!prefs?.email} onChange={(v) => void update({ match: v })} label={t('matchEmail')} description={t('matchEmailNote')} /></li>}
         {/* スマホへの通知は、使えるようになったら出す(準備中の行は出さない) */}
       </Rows>
       <ErrorNote>{error}</ErrorNote>
@@ -362,7 +366,7 @@ export default function MePage() {
             <TextSizeRow />
             <TranslateRow on={me.translateConsent} onChanged={refresh} />
           </Rows>
-          <NotificationsSection hasEmail={Boolean(me.email)} />
+          <NotificationsSection hasEmail={Boolean(me.email)} supporter={canSupport} />
           <LoginMethodsSection
             email={me.email}
             supporterMember={isSupporterMember(me.faces.organizations)}

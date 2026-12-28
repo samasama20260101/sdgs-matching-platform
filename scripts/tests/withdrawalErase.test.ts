@@ -36,7 +36,7 @@ function columnsOf(table: string): Set<string> {
 function tablesOnCases(): Set<string> {
   const tables = new Set<string>()
   for (const sql of all) {
-    for (const [, name, body] of sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(\w+) \(\n([\s\S]*?)\n\);/g)) if (/REFERENCES cases\s*\(/.test(body)) tables.add(name)
+    for (const [, name, body] of sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(\w+) \(\n([\s\S]*?)\n *\);/g)) if (/REFERENCES cases\s*\(/.test(body)) tables.add(name)
     for (const [, name, body] of sql.matchAll(/ALTER TABLE (?:ONLY )?(\w+)\s([\s\S]*?);/g)) if (/REFERENCES cases\s*\(/.test(body)) tables.add(name)
   }
   return tables
@@ -99,6 +99,8 @@ const CASE_TABLES: Record<string, Rule> = {
   case_handover_codes: 'DELETE', case_internal_notes: 'DELETE',
   case_addenda: 'KEEP', case_translations: 'KEEP', case_suggestions: 'KEEP', case_indicators: 'KEEP', ratings: 'KEEP',
   case_summaries: 'KEEP', contributions: 'KEEP', supporter_badges: 'KEEP', coordinator_recruits: 'KEEP', contact_disclosures: 'KEEP',
+  // 知らせの処理が通ったかだけで、だれに何件送ったかは持たない
+  case_match_notices: 'KEEP',
 }
 // p_erase_contents のときに、いつもの分に加えて消すもの。社会貢献の記録とありがとうは、退会した本人の分を withdraw_person が消す
 const CASE_TABLES_ERASED: Record<string, Rule> = {
@@ -194,8 +196,8 @@ test('退会したあとに本人が求めたら、退会のときと同じ範�
 
 test('退会したあとの相談に、行を足させない表・申し出を戻させない・退会した人を持ち主にさせない', () => {
   const guarded = withdrawal.match(/FOREACH t IN ARRAY ARRAY\[([^\]]*)\] LOOP\s+EXECUTE format\('DROP TRIGGER IF EXISTS refuse_writes_to_erased_case/)![1].match(/\w+/g)!
-  // 評価・記録・連絡先の開示・要約は、相談の中身を書き込まないか、別の所で止めている
-  const open = ['ratings', 'contributions', 'supporter_badges', 'case_summaries', 'coordinator_recruits', 'contact_disclosures']
+  // 評価・記録・連絡先の開示・要約・知らせの印は、相談の中身を書き込まないか、別の所で止めている
+  const open = ['ratings', 'contributions', 'supporter_badges', 'case_summaries', 'coordinator_recruits', 'contact_disclosures', 'case_match_notices']
   assert.deepEqual([...guarded, ...open].sort(), Object.keys(CASE_TABLES).sort())
   const offerGuard = functionBody('keep_withdrawn_offer_closed')
   assert.match(offerGuard, /NEW\.message := '';\s+NEW\.withdrawal_reason := NULL;\s+NEW\.status := OLD\.status;/)

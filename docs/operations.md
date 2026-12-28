@@ -91,7 +91,7 @@
 | `DISCORD_OPS_WEBHOOK_URL` | 運営への知らせのうち相談のこと(新しい相談・つなぎ先の同意・申し出のない相談)。Discord の「新着sos」の Webhook。番号・主体・印・分野・選んだもの・入口・言語・国と、運営の相談の画面(`/admin/cases/<id>`)へのリンクを載せる。本文・呼び名・都道府県より細かい地域は載せず、機微と18歳未満の相談は選んだものも載せない(`src/lib/server/opsNotifyFormat.ts`)。リンクの先頭は `APP_ORIGIN`。本番以外は先頭に `[Staging]` が付く。未設定なら送らない。断られたとき(429・5xx)と通信の失敗は 2 回まで送り直し(20 秒以内。`src/lib/domain/webhookRetry.ts`。同じ知らせが 2 つ届くことがある)、それでも届かなければ Workers Logs に `[opsNotify] 届けられませんでした <種類> <状態コード>` が残る |
 | `DISCORD_OPS_APPLICATION_WEBHOOK_URL` | 団体の申し込みの知らせ(団体名・種類・地域と、審査の画面のその団体へのリンク `/admin/vetting#ORG-…`)。Discord の「サポーター申請」の Webhook。未設定なら `DISCORD_OPS_WEBHOOK_URL` に流す |
 | `NOTIFY_FROM_EMAIL` と バインディング `EMAIL` | 利用者への知らせのメール(本人がオンにしたときだけ。件名と本文に中身を書かない)。支援団体への知らせは、団体の連絡先のメール(`organizations.contact_email`)にも送る(#229。支えられる団体だけ・やりとりの 1 通ごとは送らない。`src/lib/server/organizationContact.ts`)。Cloudflare Email Sending の `send_email` バインディングで送るので鍵は要らない(2026-11-26 に Resend から移した、#166)。差出人は `wrangler.jsonc` の vars(`明日もsamasama <no-reply@samasama.site>`)で、バインディングも同じアドレスに限定している。どちらかがなければ送らない。送れるのは取引のメールだけ(Cloudflare の規約でお知らせの一斉配信は不可)。Workers Paid に月 3,000 通まで込み(アカウント単位、超えると 1,000 通 0.35 USD) |
-| `BULK_MAIL_TEST_TO`(本番のほか) | まとめて送るメール(返事のリマインド・お知らせのメール、#241)を、本番でない環境で送ってよい宛先。カンマ区切りで、`+` の別名は同じ人とみなす。**入れなければ、本番のほかではだれにも送らない**(Staging の DB に実在の人のアドレスがあっても届かない)。本番(`APP_ENV=production`)では見ない。Secret で入れ、値をリポジトリに書かない |
+| `BULK_MAIL_TEST_TO`(本番のほか) | まとめて送るメール(返事のリマインド・お知らせのメール・合う相談のメール、#241)を、本番でない環境で送ってよい宛先。カンマ区切りで、`+` の別名は同じ人とみなす。**入れなければ、本番のほかではだれにも送らない**(Staging の DB に実在の人のアドレスがあっても届かない)。本番(`APP_ENV=production`)では見ない。Secret で入れ、値をリポジトリに書かない |
 | `APP_ORIGIN` | 知らせのメールに書くアプリの URL(既定 https://app.samasama.site) |
 | `COORDINATOR_APPLICATIONS_OPEN` | `true` のときだけ、コーディネーターの新しい申し込みを受け付ける(#212。既定は閉じている)。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.3.1) |
 | `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2段階認証を外す(既定は要る) |
@@ -196,7 +196,7 @@ Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今ま�
 
 **入れる順番(環境ごと)。画面が先、Auth の設定があと。** 逆にすると、前の画面は 1 つ目のコードだけで「変えました」と出すのに、アドレスは変わらない。
 
-1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33` → `v2_34` → `v2_35` → `v2_36` → `v2_37` → `v2_38` → `v2_39` → `v2_40` → `v2_41`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できず(`v2_31`)、支える側のホームとやりとりの一覧が開かず(`v2_34`)、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できず(`v2_35`)、申し出を取り下げも見送りもできず(`v2_36`)、団体への招待を受けられず(`v2_37`)、運営が指標を仕分けられず(`v2_39`)、「わたし」から社会貢献の記録を開けず、記録の公開もできない(`v2_40`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)。`v2_38` と `v2_41` はアプリとの前後が決まっていない(どちらが先でも動く)。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す
+1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33` → `v2_34` → `v2_35` → `v2_36` → `v2_37` → `v2_38` → `v2_39` → `v2_40` → `v2_41` → `v2_42`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できず(`v2_31`)、支える側のホームとやりとりの一覧が開かず(`v2_34`)、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できず(`v2_35`)、申し出を取り下げも見送りもできず(`v2_36`)、団体への招待を受けられず(`v2_37`)、運営が指標を仕分けられず(`v2_39`)、「わたし」から社会貢献の記録を開けず、記録の公開もできず(`v2_40`)、「わたし」のお知らせの受け取り方が開かない(`v2_42`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)。`v2_38` と `v2_41` はアプリとの前後が決まっていない(どちらが先でも動く)。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す
 2. アプリを出す。新しい画面は、Auth の設定が古いままでもメールアドレスを変えられる(そのあいだは今までどおり、新しいアドレスのコードだけで確定する)
 3. Auth の設定を入れる。`ops/supabase-auth/<環境>` で先に `config diff` を見て、変わるのが `auth.email.double_confirm_changes`・`auth.email.enable_confirmations`・`auth.rate_limit.email_sent`・`auth.email.template.email_change` だけなのを確かめてから push する(これは Staging の場合。本番は切り替えの日が初めての push なので、ほかの項目も変わる。§5.6 の「当日の 4 で渡す値と、変わる項目」と照らす)。**文面の中身は diff に出ない**ので、`login-code.html` と `email-changed-notification.html` が変わっていないことを git で見る
    - 本番の `config.toml` には送信(smtp)を書いていないので、`email_sent` は CLI では流れない。**push の前に** Supabase の画面(Authentication → Rate Limits)で、1 時間のメールの数を 300 以上にする
@@ -345,6 +345,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 | `coordinator_plans`・`coordinator_contracts`・`coordinator_invoices` | コーディネーターの契約の種類(料金・月数)・契約・請求と入金の記録(#212) |
 | `coordinator_teams`・`coordinator_team_members` | 担当(名前のない行が団体全体)とチームのメンバー |
 | `coordinator_nudges`・`coordinator_recruits`・`coordinator_invites`・`coordinator_invite_uses` | 声かけ・未登録の団体への連絡の頼まれごと・招待リンクと、そこから申し込んだ団体 |
+| `case_match_notices` | 合う相談のメールの処理が通った相談。`noticed_at` が空なのは、この仕組みの前からあった相談。**行を消さない**(次の朝に、新しい相談として知らせてしまう) |
 | `organization_invitations` | 団体への招待。14 日で切れ、管理の人が取り消せる。出した人が管理でなくなると DB が取り消す(`v2_37`) |
 
 - 保存場所: 非公開の `case-photos`(相談の写真)。
@@ -431,7 +432,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_41` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない。`v2_35` の前に出すと、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できない。`v2_36` の前に出すと、申し出を取り下げも見送りもできない。`v2_37` の前に出すと、団体への招待を受けられない。`v2_39` の前に出すと、運営が指標を仕分けられない。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す。**`v2_36`・`v2_37` の冒頭の件数の SQL は、v1 の形の DB では列がなくてエラーになる。`v2_35` まで流したところで見る**(2026-12-28 に手元で確かめた)。`v2_41` の冒頭の件数の SQL も同じで、`v2_40` まで流したところで見る
+4. `migrations/v2_01`〜`v2_42` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない。`v2_35` の前に出すと、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できない。`v2_36` の前に出すと、申し出を取り下げも見送りもできない。`v2_37` の前に出すと、団体への招待を受けられない。`v2_39` の前に出すと、運営が指標を仕分けられない。`v2_42` の前に出すと、「わたし」のお知らせの受け取り方が開かない。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す。**`v2_36`・`v2_37` の冒頭の件数の SQL は、v1 の形の DB では列がなくてエラーになる。`v2_35` まで流したところで見る**(2026-12-28 に手元で確かめた)。`v2_41` の冒頭の件数の SQL も同じで、`v2_40` まで流したところで見る
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
@@ -606,9 +607,10 @@ Supabase Realtime の直接購読は使わない(機微な情報が多く、設�
 
 ## 9. 定期処理と監視
 
-- cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`、毎日 JST 8:00 に `/api/cron/coordinator-mail`(コーディネーターの朝のメール、#212)、JST 8:00〜20:00 の毎時に `/api/cron/reply-reminders`(返事のリマインド)と `/api/cron/news-mail`(送りきれなかったお知らせのメールの続き)(#241)。`wrangler.jsonc` の `triggers.crons` と `worker/index.ts` の `CRON_ROUTES` の両方に書く。Vercel では動かさない(2026-12-23 に `vercel.json` から外した。切り替えのあとに 2 か所で動いて、朝のメールが 2 通届くのを防ぐ)。切り替えまでの本番(v1)は、main の `vercel.json` で動いている。結果は Workers Logs の `[cron]` の行で見る。
+- cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`、毎日 JST 8:00 に `/api/cron/coordinator-mail`(コーディネーターの朝のメール、#212)と `/api/cron/match-mail`(合う相談の件数のメール)、JST 8:00〜20:00 の毎時に `/api/cron/reply-reminders`(返事のリマインド)と `/api/cron/news-mail`(送りきれなかったお知らせのメールの続き)(#241)。`wrangler.jsonc` の `triggers.crons` と `worker/index.ts` の `CRON_ROUTES` の両方に書く。Vercel では動かさない(2026-12-23 に `vercel.json` から外した。切り替えのあとに 2 か所で動いて、朝のメールが 2 通届くのを防ぐ)。切り替えまでの本番(v1)は、main の `vercel.json` で動いている。結果は Workers Logs の `[cron]` の行で見る。
 - `CRON_SECRET` を変えるときは `npx wrangler secret put CRON_SECRET --env <環境>`(デプロイし直さなくてよい)。次の日のログで `status=200` を確かめる。`CRON_SECRET` がないと、その環境の毎日の処理は動かない。
 - 返事のリマインド(#241)は、送った・失敗した件数だけを Workers Logs に出す。1 日に送れる数の上限に当たった分(`E_DAILY_LIMIT_EXCEEDED`)は次の毎時に送り直し、届いたか分からない分は送り直さない。
+- 合う相談のメールは、その朝に見た相談の数(`cases`)・合う相談があった人の数(`targets`)・送れた数(`sent`)を Workers Logs の `[cron] match-mail` の行に出す。1 日 1 回しか送らないので、同じ日にもう一度動かしても 0 件になる。送れなかった分は送り直さない。急に止めたいときは `worker/index.ts` の `CRON_ROUTES` から外して出す。
 - お知らせのメールの送り具合は `news_mail_recipients` の `state` で見る(`PENDING` = まだ、`SENDING` のまま 5 分以上 = 途中で止まり届いたか分からない)。**行を消したり `PENDING` に戻したりしない**(2 通目が届く)。
 - `/api/health` は `{ ok, maintenance, timestamp }` を返す(メンテナンス中も動く)。
 

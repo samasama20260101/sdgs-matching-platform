@@ -8,7 +8,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { senderForBinding, type Mailbox } from '@/lib/domain/mailbox'
 import { buildNewOwnerEmail, buildNoticeEmail, buildNudgeEmail, buildCoordinatorMorningEmail, type MorningSection } from './noticeEmail'
-import { buildReplyReminderEmail } from './buttonEmail'
+import { buildMatchEmail, buildReplyReminderEmail } from './buttonEmail'
 import type { ReplyCounts } from '@/lib/domain/replyReminder'
 import { mapInBatches } from '@/lib/concurrency'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
@@ -55,7 +55,7 @@ export async function openMailer(): Promise<Mailer | null> {
   }
 }
 
-// まとめて送るメール(返事のリマインド・お知らせ)を、この宛先に送ってよいか。本番のほかでは、試しの宛先だけ
+// まとめて送るメール(返事のリマインド・お知らせ・合う相談)を、この宛先に送ってよいか。本番のほかでは、試しの宛先だけ
 export const mayReceiveBulkMail = (to: string) => bulkMailAllows(to, getDeployEnv(), process.env.BULK_MAIL_TEST_TO)
 
 // 送る直前に宛先ごとに呼ぶ。送る処理を返せば送り、null を返せば送らない(1 日 1 通まで・本番のほかの宛先の制限など)
@@ -94,6 +94,14 @@ export async function notifyUsers(userIds: string[], kind: NoticeKind): Promise<
 // 返事のリマインド(#241)。本人が「メール」をオンにしている支え手だけ。送ってよいかと記録は gate(replyReminders.ts)が持つ
 export async function notifyReplyWaiting(counts: ReadonlyMap<string, ReplyCounts>, gate: SendGate): Promise<void> {
   await sendMails([...counts.keys()], true, (locale, origin, userId) => buildReplyReminderEmail(locale, counts.get(userId)!, origin), gate)
+}
+
+// 合う相談の件数を知らせる朝のメール(matchMail.ts)。返すのは送れた数
+export async function notifyMatches(counts: ReadonlyMap<string, number>): Promise<number> {
+  const mailer = await openMailer()
+  if (!mailer) return 0
+  const gate: SendGate = async (to) => (mayReceiveBulkMail(to) ? (mail) => mailer.send(to, mail) : null)
+  return (await sendMails([...counts.keys()], true, (locale, origin, userId) => buildMatchEmail(locale, counts.get(userId)!, origin), gate)).length
 }
 
 // コーディネーターから声がかかった支援団体のメンバーへ(#212)。相談の番号とコーディネーターの団体名だけで、相談の内容は書かない
