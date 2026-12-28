@@ -368,7 +368,8 @@ export function MoreMenu({ label, children }: { label: string; children: ReactNo
   )
 }
 
-export function TextField({ label, hint, error, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode; error?: string | null }) {
+// short: 年齢のように短い値の欄。入力欄だけを狭くし、名前と補足は 1 行に収める
+export function TextField({ label, hint, error, short = false, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode; error?: string | null; short?: boolean }) {
   const id = useId()
   return (
     <label htmlFor={id} className={cx('flex flex-col gap-2', className)}>
@@ -377,7 +378,7 @@ export function TextField({ label, hint, error, className, ...rest }: InputHTMLA
         id={id}
         {...rest}
         aria-invalid={error ? true : undefined}
-        className="min-h-[48px] rounded-tool border border-field bg-paper px-4 text-lead text-ink outline-none focus:border-night focus:shadow-[inset_0_0_0_1px_var(--color-night)]"
+        className={cx('min-h-[48px] rounded-tool border border-field bg-paper px-4 text-lead text-ink outline-none focus:border-night focus:shadow-[inset_0_0_0_1px_var(--color-night)]', short && 'w-[160px]')}
       />
       {error && <span className="text-note text-coral">{error}</span>}
     </label>
