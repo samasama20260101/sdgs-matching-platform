@@ -2,7 +2,7 @@
   "src/app/[locale]/admin/vetting/page.tsx": {"sentences":2,"ja":100,"en":300,"es":300},
   "src/app/[locale]/cases/[id]/page.tsx": {"sentences":22,"ja":420,"en":850,"es":900,"why":"支援中に相談を終えるときの説明 (やりとりできなくなること・読めるもの・再開できないこと) を、申し出を待つあいだに取り消すときと分けた (#270)。2 つは同時に出ないが、両方を数えている。離れた場所からも相談できるかは、相手を選ぶ手がかりなので、開かなくても見える所に出す (2026-12-29)"},
   "src/app/[locale]/consult/org/page.tsx": {"sentences":6,"ja":140,"en":400,"es":450,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
-  "src/app/[locale]/contact/page.tsx": {"sentences":3,"ja":120,"en":300,"es":300},
+  "src/app/[locale]/contact/page.tsx": {"sentences":3,"ja":100,"en":250,"es":250},
   "src/app/[locale]/handover/page.tsx": {"sentences":1,"ja":60,"en":150,"es":150},
   "src/app/[locale]/invite/[token]/page.tsx": {"sentences":7,"ja":180,"en":400,"es":400},
   "src/app/[locale]/layout.tsx": {"sentences":1,"ja":60,"en":200,"es":200},

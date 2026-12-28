@@ -90,7 +90,6 @@ export default function ContactPage() {
             <>
               <TextField label={t('name')} value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
               <TextField label={t('email')} type="email" autoComplete="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
-              <TextField label={t('organization')} hint={t('optional')} value={organization} maxLength={64} onChange={(e) => setOrganization(e.target.value)} />
             </>
           )}
           <SelectField label={t('category')} value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -101,6 +100,7 @@ export default function ContactPage() {
             <TextArea label={t('message')} value={message} maxLength={MESSAGE_MAX} onChange={(e) => setMessage(e.target.value)} />
             <span className="self-end text-note text-mist">{message.length} / {MESSAGE_MAX}</span>
           </div>
+          {!loggedIn && <TextField label={t('organization')} hint={t('optional')} value={organization} maxLength={64} onChange={(e) => setOrganization(e.target.value)} />}
           {loggedIn && !needsReplyEmail && <p className="m-0 text-note text-mist">{t('loggedInNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
           {captchaFailed && <ContactTrouble busy={busy} onRetry={() => void submit()} />}
