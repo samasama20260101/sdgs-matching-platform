@@ -9,7 +9,7 @@ import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminItem, AdminList, AdminTabs, Details, Inset } from '@/components/admin/parts'
-import { Button, Chip, cx, Lead, SectionLabel, TextArea } from '@/components/app/ui'
+import { Button, Chip, cx, Lead, Rows, SectionLabel, TextArea } from '@/components/app/ui'
 import { SUPPORTER_CHECKS, choiceKey, isSelfCheck, noteKey, parseCheckKey } from '@/lib/domain/supporterChecks'
 import { isVettedPurpose } from '@/lib/domain/orgVetting'
 import { DIRECTORY_ENTRY_KEY } from '@/lib/domain/directoryClaim'
@@ -50,6 +50,7 @@ type DirectoryEntry =
 type Org = {
   id: string; display_id: string; name: string; org_type: string; vetting_status: string; vetting_note: string | null; applied_at: string | null; application: Record<string, string>
   contact_email: string | null; prefecture: string | null; population: number | null; photo_url: string | null
+  public_names: { membershipId: string; name: string }[]
   issue_areas: string[] | null
   service_areas: { nationwide: boolean; regionNames: string[] } | null
   directory_entry: DirectoryEntry | null
@@ -132,6 +133,17 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
       setError(e instanceof Error ? e.message : '写真を削除できませんでした')
     }
   }
+  const removePublicName = async ({ membershipId, name }: { membershipId: string; name: string }) => {
+    setError(null)
+    onNotice(null)
+    try {
+      await apiFetch(`/api/admin/orgs/${org.id}/public-names/${membershipId}`, { method: 'DELETE' })
+      onNotice(`${org.name}: 「${name}」を公開ページから削除しました`)
+      await onChanged()
+    } catch {
+      setError('名前を削除できませんでした。もう一度お試しください。')
+    }
+  }
   const t = useTranslations('support.join')
   const tSdgs = useTranslations('sdgs')
   const appLabel = (k: string) => LEGACY_LABELS[k] ?? (t.has(`application.${k}`) ? t(`application.${k}`) : k)
@@ -192,6 +204,19 @@ function OrgCard({ org, onChanged, onNotice, focused }: { org: Org; onChanged: (
             <span className="text-note text-mist">公開の一覧・団体のページ・相談者のホーム・申し出に表示されます。</span>
           </span>
           <Button variant="danger" onClick={() => void removePhoto()}>写真を削除する</Button>
+        </div>
+      )}
+      {org.public_names.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <SectionLabel>公開ページに載っているメンバーの名前</SectionLabel>
+          <Rows>
+            {org.public_names.map((m) => (
+              <li key={m.membershipId} className="flex flex-wrap items-center justify-between gap-x-4 py-2">
+                <span className="min-w-0 wrap-anywhere text-body">{m.name}</span>
+                <Button variant="quiet" aria-label={`${m.name}: 名前を削除する`} onClick={() => void removePublicName(m)}>名前を削除する</Button>
+              </li>
+            ))}
+          </Rows>
         </div>
       )}
     </AdminItem>

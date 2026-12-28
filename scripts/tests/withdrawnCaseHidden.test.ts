@@ -375,6 +375,7 @@ const READERS: Record<string, string> = {
   'lib/server/caseAccess.ts': '判定の本体', 'app/api/cases/[id]/actions/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/addenda/route.ts': 'resolveCaseAccess',
   'app/api/cases/[id]/messages/translate/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/offers/[offerId]/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/referrals/route.ts': 'resolveCaseAccess',
   'lib/server/messages.ts': 'resolveCaseAccess を通った相談だけ', 'lib/server/consulteeView.ts': 'resolveCaseAccess を通った相談だけ',
+  'lib/server/individualIdentity.ts': 'resolveCaseAccess を通った相談だけ。返すのは番号だけ(facePhotoDb.test.ts)',
   // supporterCaseAccess(decorate・loadSupportCase)が WITHDRAWN にして、中身の行を渡さない
   'lib/server/supportCases.ts': '判定の本体', 'lib/server/replyWaits.ts': 'supporterCaseAccess。番号と宛先だけ', 'lib/server/coordinator.ts': 'supporterCaseAccess・loadSupportCase',
   'app/api/support/cases/[id]/invite/route.ts': 'loadSupportCase', 'app/api/support/cases/[id]/member/route.ts': 'loadSupportCase', 'app/api/support/cases/[id]/offer/route.ts': 'loadSupportCase',

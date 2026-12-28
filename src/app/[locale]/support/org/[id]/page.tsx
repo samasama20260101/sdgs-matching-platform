@@ -12,15 +12,15 @@ import { ServiceAreaPicker, isAreaChoiceComplete, useRegions, type AreaChoice } 
 import { OrgPhotoEditor } from '@/components/support/OrgPhotoEditor'
 import { AreaPicker } from '@/components/support/AreaPicker'
 import { Goal } from '@/components/support/caseText'
-import { FormSection } from '@/components/support/formParts'
+import { FormSection, LinkRow } from '@/components/support/formParts'
 import { SOCIAL_FIELDS } from '@/lib/domain/publicSupporter'
 import { areaSubjectsForFace, parseAreaKey } from '@/lib/domain/supportAreas'
 
 type Payload = {
-  organization: { id: string; display_id: string; name: string; org_type: string; vetting_status: string; bio: string | null; contact_email: string | null; population: number | null; supporter: boolean; photoUrl: string | null; issue_areas: string[] | null; social_links: Record<string, unknown> | null }
+  organization: { id: string; display_id: string; name: string; org_type: string; vetting_status: string; bio: string | null; contact_email: string | null; population: number | null; supporter: boolean; listed: boolean; photoUrl: string | null; issue_areas: string[] | null; social_links: Record<string, unknown> | null }
   areas: Areas
   myRole: 'OWNER' | 'MEMBER'
-  members: { id: string; role: string; status: string; displayName: string; isMe: boolean }[]
+  members: { id: string; role: string; status: string; displayName: string; isMe: boolean; publicName: string | null }[]
   invitations: { id: string; email: string; role: string }[]
 }
 
@@ -270,7 +270,7 @@ function Org({ id }: { id: string }) {
     // 取り消せなかったときも読み直す(もう受けられていた・期限が切れていたことがある)
     await reload()
   }
-  const change = async (membershipId: string, body: { role: string } | { remove: true }) => {
+  const change = async (membershipId: string, body: { role: string } | { remove: true } | { removePublicName: true }) => {
     setError(null)
     try {
       await apiFetch(`/api/support/orgs/${id}/members/${membershipId}`, { method: 'PATCH', json: body })
@@ -309,8 +309,16 @@ function Org({ id }: { id: string }) {
                   <Button tone="support" variant="quiet" className="min-w-[44px]" onClick={() => void change(m.id, { remove: true })}>{t('remove')}</Button>
                 </span>
               ) : <span className="text-body text-mist">{t(`role.${m.role}`)}</span>}
+              {/* 公開ページに出ている名前。管理の人は、不適切なものを削除できる(載せる・変えるのは本人だけ) */}
+              {m.publicName && !m.isMe && (
+                <span className="flex w-full flex-wrap items-center justify-between gap-x-4">
+                  <span className="min-w-0 wrap-anywhere text-note text-mist">{t('publicNameOf', { name: m.publicName })}</span>
+                  <Button variant="quiet" className="text-left" onClick={() => void change(m.id, { removePublicName: true })}>{t('publicNameRemove')}</Button>
+                </span>
+              )}
             </li>
           ))}
+          {o.listed && <LinkRow href={`/support/org/${id}/public-name`} note={data.members.find((m) => m.isMe)?.publicName ?? t('publicNameNone')}>{t('publicNameMine')}</LinkRow>}
         </Rows>
       </FormSection>
       {canManage && (

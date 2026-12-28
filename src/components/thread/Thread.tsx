@@ -10,6 +10,8 @@ import { useSubmission } from '@/lib/client/submission'
 import { useReadyMe, useSession } from '@/components/app/SessionProvider'
 import { Button, cx, ErrorNote, Lead, SectionLabel } from '@/components/app/ui'
 import { mergeThread, threadPollAfter } from '@/lib/domain/thread'
+import { facePhotoPath, usePrivateImages } from '@/lib/client/usePrivateImages'
+import { FacePhoto } from '@/components/supporters/FacePhoto'
 
 type Message = {
   id: string
@@ -20,6 +22,7 @@ type Message = {
   side: 'CONSULTEE' | 'SUPPORTER'
   senderLabel: string
   senderWithdrawn: boolean
+  senderPhotoOfferId: string | null
   originalLanguage: string | null
   translation: string | null
   createdAt: string
@@ -83,6 +86,13 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load('new') }, POLL_MS)
     return () => window.clearInterval(timer)
   }, [load])
+
+  // 本名で書いた個人の支え手の顔写真(#178)。同じ人が続けて書いた文には、はじめの 1 つにだけ出す
+  const images = usePrivateImages((messages ?? []).flatMap((m) => (m.senderPhotoOfferId ? [facePhotoPath(caseId, m.senderPhotoOfferId)] : [])))
+  const faceOf = (i: number) => {
+    const photo = messages?.[i].senderPhotoOfferId
+    return photo && messages[i - 1]?.senderPhotoOfferId !== photo ? images.get(facePhotoPath(caseId, photo)) : undefined
+  }
 
   const lastSpoken = messages?.findLast((m) => m.kind === 'USER')
   const replyDue = open && lastSpoken !== undefined && !lastSpoken.mine
@@ -163,13 +173,13 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
       )}
       {messages.length === 0 && <p className="m-0 text-body text-mist">{t('empty')}</p>}
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
-        {messages.map((m) => m.kind === 'SYSTEM' ? (
+        {messages.map((m, i) => m.kind === 'SYSTEM' ? (
           <li key={m.id} className="self-center py-2 text-center text-note text-mist">
             {m.system ? t(systemKey(m.system.key, tone)) : ''}
           </li>
         ) : (
           <li key={m.id} className={cx('flex max-w-[85%] flex-col gap-1', m.mine ? 'self-end items-end' : 'self-start')}>
-            {!m.mine && <span className="text-note text-mist">{[m.senderLabel, m.senderWithdrawn && tRow('formerUser')].filter(Boolean).join(' ')}</span>}
+            {!m.mine && <span className="flex items-center gap-2 text-note text-mist"><FacePhoto src={faceOf(i)} size="sm" />{[m.senderLabel, m.senderWithdrawn && tRow('formerUser')].filter(Boolean).join(' ')}</span>}
             <span className={cx('whitespace-pre-wrap break-words rounded-tool px-4 py-2 text-body leading-[1.7]', m.mine ? 'bg-heat-1' : 'border border-line bg-paper')}>
               {translated && m.translation && !m.mine ? m.translation : m.content}
             </span>

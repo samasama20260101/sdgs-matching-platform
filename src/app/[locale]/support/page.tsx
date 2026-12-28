@@ -40,6 +40,7 @@ function Home() {
   const t = useTranslations('support.home')
   const locale = useLocale()
   const tCard = useTranslations('support.card')
+  const tPhoto = useTranslations('support.photo')
   const tCoordinator = useTranslations('support.coordinator')
   const titleOf = useSupportCaseTitle()
   const waitingText = useWaitingText()
@@ -198,6 +199,7 @@ function Home() {
           <EntryRow href={coordinatorHref('', face)}>{waiting?.face === faceKey ? tCoordinator('home.waiting', { count: waiting.count }) : tCoordinator('home.card')}</EntryRow>
         )}
         <EntryRow href="/support/contributions">{t('contributions')}</EntryRow>
+        {current.kind === 'INDIVIDUAL' && <EntryRow href="/support/photo">{tPhoto('title')}</EntryRow>}
         {current.kind === 'ORGANIZATION' && <EntryRow href={`/support/org/${current.organizationId}`}>{t('orgPage')}</EntryRow>}
         {/* 代理の登録は承認された団体だけ(API も断る)。審査中は押せない形で出し、いつ使えるかを書く(11/11 代表の Staging メモ 3) */}
         {current.kind === 'ORGANIZATION' && (pendingOrg ? (

@@ -3,7 +3,7 @@ import 'server-only'
 // 退会(v2.0)の本体。DB の withdraw_person(migrations/v2_29)が団体・相談・個人情報をまとめて片付け(やりとりは消し、相談の題・本文と社会貢献の記録は、今の規約に同意していて、消すと選んでいない人の分だけ残す)、続けて Auth のアカウント(メール)と
 // Storage のファイルを消す。/api/me/withdraw(LINE がつながっていない人・LINE に入れない人)と /api/me/line/complete(LINE に入り直した人)の両方から使う。
 // LINE の権限の取り消しは、withdraw_person が通ったあと・Auth のアカウントを消す前に呼び出し側が行う。
-// Auth と Storage で消し残したものは DB に印が残り、毎日の処理(retryWithdrawalLeftovers)が消し直す
+// Auth と Storage で消し残したものは DB に印が残り、毎日の処理(retryWithdrawalLeftovers)が消し直す(ファイルは pendingFiles.ts)
 import { after } from 'next/server'
 import { z } from 'zod'
 import { supabaseAdmin } from '@/lib/supabase/server'
@@ -12,6 +12,7 @@ import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { organizationsToSettle, type OrganizationToLeave, type Successors, type WithdrawErasure, type WithdrawOrganization } from '@/lib/domain/withdraw'
 import { notifyNewOwner } from '@/lib/server/notifyUser'
 import { notifyOps } from '@/lib/server/opsNotify'
+import { removePendingFiles } from '@/lib/server/pendingFiles'
 import { retryDeadlock } from '@/lib/server/retryDeadlock'
 import { escalateUnmatchedCases } from '@/lib/server/unmatchedCases'
 import type { OpsCaseRef } from '@/lib/server/opsNotifyFormat'
@@ -130,25 +131,6 @@ async function deleteAuthAccount(appUserId: string, authUserId: string): Promise
   const { error: markError } = await supabaseAdmin.from('users').update({ auth_deleted_at: new Date().toISOString() }).eq('id', appUserId)
   if (markError) console.error('[withdraw] auth mark:', markError.code)
   return !markError
-}
-
-// 退会で消すと決まった Storage のファイル(閉じた団体の写真・v1 の災害の相談の写真)を消し、消せたものを控えから外す
-async function removePendingFiles(): Promise<number> {
-  const { data, error } = await supabaseAdmin.from('pending_file_deletions').select('bucket, path').order('created_at', { ascending: true }).limit(100)
-  if (error) throw error
-  let removed = 0
-  for (const bucket of new Set((data ?? []).map((f) => f.bucket as string))) {
-    const paths = (data ?? []).filter((f) => f.bucket === bucket).map((f) => f.path as string)
-    const { error: removeError } = await supabaseAdmin.storage.from(bucket).remove(paths)
-    if (removeError) {
-      console.error('[withdraw] file delete:', bucket, removeError.message)
-      continue
-    }
-    const { error: doneError } = await supabaseAdmin.from('pending_file_deletions').delete().eq('bucket', bucket).in('path', paths)
-    if (doneError) throw doneError
-    removed += paths.length
-  }
-  return removed
 }
 
 // 毎日の処理: 退会のときに消せなかった Auth のアカウントとファイルを消し直す。1 回に 100 件まで

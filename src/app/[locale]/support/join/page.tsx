@@ -369,6 +369,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
 function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
   const t = useTranslations('support.join')
   const tCoordinator = useTranslations('support.coordinator')
+  const tPhoto = useTranslations('support.photo')
   const router = useRouter()
   // コーディネーターの招待リンク(/invite/<token>)から来た人(#212)
   const inviteToken = useSearchParams().get('invite')?.slice(0, 64) || undefined
@@ -395,6 +396,7 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
             <div className="flex flex-col gap-6">
               <Lead>{t('individualRegistered')}</Lead>
               {!me.faces.individual?.phoneVerified && <PhoneVerify />}
+              <Rows><LinkRow href="/support/photo">{tPhoto('title')}</LinkRow></Rows>
               {/* 番号を確かめるまでは、確かめるほうを主な操作にする */}
               <Button tone="support" variant={me.faces.individual?.phoneVerified ? 'night' : 'outline'} onClick={() => router.push('/support')}>{t('toSupportHome')}</Button>
             </div>

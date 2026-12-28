@@ -10,7 +10,7 @@ import { myOrgRole } from '@/lib/server/orgAccess'
 import { supporterConsentResponse } from '@/lib/server/supportAuth'
 import { locales } from '@/i18n/routing'
 import { effectiveServiceAreas, type ServiceAreaRow } from '@/lib/domain/serviceAreas'
-import { isSupporterPurpose, validateSocialLinks, publicSocialLinks, SOCIAL_FIELDS } from '@/lib/domain/publicSupporter'
+import { isListedSupporter, isSupporterPurpose, validateSocialLinks, publicSocialLinks, SOCIAL_FIELDS } from '@/lib/domain/publicSupporter'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
 import { areaSubjectsForFace, sanitizeSkillAreas } from '@/lib/domain/supportAreas'
 
@@ -35,9 +35,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // organization_memberships と users の間には外部キーが 2 つある(本人と、招いた人)。
   // どちらで結ぶかを名指ししないと PostgREST が断り(PGRST201)、一員の一覧が空になる
   const [orgRes, areasRes, membersRes, invitesRes] = await Promise.all([
-    supabaseAdmin.from('organizations').select('id, display_id, name, org_type, vetting_status, bio, contact_email, population, remote_ok, languages, region_country, prefecture, application, photo_path, issue_areas, social_links').eq('id', id).single(),
+    supabaseAdmin.from('organizations').select('id, display_id, name, org_type, vetting_status, bio, contact_email, population, remote_ok, languages, region_country, prefecture, application, photo_path, issue_areas, social_links, status').eq('id', id).single(),
     supabaseAdmin.from('supporter_service_areas').select('region_code, is_nationwide').eq('organization_id', id),
-    supabaseAdmin.from('organization_memberships').select('id, role, status, joined_at, user_id, users!organization_memberships_user_id_fkey(display_name)').eq('organization_id', id).in('status', ['ACTIVE', 'SUSPENDED']).order('joined_at', { ascending: true }),
+    supabaseAdmin.from('organization_memberships').select('id, role, status, joined_at, user_id, public_name, users!organization_memberships_user_id_fkey(display_name)').eq('organization_id', id).in('status', ['ACTIVE', 'SUSPENDED']).order('joined_at', { ascending: true }),
     role === 'MEMBER' ? Promise.resolve({ data: [], error: null }) : supabaseAdmin.from('organization_invitations').select('id, email, role, created_at, expires_at').eq('organization_id', id).eq('status', 'PENDING').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true }),
   ])
   const failed = orgRes.error ?? areasRes.error ?? membersRes.error ?? invitesRes.error
@@ -53,15 +53,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const invites = invitesRes.data
   const country = (org.region_country as string | null) ?? 'JP'
   // 申し込みの中身(application)は画面に返さない。写真は公開のアドレスにして返す(#178)
-  const { application, photo_path: photoPath, ...shown } = org
+  const { application, photo_path: photoPath, status, ...shown } = org
+  const listed = isListedSupporter({ application, vetting_status: org.vetting_status as string, status: status as string })
   return NextResponse.json({
     // 連絡先のメールは、直せる管理の人にだけ返す(メンバーの画面には出さない)
-    organization: { ...shown, contact_email: role === 'OWNER' ? shown.contact_email : null, supporter: isSupporterPurpose(application), photoUrl: photoUrlOf(photoPath as string | null) },
+    organization: { ...shown, contact_email: role === 'OWNER' ? shown.contact_email : null, supporter: isSupporterPurpose(application), listed, photoUrl: photoUrlOf(photoPath as string | null) },
     areas: { country, ...effectiveServiceAreas((areasRes.data ?? []) as ServiceAreaRow[], org.prefecture as string | null) },
     myRole: role,
+    // 公開ページに載せている名前は、本人と、不適切な名前を消せる管理の人にだけ、だれのものかが分かる形で返す
     members: (members ?? []).map((m) => {
       const u = m.users as unknown as { display_name?: string } | null
-      return { id: m.id, role: m.role, status: m.status, joinedAt: m.joined_at, displayName: u?.display_name ?? '—', isMe: m.user_id === auth.appUser.id }
+      return { id: m.id, role: m.role, status: m.status, joinedAt: m.joined_at, displayName: u?.display_name ?? '—', isMe: m.user_id === auth.appUser.id, publicName: listed && (role === 'OWNER' || m.user_id === auth.appUser.id) ? (m.public_name as string | null) : null }
     }),
     invitations: invites ?? [],
   })

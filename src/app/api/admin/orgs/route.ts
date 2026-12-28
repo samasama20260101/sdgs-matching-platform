@@ -6,6 +6,7 @@ import { requireAdmin } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { VETTING_STATUSES } from '@/lib/domain/orgVetting'
 import { loadAdminDirectoryEntries, loadAdminServiceAreas } from '@/lib/server/directoryClaim'
+import { publicMemberNames } from '@/lib/server/publicSupporters'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
 
 const STATUSES: readonly string[] = VETTING_STATUSES
@@ -30,12 +31,14 @@ export async function GET(request: Request) {
   const counts: Record<string, number> = Object.fromEntries(STATUSES.map((s, i) => [s, countResults[i].count ?? 0]))
   const orgs = data ?? []
   try {
-    const [entries, areas] = await Promise.all([
+    const [entries, areas, names] = await Promise.all([
       loadAdminDirectoryEntries(orgs.map((o) => ({ id: o.id as string, application: o.application }))),
       loadAdminServiceAreas(orgs.map((o) => o.id as string)),
+      publicMemberNames(orgs.map((o) => o.id as string)),
     ])
+    // 公開ページに出ているメンバーの名前も、不適切なものを運営が消せるように見せる。
     // 写真は置き場所でなく公開のアドレスで返す(#178。合わない写真を運営が外せるように見せる)
-    const organizations = orgs.map(({ photo_path: photoPath, ...o }) => ({ ...o, photo_url: photoUrlOf(photoPath as string | null), directory_entry: entries.get(o.id as string) ?? null, service_areas: areas.get(o.id as string) ?? null }))
+    const organizations = orgs.map(({ photo_path: photoPath, ...o }) => ({ ...o, photo_url: photoUrlOf(photoPath as string | null), directory_entry: entries.get(o.id as string) ?? null, service_areas: areas.get(o.id as string) ?? null, public_names: names.get(o.id as string) ?? [] }))
     return NextResponse.json({ organizations, counts })
   } catch (e) {
     console.error('[api/admin/orgs] directory', e)

@@ -6,7 +6,7 @@ import { MAX_SUPPORTERS_PER_CASE } from '@/lib/domain/offers'
 import type { CaseRow, OfferRow } from './caseAccess'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
 import { loadAddenda, type CaseAddendum } from './caseAddenda'
-import { withoutUnchoosable } from './offerStanding'
+import { offersShownToConsultee, withFacePhoto } from './individualIdentity'
 
 export type ConsulteeOffer = {
   id: string
@@ -17,6 +17,8 @@ export type ConsulteeOffer = {
   withdrawn: boolean
   // 支援団体の写真の公開のアドレス(#178)。個人の支え手と写真のない団体は null
   photoUrl: string | null
+  // 個人の支え手の顔写真があるか。写真は /api/cases/[id]/offers/[offerId]/photo で読む
+  facePhoto: boolean
   orgType: string | null
   approved: boolean
   phoneVerified: boolean
@@ -82,12 +84,14 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
   ])
   if (gErr) throw gErr
   if (pErr) throw pErr
-  // 選べない申し出(止めた支え手など)は出さない。選んだあとの支え手は、やりとりが残っているので出す
-  const [{ data: gone, error: wErr }, shown] = await Promise.all([
+  // 選べない申し出(止めた支え手など)は出さない。選んだあとの支え手は、やりとりが残っているので出す。
+  // 個人の支え手の本名と顔写真を見せる範囲もここで決まる(individualIdentity.ts)
+  const [{ data: gone, error: wErr }, shown, faces] = await Promise.all([
     offers.length > 0
       ? supabaseAdmin.from('users').select('id').in('id', [...new Set(offers.map((o) => o.supporter_user_id))]).not('withdrawn_at', 'is', null)
       : Promise.resolve({ data: [], error: null }),
-    withoutUnchoosable(offers),
+    offersShownToConsultee(c.status, offers),
+    withFacePhoto(individualIds),
   ])
   if (wErr) throw wErr
   const goneIds = new Set((gone ?? []).map((u) => u.id as string))
@@ -111,6 +115,7 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
       name: o.supporter_kind === 'INDIVIDUAL' && goneIds.has(o.supporter_user_id) ? '' : nameOf(o),
       withdrawn: o.supporter_kind === 'INDIVIDUAL' && goneIds.has(o.supporter_user_id),
       photoUrl: o.supporter_kind === 'ORGANIZATION' ? photoUrlOf(org?.photo_path as string | null | undefined) : null,
+      facePhoto: o.supporter_kind === 'INDIVIDUAL' && faces.has(o.supporter_user_id),
       orgType: (org?.org_type as string | undefined) ?? null,
       approved: org?.vetting_status === 'APPROVED',
       phoneVerified: Boolean(profile?.phone_verified_at),

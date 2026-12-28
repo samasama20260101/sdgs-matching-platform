@@ -525,7 +525,8 @@
         "PERSON": "Requests from individuals",
         "COMPANY": "Requests from companies",
         "COMMUNITY": "Requests from communities"
-      }
+      },
+      "membersTitle": "Members"
     },
     "loadFailed": "We could not load the list of support organizations. Please try again later."
   }

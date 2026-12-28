@@ -147,7 +147,8 @@
     "left": "You can choose {count} more",
     "chosenAll": "You chose {max} (the maximum)",
     "chooseLabel": "Start messaging with {name}",
-    "agreeInviteLabel": "Let them join: {name}"
+    "agreeInviteLabel": "Let them join: {name}",
+    "individualKind": "Individual supporter"
   },
   "resolve": {
     "title": "A supporter says it is solved",
