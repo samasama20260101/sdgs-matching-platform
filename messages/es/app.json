@@ -525,7 +525,8 @@
         "PERSON": "Consultas de personas",
         "COMPANY": "Consultas de empresas",
         "COMMUNITY": "Consultas de comunidades"
-      }
+      },
+      "membersTitle": "Miembros"
     },
     "loadFailed": "No pudimos cargar la lista de organizaciones de apoyo. Inténtalo de nuevo más tarde."
   }

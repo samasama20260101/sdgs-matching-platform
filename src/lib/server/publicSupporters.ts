@@ -7,6 +7,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { orgKind, type OrgKind } from '@/lib/domain/orgKind'
 import { isListedSupporter } from '@/lib/domain/publicSupporter'
 import { effectiveServiceAreas } from '@/lib/domain/serviceAreas'
+import { canSupportAtAge, currentAge, todayInTokyo } from '@/lib/domain/age'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
 
 export type PublicArea = { region_code: string; country: string; name_local: string; name_en: string }
@@ -109,6 +110,31 @@ export async function findPublicSupporter(id: string): Promise<PublicSupporter |
   if (!membership?.organization_id) return null
   const [viaUser] = await listPublicSupporters({ ids: [membership.organization_id as string], limit: 1 })
   return viaUser ?? null
+}
+
+// 公開ページに出すメンバーの名前(団体の id → 加入の早い順)。本人が公開用に入力した名前(organization_memberships.public_name、v2_44)だけを使い、
+// 呼び名も本名も利用者の id も返さない。出すのは、いまいるメンバーで、利用を止められておらず、支える側として活動できる人だけ。
+// 公開の一覧に載っていない団体の名前は DB が消すが、呼ぶ側も、公開している団体にだけ使う
+export type PublicMemberName = { membershipId: string; name: string }
+export async function publicMemberNames(organizationIds: readonly string[]): Promise<Map<string, PublicMemberName[]>> {
+  const names = new Map<string, PublicMemberName[]>()
+  if (organizationIds.length === 0) return names
+  const { data, error } = await supabaseAdmin
+    .from('organization_memberships')
+    // 所属から利用者へは本人(user_id)と招いた人(invited_by_user_id)の 2 本があるので、本人の側を名前で指す
+    .select('id, organization_id, public_name, users!organization_memberships_user_id_fkey(role, is_suspended, withdrawn_at, age_years, age_base_date)')
+    .in('organization_id', [...organizationIds])
+    .eq('status', 'ACTIVE')
+    .not('public_name', 'is', null)
+    .order('joined_at', { ascending: true })
+  if (error) throw error
+  const today = todayInTokyo()
+  for (const m of (data ?? []) as unknown as { id: string; organization_id: string; public_name: string; users: { role: string; is_suspended: boolean | null; withdrawn_at: string | null; age_years: number | null; age_base_date: string | null } | null }[]) {
+    const u = m.users
+    if (!u || u.role !== 'PERSON' || u.is_suspended || u.withdrawn_at || !canSupportAtAge(currentAge(u.age_years, u.age_base_date, today))) continue
+    names.set(m.organization_id, [...(names.get(m.organization_id) ?? []), { membershipId: m.id, name: m.public_name }])
+  }
+  return names
 }
 
 // 相談した人が贈った「ありがとう」の言葉ごとの数

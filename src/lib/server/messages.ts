@@ -2,7 +2,9 @@ import 'server-only'
 
 // やりとり(相談する側と、選ばれた支え手だけ)。中身は DB にだけ置き、知らせには書かない
 import { supabaseAdmin } from '@/lib/supabase/server'
+import { namesIndividual } from '@/lib/domain/individualName'
 import type { CaseAccess } from './caseAccess'
+import { photoOfferIds } from './individualIdentity'
 import { insertOnce } from './submission'
 
 export const MESSAGE_MAX = 2000
@@ -18,6 +20,8 @@ export type ThreadMessage = {
   // 団体の名前と、書いた人の名前。書いた人が退会していれば名前は入らず、画面が「退会した人」を足す
   senderLabel: string
   senderWithdrawn: boolean
+  // 本名で書いた個人の支え手に顔写真があれば、その申し出の id(/api/cases/[id]/offers/[offerId]/photo で読む。#178)。自分の文は null
+  senderPhotoOfferId: string | null
   originalLanguage: string | null
   translation: string | null
   createdAt: string
@@ -61,6 +65,7 @@ export async function listThread(access: CaseAccess, userId: string, lang: strin
   const { data, error } = await q.order('created_at', { ascending: false }).limit(500)
   if (error) throw error
   const rows = ((data ?? []) as MessageRow[]).reverse()
+  const photos = await photoOfferIds(access.caseRow.id, rows.filter((r) => namesIndividual(r) && r.sender_user_id !== userId).map((r) => r.sender_user_id))
   let translations = new Map<string, string>()
   if (lang && rows.length > 0) {
     const { data: tr } = await supabaseAdmin
@@ -85,6 +90,7 @@ export async function listThread(access: CaseAccess, userId: string, lang: strin
       senderLabel: label,
       // 支え手が退会したときに withdraw_person が名前を消す(migrations/v2_29)
       senderWithdrawn: r.message_type === 'USER' && r.sender_display_name_snapshot === null,
+      senderPhotoOfferId: namesIndividual(r) ? photos.get(r.sender_user_id) ?? null : null,
       originalLanguage: r.original_language,
       translation: translations.get(r.id) ?? null,
       createdAt: r.created_at,

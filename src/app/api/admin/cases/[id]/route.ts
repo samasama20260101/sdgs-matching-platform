@@ -54,7 +54,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const consulteeId = mayTell(c) && (referrals.data ?? []).length > 0 ? c.owner_user_id as string | null : null
   const [orgs, profiles, users] = await Promise.all([
     orgIds.length ? supabaseAdmin.from('organizations').select('id, name').in('id', orgIds) : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
-    individualIds.length ? supabaseAdmin.from('supporter_profiles').select('user_id, real_name').in('user_id', individualIds) : Promise.resolve({ data: [] as { user_id: string; real_name: string }[], error: null }),
+    individualIds.length ? supabaseAdmin.from('supporter_profiles').select('user_id, real_name, photo_path').in('user_id', individualIds) : Promise.resolve({ data: [] as { user_id: string; real_name: string; photo_path: string | null }[], error: null }),
     tellerIds.length || consulteeId ? supabaseAdmin.from('users').select('id, display_name').in('id', [...tellerIds, ...(consulteeId ? [consulteeId] : [])]) : Promise.resolve({ data: [] as { id: string; display_name: string | null }[], error: null }),
   ])
   if (orgs.error ?? profiles.error ?? users.error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
@@ -63,6 +63,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!choosable) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   const orgName = new Map((orgs.data ?? []).map((o) => [o.id as string, o.name as string]))
   const personName = new Map((profiles.data ?? []).map((p) => [p.user_id as string, p.real_name as string]))
+
+  const withPhoto = new Set((profiles.data ?? []).filter((p) => p.photo_path).map((p) => p.user_id as string))
 
   const subject = c.subject_type as SubjectType
   const text = new Map(optionsFor(subject).map((o) => [o.id, o.text]))
@@ -122,6 +124,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       hidden: !choosable.some((x) => x.id === o.id),
       acceptedOrder: o.accepted_order,
       createdAt: o.created_at,
+      // 顔写真のある個人の支え手。運営は /api/admin/supporters/[userId]/photo で見て、不適切なら外せる(#178)
+      photoUserId: o.supporter_kind === 'INDIVIDUAL' && withPhoto.has(o.supporter_user_id as string) ? o.supporter_user_id : null,
     })),
     referrals: (referrals.data ?? []).map((r) => {
       const e = r.directory_entries as unknown as { name: string; phone: string | null; kind: string; website_url: string | null; visibility: string; verification_status: string } | null

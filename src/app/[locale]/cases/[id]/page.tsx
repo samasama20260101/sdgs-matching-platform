@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
+import { facePhotoPath, usePrivateImages } from '@/lib/client/usePrivateImages'
 import { Link } from '@/i18n/navigation'
 import { THANKS_WORDS, type ThanksWord } from '@/lib/domain/offers'
 import { AppFrame } from '@/components/app/AppShell'
@@ -18,6 +19,7 @@ import { Button, Chip, chipOff, chipOn, cx, Disclosure, ErrorNote, Facts, Frame,
 import { LineIcon } from '@/components/app/LineIcon'
 import { Thread } from '@/components/thread/Thread'
 import { Referrals } from '@/components/consult/Referrals'
+import { FacePhoto } from '@/components/supporters/FacePhoto'
 import type { ConsulteeCaseView, ConsulteeOffer } from '@/lib/server/consulteeView'
 import { caseTitle } from '@/lib/domain/intake'
 import { addendumDate } from '@/lib/domain/caseAddenda'
@@ -35,7 +37,7 @@ function Steps({ c }: { c: ConsulteeCaseView }) {
 }
 
 // 届いた申し出の 1 件。相手の言葉が選ぶ手がかりなので 2 行まで見せ、全文と「今回は見送る」は開いた先に置く(docs/ui_rules.md「画面の文の量」)
-function OfferCard({ offer, canChoose, full, onAct }: { offer: ConsulteeOffer; canChoose: boolean; full: boolean; onAct: (action: 'accept' | 'decline') => Promise<void> }) {
+function OfferCard({ offer, face, canChoose, full, onAct }: { offer: ConsulteeOffer; face: string | undefined; canChoose: boolean; full: boolean; onAct: (action: 'accept' | 'decline') => Promise<void> }) {
   const t = useTranslations('consult.offers')
   const [busy, setBusy] = useState(false)
   const [opened, setOpened] = useState(false)
@@ -53,12 +55,15 @@ function OfferCard({ offer, canChoose, full, onAct }: { offer: ConsulteeOffer; c
         <button type="button" aria-expanded={opened} aria-controls={bodyId} onClick={() => setOpened((v) => !v)} className="flex min-h-[44px] w-full items-center gap-3 text-left">
           {/* eslint-disable-next-line @next/next/no-img-element -- Workers では next/image の最適化を使わない。写真は 512px の正方形 */}
           {offer.photoUrl && <img src={offer.photoUrl} alt="" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 rounded-tool bg-heat-1 object-cover" />}
+          {/* 顔写真があるときの形は、支え手が載せる画面(/support/photo)の見本と同じ */}
+          <FacePhoto src={face} size="lg" />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-bold text-pretty">{individual ? t('individualName', { name: offer.name }) : offer.name}</span>
+            <span className="font-bold text-pretty">{individual ? t(face ? 'individualShort' : 'individualName', { name: offer.name }) : offer.name}</span>
+            {face && <span className="text-note text-mist">{t('individualKind')}</span>}
             {checked.length > 0 && (
               <span className="flex items-start gap-1 text-note text-leaf-ink">
                 <LineIcon name="check" size={16} className="mt-1 shrink-0" />
-                <span className="flex flex-wrap gap-x-4">{checked.map((f) => <span key={String(f)}>{f}</span>)}</span>
+                <span className="flex flex-wrap gap-x-4">{checked.map((f) => <span key={String(f)} className="text-balance">{f}</span>)}</span>
               </span>
             )}
           </span>
@@ -227,6 +232,8 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
   // 相手の書いた言葉で終わっている(こちらが返す番)。やりとりの枠を黄色にする
   const [replyDue, setReplyDue] = useState(false)
   const loadMessage = loadError ? (loadError instanceof ApiError && loadError.status === 404 ? t('notFound') : t('loadFailed')) : null
+  // 個人の支え手の顔写真(#178)。見てよいかは API が毎回確かめる
+  const images = usePrivateImages((data?.case.offers ?? []).filter((o) => o.facePhoto).map((o) => facePhotoPath(id, o.id)))
 
   const actOnOffer = async (offerId: string, action: 'accept' | 'decline') => {
     setError(null)
@@ -319,14 +326,14 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
 
       {choosing && (
         <Frame kind="turn" title={<span className="whitespace-nowrap">{tOffers('arrived', { count: waiting.length })}</span>} aside={<span className="flex items-center gap-2 text-note">{room}<Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip></span>} list>
-          {waiting.map((o) => <OfferCard key={o.id} offer={o} canChoose={data.canDecide} full={full} onAct={(a) => actOnOffer(o.id, a)} />)}
+          {waiting.map((o) => <OfferCard key={o.id} offer={o} face={images.get(facePhotoPath(id, o.id))} canChoose={data.canDecide} full={full} onAct={(a) => actOnOffer(o.id, a)} />)}
         </Frame>
       )}
 
       {chosen.length > 0 && (
         <Frame kind={replyDue && !choosing && !askingResolved ? 'turn' : 'plain'} title={c.status === 'RESOLVED' ? t('togetherDone') : t('together')}>
           <Facts className="text-body">
-            {chosen.map((o) => <span key={o.id} className="text-ink">{o.withdrawn ? tRow('formerUser') : o.name}{o.acceptedOrder === 1 && <span className="ml-2 text-note text-mist">{tOffers('lead')}</span>}</span>)}
+            {chosen.map((o) => <span key={o.id} className="flex min-w-0 items-center gap-2 text-ink"><FacePhoto src={images.get(facePhotoPath(id, o.id))} size="md" />{o.withdrawn ? tRow('formerUser') : o.name}{o.acceptedOrder === 1 && <span className="text-note text-mist">{tOffers('lead')}</span>}</span>)}
           </Facts>
           {/* 相談の状態が変わったら(解決・取り消し)、やりとりを読み直して入力欄を閉じる */}
           <Thread key={c.status} caseId={c.id} onReplyDue={setReplyDue} />

@@ -218,3 +218,14 @@ test('退会したあとに書き換えさせない trigger は、相談の中�
   const personGuard = functionBody('keep_withdrawn_person_empty')
   for (const column of ['display_name', 'withdrawn_at', ...USER_ERASED]) assert.match(personGuard, new RegExp(`NEW\\.${column} := OLD\\.${column};`), column)
 })
+
+test('個人の支え手の登録と、公開ページの名前は、退会で残らない。顔写真の本体も、消すファイルの控えに入る', () => {
+  // 登録(本名・顔写真の置き場所など)は行ごと消し、団体の所属は LEFT にする
+  assert.match(person, /DELETE FROM supporter_profiles WHERE user_id = p_user_id;/)
+  assert.match(updateOf(person, 'organization_memberships'), /status = 'LEFT'/)
+  // 行が消えたら写真を控えに入れる・LEFT になったら名前を消す(動きは facePhotoDb.test.ts・publicMemberNameDb.test.ts)
+  const last = (trigger: string) => v2.flatMap((sql) => sql.match(new RegExp(`CREATE TRIGGER ${trigger} [\\s\\S]*?;`, 'g')) ?? []).at(-1) ?? ''
+  assert.match(last('queue_face_photo_deletion'), /AFTER UPDATE OF photo_path OR DELETE ON supporter_profiles/)
+  assert.match(functionBody('queue_face_photo_deletion'), /INSERT INTO pending_file_deletions \(bucket, path\) VALUES \('supporter-face-photos', OLD\.photo_path\)/)
+  assert.match(last('clear_public_name'), /BEFORE INSERT OR UPDATE ON organization_memberships\s+FOR EACH ROW WHEN \(NEW\.public_name IS NOT NULL AND NEW\.status NOT IN \('ACTIVE', 'SUSPENDED'\)\)/)
+})

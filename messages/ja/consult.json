@@ -147,7 +147,8 @@
     "left": "あと{count}件選べます",
     "chosenAll": "{max}件選びました(上限)",
     "chooseLabel": "{name}とやりとりを始める",
-    "agreeInviteLabel": "{name}に加わってもらう"
+    "agreeInviteLabel": "{name}に加わってもらう",
+    "individualKind": "個人の支え手"
   },
   "resolve": {
     "title": "解決の報告が届きました",

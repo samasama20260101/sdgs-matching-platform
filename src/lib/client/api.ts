@@ -40,3 +40,13 @@ export async function apiFetch<T>(path: string, { json, submissionId, ...init }:
   }
   return data as T
 }
+
+// 見てよい人にだけ返す画像(個人の支え手の顔写真)を読む。<img> の src では Bearer を付けられないので、ここで読んで画面の中だけのアドレスにする。
+// 見られない・載せていないときは null。使い終わったら URL.revokeObjectURL で捨てる(usePrivateImages)
+export async function fetchPrivateImage(path: string, signal?: AbortSignal): Promise<string | null> {
+  const token = await accessToken()
+  const response = await fetch(path, { cache: 'no-store', signal, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  if (response.status === 404) return null
+  if (!response.ok) throw new ApiError(response.status, undefined, `HTTP ${response.status}`)
+  return URL.createObjectURL(await response.blob())
+}

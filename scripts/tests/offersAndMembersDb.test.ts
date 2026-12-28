@@ -56,7 +56,7 @@ before(() => {
   ok(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role LOGIN;
     CREATE TABLE users (id uuid PRIMARY KEY, auth_user_id uuid, auth_deleted_at timestamptz, withdrawn_at timestamptz, is_suspended boolean, role text DEFAULT 'PERSON', age_years int, age_base_date date);
-    CREATE TABLE supporter_profiles (user_id uuid PRIMARY KEY, status text DEFAULT 'ACTIVE', real_name text DEFAULT '本名', phone_verified_at timestamptz, remote_ok boolean);
+    CREATE TABLE supporter_profiles (user_id uuid PRIMARY KEY, status text DEFAULT 'ACTIVE', real_name text DEFAULT '本名', phone_verified_at timestamptz, remote_ok boolean, photo_path text);
     CREATE TABLE case_referrals (case_id uuid, directory_entry_id uuid, status text); CREATE TABLE supporter_badges (id uuid, case_id uuid); CREATE TABLE case_addenda (id uuid, case_id uuid, body text, seq int, created_at timestamptz);
     CREATE TABLE organizations (id uuid PRIMARY KEY, display_id text, name text DEFAULT '団体', org_type text DEFAULT 'NPO', status text DEFAULT 'ACTIVE', vetting_status text DEFAULT 'APPROVED', application jsonb DEFAULT '{"purpose":"SUPPORT"}', region_country text, prefecture text, photo_path text, contact_email text, approved_at timestamptz, approved_by_user_id uuid, reception_status text);
     CREATE TABLE organization_memberships (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, user_id uuid, role text DEFAULT 'MEMBER', status text DEFAULT 'ACTIVE', joined_at timestamptz, left_at timestamptz, created_at timestamptz DEFAULT now());
@@ -72,7 +72,7 @@ before(() => {
       accepted_order int, accepted_at timestamptz, accepted_by_user_id uuid, invited_by_offer_id uuid, declined_at timestamptz, declined_by_user_id uuid, withdrawn_at timestamptz, withdrawn_by_user_id uuid, withdrawal_reason text, created_at timestamptz DEFAULT now(), updated_at timestamptz);
     CREATE UNIQUE INDEX ON offers (case_id, accepted_order) WHERE status = 'ACCEPTED' AND accepted_order IS NOT NULL;
     CREATE TABLE messages (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), sender_user_id uuid NOT NULL, message_type text, content text, created_at timestamptz DEFAULT now());
-    CREATE TABLE pending_file_deletions (bucket text, path text, created_at timestamptz);
+    CREATE TABLE pending_file_deletions (bucket text, path text, created_at timestamptz, delete_after timestamptz DEFAULT now());
     CREATE TABLE audit_logs (actor_user_id uuid, organization_id uuid, action text, target_table text, target_id uuid, metadata jsonb);
     ${lastOwner}
     CREATE TRIGGER prevent_last_active_organization_owner_removal BEFORE DELETE OR UPDATE ON organization_memberships FOR EACH ROW EXECUTE FUNCTION prevent_last_active_organization_owner_removal();
@@ -277,7 +277,7 @@ test('止めた個人の支え手・いま支えられない団体の待って�
   const { buildConsulteeView } = await import('../../src/lib/server/consulteeView')
   const { waitingOfferCounts } = await import('../../src/lib/server/offerStanding')
   type CaseRow = Parameters<typeof buildConsulteeView>[0]
-  const shown = async () => (await buildConsulteeView({ id: CASE, subject_organization_id: null, intake_qna: {} } as CaseRow)).offers.map((o) => o.id)
+  const shown = async () => (await buildConsulteeView({ id: CASE, status: 'OPEN', subject_organization_id: null, intake_qna: {} } as CaseRow)).offers.map((o) => o.id)
   const choose = (offerId: string) => callApi('cases/[id]/offers/[offerId]', 'POST', { params: { id: CASE, offerId }, json: { action: 'accept' } })
   addCase(CASE)
   addOffer(OFFER, CASE, 'PENDING', { user: HELPER })
@@ -321,7 +321,7 @@ test('あとから機微・18歳未満の扱いになった相談では、個人
   const { waitingOfferCounts } = await import('../../src/lib/server/offerStanding')
   const { askable } = await import('../../src/lib/server/coordinator')
   type CaseRow = Parameters<typeof buildConsulteeView>[0]
-  const shown = async () => (await buildConsulteeView({ id: CASE, subject_organization_id: null, intake_qna: {} } as CaseRow)).offers.map((o) => o.id)
+  const shown = async () => (await buildConsulteeView({ id: CASE, status: 'OPEN', subject_organization_id: null, intake_qna: {} } as CaseRow)).offers.map((o) => o.id)
   const counted = async () => (await waitingOfferCounts([{ id: CASE, status: 'OPEN' }])).get(CASE) ?? 0
   const choose = (offerId: string) => callApi('cases/[id]/offers/[offerId]', 'POST', { params: { id: CASE, offerId }, json: { action: 'accept' } })
   ok(`INSERT INTO supporter_profiles (user_id) VALUES ('${HELPER}')`)
@@ -386,7 +386,7 @@ test('相談者の一覧の申し出の数は、詳細に出る申し出と同�
   type CaseRow = Parameters<typeof buildConsulteeView>[0]
   const counts = async (status: string) => [
     (await waitingOfferCounts([{ id: CASE, status }])).get(CASE) ?? 0,
-    (await buildConsulteeView({ id: CASE, subject_organization_id: null, intake_qna: {} } as CaseRow)).offers.filter((o) => o.status === 'PENDING').length,
+    (await buildConsulteeView({ id: CASE, status, subject_organization_id: null, intake_qna: {} } as CaseRow)).offers.filter((o) => o.status === 'PENDING').length,
   ]
   addCase(CASE, { status: 'MATCHED' })
   addOffer(OFFER, CASE, 'ACCEPTED', { order: 1 })
@@ -395,7 +395,7 @@ test('相談者の一覧の申し出の数は、詳細に出る申し出と同�
   // 団体が受けると、相談者が選べる申し出になる
   ok(`UPDATE offers SET status = 'PENDING' WHERE id = '${OFFER_B}'`)
   assert.deepEqual(await counts('MATCHED'), [1, 1])
-  assert.equal((await counts('CLOSED'))[0], 0)
+  assert.deepEqual(await counts('CLOSED'), [0, 0])
 })
 
 test('団体を止めると、まだ選ばれていない申し出だけを取り下げ、相談を申し出待ちに戻す', { skip }, async () => {

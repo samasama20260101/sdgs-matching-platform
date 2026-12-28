@@ -1,7 +1,7 @@
 // 支援団体の写真(#178、2026-11-28 岡本さん)。置き場所・大きさの決まりと、受け取った JPEG の検査と付帯情報の削除。
 // 写真は画面(ブラウザ)で正方形に切り抜いて JPEG にしてから送る。サーバーでは画像を描き直さない(Workers で sharp を使えない)ので、
 // ここで形を確かめ、撮った場所などが入る付帯情報(APP1 の Exif・XMP など)を外してから置く。
-// 個人の支え手の顔写真は、プライバシーポリシーの改定と一緒に扱う(この決まりの外)
+// 個人の支え手の顔写真(facePhoto.ts)は、形の検査だけをここと共有する。置き場所と見せる相手は別(非公開)
 
 export const SUPPORTER_PHOTO_BUCKET = 'supporter-photos'
 // 画面で作る写真の一辺(px)。表示は大きくても 64px なので、高精細の画面でも足りる
@@ -60,6 +60,8 @@ export function inspectSupporterPhoto(bytes: Uint8Array): PhotoInspection {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return { ok: false, reason: 'NOT_JPEG' }
   const kept: Uint8Array[] = [bytes.subarray(0, 2)]
   let size: { width: number; height: number } | null = null
+  let scanned = false
+  let ended = false
   let i = 2
   while (i < bytes.length) {
     if (bytes[i] !== 0xff) return { ok: false, reason: 'BROKEN' }
@@ -70,7 +72,13 @@ export function inspectSupporterPhoto(bytes: Uint8Array): PhotoInspection {
     const marker = bytes[j]
     const segStart = j - 1
     if (isStandalone(marker)) {
-      if (marker === 0xd9) return { ok: false, reason: 'BROKEN' } // 画像の中身より前に終わった
+      if (marker === 0xd9) {
+        if (!scanned) return { ok: false, reason: 'BROKEN' } // 画像の中身より前に終わった
+        // 終わりの印のあとに足された情報(撮影機によっては、撮った場所や元の写真が入る)は写さない
+        kept.push(bytes.subarray(segStart, j + 1))
+        ended = true
+        break
+      }
       kept.push(bytes.subarray(segStart, j + 1))
       i = j + 1
       continue
@@ -85,15 +93,19 @@ export function inspectSupporterPhoto(bytes: Uint8Array): PhotoInspection {
       size = { height: (bytes[dataStart + 1] << 8) | bytes[dataStart + 2], width: (bytes[dataStart + 3] << 8) | bytes[dataStart + 4] }
     }
     if (marker === 0xda) {
-      // 画像の中身(SOS から終わりまで)はそのまま写す
+      // 画像の中身(SOS から次の印まで)はそのまま写す。中身の中の 0xFF は、0x00 か RST0〜7 が続く
       if (!size) return { ok: false, reason: 'BROKEN' }
-      kept.push(bytes.subarray(segStart))
-      break
+      scanned = true
+      let k = segEnd
+      while (k < bytes.length && !(bytes[k] === 0xff && k + 1 < bytes.length && bytes[k + 1] !== 0x00 && bytes[k + 1] !== 0xff && !(bytes[k + 1] >= 0xd0 && bytes[k + 1] <= 0xd7))) k++
+      kept.push(bytes.subarray(segStart, k))
+      i = k
+      continue
     }
     if (!dropSegment(marker, bytes, dataStart, segEnd)) kept.push(bytes.subarray(segStart, segEnd))
     i = segEnd
   }
-  if (!size || kept.length < 2 || kept[kept.length - 1][1] !== 0xda) return { ok: false, reason: 'BROKEN' }
+  if (!size || !ended) return { ok: false, reason: 'BROKEN' }
   if (size.width !== size.height) return { ok: false, reason: 'NOT_SQUARE' }
   if (size.width < MIN_SIDE || size.width > MAX_SIDE) return { ok: false, reason: 'SIZE' }
   const total = kept.reduce((n, k) => n + k.length, 0)

@@ -15,7 +15,7 @@ import { SupporterAvatar } from '@/components/supporters/SupporterAvatar'
 import { isUuid } from '@/lib/api/validation'
 import { SUPPORTER_BADGES, type BadgeKey } from '@/lib/constants/sdgs'
 import { publicSocialLinks, type PublicSocialLink } from '@/lib/domain/publicSupporter'
-import { findPublicSupporter, publicThanksWords } from '@/lib/server/publicSupporters'
+import { findPublicSupporter, publicMemberNames, publicThanksWords } from '@/lib/server/publicSupporters'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,13 +45,15 @@ export default async function SupporterPage({ params }: PageProps) {
 
   // 1 行で読む(まとめて読むと、画面の文の量の検査 scripts/textBudget.ts がこの画面の文を数えられない)
   const t = await getTranslations({ locale, namespace: 'app.supporters.detail' })
-  const [tType, tBadge, tArea, words] = await Promise.all([
+  const [tType, tBadge, tArea, words, memberNames] = await Promise.all([
     getTranslations({ locale, namespace: 'common.supporterType' }),
     getTranslations({ locale, namespace: 'sdgs.badge' }),
     getTranslations({ locale, namespace: 'sdgs.area' }),
     publicThanksWords(supporter.id),
+    publicMemberNames([supporter.id]),
   ])
   const thanks = Object.entries(words).filter(([key]) => isBadgeKey(key)).sort((a, b) => b[1] - a[1])
+  const members = memberNames.get(supporter.id) ?? []
   const thanksTotal = thanks.reduce((n, [, c]) => n + c, 0)
   const areaNames = supporter.areas.map((a) => (locale === 'ja' ? a.name_local : a.name_en))
   // 取り組む社会課題(#211)。相談者の種類ごとの大項目の名前で出す
@@ -115,6 +117,14 @@ export default async function SupporterPage({ params }: PageProps) {
               </ul>
             )}
           </div>
+        )}
+
+        {/* 本人が公開用に入力した名前だけを出す(src/lib/domain/publicMemberName.ts) */}
+        {members.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <SectionLabel>{t('membersTitle')}</SectionLabel>
+            <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-body leading-[1.7]">{members.map((m) => <li key={m.membershipId} className="min-w-0 wrap-anywhere">{m.name}</li>)}</ul>
+          </section>
         )}
 
         {/* 幅は名前の長さに合わせて分ける(等分だと、文字「大きい」のスペイン語で隣に重なる) */}

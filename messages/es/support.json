@@ -580,7 +580,11 @@
     "socialUrlError": "Introduce una URL que empiece por https://",
     "socialAccountError": "{key, select, twitter {Introduce tu nombre de usuario que empieza por @ o la URL de tu página de X} other {Introduce tu nombre de usuario en letras y números o la URL de tu página de Instagram}}",
     "socialServiceError": "{key, select, line {Introduce la URL de tu cuenta oficial de LINE (ejemplo: https://lin.ee/…)} other {Introduce la URL de tu página de Facebook (ejemplo: https://www.facebook.com/…)}}",
-    "photoRemoveFailed": "No pudimos quitar la foto. Inténtalo de nuevo."
+    "photoRemoveFailed": "No pudimos quitar la foto. Inténtalo de nuevo.",
+    "publicNameNone": "Sin mostrar",
+    "publicNameOf": "Nombre en la página pública: {name}",
+    "publicNameRemove": "Borrar el nombre de la página pública",
+    "publicNameMine": "Tu nombre en la página pública"
   },
   "world": {
     "back": "Mi contribución",
@@ -961,5 +965,51 @@
     "continue": "Aceptar y continuar",
     "later": "Ahora no. Ir a las pantallas para consultar",
     "error": "No se pudo guardar tu aceptación. Inténtalo de nuevo."
+  },
+  "photo": {
+    "title": "Foto tuya (opcional)",
+    "tipLabel": "Sobre tu foto",
+    "tip": "Elige una foto donde salgas solo tú. Antes de guardarla borramos los datos del archivo, como el lugar donde se tomó. Nuestro equipo puede borrar fotos que no sean adecuadas.",
+    "preview": "Lo que ve quien consulta",
+    "whoSees": "Solo la ven quienes consultan y reciben tu ofrecimiento (también los miembros, si es una empresa o comunidad), quienes apoyan contigo y nuestro equipo.",
+    "slot": "Aquí va tu foto",
+    "choose": "Elegir una foto donde salgas solo tú",
+    "post": "Usar esta foto",
+    "again": "Elegir otra",
+    "change": "Cambiar por otra foto",
+    "remove": "Quitar la foto",
+    "saved": "Foto añadida",
+    "removed": "Foto quitada",
+    "tooSmall": "La foto es demasiado pequeña. Elige una más grande.",
+    "unreadable": "No pudimos leer esta foto. Elige otra.",
+    "failed": "No pudimos añadir la foto. Inténtalo de nuevo.",
+    "removeFailed": "No pudimos quitar la foto. Inténtalo de nuevo.",
+    "loadFailed": "No pudimos cargarlo. Vuelve a abrir la página.",
+    "notRegistered": "Solo pueden añadir una foto quienes están registrados para apoyar a título individual."
+  },
+  "publicName": {
+    "title": "Nombre en la página pública",
+    "tipLabel": "Sobre el nombre en la página pública",
+    "tip": "Cuando cierras tu cuenta o dejas la organización, borramos tu nombre de la página pública. Quienes administran la organización o nuestro equipo pueden borrar nombres que no sean adecuados.",
+    "field": "Nombre que se mostrará",
+    "sameAsNickname": "Es igual al apodo que usas al consultar. Alguien podría darse cuenta de que una consulta es tuya.",
+    "preview": "Página que cualquiera puede ver",
+    "members": "Miembros",
+    "placeholder": "(nombre)",
+    "searchNote": "Puedes dejar de publicarlo cuando quieras. Después, el nombre puede seguir un tiempo en los buscadores.",
+    "publish": "Publicar este nombre",
+    "change": "Cambiar a este nombre",
+    "remove": "Dejar de publicarlo",
+    "published": "Nombre publicado",
+    "removed": "Tu nombre ya no se publica",
+    "errors": {
+      "LENGTH": "Usa 40 caracteres como máximo.",
+      "CHARACTERS": "Hay caracteres invisibles, como saltos de línea. Borra el campo y escribe el nombre de nuevo.",
+      "URL": "No se pueden usar URL."
+    },
+    "failed": "No pudimos guardarlo. Inténtalo de nuevo.",
+    "removeFailed": "No pudimos dejar de publicarlo. Inténtalo de nuevo.",
+    "notListed": "Podrás publicar tu nombre cuando nuestro equipo haya aprobado la organización.",
+    "fieldHint": "No tiene que ser tu nombre real."
   }
 }

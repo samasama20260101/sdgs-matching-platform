@@ -6,7 +6,7 @@ import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { myOrgRole } from '@/lib/server/orgAccess'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
-import { SUPPORTER_PHOTO_MAX_BYTES } from '@/lib/domain/supporterPhoto'
+import { photoFailureResponse, readPhotoUpload } from '@/lib/server/photoUpload'
 import { removeSupporterPhoto, saveSupporterPhoto } from '@/lib/server/supporterPhotos'
 
 const SERVER_ERROR = { error: 'サーバーエラーが発生しました' }
@@ -28,20 +28,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params
   const who = await authorize(request, id)
   if ('response' in who) return who.response
-  // 本文を読む前に大きさを見る(フォームの区切りの分だけ余裕を持たせる)
-  const declared = Number(request.headers.get('content-length') ?? '0')
-  if (declared > SUPPORTER_PHOTO_MAX_BYTES + 64 * 1024) return NextResponse.json({ error: '写真が大きすぎます', code: 'TOO_LARGE' }, { status: 413 })
-  const form = await request.formData().catch(() => null)
-  const file = form?.get('file')
-  if (!(file instanceof Blob)) return NextResponse.json({ error: '写真を選んでください', code: 'INVALID' }, { status: 400 })
-  if (file.size > SUPPORTER_PHOTO_MAX_BYTES) return NextResponse.json({ error: '写真が大きすぎます', code: 'TOO_LARGE' }, { status: 413 })
-  const result = await saveSupporterPhoto(id, new Uint8Array(await file.arrayBuffer()))
-  if (!result.ok) {
-    if (result.code === 'INVALID_IMAGE') return NextResponse.json({ error: '写真を読み取れませんでした', code: 'INVALID_IMAGE', reason: result.reason }, { status: 400 })
-    if (result.code === 'NOT_FOUND') return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (result.code === 'CONFLICT') return NextResponse.json({ error: 'ほかの操作と重なりました。もう一度お試しください', code: 'CONFLICT' }, { status: 409 })
-    return NextResponse.json(SERVER_ERROR, { status: 500 })
-  }
+  const upload = await readPhotoUpload(request)
+  if ('response' in upload) return upload.response
+  const result = await saveSupporterPhoto(id, upload.bytes)
+  if (!result.ok) return photoFailureResponse(result)
   await supabaseAdmin.from('audit_logs').insert({ actor_user_id: who.userId, organization_id: id, action: 'organization.photo_update', target_table: 'organizations', target_id: id, metadata: {} })
   return NextResponse.json({ ok: true, photoUrl: result.photoUrl })
 }
@@ -51,11 +41,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const who = await authorize(request, id)
   if ('response' in who) return who.response
   const result = await removeSupporterPhoto(id)
-  if (!result.ok) {
-    if (result.code === 'NOT_FOUND') return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (result.code === 'CONFLICT') return NextResponse.json({ error: 'ほかの操作と重なりました。もう一度お試しください', code: 'CONFLICT' }, { status: 409 })
-    return NextResponse.json(SERVER_ERROR, { status: 500 })
-  }
+  if (!result.ok) return photoFailureResponse(result)
   if (result.removed) await supabaseAdmin.from('audit_logs').insert({ actor_user_id: who.userId, organization_id: id, action: 'organization.photo_remove', target_table: 'organizations', target_id: id, metadata: {} })
   return NextResponse.json({ ok: true })
 }

@@ -147,7 +147,8 @@
     "left": "Puedes elegir {count} más",
     "chosenAll": "Elegiste {max} (el máximo)",
     "chooseLabel": "Empezar a conversar con {name}",
-    "agreeInviteLabel": "Aceptar que se una: {name}"
+    "agreeInviteLabel": "Aceptar que se una: {name}",
+    "individualKind": "Apoyo individual"
   },
   "resolve": {
     "title": "Quien te apoya dice que está resuelto",

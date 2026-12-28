@@ -6,6 +6,8 @@ import { use, useCallback, useState, type ReactNode } from 'react'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { Link } from '@/i18n/navigation'
+import { usePrivateImages } from '@/lib/client/usePrivateImages'
+import { FacePhoto } from '@/components/supporters/FacePhoto'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { Details, Inset } from '@/components/admin/parts'
 import { TELL_RULE, TELL_TIP } from '@/components/admin/tellCopy'
@@ -58,7 +60,7 @@ type AdminCase = {
 type Payload = {
   case: AdminCase
   // hidden: 待っているが、支え手がいまは支えられないか、この相談を開けないので、相談者には出していない
-  offers: { id: string; kind: string; name: string; status: string; hidden: boolean; acceptedOrder: number | null; createdAt: string }[]
+  offers: { id: string; kind: string; name: string; status: string; hidden: boolean; acceptedOrder: number | null; createdAt: string; photoUserId: string | null }[]
   referrals: { id: string; status: string; consentedAt: string | null; toldAt: string | null; toldBy: string | null; name: string; phone: string | null; website: string | null; unlisted?: boolean; phoneUnchecked?: boolean }[]
   suggestions: { rank: number; reason: string | null; method: string; name: string; phone: string | null; website: string | null }[]
 }
@@ -87,6 +89,26 @@ function Section({ title, tip, children }: { title: string; tip?: ReactNode; chi
 // 名前と、補足の事実を並べた 1 行
 function Line({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return <li className="flex flex-col gap-1 py-3"><span className="text-body">{title}</span><Facts>{children}</Facts></li>
+}
+
+// 個人の支え手の顔写真(#178)。押したときだけ読む(見たことが記録に残る)。不適切な写真は削除できる
+function SupporterFace({ userId, name }: { userId: string; name: string }) {
+  const path = `/api/admin/supporters/${userId}/photo`
+  const [open, setOpen] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const src = usePrivateImages(open ? [path] : []).get(path)
+  const remove = async () => {
+    try {
+      await apiFetch(path, { method: 'DELETE' })
+      setOpen(false)
+      setMessage('顔写真を削除しました')
+    } catch {
+      setMessage('顔写真を削除できませんでした。もう一度お試しください。')
+    }
+  }
+  if (message) return <span role="status">{message}</span>
+  if (!open) return <Button variant="quiet" aria-label={`${name}: 顔写真を見る`} onClick={() => setOpen(true)}>顔写真を見る</Button>
+  return <span className="flex items-center gap-4"><FacePhoto src={src} size="lg" /><Button variant="quiet" aria-label={`${name}: 顔写真を削除する`} onClick={() => void remove()}>顔写真を削除する</Button></span>
 }
 
 // 運営は相談を機微として扱うことができる。
@@ -230,6 +252,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
                   <Chip color={o.status === 'ACCEPTED' ? 'leaf' : 'steel'}>{o.hidden ? '相談者には非表示' : OFFER_STATUS[o.status] ?? o.status}{o.status === 'ACCEPTED' && o.acceptedOrder === 1 ? '(主担当)' : ''}</Chip>
                   <span>{o.kind === 'ORGANIZATION' ? '支援団体' : '個人の支え手'}</span>
                   <span>{jst(o.createdAt)}</span>
+                  {o.photoUserId && <SupporterFace key={o.photoUserId} userId={o.photoUserId} name={o.name} />}
                 </Line>
               ))}
             </Rows>
