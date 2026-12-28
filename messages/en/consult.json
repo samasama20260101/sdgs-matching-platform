@@ -240,7 +240,6 @@
     "rateLimit": "Too many wrong codes. Please wait a little"
   },
   "trial": {
-    "badge": "Trial",
     "title": "Try writing a consultation",
     "subtitle": "Try writing and sending a request, in the same order as the real service. No sign-up or login needed.",
     "safe": "What you write is not saved or sent to support organizations or AI.",
@@ -306,8 +305,8 @@
     "ctaSupportTitle": "If you or your support organization want to help",
     "ctaSupport": "Register as a supporter",
     "retry": "Try again",
-    "sensitiveTitle": "In this trial, please do not write about illness, disability or being a victim of crime",
-    "sensitiveBody": "Please also leave out medical treatment or medicine, criminal records, race and religion. All of these are information that needs special care. To try this out, use a made-up story or the sample text. You can write about them in a real request after you register."
+    "sensitiveTitle": "In this trial, please do not write about illness, disability or similar matters",
+    "sensitiveBody": "Please also leave out medical treatment or medicine, being a victim of crime, criminal records, race and religion. All of these are information that needs special care. Use a made-up story or the example. You can write about them in a real request."
   },
   "cancel": {
     "lead": "If you cancel, you won't receive offers from supporters anymore.",
