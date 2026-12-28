@@ -19,7 +19,7 @@ export function maskNewsMaterials<T extends Record<string, string | undefined>>(
   return { materials: masked, hidden }
 }
 
-// 下書きに伏せた印がそのまま残ったら「[要確認: 電話番号]」に替える。[要確認] が残っている間は公開できない(bodyBlocks.ts)
+// 下書きに伏せた印がそのまま残ったら「[要確認: 電話番号]」に替える。[要確認] や印が残っている間は公開できない(bodyBlocks.ts)
 export function confirmHiddenParts(text: string): string {
   return (Object.keys(PII_PLACEHOLDERS) as PiiCategory[]).reduce((t, cat) => t.replaceAll(PII_PLACEHOLDERS[cat], `[要確認: ${label(cat)}]`), text)
 }

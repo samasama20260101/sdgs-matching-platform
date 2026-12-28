@@ -1,5 +1,8 @@
 // お知らせ AI 下書きのプロンプトの回帰テスト(インタビューの締めの一文)。実行: npm run test:units
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { stubModules } from './apiOnPostgres'
 import { buildNewsDraftPrompt, interviewClosing } from '../../src/lib/news/draftPrompt'
 import { confirmHiddenParts, hiddenNote } from '../../src/lib/news/draftMask'
 import { hasUnresolvedPlaceholder } from '../../src/lib/news/bodyBlocks'
@@ -66,5 +69,21 @@ assert.ok(hasUnresolvedPlaceholder(draft))
 // 何を伏せたかを運営に知らせる
 assert.equal(hiddenNote({ phone: 2, url: 1 }), '材料の連絡先などは、AI に送る前に伏せました(URL 1件・電話番号 2件)。記事に載せるものは、材料を見て書き足してください。')
 assert.equal(hiddenNote({}), '')
+
+// 本物の下書きの処理に、AI の答えだけを差し替えて通す
+let reply: { title: string; body: string }
+let sent = ''
+stubModules({
+  'server-only': {},
+  '@/lib/ai/client': { isAiConfigured: () => true, generateJson: async (_task: string, p: { user: string }) => { sent = p.user; return { ok: true, json: reply } } },
+})
+test('AI の答えに伏せた印が残っても、題と本文の両方で [要確認] にして返す', async () => {
+  const { generateNewsDraft } = (await import(join(process.cwd(), 'src/lib/newsDraft.ts'))) as typeof import('../../src/lib/newsDraft')
+  reply = { title: '【電話番号】の変更', body: '新しい番号は【電話番号】、住所は【住所】です' }
+  assert.deepEqual(await generateNewsDraft('NOTICE', { notes: '番号が 090-1234-5678 に変わる' }), {
+    ok: true, draft: { title: '[要確認: 電話番号]の変更', body: '新しい番号は[要確認: 電話番号]、住所は[要確認: 住所]です' }, hidden: { phone: 1 },
+  })
+  assert.ok(sent.includes('番号が 【電話番号】 に変わる') && !sent.includes('090'))
+})
 
 console.log('newsDraftPrompt: ok')

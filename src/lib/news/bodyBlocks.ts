@@ -1,5 +1,6 @@
 // お知らせ本文の段落分け(公開側の描画と管理画面のプレビューで共用、サーバー/クライアントどちらでも使える)。
 // 書式: 空行=段落 / 行頭「## 」=小見出し
+import { PII_PLACEHOLDERS } from '../pii'
 
 export type NewsBlock =
   | { kind: 'heading'; text: string }
@@ -49,9 +50,9 @@ export function newsCardUrls(post: { body: string; external_url: string | null }
   return post.external_url ? [...urls, post.external_url] : urls
 }
 
-// AI の下書きが「材料にない情報」に残す印。これが残ったままでは公開させない
+// AI の下書きが「材料にない情報」に残す印と、AI に送る前に連絡先などを伏せた印(【電話番号】など)。どちらかが残ったままでは公開させない
 const PLACEHOLDER_PATTERN = /[[［【(（]\s*要確認/
 
 export function hasUnresolvedPlaceholder(...texts: string[]) {
-  return texts.some((text) => PLACEHOLDER_PATTERN.test(text))
+  return texts.some((text) => PLACEHOLDER_PATTERN.test(text) || Object.values(PII_PLACEHOLDERS).some((mark) => text.includes(mark)))
 }

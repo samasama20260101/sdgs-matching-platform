@@ -630,7 +630,7 @@ export default function AdminNewsPage() {
 
     const isSupporterJoined = form.category === 'SUPPORTER_JOINED'
     const isUrlSource = URL_SOURCE_CATEGORIES.includes(form.category)
-    // AI の下書きが残す「[要確認]」(公開はサーバーでも止める)
+    // AI の下書きが残す「[要確認]」と、伏せた印(公開はサーバーでも止める)
     const hasPlaceholder = hasUnresolvedPlaceholder(form.title, form.body)
     const query = listQuery.trim().toLowerCase()
     const visiblePosts = posts.filter((p) =>
@@ -922,7 +922,7 @@ export default function AdminNewsPage() {
                             {hasPlaceholder && (
                                 <p className="m-0 flex gap-2 rounded-tool bg-kinari p-4 leading-[1.6]">
                                     <LineIcon name="warn" size={20} className="shrink-0 text-coral" />
-                                    <span>「[要確認]」が残っています。AI が材料から分からなかった所なので、正しい内容に書き換えてください。残っている間は公開できません(下書きとしては保存できます)。</span>
+                                    <span>「[要確認]」か、連絡先などを伏せた印(【電話番号】など)が残っています。正しい内容に書き換えるか、消してください。残っている間は公開できません(下書きとしては保存できます)。</span>
                                 </p>
                             )}
 
