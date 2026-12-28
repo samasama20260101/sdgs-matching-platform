@@ -7,7 +7,7 @@ import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { recruitmentDb, id, today, COORDINATOR, JOB, JOB_B, NAME, ORG, OTHER_JOB, OTHER_ORG, P } from './recruitmentFixture'
+import { recruitmentDb, id, today, COORDINATOR, JOB, JOB_B, LIFE, NAME, ORG, OTHER_JOB, OTHER_ORG, P } from './recruitmentFixture'
 
 const MIGRATION = 'v2_45_recruitments.sql'
 const db = recruitmentDb('recruitmentWithdrawalDb', 55447)
@@ -16,18 +16,6 @@ const { skip, ok } = db
 before(() => { if (!skip) { db.start(); old.start() } })
 after(() => { if (!skip) { db.stop(); old.stop() } })
 beforeEach(() => { if (!skip) db.reset() })
-
-// 相談・申し出・やりとり・社会貢献の記録・同意のある人たち
-const LIFE = `
-  INSERT INTO cases (id, title, description_free, owner_user_id, status, display_id) VALUES ('${id(51)}', '題', '本文', '${P.相談者}', 'MATCHED', 'C-1'), ('${id(52)}', '題', '本文', '${P.相談者}', 'OPEN', 'C-2'), ('${id(53)}', '題', '本文', '${P.花子}', 'OPEN', 'C-3');
-  INSERT INTO offers (id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, created_by_user_id, message, status, accepted_order, accepted_at) VALUES
-    ('${id(61)}', '${id(51)}', 'INDIVIDUAL', '${P.花子}', NULL, '${P.花子}', '手伝います', 'ACCEPTED', 1, now()), ('${id(62)}', '${id(51)}', 'ORGANIZATION', '${P.管理者}', '${ORG}', '${P.管理者}', '手伝います', 'ACCEPTED', 2, now()),
-    ('${id(63)}', '${id(52)}', 'INDIVIDUAL', '${P.花子}', NULL, '${P.花子}', '手伝います', 'PENDING', NULL, NULL), ('${id(64)}', '${id(53)}', 'ORGANIZATION', '${P.他団体の管理者}', '${OTHER_ORG}', '${P.他団体の管理者}', '手伝います', 'PENDING', NULL, NULL);
-  INSERT INTO messages (id, case_id, sender_user_id, content, sender_display_name_snapshot, sender_role_snapshot) VALUES ('${id(71)}', '${id(51)}', '${P.花子}', 'やりとり', '${NAME.花子}', 'SUPPORTER');
-  INSERT INTO contributions (id, user_id, case_id, kind, points) VALUES ('${id(81)}', '${P.花子}', '${id(51)}', 'RESOLVED', 1);
-  INSERT INTO record_publications (user_id, token) VALUES ('${P.花子}', 'abcdefghijklmnopqrstuv');
-  UPDATE organization_memberships SET public_name = '公開 花子' WHERE user_id = '${P.メンバー}';
-  UPDATE supporter_profiles SET photo_path = user_id || '/${id(91)}.jpg' WHERE user_id = '${P.花子}'`
 
 const OPERATIONS: Record<string, string> = {
   個人の支え手の退会: `SELECT withdraw_person('${P.花子}', '{}', false, false)`,
@@ -50,7 +38,8 @@ const OPERATIONS: Record<string, string> = {
 test('募集が 0 件のとき、どの操作も、この移行の前と同じ答え・同じ結果になる', { skip }, () => {
   // すべての表の中身(地域の一覧は除く)。時刻と、DB が付ける番号は、流すたびに変わるので伏せる
   const tables = old.ok(`SELECT string_agg(c.relname, ',' ORDER BY c.relname) FROM pg_class c WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname NOT IN ('municipalities', 'regions')`).split(',')
-  const steady = (row: string) => row.replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d[.\d]*([+-]\d\d(:\d\d)?)?/g, '時刻').replace(/(USR|ADM|ORG)-\d+/g, '番号').replace(/(?!00000000)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'id')
+  // v2_46 が contributions に足した列は、手伝いの記録のほかでは NULL
+  const steady = (row: string) => row.replace(', "recruitment_application_id": null', '').replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d[.\d]*([+-]\d\d(:\d\d)?)?/g, '時刻').replace(/(USR|ADM|ORG)-\d+/g, '番号').replace(/(?!00000000)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'id')
   const all = tables.map((t) => `SELECT '${t} ' || to_jsonb(r)::text FROM ${t} r`).join(' UNION ALL ')
   const dump = (d: typeof db) => d.ok(all).split('\n').map(steady).sort()
   for (const [name, operation] of Object.entries(OPERATIONS)) {
