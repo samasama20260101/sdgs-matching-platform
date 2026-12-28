@@ -47,12 +47,12 @@ subject = "明日もsamasama のログインコード / Sign-in code"
 content_path = "../staging/supabase/templates/login-code.html"
 
 [auth.email.template.email_change]
-subject = "明日もsamasama のメールアドレス変更のコード / Code to change your email"
+subject = "明日もsamasama のメールアドレス変更用コード / Code to change your email"
 content_path = "../staging/supabase/templates/email-change-code.html"
 
 [auth.email.notification.email_changed]
 enabled = true
-subject = "明日もsamasama のメールアドレスが変わりました / Your sign-in email was changed"
+subject = "明日もsamasama のメールアドレスが変更されました / Your sign-in email was changed"
 content_path = "../staging/supabase/templates/email-changed-notification.html"
 
 [auth.external.google]

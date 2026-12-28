@@ -14,15 +14,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params
   if (!isUuid(id)) return fail(404, 'お知らせが見つかりません')
   const { audience } = ((await request.json().catch(() => null)) ?? {}) as { audience?: unknown }
-  if (!isNewsMailAudience(audience)) return fail(400, 'メールを送る相手を選んでください')
+  if (!isNewsMailAudience(audience)) return fail(400, 'メールの送信先を選んでください')
   const to = auth.authUser.email
-  if (!to) return fail(409, 'あなたのアカウントにメールアドレスが登録されていないため、自分あてに送れませんでした。「わたし」でメールアドレスを登録してから、もう一度お試しください')
+  if (!to) return fail(409, 'あなたのアカウントにメールアドレスが登録されていないため、テスト送信できませんでした。「マイページ」の画面でメールアドレスを登録してから、もう一度お試しください')
   const { data: post, error } = await supabaseAdmin.from('news_posts').select('id, title, body').eq('id', id).maybeSingle()
   if (error) {
     console.error('[admin/news/mail-test]', error)
-    return fail(500, '保存したお知らせを読み込めなかったため、自分あてに送れませんでした。もう一度お試しください')
+    return fail(500, '保存したお知らせを読み込めなかったため、テスト送信できませんでした。もう一度お試しください')
   }
   if (!post) return fail(404, 'お知らせが見つかりません')
-  if (!(await sendNewsMailTest(post as { id: string; title: string; body: string }, audience, to, auth.appUser.locale))) return fail(502, '試しのメールを送れませんでした。もう一度「自分あてに試しに送る」を押してください')
+  if (!(await sendNewsMailTest(post as { id: string; title: string; body: string }, audience, to, auth.appUser.locale))) return fail(502, 'テストメールを送信できませんでした。もう一度「自分にテスト送信する」を押してください')
   return NextResponse.json({ to })
 }

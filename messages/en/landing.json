@@ -5,7 +5,7 @@
   },
   "news": {
     "listTitle": "News",
-    "listLead": "Announcements from the team, introductions of participating organizations, and interviews.",
+    "listLead": "Announcements from the team, introductions of support organizations, and interviews.",
     "empty": "There are no news posts at the moment.",
     "backToList": "← Back to news",
     "external": "Read more (opens an external site)",
@@ -14,7 +14,7 @@
     "category": {
       "NOTICE": "Notice",
       "MAINTENANCE": "Maintenance",
-      "SUPPORTER_JOINED": "New supporter",
+      "SUPPORTER_JOINED": "Support organization",
       "INTERVIEW": "Interview",
       "TOPIC": "Topics"
     },

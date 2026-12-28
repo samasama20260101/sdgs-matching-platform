@@ -1,6 +1,7 @@
 // コーディネーターの契約・担当・並び(#212)。実行: npm run test:units
 import assert from 'node:assert/strict'
 import {
+  feeWithTax,
   assignmentMatch, contractEndsOn, coordinatorKind, inScope, isAssigned, isContractActive, isContractOver, mailCounts, normalizeAssignment, rankAssigned, scopeCounts, supportStanding, upcomingStart,
   type AssignableCase, type Assignment,
 } from '../../src/lib/domain/coordinator'
@@ -88,4 +89,7 @@ assert.deepEqual(normalizeAssignment('MUNICIPALITY', { ...input, municipalityCod
 assert.deepEqual(normalizeAssignment('INTERMEDIARY', input), { ok: true, value: { nationwide: false, regionCodes: ['JP-40'], municipalityCode: null, issueAreas: ['PERSON:4'] } })
 assert.deepEqual(normalizeAssignment('INTERMEDIARY', { ...input, regionCodes: [], issueAreas: [] }), { ok: false, reason: 'EMPTY' })
 assert.deepEqual(normalizeAssignment('INTERMEDIARY', { ...input, nationwide: true, issueAreas: [] }), { ok: true, value: { nationwide: true, regionCodes: [], municipalityCode: null, issueAreas: [] } })
+// 契約の料金は税込で出す(1 円に満たない分は切り捨て)
+assert.equal(feeWithTax(10000), 11000)
+assert.equal(feeWithTax(1005), 1105)
 console.log('ok coordinator')

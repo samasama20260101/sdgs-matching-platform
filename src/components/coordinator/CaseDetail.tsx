@@ -132,7 +132,7 @@ function RecruitDialog({ caseId, face, org, onClose, onInvite, onDone }: { caseI
       await onDone()
       onClose()
     } catch {
-      setError(t('case.nudgeFailed'))
+      setError(t('case.recruitFailed'))
       setBusy(false)
     }
   }

@@ -13,7 +13,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ in
   if ('response' in auth) return auth.response
   if (!isUuid(invoiceId)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const parsed = schema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: '入力内容を確認してください', code: 'INVALID' }, { status: 400 })
   const { data, error } = await supabaseAdmin.from('coordinator_invoices').update({ paid_on: parsed.data.paidOn }).eq('id', invoiceId).select('id').maybeSingle()
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 })

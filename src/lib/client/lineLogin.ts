@@ -12,7 +12,7 @@ import { LAST_LOGIN_KEY, shouldOfferLineLogin } from '@/lib/domain/lineLogin'
 export const LINE_ENABLED = process.env.NEXT_PUBLIC_LINE_LOGIN_ENABLED === 'true'
 
 // 「LINEでログイン」を出すか。日本語の画面か、この端末で前に LINE で入ったときは、接続元の国を聞かずに出す。
-// ログインのあと(「わたし」)は、接続元でなく本人が答えた住んでいる国(residenceCountry)で決める
+// ログインのあと(「マイページ」)は、接続元でなく本人が答えた住んでいる国(residenceCountry)で決める
 export function useOfferLineLogin(residenceCountry?: string | null): boolean {
   const locale = useLocale()
   const [lastLogin] = useStoredValue(LAST_LOGIN_KEY)

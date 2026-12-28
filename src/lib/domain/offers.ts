@@ -4,6 +4,12 @@
 export const MAX_SUPPORTERS_PER_CASE = 3
 export const OFFER_MESSAGE_MAX = 1000
 
+// 見送り(DECLINED)のうち、招かれた団体が自分で断ったものか。memberIds: その団体のメンバー(抜けた人も含む)。
+// 断った人が退会していると(null)分からないので、相談者の見送りとして扱う
+export function declinedOwnInvitation(offer: { status: string; invited_by_offer_id: string | null; declined_by_user_id?: string | null }, memberIds: ReadonlySet<string>): boolean {
+  return offer.status === 'DECLINED' && offer.invited_by_offer_id !== null && Boolean(offer.declined_by_user_id) && memberIds.has(offer.declined_by_user_id as string)
+}
+
 // ありがとう(相談した人が解決を確定するときに贈る言葉。いくつ選んでも1回のありがとうとして数える、11/5)
 export const THANKS_WORDS = ['very_satisfied', 'quick_response', 'sincere_support', 'problem_solved', 'grateful_partner'] as const
 export type ThanksWord = (typeof THANKS_WORDS)[number]

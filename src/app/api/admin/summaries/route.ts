@@ -22,7 +22,7 @@ export async function PATCH(request: Request) {
   const auth = await requireAdmin(request)
   if ('response' in auth) return auth.response
   const parsed = patchSchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: '入力内容を確認してください', code: 'INVALID' }, { status: 400 })
   const { error } = await supabaseAdmin.from('case_summaries').update({ is_model_case: parsed.data.isModelCase, reviewed_by_user_id: auth.appUser.id, reviewed_at: new Date().toISOString() }).eq('case_id', parsed.data.caseId)
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   return NextResponse.json({ ok: true })

@@ -25,7 +25,7 @@
     "14": "Mar y pesca",
     "15": "Bosques y tierras de cultivo",
     "16": "Derechos y violencia",
-    "17": "Colaboración",
+    "17": "Remesas e internet",
     "18": "Otros problemas fuera de los ODS"
   },
   "indicator": {
@@ -45,7 +45,7 @@
     "2_2_4": "Mi alimentación no es equilibrada",
     "2_3_1": "Me dedico a la agricultura, la ganadería o la silvicultura, pero no logro aumentar la producción",
     "2_3_2": "Tengo una finca pequeña, pero no me alcanza para vivir",
-    "2_4_1": "Tengo una finca, pero no puedo mantenerla de forma sostenible",
+    "2_4_1": "Tengo una finca, pero no veo cómo seguir adelante con ella",
     "3_1_1": "Necesito atención durante o alrededor del embarazo y el parto, pero no la recibo",
     "3_1_2": "Voy a dar a luz pronto, pero no tengo un médico o una matrona que me atienda",
     "3_2_1": "No consigo para mi hijo/a menor de 5 años la atención médica que necesita",
@@ -55,7 +55,7 @@
     "3_3_3": "Tengo síntomas parecidos a la malaria, pero no encuentro dónde me atiendan",
     "3_3_4": "Me diagnosticaron hepatitis B, pero no puedo seguir con los controles y el tratamiento",
     "3_3_5": "Me diagnosticaron dengue u otra enfermedad tropical, pero no puedo recibir el tratamiento que necesito",
-    "3_4_1": "Quiero seguir el tratamiento de cáncer, diabetes o enfermedades del corazón o los pulmones, pero el dinero u otros problemas me lo impiden",
+    "3_4_1": "No puedo continuar el tratamiento de cáncer, diabetes o enfermedades del corazón o los pulmones por falta de dinero u otros problemas",
     "3_4_2": "He pensado seriamente en formas de quitarme la vida",
     "3_5_1": "Quiero superar una adicción al alcohol o a las drogas, pero no he conseguido tratamiento ni apoyo",
     "3_5_2": "La bebida me causa problemas de dinero o de trabajo, y no sé cómo cambiarlo",
@@ -162,7 +162,7 @@
       "13": "Clima y desastres",
       "14": "Mar y pesca",
       "16": "Derechos y violencia",
-      "17": "Colaboración"
+      "17": "Remesas e internet"
     },
     "COMPANY": {
       "1": "Pobreza y apoyo a la vida diaria",
@@ -190,7 +190,7 @@
       "7": "Electricidad y energía",
       "8": "Recursos",
       "9": "Transporte y CO2",
-      "11": "Vivienda y comunidad / Comunidad y desastres",
+      "11": "Vivienda, comunidad y desastres",
       "12": "Recursos y turismo",
       "13": "Gases de efecto invernadero",
       "14": "Mar y pesca",
@@ -205,7 +205,7 @@
       "1_a_2": "No hay suficiente presupuesto público para ofrecer servicios de educación, salud y bienestar",
       "2_3_1": "Queremos aumentar la productividad agrícola, ganadera o forestal, pero nos faltan tecnología o equipos",
       "2_4_1": "No encontramos la forma de mantener la actividad agrícola cuidando el medio ambiente y a quienes trabajan",
-      "2_5_2": "Queremos proteger especies en peligro, pero no tenemos los medios para seguir criándolas o cultivándolas",
+      "2_5_2": "Queremos proteger razas de ganado en peligro de extinción, pero no tenemos los medios para seguir criándolas",
       "2_a_1": "Queremos mejorar la base productiva agrícola, pero el presupuesto y el apoyo públicos no llegan lo suficiente",
       "3_b_2": "Falta ayuda pública para la investigación de medicamentos y la atención básica de salud en países en desarrollo",
       "5_5_2": "No tenemos un sistema para formar y ascender a mujeres a puestos directivos",

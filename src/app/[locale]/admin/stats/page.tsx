@@ -30,10 +30,10 @@ export default function StatsPage() {
     <AdminShell
       title="分析"
       band={() => (
-        <section aria-label="いまの数" className="bg-night text-white">
+        <section aria-label="現在の数値" className="bg-night text-white">
           <div className="grid max-w-[1120px] grid-cols-2 gap-x-8 gap-y-6 px-6 py-6 max-[22.5rem]:px-4 desk:grid-cols-5 desk:px-10 desk:py-8">
             <Figure label="今月の相談" value={s?.thisMonth ?? '—'} unit="件" />
-            <Figure label="解決まで届いた割合" value={s?.resolvedRate ?? '—'} unit="%" />
+            <Figure label="解決した割合" value={s?.resolvedRate ?? '—'} unit="%" />
             <Figure label="24時間申し出なし" value={s?.unmatched ?? '—'} unit="件" />
             <Figure label="支援団体" value={s?.supporters.organizations ?? '—'} unit="団体" />
             <Figure label="個人の支え手" value={s?.supporters.individuals ?? '—'} unit="人" />
@@ -43,7 +43,7 @@ export default function StatsPage() {
     >
       {s && (
         <section className="flex max-w-[880px] flex-col gap-4">
-          <div className="flex items-center gap-2"><SectionLabel>待っている相談の多い指標</SectionLabel><Tip label="使い道">営業と、つなぎ先を集める順番を決めるときに見ます。</Tip></div>
+          <div className="flex items-center gap-2"><SectionLabel>受付中の相談が多い指標</SectionLabel><Tip label="使い方">営業や支え手集めの優先順位を決めるときに使います。</Tip></div>
           {s.waitingByIndicator.length === 0 ? <Lead>ありません。</Lead> : (
             <Rows>
               {s.waitingByIndicator.map(([code, n]) => (

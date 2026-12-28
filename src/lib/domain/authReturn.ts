@@ -9,7 +9,7 @@ const GOOGLE_KEY = 'google_credential'
 
 // ほかのスクリプトより先に URL からトークンを消す小さなスクリプト(layout の <head> のいちばん上に入れる)。
 // あとから消すと、Next.js が読み込んだときの URL を覚えていて書き戻すことがある。
-// エラーの印(error_code など)は「わたし」が読むので、トークンがないときは触らない
+// エラーの印(error_code など)は「マイページ」が読むので、トークンがないときは触らない
 export function dropUrlTokensScript(): string {
   return `try{(function(){var u=new URL(location.href),q=u.searchParams,h=new URLSearchParams(u.hash.slice(1)),k=${JSON.stringify(SESSION_KEYS)};`
     + `var inHash=k.some(function(n){return h.has(n)})||(h.has(${JSON.stringify(GOOGLE_KEY)})&&!/\\/auth\\/callback\\/?$/.test(u.pathname)),inQuery=k.some(function(n){return q.has(n)});`

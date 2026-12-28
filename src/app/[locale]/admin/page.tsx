@@ -10,10 +10,10 @@ import { cx, RowArrow, Rows, SectionLabel } from '@/components/app/ui'
 function WaitingBand({ counts }: { counts: AdminCounts | null }) {
   const total = counts ? ADMIN_TASKS.reduce((sum, t) => sum + counts[t.countKey], 0) : null
   return (
-    <section aria-label="待っている件数" className="bg-night text-white">
+    <section aria-label="対応待ちの件数" className="bg-night text-white">
       <div className="flex max-w-[1120px] flex-col gap-6 px-6 py-6 max-[22.5rem]:px-4 desk:flex-row desk:items-end desk:gap-16 desk:px-10 desk:py-8">
         <p className="m-0 flex flex-col">
-          <span className="text-body text-on-night">運営の対応を待っているもの</span>
+          <span className="text-body text-on-night">運営の対応待ち</span>
           <span className="text-hero font-light leading-[1.3]">{total ?? '—'}<span className="ml-1 text-body">件</span></span>
         </p>
         <ul className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-2 p-0 desk:flex desk:gap-12">
@@ -60,7 +60,7 @@ export default function AdminHomePage() {
     <AdminShell title="運営のホーム" band={(counts) => <WaitingBand counts={counts} />}>
       <div className="grid gap-8 desk:grid-cols-2 desk:gap-10">
         <ToolRows label="対応するもの" tools={ADMIN_TASKS} />
-        <ToolRows label="見る・書く" tools={ADMIN_TOOLS} />
+        <ToolRows label="閲覧・管理" tools={ADMIN_TOOLS} />
       </div>
     </AdminShell>
   )

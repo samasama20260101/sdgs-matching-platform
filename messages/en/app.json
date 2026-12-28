@@ -17,7 +17,7 @@
     "talk": "Messages",
     "learn": "Learn",
     "find": "Find",
-    "me": "Me"
+    "me": "My page"
   },
   "gate": {
     "suspended": "This account can't be used right now. Please contact us through the contact form.",
@@ -34,7 +34,7 @@
       },
       "whoSees": {
         "title": "Who reads a request",
-        "body": "The team running this app, staff of support organizations we have approved, and staff of coordinators under contract with us (such as local governments). Requests made as a company or community are also read by registered individual supporters. Requests about life-threatening situations or violence, and requests from people under 18, are read only by staff who have set up two-step verification and verify each time they sign in. If you register your city or town, staff of local governments and others under contract with us may be able to tell which one a request comes from."
+        "body": "The team running this app, and members of support organizations, local governments and others we have checked through an interview or a contract. Requests made as a company or community can also be read by registered individual supporters. Requests involving danger to life, violence or similar concerns, and requests from people under 18, can be read only by people who complete two-step verification (a second check) each time they sign in. If you register your city or town, staff of local governments and others under contract with us may be able to tell which one a request comes from."
       },
       "sensitive": {
         "title": "Health and family matters",
@@ -65,7 +65,7 @@
       },
       "anthropic": {
         "name": "Anthropic (United States)",
-        "body": "Classifies and summarizes requests with AI and suggests organizations. We send the request with contact details hidden."
+        "body": "Classifies and summarizes requests with AI, suggests organizations and translates messages. We send the text with contact details hidden."
       },
       "cloudflare": {
         "name": "Cloudflare (United States)",
@@ -87,7 +87,7 @@
       "title": "Message translation (you can use the app without agreeing)",
       "body": "When you and the other person use different languages, pressing “See translation” sends the messages to an AI company (Anthropic, United States) to translate them. Contact details are hidden first. Messages you write are also sent when the other person presses “See translation”.",
       "agree": "I agree to sending messages to AI for translation",
-      "note": "If you do not agree, your messages are not sent and you cannot see translations. You can change this any time on the “Me” page (settings)."
+      "note": "If you do not agree, your messages are not sent and you cannot see translations. You can change this any time on “My page”."
     },
     "error": "We could not save this. Please try again.",
     "updatedTitle": "Our Terms of Use and Privacy Policy have changed",
@@ -123,7 +123,7 @@
     "loginTitleEmailOnly": "Continue with your email",
     "codeTitle": "Enter the code we sent you",
     "loginTipLabel": "How signing in works",
-    "loginTip": "There is no password. Next time, sign in the same way. Your email is used for signing in and for notifications you turn on in “Me”. It is never shown to supporters. Signing up with an email you will keep for a long time saves you from changing it later. It doesn't have to be an address from your company or organization.",
+    "loginTip": "There is no password. Next time, sign in the same way. Your email is used for signing in and for notifications you turn on in “My page”. It is never shown to supporters. Signing up with an email you will keep for a long time saves you from changing it later. It doesn't have to be an address from your company or organization.",
     "google": "Continue with Google",
     "googleTrouble": "If you can't continue with Google, enter your email address below. If you signed in with Google before, enter the email address you used then to sign in to the same account. To use Google, tap “Continue with Google on another page.”",
     "googleOtherWay": "Continue with Google on another page",
@@ -162,9 +162,9 @@
     "smsSentTo": "We sent a code by SMS to {phone}.",
     "backToEmail": "Sign in with email",
     "line": "Log in with LINE",
-    "linkLineAfterNote": "After you sign in with your email, connect LINE under “Sign-in methods” in Me. From then on, you can sign in with LINE.",
+    "linkLineAfterNote": "After you sign in with your email, connect LINE under “Sign-in methods” in My page. From then on, you can sign in with LINE.",
     "returningEmailUser": "Used this service with your email before?",
-    "returningEmailUserBody": "If you continue, this will be a separate account from your previous one. We will delete the account just created with LINE. Sign in again with your email, then connect LINE in Me. Your earlier requests and records are still in your email account.",
+    "returningEmailUserBody": "If you continue, this will be a separate account from your previous one. We will delete the account just created with LINE. Sign in again with your email, then connect LINE in My page. Your earlier requests and records are still in your email account.",
     "returningEmailUserRestart": "Sign in again with email",
     "returningEmailUserCancel": "Close"
   },
@@ -178,7 +178,7 @@
   },
   "entry": {
     "fromShop": "You opened this page from a help point QR code",
-    "title": "Leave what's troubling you<br></br>here with us",
+    "title": "Tell us<br></br>what's troubling you",
     "lead": "We won't ask for your real name or phone number. We'll connect you with supporters and support organizations you can talk to.",
     "whose": "Whose problem is it?",
     "entriesLabel": "Ways to ask",
@@ -217,7 +217,7 @@
     "myCases": "Your requests",
     "status": {
       "OPEN": "Waiting for offers",
-      "MATCHED": "Working on it together",
+      "MATCHED": "Getting support",
       "RESOLVED": "Solved",
       "CLOSED": "Closed",
       "CANCELLED": "Cancelled"
@@ -232,7 +232,7 @@
       "step2": "See support organizations that may fit",
       "step2Note": "Right after you send it, we suggest up to 3",
       "step3": "Choose from the offers and talk",
-      "step3Note": "Personal requests are read by organizations we have checked through an interview or a contract"
+      "step3Note": "Personal requests can be read only by the team running this app, and by support organizations, local governments and others we have checked through an interview or a contract"
     },
     "empty": {
       "supporters": "Support organizations taking requests",
@@ -252,7 +252,7 @@
     "noNews": "No news yet."
   },
   "me": {
-    "title": "Me",
+    "title": "My page",
     "checkInput": "Please check what you entered",
     "saveFailed": "We couldn't save this",
     "save": "Save",
@@ -310,7 +310,7 @@
     "lineInUse": "This LINE account is already used by another account. Sign in with that account, or connect a different LINE account.",
     "lineFailed": "We couldn't confirm with LINE. Please try again.",
     "lineMismatch": "You signed in with a different LINE account from the one connected. Please sign in with the connected LINE account.",
-    "backToMe": "Back to Me",
+    "backToMe": "Back to My page",
     "addEmail": "Add an email address",
     "noEmailNote": "Add an email address to receive invitations from organizations and email notifications.",
     "emailNeedsAddress": "Add an email address under “Sign-in methods” to receive these",
@@ -369,7 +369,7 @@
     "lostCannotWithoutLine": "If you do not use LINE, you cannot change your email, because we have no way to confirm that it is you. {rejoin}",
     "lostCannotRelogin": "If you can’t see emails sent to your current address and can’t sign in with {methods} either, you cannot change your email, because we have no way to confirm that it is you. If you sign out now, you will have no way to sign in again. Please stay signed in. If you decide to delete your account, do it before you sign out.",
     "lostCannot": "If you can’t see emails sent to your current address, you cannot change your email, because we have no way to confirm that it is you. If you sign out now, you will have no way to sign in again. Please stay signed in. If you decide to delete your account, do it before you sign out.",
-    "lostRejoin": "To use a new address, you need to delete your account and sign up again. When you delete your account, you can no longer see your requests and messages, and signing up again will not bring them back. If you still want to use a new address, delete your account on the “Me” screen, then sign up with your new address.",
+    "lostRejoin": "To use a new address, you need to delete your account and sign up again. When you delete your account, you can no longer see your requests and messages, and signing up again will not bring them back. If you still want to use a new address, delete your account on the “My page” screen, then sign up with your new address.",
     "stopChange": "Stop changing my email",
     "codeWrongCurrent": "The code is wrong or has expired. Please check that you entered the code sent to your current address. We sent a different code to your new address.",
     "codeWrongNew": "The code is wrong or has expired. Please check that you entered the code sent to your new address. It is different from the code sent to your current address."
@@ -393,7 +393,7 @@
     "staysSummary": "The type of help you asked for, and summaries of your resolved requests (kept without showing whose they were; only our team can read them)",
     "staysSupporterMessages": "Messages you sent as a supporter on other people’s requests (the requester and supporters of that request can read them, shown as from “Former user”)",
     "staysOrganizationCases": "Requests made as a company or community that has other members (its members and the supporters can still read them)",
-    "openCases": "{count, plural, one {# request is} other {# requests are}} still in progress. If you leave, they are withdrawn, and supporters are told only that the person left.",
+    "openCases": "{count, plural, one {# request is} other {# requests are}} still in progress. If you leave, they are cancelled, and supporters are told only that the person left.",
     "successorTitle": "Next admin of {name}",
     "successorLead": "You are the only admin. Please choose who takes over. We will let them know after you leave.",
     "closeTitle": "{name} will be closed",
@@ -404,7 +404,7 @@
     "submit": "Leave the service",
     "needSuccessor": "Choose the next admin to continue",
     "needConfirm": "Check “I understand this cannot be undone” to continue",
-    "back": "Go back to “Me”",
+    "back": "Go back to “My page”",
     "failed": "We could not complete this. Please contact us from the contact form.",
     "loadFailed": "We could not load this. Please try again."
   },

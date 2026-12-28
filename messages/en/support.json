@@ -18,9 +18,10 @@
     "mine": {
       "PENDING": "Offered",
       "INVITED": "You've been invited",
-      "ACCEPTED": "Chosen",
+      "ACCEPTED": "Supporting",
       "DECLINED": "Not chosen",
-      "WITHDRAWN": "Withdrawn"
+      "WITHDRAWN": "Withdrawn",
+      "INVITATION_DECLINED": "Invitation declined"
     },
     "matchBoth": "Matches your issues and area",
     "matchArea": "Matches your issues",
@@ -37,22 +38,22 @@
     "helloIndividual": "Hi, {name}",
     "individual": "Individual supporter",
     "organization": "Support organization",
-    "approved": "Interviewed by samasama",
+    "approved": "Approved",
     "applied": "Application received",
-    "appliedNote": "We've received your application. The samasama team will contact you to set up an interview. After the interview you can make offers.",
+    "appliedNote": "We've received your application. The samasama team will contact you to set up an interview. Once you are approved after the interview, you can make offers.",
     "involved": "Requests you're involved in",
     "forYou": "Requests for you",
     "forYouTipLabel": "Which requests appear",
-    "forYouTip": "Requests matching your social issues or skills and your area come first. Only support organizations see requests from individuals or involving violence or a risk to life.",
+    "forYouTip": "Requests matching your social issues or skills and your area come first. Only support organizations see requests from individuals, requests involving violence or a risk to life, and requests from people under 18.",
     "matchByEmail": "Get the number of matching requests by email each morning",
     "matchAreas": "Choose your organization’s social issues and areas to see matching requests",
     "matchAskAdmin": "Once your organization’s admin chooses its social issues and areas, matching requests appear here.",
     "noneForYou": "No matching requests right now.",
-    "noneUntilApproved": "After the interview, matching requests will appear here.",
+    "noneUntilApproved": "Once the samasama team approves you, matching requests will appear here.",
     "findMore": "See the list of requests",
     "contributions": "My contributions",
     "proxy": "Register a request on behalf",
-    "proxyAfterInterview": "Available after the interview",
+    "proxyAfterInterview": "Available once the samasama team approves you",
     "orgPage": "Organization page",
     "yourTurn": "{count, plural, one {# request is waiting for your reply} other {# requests are waiting for your reply}}",
     "invitedToCase": "The lead supporter invited you",
@@ -66,15 +67,15 @@
   },
   "find": {
     "title": "Find requests",
-    "tipLabel": "How to read the tags",
-    "tip": "Requests from across the country are listed. Those that best match your area and the social issues you work on (or your skills, if you are an individual supporter) come first. Among equal matches, the longest-waiting come first. The numbered tags show the SDG goal and the category of the request. Both are chosen by AI from the request, and the samasama team checks them later. Requests are shown in the language they were written in. Translation is available only for messages exchanged after the requester has chosen you.",
-    "category": "Category",
+    "tipLabel": "How to read the list",
+    "tip": "Requests from across the country are listed. Those that best match your area and the social issues you work on (or your skills, if you are an individual supporter) come first. Among equal matches, the longest-waiting come first. The number shows the SDG goal, and next to it is the social issue. Both are chosen by AI from the request, and the samasama team checks them later. Requests are shown in the language they were written in. Translation is available only for messages exchanged after the requester has chosen you.",
+    "category": "Social issue",
     "all": "All",
-    "involvement": "Involvement",
+    "involvement": "Offer status",
     "notOffered": "Not offered yet",
     "mine": "Offered / supporting",
     "everything": "All",
-    "locked": "Requests that need two-step verification: {count}. To read them, enter your authenticator app code under \"Two-step verification\" on the Me page. If this is your first time, set up the app first. You need a code each time you log in.",
+    "locked": "Requests that need two-step verification: {count}. To read them, enter your authenticator app code under \"Two-step verification\" on My page. If this is your first time, set up the app first. You need a code each time you log in.",
     "loadFailed": "Couldn't load",
     "count": "{count, plural, one {# matching request} other {# matching requests}}",
     "subject": "Whose request",
@@ -93,12 +94,12 @@
     "columnOffers": "Offers",
     "offersCount": "{count}",
     "lockedShort": "{count, plural, one {# more request is} other {# more requests are}} visible after you verify with an authenticator app",
-    "lockedLink": "Verify in “Me” with an authenticator app",
+    "lockedLink": "Verify in “My page” with an authenticator app",
     "lockedTipLabel": "About verification"
   },
   "case": {
     "person": "Request from an individual",
-    "words": "In the requester's words",
+    "words": "The request",
     "since": "Since when",
     "wish": "What they'd like",
     "offerMessage": "Message with your offer (the requester will read it)",
@@ -142,10 +143,17 @@
     "invitation": "You've been invited to support together",
     "acceptInvitation": "Accept",
     "declineInvitation": "Decline",
-    "failed": "Something went wrong",
     "notFound": "Request not found.",
-    "lockedBody": "To read this request, enter your authenticator app code under \"Two-step verification\" on the Me page. You need to do this each time you log in, even if you have done it before.",
-    "addedOn": "Added on {date}"
+    "lockedBody": "To read this request, enter your authenticator app code under \"Two-step verification\" on My page. You need to do this each time you log in, even if you have done it before.",
+    "addedOn": "Added on {date}",
+    "youLeadDone": "You led the support",
+    "youTogetherDone": "You supported together with others",
+    "acceptFailed": "Couldn't accept the invitation. Please try again.",
+    "declineFailed": "Couldn't decline the invitation. Please try again.",
+    "withdrawFailed": "Couldn't withdraw your offer. Please try again.",
+    "withdrawMatchedFailed": "Couldn't stop supporting. Please try again.",
+    "reportPending": "You can't stop supporting while waiting for the requester's reply to your report.",
+    "reportFailed": "Couldn't send the report. Please try again."
   },
   "talk": {
     "title": "Messages",
@@ -154,10 +162,10 @@
   "join": {
     "title": "Become a supporter",
     "tipLabel": "Same account",
-    "tip": "You become a supporter with the same account. Your own requests are never visible from the supporter side.",
+    "tip": "You can register as a supporter with your current account. Requests you made yourself do not appear on your supporter pages.",
     "underAgeTitle": "You can become a supporter from age 18",
     "underAgeBody": "The same rule applies in every country. You can still ask for help as usual.",
-    "underAgeFix": "If your age is wrong, you can correct it on the Me page",
+    "underAgeFix": "If your age is wrong, you can correct it on My page",
     "tab": {
       "individual": "As an individual",
       "organization": "As a support organization"
@@ -174,11 +182,11 @@
     "registerIndividual": "Register as a supporter",
     "individualRegistered": "You're registered as an individual supporter.",
     "realNameRequired": "Please enter your name",
-    "agreeRequired": "You need to agree to continue",
+    "agreeRequired": "To continue, confirm your age and agree to the terms",
     "saveFailed": "Couldn't save",
     "phoneTitle": "Phone verification (needed to make offers)",
     "phoneTipLabel": "How your phone number is used",
-    "phoneTip": "Your number is used only for verification and is never shared with requesters or support organizations. Enter the code sent by SMS.",
+    "phoneTip": "Your number is used only for verification and signing in, and is never shared with requesters or support organizations. Enter the code sent by SMS.",
     "phone": "Phone number (with country code, e.g. +1 …)",
     "phoneInvalid": "Please check the phone number (e.g. +1 415 555 2671)",
     "sendSms": "Send code by SMS",
@@ -228,7 +236,7 @@
     },
     "apply": "Apply",
     "appliedTitle": "Application received",
-    "appliedBody": "The samasama team will contact you to set up an interview. After the interview you can make offers.",
+    "appliedBody": "The samasama team will contact you to set up an interview. Once you are approved after the interview, you can make offers.",
     "toSupportHome": "Go to the supporter home",
     "skillsFor": {
       "PERSON": "For requests from individuals",
@@ -248,7 +256,7 @@
     },
     "checks": {
       "care": {
-        "statement": "We agree that people can care for strangers and people outside their family, even without being paid",
+        "statement": "We agree with caring about strangers and people outside our family, whether or not we are paid for it",
         "note": "This does not mean working unpaid forever or making all support free.",
         "prompt": "How do you think about supporting someone you have never met, who is not family, and from whom you get no thanks or reward? (optional)"
       },
@@ -273,7 +281,7 @@
         "prompt": "After you connect with the requester, what will your organization do for them? Who will handle it? (optional)"
       },
       "barriers": {
-        "statement": "We care that barriers such as distance, organizational boundaries and language get in the way of support, and we want a society where support reaches across them",
+        "statement": "We care that barriers such as distance, belonging to different organizations and language get in the way of support, and we want a society where support reaches across them",
         "note": "You do not need to have overcome these barriers already.",
         "prompt": "Tell us about barriers you feel in your work, and the support you would like to give if they disappeared. (optional)"
       }
@@ -290,7 +298,7 @@
     "NOT_APPLIED": "Not applied as a support organization",
     "APPLIED": "Applied",
     "INTERVIEW": "Scheduling interview",
-    "APPROVED": "Interviewed by samasama",
+    "APPROVED": "Approved",
     "REJECTED": "Not accepted",
     "SUSPENDED": "Suspended"
   },
@@ -315,7 +323,7 @@
     "doneTitle": "Registered {name}'s request",
     "code": "Handover code",
     "codeTipLabel": "What the handover code is",
-    "codeTip": "When the person has a phone, they can enter this code to make the request their own. Until then, offers and messages come to your support organization's proxy requests.",
+    "codeTip": "Once the person signs up for samasama and enters this code, they can take over the request. Until then, offers and messages come to your support organization's proxy requests.",
     "handOnPaper": "Write this code on paper and give it to the person (valid until {date}). Once you close this screen, it can't be shown again.",
     "print": "Print a sheet for the person",
     "openCase": "Open the proxy request",
@@ -383,11 +391,11 @@
     "unit": "",
     "growth": "+{month} in the last 30 days ・ +{year} in the last year",
     "howCountedLabel": "How we count",
-    "howCounted": "We count each request that the requester confirmed as resolved, one by one. A company or community request also counts as one. We don't multiply by the number of people, and offers or quick replies don't add to it. Only indicators confirmed by samasama are counted, and thank-yous are counted separately. The indicators are based on the SDG global indicators, but this way of counting is samasama's own and is not set or endorsed by the United Nations or anyone else.",
+    "howCounted": "We count resolved requests one by one, including those marked as resolved automatically 14 days after a supporter reported them. A company or community request also counts as one. Only indicators confirmed by samasama are counted, and thank-yous are counted separately. The indicators are based on the SDG global indicators, but this way of counting is samasama's own and is not set or endorsed by the United Nations or anyone else.",
     "worldHint": "Tap an indicator to see how many people in the world face that problem",
     "perIndicator": "{count}",
     "loadFailed": "Couldn't load. Please try again later",
-    "hiddenIndicators": "For requests involving danger to life, violence or similar concerns, and requests from people under 18, indicators appear after you complete two-step verification under “Me”.",
+    "hiddenIndicators": "For requests involving danger to life, violence or similar concerns, and requests from people under 18, indicators appear after you complete two-step verification under “My page”.",
     "hiddenIndicatorsNoAccess": "Because you are not a member of a support organization, indicators are not shown for requests involving danger to life, violence or similar concerns, or for requests from people under 18.",
     "share": {
       "title": "Publish or save your record",
@@ -568,14 +576,15 @@
     "socialOthersHint": "YouTube, blogs, and more. You can add up to three.",
     "socialUrlError": "Enter a URL that starts with https://",
     "socialAccountError": "{key, select, twitter {Enter your username starting with @, or the URL of your X page} other {Enter your username in letters and numbers, or the URL of your Instagram page}}",
-    "socialServiceError": "{key, select, line {Enter the URL of your LINE Official Account (example: https://lin.ee/…)} other {Enter the URL of your Facebook page (example: https://www.facebook.com/…)}}"
+    "socialServiceError": "{key, select, line {Enter the URL of your LINE Official Account (example: https://lin.ee/…)} other {Enter the URL of your Facebook page (example: https://www.facebook.com/…)}}",
+    "photoRemoveFailed": "We couldn't remove the photo. Please try again."
   },
   "world": {
     "back": "My contributions",
     "title": "See it in the world",
     "aboutLabel": "How to read this diagram",
-    "about": "\"Most it could reach\" is the number if the problem spread as far as it could in the world (for a personal problem, the world population). \"Facing it now\" is the number of people facing the problem in the world today. \"Resolved through samasama\" is the number of requests resolved through samasama. The goal is zero, where the problem no longer exists. The circles are not drawn to scale.",
-    "diagramLabel": "A diagram with the people facing it now inside the most it could reach, and the requests resolved through samasama inside that",
+    "about": "\"People who could face it\" is the number if the problem spread as far as it could in the world (for a personal problem, the world population). \"People facing it now\" is the number of people facing the problem in the world today. \"Resolved through samasama\" is the number of requests resolved through samasama. The goal is zero, where the problem no longer exists. The circles are not drawn to scale.",
+    "diagramLabel": "A diagram with the people facing it now inside the people who could face it, and the requests resolved through samasama inside that",
     "insideOutTitle": "Build up resolutions to the size of the world",
     "insideOut": "Add resolutions one by one, widening what samasama can reach (inside-out)",
     "outsideInTitle": "Make the problem disappear from the world",
@@ -584,15 +593,15 @@
     "cases": "{count}",
     "growth": "In the last 30 days: {month} ・ In the last year: {year}",
     "mine": "You helped with {count}",
-    "footnote": "\"Most it could reach\" and \"facing it now\" are statistics from the UN and others; \"resolved through samasama\" is the number of resolutions added up one by one. We show it as resolutions added up, not as an estimate. This way of counting is samasama's own and is not set or endorsed by the United Nations or anyone else.",
+    "footnote": "“People who could face it” and “people facing it now” are statistics from the UN and others. “Requests resolved through samasama” is a count of resolved requests, one by one, not an estimate. This way of counting is samasama's own and is not set or endorsed by the United Nations or anyone else.",
     "loadFailed": "Couldn't load. Please try again later",
-    "possibleRing": "Most it could reach",
+    "possibleRing": "Could face it",
     "facingRing": "Facing it now",
-    "facingUnknownRing": "not yet counted",
+    "facingUnknownRing": "No data",
     "resolvedRing1": "Resolved",
     "resolvedRing2": "through",
     "resolvedRing3": "samasama",
-    "possibleTitle": "Most it could reach (world population)",
+    "possibleTitle": "People who could face it (world population)",
     "possibleNote": "{year} ・ {source} ・ {full} people",
     "facingTitle": "People facing it now",
     "facingNote": {
@@ -600,7 +609,7 @@
       "share": "{year} ・ the share from {source} (UN SDG database) multiplied by the world population of the same year ・ {full} people",
       "lacking": "{year} ・ people without access, worked out from the share with access from {source} (UN SDG database) ・ {full} people"
     },
-    "facingUnknown": "Not yet counted",
+    "facingUnknown": "No data",
     "facingUnknownNote": "We haven't yet found a published figure for the number of people facing this problem. We'll add it when we do.",
     "resolvedTitle": "Requests resolved through samasama",
     "goalTitle": "Goal",
@@ -675,7 +684,8 @@
       "invitedPending": "Interview pending",
       "selected": "Selected request",
       "cases": "Requests",
-      "lockedCount": "Requests visible after you verify with an authenticator app: {count}"
+      "lockedCount": "Requests visible after you verify with an authenticator app: {count}",
+      "locked": "Request that needs two-step verification"
     },
     "case": {
       "back": "Coordinator",
@@ -686,7 +696,7 @@
         "unregistered": "Not registered",
         "window": "Public service"
       },
-      "noneTitle": "This is where coordinators shine",
+      "noneTitle": "No support organizations were suggested",
       "noneBody": "AI found no organization that fits this request. If you see one in the list below, or know one, please ask them.",
       "registered": "Registered support organizations",
       "registeredNote": "Best match first",
@@ -703,7 +713,7 @@
       "ownOffer": "Offer support from your own organization",
       "notOpen": "This request is no longer accepting offers.",
       "nudgeTitle": "Ask {name}",
-      "nudgeBody": "They will see on their page that you asked. Members who receive email notices also get an email with only the request number.",
+      "nudgeBody": "They will see on their page that your organization asked. Members who receive email notices also get an email with only the request number and your organization's name.",
       "nudgeMessage": "A short message (optional)",
       "nudgeMessageNote": "Your message is shown on their page. About the request, you may write only its social issue and prefecture.",
       "nudgeExample": "e.g. You know youth employment well, so we would appreciate it if you took a look",
@@ -722,7 +732,8 @@
       "nudgesLabel": "Asked",
       "unitOffers": "",
       "unitNudges": "",
-      "suggestedTip": "About the organizations the app suggested"
+      "suggestedTip": "About the organizations the app suggested",
+      "recruitFailed": "Couldn't ask the team. Please try again."
     },
     "invite": {
       "title": "Invitation link",
@@ -737,7 +748,7 @@
       "title": "You have an invitation from {org}",
       "body": "samasama connects people in difficulty with support organizations. It is free for support organizations.",
       "apply": "Apply as a support organization",
-      "next": "After you apply, we hold an online interview of about 60 minutes. After that, you can offer support for requests.",
+      "next": "After you apply, we hold an online interview of about 60 minutes. Once you are approved, you can offer support for requests.",
       "expired": "This invitation link does not work. It has expired or is incomplete.",
       "applyAnyway": "You can still apply as a support organization without an invitation."
     },
@@ -878,11 +889,11 @@
     },
     "guide": {
       "step1": "See requests without an offer",
-      "step1Body": "Open \"Requests\" to see the ones assigned to you that have no offer yet.",
+      "step1Body": "Open \"Requests\" to see the ones assigned to you that still have no offer 24 hours after arriving.",
       "step2": "Ask a support organization",
       "step2Body": "Open a request and press \"Ask this organization\" next to one that fits.",
       "step3": "Invite an organization that is not registered",
-      "step3Body": "Open a request, press \"Create an invitation link\", and send the message to organizations you know.",
+      "step3Body": "Open a request, press \"Invite an organization that is not registered\" to create a message and a link, and send them to organizations you know.",
       "step4": "Set up teams and assignments",
       "step4Body": "In \"Settings\", create a team and choose its area and social issues.",
       "step5": "See the statistics",
@@ -907,7 +918,7 @@
       "issues": "Social issues (all if none are chosen)",
       "plan": "Type of contract",
       "trialNote": "Free, up to {months} months",
-      "annualNote": "{amount} yen a year (tax not included). One-year contract, paid by bank transfer",
+      "annualNote": "{amount} yen a year (tax included). One-year contract, paid by bank transfer",
       "annualNoteNoFee": "One-year contract, paid by bank transfer. We will tell you the fee",
       "contact": "Contract contact",
       "termsLink": "Read the Terms for Supporters",
@@ -933,7 +944,7 @@
     "points": {
       "age": "You can act as a supporter only if you are 18 or older and have reached the age of adulthood in the country where you live",
       "purpose": "Use requests and requesters' nicknames only to support them, and never share them",
-      "sensitive": "Requests about life-threatening situations or violence, and requests from people under 18, can be read only by staff of organizations we have checked through an interview or a contract",
+      "sensitive": "Requests involving danger to life, violence or similar concerns, and requests from people under 18, can be read only by members of support organizations who have completed two-step verification",
       "realName": "If you registered as an individual and offer to help a requester, your real name is shown to that requester",
       "records": "Contribution records are kept as your own record. They stay after you leave samasama, separated from your name",
       "stop": "If you do not follow the terms, we may suspend your use"

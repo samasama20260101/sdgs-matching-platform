@@ -1,4 +1,4 @@
-// やりとりの訳の同意(利用規約 第5条5項)。「わたし」の設定と、やりとりの画面から変える
+// やりとりの訳の同意(利用規約 第5条5項)。「マイページ」の設定と、やりとりの画面から変える
 import { NextResponse } from 'next/server'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { setTranslateConsent } from '@/lib/server/consents'

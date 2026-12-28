@@ -66,7 +66,7 @@ export function OrgPhotoEditor({ id, name, photoUrl, onSaved }: { id: string; na
       await onSaved()
       setMessage(t('photoRemoved'))
     } catch (e) {
-      setMessage(e instanceof ApiError && e.code === 'CONFLICT' ? t('photoConflict') : t('photoFailed'))
+      setMessage(e instanceof ApiError && e.code === 'CONFLICT' ? t('photoConflict') : t('photoRemoveFailed'))
     } finally {
       setBusy(false)
     }

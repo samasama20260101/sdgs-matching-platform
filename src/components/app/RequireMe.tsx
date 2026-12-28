@@ -16,7 +16,7 @@ type ReadyMe = NonNullable<ReturnType<typeof useReadyMe>>
 
 const WITHDRAW_PATH = '/me/withdraw'
 
-// ログインはしているが、サーバーか通信の都合で「わたし」を読めなかったとき。読み直すか、ログアウトしてやり直せる
+// ログインはしているが、サーバーか通信の都合で「マイページ」を読めなかったとき。読み直すか、ログアウトしてやり直せる
 export function SessionTrouble() {
   const { refresh, signOut } = useSession()
   const t = useTranslations('app.gate')
@@ -73,7 +73,7 @@ export function RequireMe({ children, admin = false }: { children: (me: ReadyMe)
   if (!admin && me.person.role === 'ADMIN') return <Screen><Spinner /></Screen>
   // 同意せずに退会できるように、退会の画面だけは開ける(API も allowOutdatedConsent で通す)
   if (!me.consentsUpToDate && pathname !== WITHDRAW_PATH) return <ConsentPanel />
-  // 支える側の画面だけを止める。相談する側と「わたし」はそのまま使える
+  // 支える側の画面だけを止める。相談する側と「マイページ」はそのまま使える
   if (isSupporter && isSupportPath(pathname) && !me.supporterConsentUpToDate) return <SupporterConsentPanel />
   return <>{children(me)}</>
 }

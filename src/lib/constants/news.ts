@@ -17,7 +17,7 @@ export type NewsCategoryMeta = {
 export const NEWS_CATEGORY_META: Record<NewsCategory, NewsCategoryMeta> = {
   NOTICE:           { labelJa: 'お知らせ',     hintJa: '運営からの連絡(受付の時間・体制の変更など)',                       chip: 'steel' },
   MAINTENANCE:      { labelJa: 'メンテナンス', hintJa: 'サイトを止める予定・止まったときの連絡',                           chip: 'lamp' },
-  SUPPORTER_JOINED: { labelJa: '参加団体',     hintJa: 'このサイトに参加した団体の紹介',                                   chip: 'leaf' },
+  SUPPORTER_JOINED: { labelJa: '支援団体',     hintJa: 'このサイトに登録した支援団体の紹介',                               chip: 'leaf' },
   INTERVIEW:        { labelJa: 'インタビュー', hintJa: '運営が話を聞いて書いた記事の紹介',                                 chip: 'dawn' },
   TOPIC:            { labelJa: '話題',         hintJa: '外の人が書いた記事・ページの紹介(行政の動き・他の団体の活動・報道など)', chip: 'outline' },
 }

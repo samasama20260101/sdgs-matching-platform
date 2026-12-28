@@ -14,7 +14,7 @@ additional_redirect_urls = [
   "https://samasama-app-staging.samasama.workers.dev/**",
   "http://localhost:3000/**",
 ]
-# 「わたし」で LINE をつなぐ・外す(#181。linkIdentity・identities の削除)。LINE の連携先 custom:line は
+# 「マイページ」で LINE をつなぐ・外す(#181。linkIdentity・identities の削除)。LINE の連携先 custom:line は
 # config push では扱えないので ops/supabase-auth/line-provider.mjs で入れる
 enable_manual_linking = true
 
@@ -73,12 +73,12 @@ content_path = "./supabase/templates/login-code.html"
 [auth.email.template.email_change]
 # v1 の件名と文面が残っていたので、コードだけの文面にする。画面は updateUser({ email }) → verifyOtp(type=email_change)を、
 # 今のアドレスと新しいアドレスで 1 回ずつ。2 通とも同じひな形で、届いた先で文を分ける(文面の中身は config diff に出ない)
-subject = "明日もsamasama のメールアドレス変更のコード / Code to change your email"
+subject = "明日もsamasama のメールアドレス変更用コード / Code to change your email"
 content_path = "./supabase/templates/email-change-code.html"
 
 [auth.email.notification.email_changed]
 enabled = true
-subject = "明日もsamasama のメールアドレスが変わりました / Your sign-in email was changed"
+subject = "明日もsamasama のメールアドレスが変更されました / Your sign-in email was changed"
 content_path = "./supabase/templates/email-changed-notification.html"
 
 [auth.external.google]

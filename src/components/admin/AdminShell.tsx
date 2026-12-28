@@ -23,13 +23,13 @@ export const ADMIN_TASKS: readonly (AdminTool & { countKey: keyof AdminCounts })
   { href: '/admin/vetting', title: '審査', note: '支援団体の申し込み・面談・承認', countKey: 'vetting' },
   { href: '/admin/coordinators', title: 'コーディネーター', note: '契約の確認・請求と入金・団体への連絡', countKey: 'coordinators' },
   { href: '/admin/indicators', title: '指標の仕分け', note: '相談が届いたときに AI が選んだ指標を確定する', countKey: 'indicators' },
-  { href: '/admin/inquiries', title: 'お問い合わせ', note: '退会・付け替え・困りごとの連絡', countKey: 'inquiries' },
+  { href: '/admin/inquiries', title: 'お問い合わせ', note: '退会・ログイン方法の変更・困りごとの連絡', countKey: 'inquiries' },
 ]
 export const ADMIN_TOOLS: readonly AdminTool[] = [
-  { href: '/admin/news', title: 'お知らせ', note: '書く・公開する・AI の下書き' },
-  { href: '/admin/stats', title: '分析', note: '今月の相談・解決の割合・待っている相談' },
-  { href: '/admin/summaries', title: '解決の要約', note: '内容・手立て・その後のナレッジ' },
-  { href: '/admin/ledger', title: '指標の台帳', note: '指標の一覧と緊急・機微の印(読むだけ)' },
+  { href: '/admin/news', title: 'お知らせ', note: '作成・公開・AI の下書き' },
+  { href: '/admin/stats', title: '分析', note: '今月の相談・解決の割合・受付中の相談' },
+  { href: '/admin/summaries', title: '解決の要約', note: '内容・対応・その後の記録' },
+  { href: '/admin/ledger', title: '指標の台帳', note: '指標の一覧と緊急・機微の区分(閲覧のみ)' },
   { href: '/admin/accounts', title: 'メールアドレスの変更', note: 'ログインできなくなった支援団体のメンバー' },
 ]
 
@@ -44,13 +44,13 @@ function SideNav({ counts, guard }: { counts: AdminCounts | null; guard: Guard }
       <li key={tool.href}>
         <Link href={tool.href} onClick={guard} aria-current={on ? 'page' : undefined} className={cx('flex min-h-[44px] items-center justify-between gap-2 px-6 no-underline', on ? 'bg-paper font-bold text-ink shadow-[inset_3px_0_0_var(--color-night)]' : 'text-ink-soft hover:text-ink')}>
           {tool.title}
-          {n > 0 && <span className="text-note font-bold text-coral">{n}<span className="sr-only">件が待っています</span></span>}
+          {n > 0 && <span className="text-note font-bold text-coral">{n}<span className="sr-only">件が対応待ちです</span></span>}
         </Link>
       </li>
     )
   }
   return (
-    <nav aria-label="運営の道具" className="hidden border-r border-line bg-kinari desk:block">
+    <nav aria-label="運営メニュー" className="hidden border-r border-line bg-kinari desk:block">
       <div className="sticky top-0 flex flex-col gap-6 py-6">
         <ul className="m-0 list-none p-0">
           <li>
@@ -62,7 +62,7 @@ function SideNav({ counts, guard }: { counts: AdminCounts | null; guard: Guard }
           <ul className="m-0 list-none p-0">{ADMIN_TASKS.map(item)}</ul>
         </div>
         <div className="flex flex-col gap-1">
-          <span className="px-6 text-note text-mist">見る・書く</span>
+          <span className="px-6 text-note text-mist">閲覧・管理</span>
           <ul className="m-0 list-none p-0">{ADMIN_TOOLS.map(item)}</ul>
         </div>
       </div>

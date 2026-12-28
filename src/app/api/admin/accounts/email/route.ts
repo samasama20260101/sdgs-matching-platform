@@ -20,21 +20,21 @@ const schema = z.object({
 
 const BLOCKER_MESSAGES: Record<string, string> = {
   NO_USER: '利用者が見つかりません',
-  ADMIN_ACCOUNT: '運営のアカウントは、この画面では変えません',
-  SUSPENDED: '止めている利用者です',
+  ADMIN_ACCOUNT: '運営のアカウントは、この画面では変更できません',
+  SUSPENDED: '利用停止中の利用者です',
   NO_ORGANIZATION: '団体が見つかりません',
-  NOT_SUPPORT_ORGANIZATION: '支援団体ではありません。相談者は新しいアドレスで登録し直していただきます',
-  NOT_MEMBER: 'この団体の今のメンバーではありません',
+  NOT_SUPPORT_ORGANIZATION: '支援団体ではありません。相談者には新しいアドレスで再登録してもらってください',
+  NOT_MEMBER: '現在、この団体のメンバーではありません',
 }
 
 export async function POST(request: Request) {
   const auth = await requireAdmin(request)
   if ('response' in auth) return auth.response
   const parsed = schema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: '入力内容を確認してください', code: 'INVALID' }, { status: 400 })
   const { organizationId, userId, email: rawEmail } = parsed.data
   const email = normalizeEmail(rawEmail)
-  if (!email) return NextResponse.json({ error: 'メールアドレスの形を確かめてください', code: 'INVALID_EMAIL' }, { status: 400 })
+  if (!email) return NextResponse.json({ error: 'メールアドレスの形式を確認してください', code: 'INVALID_EMAIL' }, { status: 400 })
 
   const [{ data: user, error: uError }, { data: org, error: oError }, { data: membership, error: mError }] = await Promise.all([
     supabaseAdmin.from('users').select('id, auth_user_id, role, is_suspended, locale').eq('id', userId).maybeSingle(),

@@ -25,7 +25,7 @@
     "14": "Sea & fishing",
     "15": "Forests & farmland",
     "16": "Rights & violence",
-    "17": "Partnerships",
+    "17": "Remittances & internet",
     "18": "Other troubles beyond the SDGs"
   },
   "indicator": {
@@ -45,7 +45,7 @@
     "2_2_4": "My diet is unbalanced",
     "2_3_1": "I work in farming, livestock, or forestry, but I can't increase my output",
     "2_3_2": "I run a small farm, but it doesn't cover my living costs",
-    "2_4_1": "I run a farm, but I can't keep it going sustainably",
+    "2_4_1": "I run a farm, but I can't see how to keep it going",
     "3_1_1": "I need care during or around pregnancy and childbirth, but I'm not getting it",
     "3_1_2": "I'm due to give birth soon, but I don't have a doctor or midwife to look after me",
     "3_2_1": "I can't get my child under 5 the medical care they need",
@@ -55,7 +55,7 @@
     "3_3_3": "I have symptoms like malaria, but I can't find anywhere to be seen",
     "3_3_4": "I've been diagnosed with hepatitis B, but I can't keep up with regular checkups and treatment",
     "3_3_5": "I've been diagnosed with dengue fever or another tropical disease, but I can't get the treatment I need",
-    "3_4_1": "I want to continue treatment for cancer, diabetes, or heart or lung disease, but money or other problems are getting in the way",
+    "3_4_1": "I can't continue treatment for cancer, diabetes, or heart or lung disease because of money or other problems",
     "3_4_2": "I have seriously thought about ways to end my life",
     "3_5_1": "I want to overcome an alcohol or drug addiction, but I haven't been able to get treatment or support",
     "3_5_2": "Drinking is causing problems with my money or work, and I don't know how to change it",
@@ -162,7 +162,7 @@
       "13": "Climate & disasters",
       "14": "Sea & fishing",
       "16": "Rights & violence",
-      "17": "Partnerships"
+      "17": "Remittances & internet"
     },
     "COMPANY": {
       "1": "Poverty & livelihood support",
@@ -190,7 +190,7 @@
       "7": "Electricity & energy",
       "8": "Resources",
       "9": "Transport & CO2",
-      "11": "Housing & community / Community & disasters",
+      "11": "Housing, community & disasters",
       "12": "Resources & tourism",
       "13": "Greenhouse gases",
       "14": "Sea & fishing",
@@ -205,7 +205,7 @@
       "1_a_2": "There isn't enough public funding to deliver education, health care and welfare services",
       "2_3_1": "We want to raise productivity in farming, livestock or forestry, but lack the technology or equipment",
       "2_4_1": "We can't find a way to keep farming while caring for the environment and our workers",
-      "2_5_2": "We want to protect endangered species, but lack the setup to keep raising them",
+      "2_5_2": "We want to protect livestock breeds at risk of extinction, but lack the setup to keep raising them",
       "2_a_1": "We want to strengthen farming infrastructure, but public funding and support aren't reaching us",
       "3_b_2": "There is not enough public aid for medical research or basic health work in developing countries",
       "5_5_2": "We don't have a system to train and promote women into management",

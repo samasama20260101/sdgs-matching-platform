@@ -2,7 +2,7 @@
 import type { NewsCategory } from '@/lib/constants/news'
 
 export const NEWS_MAIL_AUDIENCES = ['OPTED_IN', 'ALL'] as const
-// OPTED_IN = 「わたし」でメールを受け取る設定の人 / ALL = メールアドレスを登録している全員(受け取りをオフにしている人にも送る)
+// OPTED_IN = 「マイページ」でメールを受け取る設定の人 / ALL = メールアドレスを登録している全員(受け取りをオフにしている人にも送る)
 export type NewsMailAudience = (typeof NEWS_MAIL_AUDIENCES)[number]
 
 export function isNewsMailAudience(value: unknown): value is NewsMailAudience {

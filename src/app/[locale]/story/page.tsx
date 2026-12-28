@@ -1,4 +1,4 @@
-// ストーリー(公開・日本語だけ)。運営チームの言葉は v1 のまま残し、仕組みの言葉だけ v2 にそろえる
+// ストーリー(公開・日本語だけ)。運営チームの語りは残し、仕組みの言葉を v2 にそろえ、組み合わせの合わない言葉だけを直す(2026-12-29)
 // (SOSユーザー → 相談する人、サポーター → 支え手。AI は支え手を選ばず、申し出は支え手から届く)
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
@@ -10,7 +10,7 @@ import { Heading, Lead, NightBand, Rows, SectionLabel } from '@/components/app/u
 export const metadata: Metadata = { title: 'ストーリー | 明日もsamasama' }
 
 const WHY = [
-  '生活が苦しくなった時、家族関係に悩んだ時、孤立してしまった時——多くの人は誰にも言えずに抱え込みます。「迷惑をかけたくない」「自分だけが弱いのでは」という思いが、声を上げる手を止める。',
+  '生活が苦しくなった時、家族関係に悩んだ時、孤立してしまった時——多くの人は誰にも言えずに抱え込みます。「迷惑をかけたくない」「自分だけが弱いのでは」という思いが、声を上げることをためらわせる。',
   '一方で、支援したいNPO・企業・行政は世界中に何千も存在します。専門的な知識と温かい手を持つ人たちが、助けを必要としている人に出会えないまま時間が過ぎていく。',
   'このミスマッチは、テクノロジーで解決できると確信しました。AIを架け橋として、「明日もsamasama」の開発が始まりました。',
 ]
@@ -23,19 +23,19 @@ const MARK_MEANINGS = [
 ]
 
 const VALUES = [
-  { n: '01', title: '尊厳を守る', body: '相談者の連絡先が支え手に伝わることはありません。どの支え手と話すかは、自分のペースで選べる設計です。' },
+  { n: '01', title: '尊厳を守る', body: '相談者の連絡先が支え手に伝わることはありません。どの支え手と話すかは、自分のペースで選べます。' },
   { n: '02', title: '対等な関係', body: '「samasama」という名前には、支援する側・される側という上下関係をなくしたいという思いが込められています。' },
   { n: '03', title: 'AIは架け橋', body: 'AIは出会いを促す架け橋です。最後に動くのは人間の温かさと意思。テクノロジーはその補助です。' },
-  { n: '04', title: '声なき声を聞く', body: '少ない言葉でも状況を理解しようとするAI設計。世界中どこからでも、敷居を低く、間口を広く。' },
-  { n: '05', title: '持続できる仕組み', body: '一度きりでなく関係が続く設計。支え手のモチベーションも守り、持続可能な支援のエコシステムを目指します。' },
-  { n: '06', title: 'SDGsへの誠実さ', body: 'SDGsは私たちの羅針盤。相談者には求めません。困りごとをAIが分類し最適な支援者へつなぐ、内側の地図として活用します。' },
+  { n: '04', title: '声なき声を聞く', body: '少ない言葉でも、AIが状況を理解しようとします。世界中どこからでも相談しやすいように、間口を広げています。' },
+  { n: '05', title: '持続できる仕組み', body: '一度きりで終わらず、関係が続く仕組みです。支え手の意欲も守り、長く続く支援を目指します。' },
+  { n: '06', title: 'SDGsへの誠実さ', body: 'SDGsは私たちの羅針盤。相談者にその知識は求めません。困りごとをAIが分類し、合う支え手へつなぐための、内側の地図として使います。' },
 ]
 
 const GLOBAL = [
-  { num: '700M', label: '極度の貧困人口', src: 'World Bank, 2024' },
-  { num: '1B+', label: '障害を持つ人々', src: 'WHO, 2023' },
-  { num: '122M', label: '強制移動・難民', src: 'UNHCR, 2024' },
-  { num: '3.3B', label: '最低賃金以下で就労', src: 'ILO, 2023' },
+  { num: '7億人', label: '極度の貧困人口', src: 'World Bank, 2024' },
+  { num: '10億人以上', label: '障害のある人々', src: 'WHO, 2023' },
+  { num: '1億2,200万人', label: '強制移動・難民', src: 'UNHCR, 2024' },
+  { num: '3億2,700万人', label: '最低賃金以下で就労', src: 'ILO, 2020' },
 ]
 
 // 話のまとまり。前のまとまりとは線で区切る
@@ -87,7 +87,7 @@ export default function StoryPage() {
           <div className="flex flex-col gap-2">
             <SectionLabel>SDGsは、私たちの羅針盤。</SectionLabel>
             <DocProse>
-              <p>相談者はSDGsを知らなくていい。ただ「困っている」と言えばいい。私たちがその内容をSDGsの視点で分類し、合う支え手へつなぐ。SDGsは強要するものではなく、支援の精度を上げるための<strong>内側の地図</strong>です。</p>
+              <p>相談者はSDGsを知らなくてもかまいません。ただ「困っている」と伝えるだけで大丈夫です。私たちがその内容をSDGsの視点で分類し、合う支え手へつなぎます。SDGsは強要するものではなく、支援の精度を上げるための<strong>内側の地図</strong>です。</p>
             </DocProse>
           </div>
         </Part>
@@ -105,12 +105,12 @@ export default function StoryPage() {
           <p className="m-0 text-lead leading-[1.9] [word-break:auto-phrase]">
             ひとりで抱えきれない問題に向き合うとき、<br />
             答えがわからないままでは、<br />
-            <strong>明日が来ることが困難だと思う人</strong>が<br />
+            <strong>明日を迎えるのがつらいと思う人</strong>が<br />
             きっといるとしたら。<br /><br />
             情報がその答えならば、<br />
             <strong>知りたいときに手が届く場所</strong>になければならない。<br /><br />
             答えがあるならば、<br />
-            <strong>必要とする人のもとに伝わら</strong>なければならない。<br /><br />
+            <strong>必要とする人のもとに届か</strong>なければならない。<br /><br />
             今日も、明日も、変わらずその先も。<br /><br />
             それでは、また明日も、<strong>samasama</strong>。
           </p>
@@ -118,10 +118,10 @@ export default function StoryPage() {
         </section>
 
         <Part title={<>SDGsが示す課題は、<br />今ここにある現実だ。</>}>
-          <p className="m-0 text-lead leading-[1.9]">だから私たちは、それを支援の指標にする。</p>
+          <p className="m-0 text-lead leading-[1.9]">だから私たちは、SDGsを支援の指標にする。</p>
           <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-6">
             {GLOBAL.map((s) => (
-              <div key={s.num} className="flex flex-col gap-1">
+              <div key={s.label} className="flex flex-col gap-1">
                 <dd className="m-0 text-title font-light leading-[1.4] tabular-nums text-night">{s.num}</dd>
                 <dt className="text-body">{s.label}</dt>
                 <span className="text-note text-mist">{s.src}</span>

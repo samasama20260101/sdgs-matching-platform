@@ -5,7 +5,7 @@
   },
   "news": {
     "listTitle": "お知らせ",
-    "listLead": "運営からのお知らせ、参加団体の紹介、インタビューなどを掲載しています。",
+    "listLead": "運営からのお知らせ、支援団体の紹介、インタビューなどを掲載しています。",
     "empty": "現在、お知らせはありません。",
     "backToList": "← お知らせ一覧へ",
     "external": "続きを読む(外部サイトが開きます)",
@@ -14,7 +14,7 @@
     "category": {
       "NOTICE": "お知らせ",
       "MAINTENANCE": "メンテナンス",
-      "SUPPORTER_JOINED": "参加団体",
+      "SUPPORTER_JOINED": "支援団体",
       "INTERVIEW": "インタビュー",
       "TOPIC": "話題"
     },

@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ re
   if ('response' in auth) return auth.response
   if (!isUuid(referralId)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const parsed = patchSchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
+  if (!parsed.success) return NextResponse.json({ error: '入力内容を確認してください', code: 'INVALID' }, { status: 400 })
   const { told } = parsed.data
   const me = auth.appUser.id
 
@@ -31,7 +31,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ re
   const { data: c, error: caseError } = await supabaseAdmin.from('cases').select('id, display_id, status, consultee_withdrawn_at').eq('id', referral.case_id).single()
   if (caseError) return serverError(caseError)
   // 終わった相談の記録を取り消しても、一覧には戻らない。伝えたことの記録は、伝えたあとに相談が終わっていても受ける
-  if (!told && !mayTell(c)) return NextResponse.json({ error: '終わった相談です', code: 'CASE_ENDED' }, { status: 409 })
+  if (!told && !mayTell(c)) return NextResponse.json({ error: '終了した相談です', code: 'CASE_ENDED' }, { status: 409 })
 
   const { data: changed, error: updateError } = await supabaseAdmin
     .from('case_referrals')
