@@ -388,7 +388,7 @@
     "stays": "What stays (separated from the nickname you registered)",
     "staysCases": "The title, details and area of your requests, and any reason you gave for cancelling a request (only our team can read any of these)",
     "staysRecords": "Your contribution records (what you did as a supporter)",
-    "staysSummary": "Summaries of resolved requests (without showing whose they were; only our team can read them)",
+    "staysSummary": "The type of help you asked for, and summaries of your resolved requests (kept without showing whose they were; only our team can read them)",
     "staysSupporterMessages": "Messages you sent as a supporter on other people’s requests (the requester and supporters of that request can read them, shown as from “Former user”)",
     "staysOrganizationCases": "Requests made as a company or community that has other members (its members and the supporters can still read them)",
     "openCases": "{count, plural, one {# request is} other {# requests are}} still in progress. If you leave, they are withdrawn, and supporters are told only that the person left.",
