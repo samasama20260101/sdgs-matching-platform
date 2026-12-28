@@ -8,7 +8,7 @@ const CASE = '00000000-0000-4000-8000-000000000001'
 const ENTRY = '00000000-0000-4000-8000-000000000002'
 let saved: { id: string } | null = { id: ENTRY }
 const answer = (data: unknown) => {
-  const q = { select: () => q, eq: () => q, upsert: () => q, maybeSingle: async () => ({ data, error: null }) }
+  const q = { select: () => q, eq: () => q, neq: () => q, upsert: () => q, maybeSingle: async () => ({ data, error: null }) }
   return q
 }
 const { runAfter } = stubModules({

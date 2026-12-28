@@ -13,11 +13,13 @@ import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
 import { Button, cx, Heading, Tip } from '@/components/app/ui'
 
-export type AdminCounts = { vetting: number; coordinators: number; indicators: number; inquiries: number }
+export type AdminCounts = { referrals: number; vetting: number; coordinators: number; indicators: number; inquiries: number }
 type AdminTool = { href: string; title: string; note: string; countKey?: keyof AdminCounts }
 
 // 待っている件数があるもの(/api/admin/counts)と、見る・書くもの
 export const ADMIN_TASKS: readonly (AdminTool & { countKey: keyof AdminCounts })[] = [
+  // 相談者が連絡を待っているので、いちばん前に置く
+  { href: '/admin/referrals', title: '団体に伝える相談', note: '相談者が「運営から伝えてもらう」を選んだ団体への連絡', countKey: 'referrals' },
   { href: '/admin/vetting', title: '審査', note: '支援団体の申し込み・面談・承認', countKey: 'vetting' },
   { href: '/admin/coordinators', title: 'コーディネーター', note: '契約の確認・請求と入金・団体への連絡', countKey: 'coordinators' },
   { href: '/admin/indicators', title: '指標の仕分け', note: '相談が届いたときに AI が選んだ指標を確定する', countKey: 'indicators' },

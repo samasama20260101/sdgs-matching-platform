@@ -8,9 +8,11 @@ import { useLoad } from '@/lib/client/useLoad'
 import { Link } from '@/i18n/navigation'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { Details, Inset } from '@/components/admin/parts'
+import { TELL_RULE, TELL_TIP } from '@/components/admin/tellCopy'
 import { jstTime as jst } from '@/lib/domain/jstDate'
+import { mayTell } from '@/lib/domain/tellReferral'
 import type { CancelReason } from '@/lib/domain/cancelReason'
-import { Button, Chip, ErrorNote, Facts, Heading, Lead, Rows, SectionLabel, Spinner } from '@/components/app/ui'
+import { Button, Chip, ErrorNote, Facts, Heading, Lead, Rows, SectionLabel, Spinner, Tip } from '@/components/app/ui'
 
 type AdminCase = {
   id: string
@@ -53,8 +55,9 @@ type AdminCase = {
 }
 type Payload = {
   case: AdminCase
-  offers: { id: string; kind: string; name: string; status: string; acceptedOrder: number | null; createdAt: string }[]
-  referrals: { status: string; consentedAt: string | null; name: string; phone: string | null; website: string | null }[]
+  // hidden: 待っているが、支え手がいまは支えられないか、この相談を開けないので、相談者には出していない
+  offers: { id: string; kind: string; name: string; status: string; hidden: boolean; acceptedOrder: number | null; createdAt: string }[]
+  referrals: { id: string; status: string; consentedAt: string | null; toldAt: string | null; toldBy: string | null; name: string; phone: string | null; website: string | null }[]
   suggestions: { rank: number; reason: string | null; method: string; name: string; phone: string | null; website: string | null }[]
 }
 
@@ -64,7 +67,7 @@ const REASON: Record<string, string> = { WORDS: '相談に書かれた言葉', M
 const SOURCE: Record<string, string> = { SELF: '相談者', AI: 'AI', ADMIN: '運営' }
 const INDICATOR_STATUS: Record<string, string> = { PROPOSED: '候補', CONFIRMED: '確定', REJECTED: '外した' }
 const OFFER_STATUS: Record<string, string> = { PENDING: '返事待ち', INVITED: '招待', ACCEPTED: '選ばれた', DECLINED: '見送り', WITHDRAWN: '取り下げ', EXPIRED: '期限切れ' }
-const REFERRAL_STATUS: Record<string, string> = { CONSENTED: '伝えてよい(まだ伝えていない)', CONTACTED: '伝えた', DONE: '済み', WITHDRAWN: '取り下げ' }
+const REFERRAL_STATUS: Record<string, string> = { CONSENTED: 'まだ伝えていない', CONTACTED: '伝えた', DONE: '済み', WITHDRAWN: '取り下げ' }
 // 相談者の画面の選択肢(messages の consult.cancel.reasons)と同じ言葉
 const CANCEL_REASON: Record<CancelReason, string> = { SOLVED_ELSEWHERE: 'ほかの所で解決した', NO_MATCH: '合う支え手が見つからなかった', NO_REPLY: '返事が来なかった', NOT_NOW: '今は相談をやめておきたい', OTHER: 'そのほか' }
 const LOCALE: Record<string, string> = { ja: '日本語', en: '英語', es: 'スペイン語' }
@@ -75,8 +78,8 @@ function entryText(c: AdminCase) {
   return c.entryChannel === 'LENS' ? 'LENS' : 'アプリ'
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="flex flex-col gap-4"><SectionLabel>{title}</SectionLabel>{children}</section>
+function Section({ title, tip, children }: { title: string; tip?: ReactNode; children: ReactNode }) {
+  return <section className="flex flex-col gap-4"><div className="flex items-center gap-2"><SectionLabel>{title}</SectionLabel>{tip && <Tip label={`${title}について`}>{tip}</Tip>}</div>{children}</section>
 }
 
 // 名前と、補足の事実を並べた 1 行
@@ -143,6 +146,30 @@ function UndoIndicator({ caseId, code, onDone }: { caseId: string; code: string;
   )
 }
 
+// 団体に伝えたことを記録する・記録を取り消す。取り消すと「団体に伝える相談」の一覧に戻る
+function ToldButton({ id, told, onDone }: { id: string; told: boolean; onDone: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const set = async () => {
+    setBusy(true)
+    setFailed(false)
+    try {
+      await apiFetch(`/api/admin/referrals/${id}`, { method: 'PATCH', json: { told: !told } })
+      await onDone()
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <Button variant="quiet" disabled={busy} onClick={() => void set()}>{told ? '記録を取り消す' : '伝えたと記録する'}</Button>
+      {failed && <span role="alert" className="text-coral-ink">{told ? '取り消せませんでした。' : '記録できませんでした。'}ページを開き直してください。</span>}
+    </>
+  )
+}
+
 function Inner({ id }: { id: string }) {
   const fetchCase = useCallback(() => apiFetch<Payload>(`/api/admin/cases/${id}`), [id])
   const { data, error, reload } = useLoad(fetchCase)
@@ -153,6 +180,8 @@ function Inner({ id }: { id: string }) {
   const gone = c.consulteeWithdrawnAt
   // 退会のときに題と本文も消した相談(本人が消すと選んだか、今の規約に同意していなかった)
   const erased = gone !== null && c.title === ''
+  const telling = mayTell({ status: c.status, consultee_withdrawn_at: gone })
+  const toTell = telling && data.referrals.some((r) => r.status === 'CONSENTED')
   const country = c.country && c.country !== 'JP' ? new Intl.DisplayNames(['ja'], { type: 'region' }).of(c.country) ?? c.country : null
   return (
     <div className="grid gap-8 desk:grid-cols-[minmax(0,1fr)_340px] desk:gap-10">
@@ -195,7 +224,7 @@ function Inner({ id }: { id: string }) {
             <Rows>
               {data.offers.map((o) => (
                 <Line key={o.id} title={o.name}>
-                  <Chip color={o.status === 'ACCEPTED' ? 'leaf' : 'steel'}>{OFFER_STATUS[o.status] ?? o.status}{o.status === 'ACCEPTED' && o.acceptedOrder === 1 ? '(中心)' : ''}</Chip>
+                  <Chip color={o.status === 'ACCEPTED' ? 'leaf' : 'steel'}>{o.hidden ? '相談者には非表示' : OFFER_STATUS[o.status] ?? o.status}{o.status === 'ACCEPTED' && o.acceptedOrder === 1 ? '(中心)' : ''}</Chip>
                   <span>{o.kind === 'ORGANIZATION' ? '支援団体' : '個人の支え手'}</span>
                   <span>{jst(o.createdAt)}</span>
                 </Line>
@@ -218,16 +247,18 @@ function Inner({ id }: { id: string }) {
           )}
         </Section>
 
-        <Section title="相談者が「運営から伝えてもらう」を選んだ団体">
-          {data.referrals.length > 0 && !gone && <Lead>運営からこの団体に連絡し、相談者の呼び名と相談の内容を伝えてください。相談者の連絡先は伝えないでください。</Lead>}
+        <Section title="相談者が「運営から伝えてもらう」を選んだ団体" tip={toTell && TELL_TIP}>
+          {toTell && <Lead>{TELL_RULE}</Lead>}
           {data.referrals.length === 0 ? <Lead>ありません。</Lead> : (
             <Rows>
-              {data.referrals.map((r, i) => (
-                <Line key={i} title={r.name}>
-                  <Chip color={r.status === 'CONSENTED' ? 'tomoshibi' : 'steel'}>{REFERRAL_STATUS[r.status] ?? r.status}</Chip>
-                  <span>{jst(r.consentedAt)}</span>
+              {data.referrals.map((r) => (
+                <Line key={r.id} title={r.name}>
+                  <Chip color={r.status === 'CONTACTED' ? 'leaf' : r.status === 'CONSENTED' && telling ? 'tomoshibi' : 'steel'}>{r.status === 'CONSENTED' && !telling ? '伝える前に相談が終了' : REFERRAL_STATUS[r.status] ?? r.status}</Chip>
+                  <span>{jst(r.consentedAt)} に依頼</span>
+                  {r.toldAt && <span>{jst(r.toldAt)} に記録{r.toldBy && `(${r.toldBy})`}</span>}
                   {r.phone && <span>電話 {r.phone}</span>}
                   {r.website && <a href={r.website} target="_blank" rel="noopener noreferrer" className="text-night">サイト</a>}
+                  {telling && (r.status === 'CONSENTED' || r.status === 'CONTACTED') && <ToldButton key={r.status} id={r.id} told={r.status === 'CONTACTED'} onDone={reload} />}
                 </Line>
               ))}
             </Rows>

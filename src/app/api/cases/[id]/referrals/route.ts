@@ -123,7 +123,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!entry || entry.visibility !== 'PUBLIC') return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const saving = Promise.resolve(supabaseAdmin.from('case_referrals').upsert(
     { case_id: id, directory_entry_id: parsed.data.entryId, status: 'CONSENTED', consented_at: new Date().toISOString() },
-    { onConflict: 'case_id,directory_entry_id' },
+    // もう選んである団体は書き替えない(押し直しで、運営が「伝えた」とした記録を消さず、知らせも 2 度送らない)
+    { onConflict: 'case_id,directory_entry_id', ignoreDuplicates: true },
   ).select('id').maybeSingle())
   // 応答を待たせない。保存を待つ前に after に渡す(保存のあいだに端末との接続が切れても、同意を受けたことが運営に届く)
   after(saving.then(
@@ -133,7 +134,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   ))
   const { data: saved, error } = await saving
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
-  // 同時に退会していると、DB が行を入れない(migrations/v2_29)。運営に「伝えてよい」と知らせない
-  if (!saved) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  if (!saved) {
+    const { data: before, error: beforeError } = await supabaseAdmin.from('case_referrals').select('id').eq('case_id', id).eq('directory_entry_id', parsed.data.entryId).neq('status', 'WITHDRAWN').maybeSingle()
+    if (beforeError) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+    // 同時に退会していると、DB が行を入れない(migrations/v2_29)。運営に「伝えてよい」と知らせない
+    if (!before) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  }
   return NextResponse.json({ ok: true })
 }
