@@ -406,7 +406,6 @@
       "on": "Tu registro es público. Cualquiera que conozca la URL de la página puede verlo.",
       "offNoRecord": "Ahora tu registro no es público.",
       "underAge": "Ahora tu registro no es público. Puedes publicarlo a partir de los 18 años.",
-      "loadFailed": "No se pudo comprobar si tu registro es público. Espera un momento y vuelve a abrir esta pantalla.",
       "publishFailed": "No se pudo publicar. Espera un momento y vuelve a activarlo.",
       "stopFailed": "No se pudo dejar de publicar. Tu registro sigue siendo público. Espera un momento y vuelve a desactivarlo.",
       "url": "URL de la página pública",
@@ -419,7 +418,10 @@
       "stopLead": "Puedes dejar de publicarlo sin aceptar las condiciones. Al hacerlo, la página pública ya no se podrá ver.",
       "stop": "Dejar de publicar",
       "stopped": "Tu registro ya no es público.",
-      "stopFailedAgain": "No se pudo dejar de publicar. Tu registro sigue siendo público. Espera un momento y vuelve a pulsar el botón."
+      "stopFailedAgain": "No se pudo dejar de publicar. Tu registro sigue siendo público. Espera un momento y vuelve a pulsar el botón.",
+      "unknownTitle": "Publicación de tu registro de contribuciones",
+      "unknownLead": "No se pudo comprobar si tu registro es público. Espera un momento y vuelve a abrir esta pantalla. Si quieres dejar de publicarlo, puedes hacerlo ahora mismo con el botón de abajo.",
+      "stopFailedUnknown": "No se pudo dejar de publicar tu registro. Espera un momento y vuelve a pulsar el botón."
     }
   },
   "record": {

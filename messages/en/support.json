@@ -406,7 +406,6 @@
       "on": "Your record is public. Anyone who knows the URL of the page can see it.",
       "offNoRecord": "Your record isn't public right now.",
       "underAge": "Your record isn't public right now. You must be 18 or older to publish it.",
-      "loadFailed": "Couldn't check whether your record is public. Please wait a while and open this screen again.",
       "publishFailed": "Couldn't publish. Please wait a while and turn this on again.",
       "stopFailed": "Couldn't stop publishing. Your record is still public. Please wait a while and turn this off again.",
       "url": "Public page URL",
@@ -418,8 +417,11 @@
       "stopTitle": "Your contribution record is public",
       "stopLead": "You can stop publishing without agreeing to the terms. Once you stop, the public page can no longer be seen.",
       "stop": "Stop publishing",
-      "stopped": "Publishing has stopped.",
-      "stopFailedAgain": "Couldn't stop publishing. Your record is still public. Please wait a while and press the button again."
+      "stopped": "Your record is no longer public.",
+      "stopFailedAgain": "Couldn't stop publishing. Your record is still public. Please wait a while and press the button again.",
+      "unknownTitle": "Public access to your contribution record",
+      "unknownLead": "We couldn't check whether your record is public. Please open this screen again later. If you want to stop publishing it, you can do so now with the button below.",
+      "stopFailedUnknown": "We couldn't stop publishing your record. Please press the button again later."
     }
   },
   "record": {

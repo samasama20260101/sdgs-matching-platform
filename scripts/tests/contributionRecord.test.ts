@@ -16,7 +16,7 @@ const now = new Date().toISOString()
 // 1. 載せるもの
 // ---------------------------------------------------------------------------
 test('命や暴力などに関わる指標は、どれも載せない。件数には入れる', () => {
-  const sensitive = [...INTAKE_INDICATORS.filter((i) => i.urgent).map((i) => i.id), ...EXTRA_SENSITIVE_INDICATORS, '11.7.2', '8.7.1']
+  const sensitive = [...INTAKE_INDICATORS.filter((i) => i.urgent).map((i) => i.id), ...EXTRA_SENSITIVE_INDICATORS, '11.7.2', '8.7.1', '3.3.2', '3.d.2']
   assert.ok(sensitive.length > 20)
   for (const code of sensitive) {
     assert.deepEqual(publicRecord([row({ indicator_codes: [code, '4.4.1'] })], new Set(['c1'])), { resolvedCases: 1, thanks: 0, indicators: [{ code: '4.4.1', count: 1 }] }, code)

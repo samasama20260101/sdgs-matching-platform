@@ -19,9 +19,17 @@ export const fetchContributions = () => apiFetch<ContributionsPayload>('/api/sup
 // 記録の公開。token = 公開ページの URL の番号(公開していないときは null)
 export type RecordState = { hasRecord: boolean; token: string | null }
 export const fetchRecordState = () => apiFetch<RecordState>('/api/me/record')
-export const publishRecord = () => apiFetch<{ token: string }>('/api/me/record/publication', { method: 'PUT' })
 
-// 公開を止める。応答を受け取れなかっただけで止まっていることがあるので、失敗したら今の状態を読み直して確かめる
+// 公開する・止める。応答を受け取れなかっただけで済んでいることがあるので、失敗したら今の状態を読み直して確かめる
+export async function publishRecord(): Promise<string> {
+  try {
+    return (await apiFetch<{ token: string }>('/api/me/record/publication', { method: 'PUT' })).token
+  } catch (e) {
+    const now = await fetchRecordState().catch(() => null)
+    if (now?.token) return now.token
+    throw e
+  }
+}
 export async function stopPublishing(): Promise<void> {
   try {
     await apiFetch('/api/me/record/publication', { method: 'DELETE' })

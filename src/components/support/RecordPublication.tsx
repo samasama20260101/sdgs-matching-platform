@@ -61,13 +61,13 @@ export function PublicationRow() {
   const [changed, setChanged] = useState<string | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  if (!data) return loadError ? <li className="py-4"><ErrorNote>{t('loadFailed')}</ErrorNote></li> : null
+  if (!data) return loadError ? <li className="py-4"><StopFrame known={false} /></li> : null
   const token = changed === undefined ? data.token : changed
   const change = async (publish: boolean) => {
     setBusy(true)
     setError(null)
     try {
-      if (publish) setChanged((await publishRecord()).token)
+      if (publish) setChanged(await publishRecord())
       else {
         await stopPublishing()
         setChanged(null)
@@ -89,12 +89,10 @@ export function PublicationRow() {
   )
 }
 
-// 規約に同意し直していない人の画面に出す。同意しなくても、公開を止められるようにする。公開していない人には何も出さない
-export function StopPublication() {
+// 「公開を止める」だけの枠。known = 公開中と分かっている(false は、公開しているかを確認できなかったとき。そのときも止められるようにする)
+function StopFrame({ known }: { known: boolean }) {
   const t = useTranslations('support.contrib.publication')
-  const { data } = useLoad(fetchRecordState)
   const [state, setState] = useState<'idle' | 'busy' | 'stopped' | 'failed'>('idle')
-  if (!data?.token) return null
   const stop = async () => {
     setState('busy')
     try {
@@ -106,10 +104,17 @@ export function StopPublication() {
   }
   if (state === 'stopped') return <p role="status" className="m-0 text-body leading-[1.7]">{t('stopped')}</p>
   return (
-    <Frame title={t('stopTitle')}>
-      <Lead>{t('stopLead')}</Lead>
-      {state === 'failed' && <ErrorNote>{t('stopFailedAgain')}</ErrorNote>}
+    <Frame title={t(known ? 'stopTitle' : 'unknownTitle')}>
+      <Lead>{t(known ? 'stopLead' : 'unknownLead')}</Lead>
+      {state === 'failed' && <ErrorNote>{t(known ? 'stopFailedAgain' : 'stopFailedUnknown')}</ErrorNote>}
       <Button variant="outline" disabled={state === 'busy'} onClick={() => void stop()}>{t('stop')}</Button>
     </Frame>
   )
+}
+
+// 規約に同意し直していない人の画面に出す。同意しなくても、公開を止められるようにする。公開していない人には何も出さない
+export function StopPublication() {
+  const { data, error } = useLoad(fetchRecordState)
+  if (!data) return error ? <StopFrame known={false} /> : null
+  return data.token ? <StopFrame known /> : null
 }

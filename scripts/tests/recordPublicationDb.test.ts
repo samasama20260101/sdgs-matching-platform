@@ -4,7 +4,9 @@
 //   2. 公開ページの HTML・API の応答・URL に、本人・団体・相談・日付・載せない指標が出ない
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { setTimeout as wait } from 'node:timers/promises'
+import { promisify } from 'node:util'
 import { join } from 'node:path'
 import { createElement, Fragment, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -61,14 +63,12 @@ async function published(): Promise<string> {
 before(() => {
   if (skip) return
   db.start()
-  const refuse = readFileSync(join(process.cwd(), 'migrations/v2_28_withdrawal_erase.sql'), 'utf8').match(/CREATE OR REPLACE FUNCTION refuse_rows_of_withdrawn_person\(\)[\s\S]*?\$\$;/)![0]
   ok(`
     CREATE ROLE anon LOGIN; CREATE ROLE authenticated LOGIN; CREATE ROLE service_role LOGIN BYPASSRLS;
     CREATE TABLE users (id uuid PRIMARY KEY, role text DEFAULT 'PERSON', display_name text, real_name text, is_suspended boolean DEFAULT false, withdrawn_at timestamptz, age_years integer DEFAULT 40, age_base_date date DEFAULT '2026-12-01');
     CREATE TABLE organizations (id uuid PRIMARY KEY, name text);
     CREATE TABLE cases (id uuid PRIMARY KEY, is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false);
-    CREATE TABLE contributions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, case_id uuid, organization_id uuid, kind text, indicator_codes text[] DEFAULT '{}', created_at timestamptz DEFAULT now());
-    ${refuse}`)
+    CREATE TABLE contributions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, case_id uuid, organization_id uuid, kind text, indicator_codes text[] DEFAULT '{}', created_at timestamptz DEFAULT now())`)
   // 2 回流しても同じ
   db.migrate('v2_40_record_publications.sql')
   db.migrate('v2_40_record_publications.sql')
@@ -150,6 +150,33 @@ test('退会・利用の停止・18歳未満への変更で公開が止まり、
     assert.equal(await html(token), null, change)
     ok(`UPDATE users SET is_suspended = false, age_years = 40, withdrawn_at = NULL, role = 'PERSON'; DELETE FROM record_publications`)
   }
+})
+
+test('公開する操作と利用の停止が重なっても、行が残らない(止めるのを解いたあとに、勝手に公開されない)', { skip }, async () => {
+  const count = () => ok('SELECT count(*) FROM record_publications')
+  // 1 秒待ってから確定する処理を、別の接続で流す
+  const slow = (text: string) => promisify(execFile)(db.psql, [...db.args(), '-c', `BEGIN; ${text}; SELECT pg_sleep(1); COMMIT`])
+  for (const change of ['is_suspended = true', 'age_years = 17', 'withdrawn_at = now()']) {
+    // 停止が先に始まり、確定する前に公開する
+    const stopping = slow(`UPDATE users SET ${change} WHERE id = '${ME}'`)
+    await wait(300)
+    assert.equal((await publish()).status, 500, change)
+    await stopping
+    assert.equal(count(), '0', change)
+    ok("UPDATE users SET is_suspended = false, age_years = 40, withdrawn_at = NULL")
+    // 公開が先に始まり、確定する前に停止する
+    const publishing = slow(`INSERT INTO record_publications (user_id, token) VALUES ('${ME}', '${'C'.repeat(22)}')`)
+    await wait(300)
+    ok(`UPDATE users SET ${change} WHERE id = '${ME}'`)
+    await publishing
+    assert.equal(count(), '0', change)
+    ok("UPDATE users SET is_suspended = false, age_years = 40, withdrawn_at = NULL")
+  }
+  // 17歳で登録して、今は18歳以上の人は、公開でき、ほかの変更で止まらない
+  ok(`UPDATE users SET age_years = 17, age_base_date = current_date - 800 WHERE id = '${ME}'`)
+  const token = await published()
+  ok(`UPDATE users SET age_years = 17 WHERE id = '${ME}'`)
+  assert.ok(await html(token))
 })
 
 test('公開には同意・18歳以上・記録が要り、止めるのはどれがなくてもできる', { skip }, async () => {

@@ -27,7 +27,8 @@ function Contributions() {
   // 2段階認証を「わたし」でできるのは、支援団体のメンバーだけ
   const canVerify = useReadyMe()?.faces.organizations.some((o) => o.supporter) === true
   const label = (code: string) => { const key = recordLabelKey(code); return key ? tSdgs(key) : code }
-  if (!data) return error ? <ErrorNote>{t('loadFailed')}</ErrorNote> : null
+  // 記録を読めなかったときも、公開は止められるようにする
+  if (!data) return error ? <><ErrorNote>{t('loadFailed')}</ErrorNote><Rows><PublicationRow /></Rows></> : null
   const s = data.summary
   const words = Object.entries(data.thanksWords).sort((a, b) => b[1] - a[1])
   return (
