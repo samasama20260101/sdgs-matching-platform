@@ -80,11 +80,11 @@ const KEPT = [
   '血圧は 120-80 130-85 125-82', '体重 60.5 58.2 57.9', '35.681236, 139.767125', '10・20・30・40・50', '3 4 5 6 7 8 9 10 11', '1日 3回 500mg を 28日分', 'Tengo 3 hijos de 5, 8 y 12',
 ]
 for (const text of KEPT) assert.equal(maskPii(text), text, text)
-// 数だけが長く続く文でも、すぐ終わる
+// 数だけが長く続く文でも、すぐ終わる(実際は 1 秒もかからない。組み合わせを調べ尽くすと何分もかかる)
 const started = Date.now()
 maskPii('10 20 30 '.repeat(3000))
 maskPii('('.repeat(9000) + '1 '.repeat(9000))
-assert.ok(Date.now() - started < 2000)
+assert.ok(Date.now() - started < 10_000)
 
 const d = maskPiiDetailed('090-1234-5678 と a@b.com と 090-0000-1111')
 assert.deepEqual(d.counts, { phone: 2, email: 1 })

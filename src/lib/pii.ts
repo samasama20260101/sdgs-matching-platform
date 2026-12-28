@@ -105,9 +105,10 @@ export function detectPiiSpans(original: string): PiiSpan[] {
 export type MaskResult = { text: string; counts: Partial<Record<PiiCategory, number>> }
 
 // 検出した箇所を印に置き換えた文と、種類ごとの件数(ログ用。原文は返さない)
-export function maskPiiDetailed(original: string): MaskResult {
+// keep: 伏せずに残す種類(お知らせの材料の日付。src/lib/news/draftMask.ts)
+export function maskPiiDetailed(original: string, { keep = [] }: { keep?: readonly PiiCategory[] } = {}): MaskResult {
   if (!original) return { text: original, counts: {} }
-  const spans = resolveOverlaps(detectSpans(original))
+  const spans = resolveOverlaps(detectSpans(original).filter((s) => !keep.includes(s.cat)))
   if (spans.length === 0) return { text: original, counts: {} }
   const counts: Partial<Record<PiiCategory, number>> = {}
   let out = ''

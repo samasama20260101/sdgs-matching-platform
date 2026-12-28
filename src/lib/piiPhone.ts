@@ -13,6 +13,7 @@ export type PhoneSpan = { start: number; end: number }
 const HYPHENS = '\\-−‐‑‒–—―ー─﹣'
 // 改行はまたがない(縦に並べた別々の数をつながない)
 const SEPARATOR = `[${HYPHENS}. \\t\\u00a0()]`
+const JOINING = new RegExp(`[${HYPHENS}.]`)
 const RUN = new RegExp(`(?:\\(?\\+[ \\t]?)?\\(?[0-9]+(?:${SEPARATOR}{1,3}[0-9]+)*`, 'g')
 const CUE = /(?:電話(?:番号)?|携帯(?:番号)?|ケータイ|スマホ|\b(?:TEL|WhatsApp|Viber|phone|mobile|cell(?:phone)?|tel[eé]fono|m[oó]vil|celular)\b)[^0-9\n]{0,8}$/i
 
@@ -39,7 +40,7 @@ function wordsOf(run: string, offset: number): Word[] {
   for (const m of run.matchAll(/[0-9]+/g)) {
     const between = run.slice(previousEnd, m.index)
     const last = words.at(-1)
-    const spaced = /[ \t\u00a0]/.test(between) && !new RegExp(`[${HYPHENS}.]`).test(between)
+    const spaced = /[ \t\u00a0]/.test(between) && !JOINING.test(between)
     previousEnd = m.index + m[0].length
     if (last && !spaced) {
       last.groups.push(m[0])
