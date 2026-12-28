@@ -27,10 +27,10 @@
 | 自分の相談・自分の団体が相談した相談は、支える側に出さない | 同上 |
 | 相談者が退会した相談の中身を読めるのは運営だけ。関わっていた支え手には「相談者が退会しました」とだけ出し(`WITHDRAWN`)、AI にも送らない(#224) | 同上の `consulteeWithdrew`・`src/lib/server/caseAccess.ts` |
 | 代理登録の相談(本人が引き継ぐまで)を読めるのは、登録した団体のメンバーのうち、支える側と同じ関門(団体の承認と契約・18歳以上・支え手向け利用規約への同意・機微と18歳未満の相談の2段階認証)を通った人だけ。一覧では、まだ読めない相談の題と本文を返さず、済ませることだけを案内する(#229) | 同上の `proxyCaseAccess`・`src/lib/server/caseAccess.ts`・`src/lib/server/myCases.ts` |
-| 支え手は1件の相談に3者まで。最初に選ばれた1者が中心。中心は相談者の同意を得てほかの支え手を招ける | `accept_sos_offer`(DB)・`MAX_SUPPORTERS_PER_CASE` |
+| 支え手は1件の相談に3者まで。最初に選ばれた1者が中心。中心は相談者の同意を得てほかの支え手を招ける。中心が抜けるか、相談を開けなくなったら(取り下げ・退会・団体を閉じる・利用の停止など)、残った支え手のうち、いちばん早く選ばれた1者が中心になる。だれも残っていなければ、次に選ばれた人がなる。停止を解いても、中心は戻らない(2026-12-28) | `accept_sos_offer`・`settle_case_leads`(DB)・`MAX_SUPPORTERS_PER_CASE` |
 | コーディネーターの朝のメールは、機微・18歳未満の相談を、認証アプリの登録を済ませた人の件数にだけ入れる(その相談だけが加わった日にも届く。含まれていることは書かない)。登録がまだの人には、担当の件数に入れず、2段階認証をすると見られる相談の全国の数を添える(2026-12-28) | `src/app/api/cron/coordinator-mail/route.ts`・`src/lib/server/mfaEnrollment.ts`・`src/lib/domain/visibility.ts` の `visibleCases` |
 | コーディネーターの集計と CSV は、2段階認証を済ませた人にだけ返す。機微・18歳未満の相談も数に入れたまま、まだの人には数を減らして見せず、集計の画面で認証アプリの確認を出す(2026-12-28) | `src/app/api/support/coordinator/stats/route.ts`・`src/lib/domain/visibility.ts` の `opensSensitive` |
-| 支え手がだれもいなくなった相談は受付中に戻り、待っている申し出もなければ、その直後に「申し出がない相談」としてもう一度知らせる(運営・コーディネーターの一覧・朝のメール。届いて 24 時間たたない相談は、これまでどおり毎日の処理が拾う)。いま支えられない団体(止めた・閉じた・契約が終わった)の、まだ選ばれていない申し出は取り下げる。中心の支え手が抜けたあとの引き継ぎは未決 | `settle_unsupported_cases`・`withdraw_offer`・`decline_offer`(DB)・`src/lib/server/offerStanding.ts`・`unmatchedCases.ts` |
+| 支え手がだれもいなくなった相談は受付中に戻り、待っている申し出もなければ、その直後に「申し出がない相談」としてもう一度知らせる(運営・コーディネーターの一覧・朝のメール。届いて 24 時間たたない相談は、これまでどおり毎日の処理が拾う)。いま支えられない団体(止めた・閉じた・契約が終わった)の、まだ選ばれていない申し出は取り下げる | `settle_unsupported_cases`・`withdraw_offer`・`decline_offer`(DB)・`src/lib/server/offerStanding.ts`・`unmatchedCases.ts` |
 | 団体を離れた人の担当(会社・地域の相談、代理の相談)と受け持ちは、いちばん前からいる管理の人に替わる。管理でなくなった人が出した返事待ちの招待は取り消される | `settle_membership_change`(DB の trigger) |
 | 相談・代理の登録・書き足し・やりとり・お問い合わせは、画面が付けた印・送った人・中身が同じ送信を 1 回だけ受け、2 回目には 1 回目の結果を返す | `src/lib/domain/submission.ts`・`src/lib/server/submission.ts` |
 | 個人の支え手が申し出るには電話番号の確認(SMS)が要る | `src/lib/domain/visibility.ts` の `canOffer` |
@@ -84,6 +84,7 @@
 | `v2_38_identity_email_matches_login.sql` | つないだ Google などの identity が持つアドレスを、いつもログインのアドレスにそろえる。ログインのアドレスがまだない人のものは、アドレスを持たせない(`auth.identities` の trigger `match_identity_email` と、`auth.users` の trigger `match_identities_to_login_email`。identity の日時は変えない)。アドレスの変更は、いつもの `supabase` の方式で始めたものだけを受け付ける(`auth.users` と `auth.flow_state` の trigger `check_email_change_method`)。すでにある行もそろえる(2026-12-28、公開前の点検) |
 | `v2_39_indicator_decision.sql` | 運営の指標の仕分け(確定・外す・足す・確定の取り消し)を `decide_case_indicator` の 1 か所で行い、解決済みの相談の社会貢献の記録も同じトランザクションで付け直す。取り消した指標は確かめ待ちに戻る。`record_case_resolution` は相談の行に鍵をかけ、鍵を取ったあとの時刻で記録する(同時に決めても、記録の並びが逆にならない)(2026-12-28、公開前の点検) |
 | `v2_40_record_publications.sql` | 社会貢献の記録の公開。本人が公開しているあいだだけ、公開ページの URL の番号を持つ表 `record_publications` を足す。止めると行を消し、もう一度公開すると別の URL になる。退会・利用の停止・18歳未満への変更では、`users` の trigger(`close_record_publication`)が行を消し、その人たちの行は入れようとしても入らない(`refuse_closed_publication`)(2026-12-28) |
+| `v2_41_lead_handover.sql` | 中心の支え手の引き継ぎ。中心を決め直す `settle_case_leads` を、相談の後始末 `settle_unsupported_cases` と、選ぶ `accept_sos_offer` が呼ぶ。選ばれたまま相談を開けなくなる変更(団体や利用の停止・18歳未満への変更・相談が機微になった など)は、6 つの表の trigger `settle_leads_on_change` が拾う。中心のいない・中心が動けない支援中の相談を直す(2026-12-28) |
 | `v2_90_drop_pii.sql`(未作成) | 規約とポリシーの施行のあとで、相談者の氏名・電話・住所・性別・生年月日の列を消す |
 
 Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を取り込んだ(`scripts/import-directory-entries.mts`、データは directory-data の出力)。

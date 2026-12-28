@@ -195,7 +195,7 @@ function Inner({ id }: { id: string }) {
             <Rows>
               {data.offers.map((o) => (
                 <Line key={o.id} title={o.name}>
-                  <Chip color={o.status === 'ACCEPTED' ? 'leaf' : 'steel'}>{OFFER_STATUS[o.status] ?? o.status}{o.acceptedOrder === 1 ? '(中心)' : ''}</Chip>
+                  <Chip color={o.status === 'ACCEPTED' ? 'leaf' : 'steel'}>{OFFER_STATUS[o.status] ?? o.status}{o.status === 'ACCEPTED' && o.acceptedOrder === 1 ? '(中心)' : ''}</Chip>
                   <span>{o.kind === 'ORGANIZATION' ? '支援団体' : '個人の支え手'}</span>
                   <span>{jst(o.createdAt)}</span>
                 </Line>
