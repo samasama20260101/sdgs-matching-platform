@@ -21,6 +21,8 @@ let me = OWNER
 let notices: unknown[] = []
 // loadSupportCase が読んだときの申し出の状態(読んだあとに DB が変わったことにする)
 let seen = 'PENDING'
+// 毎日の処理が、分類の抜けた相談を分類し直すか
+let classifying = false
 const auth = () => ({ appUser: { id: me }, authUser: { email: 'a@example.com', email_confirmed_at: '2026-01-01' }, aal: 'aal2', consents: { supporter: true } })
 const { runAfter } = stubModules({
   'server-only': {},
@@ -33,8 +35,8 @@ const { runAfter } = stubModules({
   '@/lib/server/opsNotify': { notifyOps: async (n: { kind: string; cases: { caseId: string }[] }) => { notices.push([n.kind, ...n.cases.map((c) => c.caseId).sort()]) } },
   '@/lib/server/caseAccess': { resolveCaseAccess: async () => ({ role: 'CONSULTEE', canDecide: true, caseRow: { subject_type: 'PERSON', owner_user_id: ASKER } }) }, '@/lib/faces': { canSupportNow: async () => true },
   '@/lib/server/directoryClaim': {}, '@/lib/server/supporterPhotos': { photoUrlOf: () => null },
-  '@/lib/server/caseAi': {}, '@/lib/server/suggestions': {}, '@/lib/server/caseKnowledge': { summarizeMissedCases: async () => 0 },
-  '@/lib/server/consents': { withCurrentConsent: async () => [], recordSupporterConsent: async () => undefined }, '@/lib/server/rateLimit': { pruneRateLimitHits: async () => undefined },
+  '@/lib/server/caseAi': { reclassifyCase: async (caseId: string) => { ok(`UPDATE cases SET is_sensitive = true WHERE id = '${caseId}'`); return true } }, '@/lib/server/suggestions': {}, '@/lib/server/caseKnowledge': { summarizeMissedCases: async () => 0 },
+  '@/lib/server/consents': { withCurrentConsent: async (rows: unknown[]) => (classifying ? rows : []), recordSupporterConsent: async () => undefined }, '@/lib/server/rateLimit': { pruneRateLimitHits: async () => undefined },
 })
 process.env.CRON_SECRET = 'cron'
 
@@ -85,6 +87,7 @@ beforeEach(async () => {
   ok(`TRUNCATE ${TABLES}; ${PEOPLE}`)
   me = OWNER
   seen = 'PENDING'
+  classifying = false
   notices = []
 })
 
@@ -340,6 +343,41 @@ test('あとから機微・18歳未満の扱いになった相談では、個人
   assert.equal((await callApi('admin/cases/[id]', 'PATCH', { params: { id: CASE }, json: { sensitive: true } })).status, 200)
   await runAfter()
   assert.deepEqual([notices, await askable(CASE), await shown(), await counted()], [[['UNMATCHED', CASE]], 'OK', [], 0])
+})
+
+test('一度知らせたあとの申し出が選べなくなったら、もう一度だけ知らせる。毎日の処理が機微にしたときも、その場で知らせる', { skip }, async () => {
+  const mark = () => ok(`SELECT escalated_at > '${YESTERDAY}' FROM cases WHERE id = '${CASE}'`)
+  const individual = (offerId: string) => ok(`UPDATE offers SET supporter_kind = 'INDIVIDUAL', supporter_organization_id = NULL, supporter_user_id = '${HELPER}' WHERE id = '${offerId}'`)
+  ok(`INSERT INTO supporter_profiles (user_id) VALUES ('${HELPER}')`)
+  addCase(CASE, { escalated_at: '2026-12-01' })
+  // 一度も申し出のない相談は、知らせ直さない
+  await daily()
+  assert.deepEqual(notices, [])
+  addOffer(OFFER, CASE, 'PENDING')
+  individual(OFFER)
+  await daily()
+  assert.deepEqual([notices, mark()], [[], 'f'])
+  assert.equal((await callApi('admin/cases/[id]', 'PATCH', { params: { id: CASE }, json: { sensitive: true } })).status, 200)
+  await runAfter()
+  assert.deepEqual([notices, mark()], [[['UNMATCHED', CASE]], 't'])
+  await daily()
+  assert.deepEqual(notices, [])
+  // 選べない申し出が残ったまま、あとから来た団体の申し出が取り下げられたとき
+  ok(`UPDATE cases SET escalated_at = '2026-12-02'; UPDATE offers SET created_at = '2026-12-01'`)
+  await daily()
+  assert.deepEqual(notices, [])
+  addOffer(OFFER_B, CASE, 'PENDING')
+  ok(`SELECT withdraw_offer('${OFFER_B}', '${OWNER}', NULL)`)
+  await daily()
+  assert.deepEqual([notices, mark()], [[['UNMATCHED', CASE]], 't'])
+
+  // 分類し直し(3 のあとに動く)で機微になった相談
+  addCase(CASE_B)
+  addOffer(OFFER_C, CASE_B, 'PENDING')
+  individual(OFFER_C)
+  classifying = true
+  await daily()
+  assert.deepEqual(notices, [['UNMATCHED', CASE_B]])
 })
 
 test('相談者の一覧の申し出の数は、詳細に出る申し出と同じ: 団体がまだ受けていない招待と、終わった相談の申し出は数えない', { skip }, async () => {
