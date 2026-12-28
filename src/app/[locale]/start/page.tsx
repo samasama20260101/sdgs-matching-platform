@@ -110,14 +110,14 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
     // ログアウトしてもブラウザの Google のログインは残るので、毎回アカウントを選ぶ画面を出す
     // (出さないと前の Google アカウントで自動的に入り、別のアカウントに替えられない)
     const moved = await startOAuthLogin({ provider: 'google', redirectTo: callbackUrl(), queryParams: { prompt: 'select_account' } })
-    if (!moved) setError(t('sendFailed'))
+    if (!moved) setError(t('callbackFailed'))
   }
 
   // LINE から受け取るのは LINE の内部の ID だけ(scope は openid。メールアドレスは受け取らない)
   const line = async () => {
     setError(null)
     const moved = await startOAuthLogin({ provider: LINE_PROVIDER, redirectTo: callbackUrl('line') })
-    if (!moved) setError(t('sendFailed'))
+    if (!moved) setError(t('callbackFailed'))
   }
 
   const social = (offerGoogle || offerLine) && !sentTo

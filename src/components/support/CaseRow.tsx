@@ -41,7 +41,7 @@ export function CaseRow({ item, face, columns = false }: { item: SupportCaseItem
   const locale = useLocale()
   const titleOf = useSupportCaseTitle()
   const matchText = useMatchText()(item.match)
-  const offers = item.myOfferStatus ? t(`mine.${item.myOfferStatus}`) : null
+  const offers = item.myOfferStatus ? t(`mine.${item.invitationDeclined ? 'INVITATION_DECLINED' : item.myOfferStatus}`) : null
   return (
     <li>
       <Link href={supportCaseHref(item, face)} className={cx('flex items-start gap-4 py-4 text-ink no-underline hover:bg-kinari', columns && 'desk:items-center desk:gap-6 desk:py-6')}>
@@ -95,7 +95,7 @@ export function CaseHero({ item, face, wide = false }: { item: SupportCaseItem; 
           <CaseGoals item={item} onNight />
           {item.regionCode && <span>{regionText(item, locale)}</span>}
           <span>{waiting(waitingLabel(item.waitingHours))}</span>
-          <span>{item.myOfferStatus ? t(`mine.${item.myOfferStatus}`) : t('offersShort', { count: item.offersCount })}</span>
+          <span>{item.myOfferStatus ? t(`mine.${item.invitationDeclined ? 'INVITATION_DECLINED' : item.myOfferStatus}`) : t('offersShort', { count: item.offersCount })}</span>
         </Facts>
       </div>
       <ButtonLink href={supportCaseHref(item, face)} variant="light" className="shrink-0">{t('read')}</ButtonLink>

@@ -297,8 +297,8 @@
   },
   "cancel": {
     "lead": "If you cancel, you won't receive offers from supporters anymore.",
-    "reasonLabel": "Choose one reason for cancelling",
-    "reasonRequired": "Please choose one reason for cancelling.",
+    "reasonLabel": "Choose one reason",
+    "reasonRequired": "Please choose one reason.",
     "reasons": {
       "SOLVED_ELSEWHERE": "I solved it somewhere else",
       "NO_MATCH": "I couldn't find a supporter who suited me",
@@ -310,6 +310,9 @@
     "whoReads": "Only the samasama team reads your reason. Supporters are only told “The request was cancelled”.",
     "submit": "Cancel this request",
     "back": "Back",
-    "failed": "Couldn't cancel. Please try again."
+    "failed": "Couldn't cancel. Please try again.",
+    "leadMatched": "If you end it, you won't be able to message your supporters anymore.",
+    "submitMatched": "End this request",
+    "failedMatched": "Couldn't end the request. Please try again."
   }
 }

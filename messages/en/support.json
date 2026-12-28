@@ -20,7 +20,8 @@
       "INVITED": "You've been invited",
       "ACCEPTED": "Chosen",
       "DECLINED": "Not chosen",
-      "WITHDRAWN": "Withdrawn"
+      "WITHDRAWN": "Withdrawn",
+      "INVITATION_DECLINED": "Invitation declined"
     },
     "matchBoth": "Matches your issues and area",
     "matchArea": "Matches your issues",
@@ -142,10 +143,17 @@
     "invitation": "You've been invited to support together",
     "acceptInvitation": "Accept",
     "declineInvitation": "Decline",
-    "failed": "Something went wrong",
     "notFound": "Request not found.",
     "lockedBody": "To read this request, enter your authenticator app code under \"Two-step verification\" on the Me page. You need to do this each time you log in, even if you have done it before.",
-    "addedOn": "Added on {date}"
+    "addedOn": "Added on {date}",
+    "youLeadDone": "You led the support",
+    "youTogetherDone": "You supported together with others",
+    "acceptFailed": "Couldn't accept the invitation. Please try again.",
+    "declineFailed": "Couldn't decline the invitation. Please try again.",
+    "withdrawFailed": "Couldn't withdraw your offer. Please try again.",
+    "withdrawMatchedFailed": "Couldn't stop supporting. Please try again.",
+    "reportPending": "You can't stop supporting while waiting for the requester's reply to your report.",
+    "reportFailed": "Couldn't send the report. Please try again."
   },
   "talk": {
     "title": "Messages",
@@ -174,7 +182,7 @@
     "registerIndividual": "Register as a supporter",
     "individualRegistered": "You're registered as an individual supporter.",
     "realNameRequired": "Please enter your name",
-    "agreeRequired": "You need to agree to continue",
+    "agreeRequired": "To continue, confirm your age and agree to the terms",
     "saveFailed": "Couldn't save",
     "phoneTitle": "Phone verification (needed to make offers)",
     "phoneTipLabel": "How your phone number is used",
@@ -568,7 +576,8 @@
     "socialOthersHint": "YouTube, blogs, and more. You can add up to three.",
     "socialUrlError": "Enter a URL that starts with https://",
     "socialAccountError": "{key, select, twitter {Enter your username starting with @, or the URL of your X page} other {Enter your username in letters and numbers, or the URL of your Instagram page}}",
-    "socialServiceError": "{key, select, line {Enter the URL of your LINE Official Account (example: https://lin.ee/…)} other {Enter the URL of your Facebook page (example: https://www.facebook.com/…)}}"
+    "socialServiceError": "{key, select, line {Enter the URL of your LINE Official Account (example: https://lin.ee/…)} other {Enter the URL of your Facebook page (example: https://www.facebook.com/…)}}",
+    "photoRemoveFailed": "We couldn't remove the photo. Please try again."
   },
   "world": {
     "back": "My contributions",
@@ -675,7 +684,8 @@
       "invitedPending": "Interview pending",
       "selected": "Selected request",
       "cases": "Requests",
-      "lockedCount": "Requests visible after you verify with an authenticator app: {count}"
+      "lockedCount": "Requests visible after you verify with an authenticator app: {count}",
+      "locked": "Request that needs two-step verification"
     },
     "case": {
       "back": "Coordinator",
@@ -722,7 +732,8 @@
       "nudgesLabel": "Asked",
       "unitOffers": "",
       "unitNudges": "",
-      "suggestedTip": "About the organizations the app suggested"
+      "suggestedTip": "About the organizations the app suggested",
+      "recruitFailed": "Couldn't ask the team. Please try again."
     },
     "invite": {
       "title": "Invitation link",
@@ -907,7 +918,7 @@
       "issues": "Social issues (all if none are chosen)",
       "plan": "Type of contract",
       "trialNote": "Free, up to {months} months",
-      "annualNote": "{amount} yen a year (tax not included). One-year contract, paid by bank transfer",
+      "annualNote": "{amount} yen a year (tax included). One-year contract, paid by bank transfer",
       "annualNoteNoFee": "One-year contract, paid by bank transfer. We will tell you the fee",
       "contact": "Contract contact",
       "termsLink": "Read the Terms for Supporters",

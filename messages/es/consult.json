@@ -297,8 +297,8 @@
   },
   "cancel": {
     "lead": "Si la cancelas, ya no recibirás ofrecimientos de quienes apoyan.",
-    "reasonLabel": "Elige un motivo para cancelar",
-    "reasonRequired": "Elige un motivo para cancelar.",
+    "reasonLabel": "Elige un motivo",
+    "reasonRequired": "Elige un motivo.",
     "reasons": {
       "SOLVED_ELSEWHERE": "Lo resolví en otro lugar",
       "NO_MATCH": "No encontré a nadie adecuado para apoyarme",
@@ -310,6 +310,9 @@
     "whoReads": "Solo el equipo de samasama lee el motivo. A quienes apoyan solo se les dice «La consulta se canceló».",
     "submit": "Cancelar la consulta",
     "back": "Volver",
-    "failed": "No se pudo cancelar. Inténtalo de nuevo."
+    "failed": "No se pudo cancelar. Inténtalo de nuevo.",
+    "leadMatched": "Si la terminas, ya no podrás escribirte con quienes te apoyan.",
+    "submitMatched": "Terminar la consulta",
+    "failedMatched": "No se pudo terminar la consulta. Inténtalo de nuevo."
   }
 }

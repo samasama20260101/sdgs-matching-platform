@@ -20,7 +20,8 @@
       "INVITED": "招待が届いています",
       "ACCEPTED": "支援中",
       "DECLINED": "今回は選ばれませんでした",
-      "WITHDRAWN": "取り下げました"
+      "WITHDRAWN": "取り下げました",
+      "INVITATION_DECLINED": "招待を断りました"
     },
     "matchBoth": "社会課題と地域が合う",
     "matchArea": "社会課題が合う",
@@ -142,10 +143,17 @@
     "invitation": "共同支援の招待が届いています",
     "acceptInvitation": "承諾する",
     "declineInvitation": "断る",
-    "failed": "処理できませんでした",
     "notFound": "相談が見つかりません。",
     "lockedBody": "この相談の内容を見るには、「わたし」の画面の「2段階認証」で、認証アプリのコードを入力してください。コードの入力は、ログインするたびに必要です。",
-    "addedOn": "{date} に追記"
+    "addedOn": "{date} に追記",
+    "youLeadDone": "主担当として支援しました",
+    "youTogetherDone": "ほかの支え手と共同で支援しました",
+    "acceptFailed": "承諾できませんでした。もう一度お試しください。",
+    "declineFailed": "招待を断れませんでした。もう一度お試しください。",
+    "withdrawFailed": "取り下げられませんでした。もう一度お試しください。",
+    "withdrawMatchedFailed": "支援をやめられませんでした。もう一度お試しください。",
+    "reportPending": "解決の報告への返事を待っている間は、支援をやめられません。",
+    "reportFailed": "報告できませんでした。もう一度お試しください。"
   },
   "talk": {
     "title": "やりとり",
@@ -174,7 +182,7 @@
     "registerIndividual": "支え手として登録する",
     "individualRegistered": "個人の支え手として登録しています。",
     "realNameRequired": "お名前を入力してください",
-    "agreeRequired": "続けるには同意が必要です",
+    "agreeRequired": "続けるには、年齢の申告と規約への同意が必要です",
     "saveFailed": "保存できませんでした",
     "phoneTitle": "電話番号の確認(申し出るのに必要)",
     "phoneTipLabel": "電話番号の扱い",
@@ -568,7 +576,8 @@
     "socialOthersHint": "YouTube やブログなど。3つまで登録できます。",
     "socialUrlError": "https:// から始まる URL を入力してください",
     "socialAccountError": "{key, select, twitter {@ から始まるユーザー名か、X のページの URL を入力してください} other {英数字のユーザーネームか、Instagram のページの URL を入力してください}}",
-    "socialServiceError": "{key, select, line {LINE 公式アカウントの URL を入力してください(例: https://lin.ee/…)} other {Facebook ページの URL を入力してください(例: https://www.facebook.com/…)}}"
+    "socialServiceError": "{key, select, line {LINE 公式アカウントの URL を入力してください(例: https://lin.ee/…)} other {Facebook ページの URL を入力してください(例: https://www.facebook.com/…)}}",
+    "photoRemoveFailed": "写真を削除できませんでした。もう一度お試しください。"
   },
   "world": {
     "back": "わたしの社会貢献",
@@ -675,7 +684,8 @@
       "invitedPending": "運営との面談待ち",
       "selected": "選んだ相談",
       "cases": "相談の一覧",
-      "lockedCount": "認証アプリでの2段階認証が必要な相談 {count}件"
+      "lockedCount": "認証アプリでの2段階認証が必要な相談 {count}件",
+      "locked": "2段階認証が必要な相談"
     },
     "case": {
       "back": "コーディネーター",
@@ -722,7 +732,8 @@
       "nudgesLabel": "声かけ",
       "unitOffers": "件",
       "unitNudges": "団体",
-      "suggestedTip": "相談者に提案した支援団体について"
+      "suggestedTip": "相談者に提案した支援団体について",
+      "recruitFailed": "運営に依頼できませんでした。もう一度お試しください。"
     },
     "invite": {
       "title": "招待リンク",
@@ -907,7 +918,7 @@
       "issues": "担当の社会課題(未選択の場合はすべて)",
       "plan": "契約の種類",
       "trialNote": "無料。最長 {months} か月",
-      "annualNote": "年額 {amount}円(税別)。1 年ごとの契約です。お支払いは、請求書による銀行振込です。",
+      "annualNote": "年額 {amount}円(税込)。1 年ごとの契約です。お支払いは、請求書による銀行振込です。",
       "annualNoteNoFee": "1 年ごとの契約です。お支払いは、請求書による銀行振込です。金額は運営からご案内します。",
       "contact": "契約窓口",
       "termsLink": "支え手向け利用規約を読む",

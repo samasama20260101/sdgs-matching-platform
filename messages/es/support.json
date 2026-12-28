@@ -20,7 +20,8 @@
       "INVITED": "Te han invitado",
       "ACCEPTED": "Elegido",
       "DECLINED": "No elegido",
-      "WITHDRAWN": "Retirado"
+      "WITHDRAWN": "Retirado",
+      "INVITATION_DECLINED": "Invitación rechazada"
     },
     "matchBoth": "Coincide con tus temas y tu zona",
     "matchArea": "Coincide con tus temas",
@@ -142,10 +143,17 @@
     "invitation": "Te han invitado a apoyar juntos",
     "acceptInvitation": "Aceptar",
     "declineInvitation": "Rechazar",
-    "failed": "Algo salió mal",
     "notFound": "No encontramos la consulta.",
     "lockedBody": "Para leer esta consulta, introduce el código de tu app de autenticación en «Verificación en dos pasos», en la página «Yo». Se pide cada vez que inicias sesión, aunque ya lo hayas hecho antes.",
-    "addedOn": "Añadido el {date}"
+    "addedOn": "Añadido el {date}",
+    "youLeadDone": "Dirigiste el apoyo",
+    "youTogetherDone": "Apoyaste junto con otros",
+    "acceptFailed": "No se pudo aceptar la invitación. Inténtalo de nuevo.",
+    "declineFailed": "No se pudo rechazar la invitación. Inténtalo de nuevo.",
+    "withdrawFailed": "No se pudo retirar el ofrecimiento. Inténtalo de nuevo.",
+    "withdrawMatchedFailed": "No se pudo dejar de apoyar. Inténtalo de nuevo.",
+    "reportPending": "No puedes dejar de apoyar mientras esperas la respuesta de quien consulta a tu informe.",
+    "reportFailed": "No se pudo enviar el informe. Inténtalo de nuevo."
   },
   "talk": {
     "title": "Mensajes",
@@ -174,7 +182,7 @@
     "registerIndividual": "Registrarme para apoyar",
     "individualRegistered": "Estás registrado/a para apoyar a título individual.",
     "realNameRequired": "Escribe tu nombre",
-    "agreeRequired": "Tienes que aceptar para continuar",
+    "agreeRequired": "Para continuar, confirma tu edad y acepta los términos",
     "saveFailed": "No se pudo guardar",
     "phoneTitle": "Verificación del teléfono (necesaria para ofrecer apoyo)",
     "phoneTipLabel": "Cómo se usa tu teléfono",
@@ -568,7 +576,8 @@
     "socialOthersHint": "YouTube, blogs y otros. Puedes añadir hasta tres.",
     "socialUrlError": "Introduce una URL que empiece por https://",
     "socialAccountError": "{key, select, twitter {Introduce tu nombre de usuario que empieza por @ o la URL de tu página de X} other {Introduce tu nombre de usuario en letras y números o la URL de tu página de Instagram}}",
-    "socialServiceError": "{key, select, line {Introduce la URL de tu cuenta oficial de LINE (ejemplo: https://lin.ee/…)} other {Introduce la URL de tu página de Facebook (ejemplo: https://www.facebook.com/…)}}"
+    "socialServiceError": "{key, select, line {Introduce la URL de tu cuenta oficial de LINE (ejemplo: https://lin.ee/…)} other {Introduce la URL de tu página de Facebook (ejemplo: https://www.facebook.com/…)}}",
+    "photoRemoveFailed": "No pudimos quitar la foto. Inténtalo de nuevo."
   },
   "world": {
     "back": "Mi contribución",
@@ -675,7 +684,8 @@
       "invitedPending": "Entrevista pendiente",
       "selected": "Consulta seleccionada",
       "cases": "Consultas",
-      "lockedCount": "Consultas visibles tras verificar con una app de autenticación: {count}"
+      "lockedCount": "Consultas visibles tras verificar con una app de autenticación: {count}",
+      "locked": "Consulta que requiere la verificación en dos pasos"
     },
     "case": {
       "back": "Coordinación",
@@ -722,7 +732,8 @@
       "nudgesLabel": "Avisadas",
       "unitOffers": "",
       "unitNudges": "",
-      "suggestedTip": "Sobre las organizaciones que sugirió la aplicación"
+      "suggestedTip": "Sobre las organizaciones que sugirió la aplicación",
+      "recruitFailed": "No se pudo enviar la petición al equipo. Inténtalo de nuevo."
     },
     "invite": {
       "title": "Enlace de invitación",
@@ -907,7 +918,7 @@
       "issues": "Temas sociales (todos si no eliges ninguno)",
       "plan": "Tipo de contrato",
       "trialNote": "Gratis, hasta {months} meses",
-      "annualNote": "{amount} yenes al año (sin impuesto). Contrato de un año, con transferencia bancaria",
+      "annualNote": "{amount} yenes al año (impuesto incluido). Contrato de un año, con transferencia bancaria",
       "annualNoteNoFee": "Contrato de un año, con transferencia bancaria. Te informaremos del precio",
       "contact": "Contacto del contrato",
       "termsLink": "Leer las Condiciones para personas de apoyo",

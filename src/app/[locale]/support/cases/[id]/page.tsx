@@ -184,8 +184,9 @@ function Inner({ id }: { id: string }) {
     try {
       await fn()
       await reload()
-    } catch {
-      setError(t(failKey))
+    } catch (e) {
+      // 解決の報告への返事を待っているあいだは、支援をやめられない(DB の withdraw_offer)
+      setError(t(e instanceof ApiError && e.code === 'REPORT_PENDING' ? 'reportPending' : failKey))
     }
   }
 
@@ -249,8 +250,8 @@ function Inner({ id }: { id: string }) {
           <SectionLabel>{t('invitation')}</SectionLabel>
           <p className="m-0 whitespace-pre-wrap text-body leading-[1.8]">{mine.message}</p>
           <div className="flex gap-4">
-            <Button className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'accept' } }), 'failed')}>{t('acceptInvitation')}</Button>
-            <Button variant="outline" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'decline' } }), 'failed')}>{t('declineInvitation')}</Button>
+            <Button className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'accept' } }), 'acceptFailed')}>{t('acceptInvitation')}</Button>
+            <Button variant="outline" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'decline' } }), 'declineFailed')}>{t('declineInvitation')}</Button>
           </div>
         </section>
       )}
@@ -261,18 +262,18 @@ function Inner({ id }: { id: string }) {
         <section className="flex flex-col items-start gap-2">
           <SectionLabel>{mine.invited ? t('waitingConsentInvite') : t('pending')}</SectionLabel>
           <p className="m-0 whitespace-pre-wrap text-body leading-[1.8] text-ink-soft">{mine.message}</p>
-          <Button variant="quiet" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face } }), 'failed')}>{t('withdraw')}</Button>
+          <Button variant="quiet" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face } }), 'withdrawFailed')}>{t('withdraw')}</Button>
         </section>
       ) : null}
 
       {accepted && (
         <section className="flex flex-col gap-4">
-          <SectionLabel>{data.isLead ? t('youLead') : t('youTogether')}</SectionLabel>
+          <SectionLabel>{c.status === 'RESOLVED' ? t(data.isLead ? 'youLeadDone' : 'youTogetherDone') : t(data.isLead ? 'youLead' : 'youTogether')}</SectionLabel>
           <Thread key={c.status} caseId={c.id} tone="support" />
           {data.isLead && c.status === 'MATCHED' && (
             c.supporterResolvedAt
               ? <Lead>{t('reported')}</Lead>
-              : <Button variant="outline" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/report`, { method: 'POST', json: { face } }), 'failed')}>{t('report')}</Button>
+              : <Button variant="outline" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/report`, { method: 'POST', json: { face } }), 'reportFailed')}>{t('report')}</Button>
           )}
           {c.status === 'MATCHED' && (
             <div className="flex flex-col items-start gap-2">
@@ -281,7 +282,7 @@ function Inner({ id }: { id: string }) {
                 <Card className="flex w-full flex-col gap-4 p-4">
                   <TextArea label={t('withdrawReason')} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
                   <div className="flex gap-4">
-                    <Button variant="danger" disabled={!reason.trim()} className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face, reason } }), 'failed')}>{t('withdraw')}</Button>
+                    <Button variant="danger" disabled={!reason.trim()} className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face, reason } }), 'withdrawMatchedFailed')}>{t('withdrawMatched')}</Button>
                     <Button variant="outline" onClick={() => setWithdrawing(false)}>{t('back')}</Button>
                   </div>
                 </Card>

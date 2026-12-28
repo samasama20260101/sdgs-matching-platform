@@ -27,6 +27,7 @@ import { requireMfaForSensitive } from './mfaPolicy'
 import { effectiveServiceAreas, type ServiceAreaRow } from '@/lib/domain/serviceAreas'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { supportStanding } from '@/lib/domain/coordinator'
+import { declinedOwnInvitation } from '@/lib/domain/offers'
 import { todayInTokyo } from '@/lib/domain/age'
 import { loadContractPeriods } from './coordinatorContracts'
 import { withoutUnchoosable } from './offerStanding'
@@ -134,6 +135,8 @@ export type SupportCaseItem = {
   waitingHours: number
   offersCount: number
   myOfferStatus: OfferRow['status'] | null
+  // DECLINED のうち、相談者の見送りでなく、自分の団体が共同支援の招待を断ったもの
+  invitationDeclined: boolean
   // 関わっている相談の一覧(やりとり・ホーム)でだけ入れる
   lastMessage?: LastMessage | null
   // こちらの返事を待っている相談(#241)。since = 待っている最初のメッセージの時刻 / overdue = 返事の目安の 3 営業日を過ぎた
@@ -144,6 +147,17 @@ export type SupportCaseItem = {
   offerBlock: OfferBlock | null
   // 相談をさがす一覧でだけ入れる: この顔の社会課題・地域に合うか(並びの理由を札に出す。#211)
   match?: CaseMatch | null
+}
+
+// 自分の団体が断った招待の id(決まりは declinedOwnInvitation)。断った招待があるときだけ、団体のメンバーを読む
+async function declinedByOwnOrganization(offers: OfferRow[], rf: ResolvedFace): Promise<Set<string>> {
+  if (rf.face.kind !== 'ORGANIZATION') return new Set()
+  const organizationId = rf.face.organizationId
+  const invited = offers.filter((o) => o.supporter_organization_id === organizationId && o.status === 'DECLINED' && o.invited_by_offer_id && o.declined_by_user_id)
+  if (invited.length === 0) return new Set()
+  const { data } = await supabaseAdmin.from('organization_memberships').select('user_id').eq('organization_id', organizationId).in('user_id', [...new Set(invited.map((o) => o.declined_by_user_id as string))])
+  const members = new Set((data ?? []).map((m) => m.user_id as string))
+  return new Set(invited.filter((o) => declinedOwnInvitation(o, members)).map((o) => o.id))
 }
 
 function indicatorText(subject: CaseRow['subject_type'], code: string): string {
@@ -157,7 +171,7 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
   // 地域は外部キーの JOIN を使わず、2 回に分けて取る(AGENTS.md)
   const regionCodes = [...new Set(rows.map((r) => r.region_code).filter((v): v is string => Boolean(v)))]
   const [{ data: offers }, { data: indicators }, { data: orgs }, { data: regions }] = await Promise.all([
-    supabaseAdmin.from('offers').select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, message, invited_by_offer_id, created_at').in('case_id', ids),
+    supabaseAdmin.from('offers').select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, message, invited_by_offer_id, declined_by_user_id, created_at').in('case_id', ids),
     supabaseAdmin.from('case_indicators').select('case_id, indicator_code, source, status').in('case_id', ids).in('source', ['SELF', 'AI']).neq('status', 'REJECTED'),
     orgIds.length ? supabaseAdmin.from('organizations').select('id, name').in('id', orgIds) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     regionCodes.length ? supabaseAdmin.from('regions').select('code, name_local, name_en').in('code', regionCodes) : Promise.resolve({ data: [] as { code: string; name_local: string; name_en: string | null }[] }),
@@ -170,6 +184,8 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
   const orgName = new Map((orgs ?? []).map((o) => [o.id, o.name]))
   // 申し出の数には、止めた支え手などの、相談者が選べない申し出を入れない
   const counted = new Set((await withoutUnchoosable(((offers ?? []) as OfferRow[]).filter((o) => ['PENDING', 'ACCEPTED'].includes(o.status)))).map((o) => o.id))
+
+  const selfDeclined = await declinedByOwnOrganization((offers ?? []) as OfferRow[], rf)
 
   return rows.flatMap((c) => {
     const caseOffers = byCase.get(c.id) ?? []
@@ -206,6 +222,7 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
       createdAt: c.created_at,
       offersCount: hidden ? 0 : caseOffers.filter((o) => counted.has(o.id)).length,
       myOfferStatus: mine?.status ?? null,
+      invitationDeclined: mine !== undefined && selfDeclined.has(mine.id),
       canOffer: block === null,
       offerBlock: block,
     }]

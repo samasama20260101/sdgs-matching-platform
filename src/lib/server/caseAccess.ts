@@ -54,6 +54,8 @@ export type OfferRow = {
   accepted_order: number | null
   message: string
   invited_by_offer_id: string | null
+  // 見送った(招待を断った)人。一覧の札の出し分け(decorate)でだけ読む
+  declined_by_user_id?: string | null
   created_at: string
 }
 
