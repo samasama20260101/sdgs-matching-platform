@@ -1,6 +1,6 @@
 // やりとり(相談する側と、選ばれた支え手)。GET ?lang=xx で、その言語の訳があれば一緒に返す。
 // ?after=<日時> を付けると、その時刻より後のものだけを返す(画面の 20 秒ごとの読み直し)
-import { NextResponse, after } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { caseBlockedResponse } from '@/lib/server/supportAuth'
@@ -51,13 +51,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (first) return NextResponse.json({ id: first.id })
     // やりとりは、支え手を選んで「一緒に進める」ようになってから(受付中は申し出のメッセージだけ)
     if (access.caseRow.status !== 'MATCHED') return NextResponse.json({ error: 'いまはメッセージを送れません', code: 'NOT_MATCHED' }, { status: 409 })
-    const { id: messageId, repeated } = await postUserMessage(access, auth.appUser.id, parsed.data.content, submissionKey)
-    if (repeated) return NextResponse.json({ id: messageId })
     const sender = auth.appUser.id
-    // 1 通ごとの知らせなので、団体の連絡先のメールには送らない(organizationContact.ts)
-    after(async () => {
+    const messageId = await postUserMessage(access, sender, parsed.data.content, submissionKey, async () => {
+      // 1 通ごとの知らせなので、団体の連絡先のメールには送らない(organizationContact.ts)
       const to = access.role === 'CONSULTEE' ? await chosenSupporterUserIds(id) : await consulteeUserIds(id)
-      await notifyUsers(to.filter((u) => u !== sender), 'NEW_MESSAGE').catch(() => undefined)
+      await notifyUsers(to.filter((u) => u !== sender), 'NEW_MESSAGE')
     })
     return NextResponse.json({ id: messageId })
   } catch (e) {

@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
+import { useSubmission } from '@/lib/client/submission'
 import { useLoad } from '@/lib/client/useLoad'
 import { Button, ErrorNote, Facts, Frame, Lead, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
@@ -58,6 +59,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
+  const submitOnce = useSubmission()
 
   useEffect(() => {
     if (!data?.pending || polls >= POLL_MAX) return
@@ -82,7 +84,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum }: { caseId
     setSending(true)
     setSendError(null)
     try {
-      await apiFetch(`/api/cases/${caseId}/addenda`, { method: 'POST', json: { body: text } })
+      await submitOnce((submissionId) => apiFetch(`/api/cases/${caseId}/addenda`, { method: 'POST', submissionId, json: { body: text } }))
       setWriting(false)
       setText('')
       setPolls(0)

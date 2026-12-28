@@ -1,7 +1,7 @@
 // 相談者の相談(v2.0)。GET: わたしの相談の一覧 / POST: 相談を届ける(個人・会社・地域)。
 // 相談者は困りごとを選ばない。届けるとき、保存する前に AI が指標を選び、緊急・機微を判定する(#133、src/lib/server/caseAi.ts)。
 // 緊急・機微は書いた言葉と年齢が下限で、AI は上げる方向だけ。AI が使えない・時間切れのときは機微として届ける(運営があとで直せる)
-import { NextResponse, after } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
@@ -139,9 +139,40 @@ export async function POST(request: Request) {
   const options = new Map(optionsFor(input.subjectType).map((o) => [o.id, o.text]))
   const entryCode = sanitizeEntryCode(input.entryCode)
 
-  let submitted
+  // 保存できたあとの続き。行を入れた 1 回だけ動き、応答は待たない(submission.ts)
+  const followUp = async (created: { id: string; display_id: string }) => {
+    const aiIndicators = classified.ok ? classified.indicators.filter((i) => indicatorIds.includes(i.id)) : []
+    if (aiIndicators.length > 0) {
+      const { error: ciError } = await supabaseAdmin.from('case_indicators').insert(
+        aiIndicators.map((i) => ({ case_id: created.id, indicator_code: i.id, source: 'AI', status: 'PROPOSED', confidence: i.confidence, reason: i.reason })),
+      )
+      if (ciError) console.error('[api/cases] case_indicators:', ciError)
+    }
+    await Promise.all([
+      // 相談に合う支援団体の提案(#138)。画面は作り終えるまで待つ(作れなければ画面を開いたときと毎日の処理が作り直す)
+      generateSuggestions(created.id).catch((e) => console.error('[api/cases] suggestions:', e)),
+      notifyOps({
+        kind: 'NEW_CASE',
+        displayId: created.display_id,
+        caseId: created.id,
+        subjectType: input.subjectType,
+        subjectName: organization?.name ?? null,
+        urgent: assessment.urgency === 'High',
+        sensitive: assessment.isSensitive,
+        minor: assessment.isMinor,
+        aiUnavailable: !classified.ok,
+        indicators: indicatorIds,
+        entryChannel: entryCode ? 'SHOP_CODE' : 'DIRECT',
+        entryCode,
+        proxyName: null,
+        locale: person.locale ?? null,
+        country: person.region_country ?? 'JP',
+      }).catch((e) => console.error('[api/cases] notify:', e)),
+    ])
+  }
+
   try {
-    submitted = await insertOnce('cases', {
+    const created = await insertOnce('cases', {
       owner_user_id: auth.appUser.id,
       assignee_user_id: auth.appUser.id,
       subject_type: input.subjectType,
@@ -174,42 +205,9 @@ export async function POST(request: Request) {
       entry_code: entryCode,
       // 分類の記録。分類できなかった相談は null のままにし、毎日の処理が分類し直す(断られた相談は断りの記録を残し、分類し直さない。#198)
       ai_sdg_suggestion: classificationRecordFor(classified, new Date()),
-    }, submissionKey)
+    }, submissionKey, followUp)
+    return received(created)
   } catch (e) {
     return serverError('insert', e)
   }
-  const { row: created, repeated } = submitted
-  if (repeated) return received(created)
-
-  const aiIndicators = classified.ok ? classified.indicators.filter((i) => indicatorIds.includes(i.id)) : []
-  if (aiIndicators.length > 0) {
-    const { error: ciError } = await supabaseAdmin.from('case_indicators').insert(
-      aiIndicators.map((i) => ({ case_id: created.id, indicator_code: i.id, source: 'AI', status: 'PROPOSED', confidence: i.confidence, reason: i.reason })),
-    )
-    if (ciError) console.error('[api/cases] case_indicators:', ciError)
-  }
-
-  // 相談に合う支援団体の提案(#138)は返事のあとで作る。画面は作り終えるまで待つ(作れなければ画面を開いたときと毎日の処理が作り直す)
-  after(() => generateSuggestions(created.id).then(() => undefined).catch((e) => console.error('[api/cases] suggestions:', e)))
-
-  // 運営への知らせは返事のあとで(返事を待たせない)
-  after(() => notifyOps({
-    kind: 'NEW_CASE',
-    displayId: created.display_id,
-    caseId: created.id,
-    subjectType: input.subjectType,
-    subjectName: organization?.name ?? null,
-    urgent: assessment.urgency === 'High',
-    sensitive: assessment.isSensitive,
-    minor: assessment.isMinor,
-    aiUnavailable: !classified.ok,
-    indicators: indicatorIds,
-    entryChannel: entryCode ? 'SHOP_CODE' : 'DIRECT',
-    entryCode,
-    proxyName: null,
-    locale: person.locale ?? null,
-    country: person.region_country ?? 'JP',
-  }).catch((e) => console.error('[api/cases] notify:', e)))
-
-  return received(created)
 }

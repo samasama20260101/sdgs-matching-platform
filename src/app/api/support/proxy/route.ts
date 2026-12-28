@@ -1,7 +1,7 @@
 // 代理で相談を登録する(盤 23)。承認された支援団体の一員だけ。本人の同意を得てから登録し、登録した人の名前は支援団体の記録に残る。
 // 本人がスマホを持ったら引き継ぎコードで自分の相談にできる。それまで申し出とやりとりは、この支援団体の「代理の相談」に届く。
 // 困りごとは選ばない。相談者が届けるときと同じく、保存する前に AI が分類する(#133、src/lib/server/caseAi.ts)
-import { NextResponse, after } from 'next/server'
+import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { requireFace } from '@/lib/server/supportAuth'
 import { assessIntake, optionsFor, provisionalTitle } from '@/lib/domain/intake'
@@ -65,9 +65,40 @@ export async function POST(request: Request) {
   const texts = new Map(optionsFor('PERSON').map((o) => [o.id, o.text]))
   const now = new Date().toISOString()
 
-  let submitted
+  // 保存できたあとの続き。行を入れた 1 回だけ動き、応答は待たない(submission.ts)
+  const followUp = async (c: { id: string; display_id: string }) => {
+    const aiIndicators = classified.ok ? classified.indicators.filter((i) => indicatorIds.includes(i.id)) : []
+    if (aiIndicators.length > 0) {
+      const { error: ciError } = await supabaseAdmin.from('case_indicators').insert(
+        aiIndicators.map((i) => ({ case_id: c.id, indicator_code: i.id, source: 'AI', status: 'PROPOSED', confidence: i.confidence, reason: i.reason })),
+      )
+      if (ciError) console.error('[api/support/proxy] case_indicators', ciError)
+    }
+    const { error: logError } = await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.userId, organization_id: orgId, action: 'case.proxy_register', target_table: 'cases', target_id: c.id, metadata: { display_id: c.display_id } })
+    if (logError) console.error('[api/support/proxy] audit', logError)
+    const { data: proxyOrg } = await supabaseAdmin.from('organizations').select('name').eq('id', orgId).maybeSingle()
+    await notifyOps({
+      kind: 'NEW_CASE',
+      displayId: c.display_id,
+      caseId: c.id,
+      subjectType: 'PERSON',
+      subjectName: null,
+      urgent: assessment.urgency === 'High',
+      sensitive: assessment.isSensitive,
+      minor: assessment.isMinor,
+      aiUnavailable: !classified.ok,
+      indicators: indicatorIds,
+      entryChannel: 'PROXY',
+      entryCode: null,
+      proxyName: (proxyOrg?.name as string | undefined) ?? null,
+      locale: input.locale,
+      country: input.country,
+    })
+  }
+
+  let created
   try {
-    submitted = await insertOnce('cases', {
+    created = await insertOnce('cases', {
       owner_user_id: null,
       assignee_user_id: auth.userId,
       proxy_organization_id: orgId,
@@ -91,40 +122,10 @@ export async function POST(request: Request) {
       entry_channel: 'PROXY',
       // 分類できなかった相談は null(毎日の処理が分類し直す)。断られた相談は断りの記録(#198)
       ai_sdg_suggestion: classificationRecordFor(classified, new Date()),
-    }, submissionKey)
+    }, submissionKey, followUp)
   } catch (e) {
     console.error('[api/support/proxy]', e)
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   }
-  const { row: created, repeated } = submitted
-  if (repeated) return registered(created, auth.userId, submissionKey)
-  const aiIndicators = classified.ok ? classified.indicators.filter((i) => indicatorIds.includes(i.id)) : []
-  if (aiIndicators.length > 0) {
-    const { error: ciError } = await supabaseAdmin.from('case_indicators').insert(
-      aiIndicators.map((i) => ({ case_id: created.id, indicator_code: i.id, source: 'AI', status: 'PROPOSED', confidence: i.confidence, reason: i.reason })),
-    )
-    if (ciError) console.error('[api/support/proxy] case_indicators', ciError)
-  }
-  await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.userId, organization_id: orgId, action: 'case.proxy_register', target_table: 'cases', target_id: created.id, metadata: { display_id: created.display_id } })
-  after(async () => {
-    const { data: proxyOrg } = await supabaseAdmin.from('organizations').select('name').eq('id', orgId).maybeSingle()
-    await notifyOps({
-      kind: 'NEW_CASE',
-      displayId: created.display_id,
-      caseId: created.id,
-      subjectType: 'PERSON',
-      subjectName: null,
-      urgent: assessment.urgency === 'High',
-      sensitive: assessment.isSensitive,
-      minor: assessment.isMinor,
-      aiUnavailable: !classified.ok,
-      indicators: indicatorIds,
-      entryChannel: 'PROXY',
-      entryCode: null,
-      proxyName: (proxyOrg?.name as string | undefined) ?? null,
-      locale: input.locale,
-      country: input.country,
-    }).catch(() => undefined)
-  })
   return registered(created, auth.userId, submissionKey)
 }

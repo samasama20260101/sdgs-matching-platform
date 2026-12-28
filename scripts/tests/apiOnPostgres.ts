@@ -13,7 +13,8 @@ type Db = ReturnType<typeof disposablePostgres>
 const quote = (v: string) => `'${v.replaceAll("'", "''")}'`
 const lit = (v: unknown): string => (v === null || v === undefined ? 'NULL' : Array.isArray(v) ? quote(`{${v.map((x) => JSON.stringify(x)).join(',')}}`) : typeof v === 'object' ? quote(JSON.stringify(v)) : quote(String(v)))
 
-export function supabaseOn(db: Db) {
+// onInsert: 行を入れる SQL を流す直前に、表の名前を渡す
+export function supabaseOn(db: Db, onInsert: (table: string) => void = () => undefined) {
   // 待っているあいだにほかの処理も進むように、psql を別のプロセスで動かして待つ(同時に来た送信を確かめるため)
   async function run(query: string): Promise<Result> {
     try {
@@ -50,8 +51,14 @@ export function supabaseOn(db: Db) {
       this.write = `INSERT INTO ${this.table} (${Object.keys(list[0]).join(', ')}) VALUES ${list.map((r) => `(${Object.values(r).map(lit).join(', ')})`).join(', ')}`
       return this
     }
+    upsert(values: Row | Row[], _options: { onConflict: string; ignoreDuplicates: true }) {
+      this.insert(values)
+      this.write += ' ON CONFLICT DO NOTHING'
+      return this
+    }
     update(values: Row) { this.write = `UPDATE ${this.table} SET ${Object.entries(values).map(([k, v]) => `${k} = ${lit(v)}`).join(', ')}`; return this }
     private async result(): Promise<Result> {
+      if (this.write.startsWith('INSERT')) onInsert(this.table)
       const where = this.where.length ? ` WHERE ${this.where.join(' AND ')}` : ''
       const r = await run(`WITH q AS (${this.write ? `${this.write}${where} RETURNING *` : `SELECT * FROM ${this.table}${where}${this.tail}`}) SELECT coalesce(json_agg(q), '[]') FROM q`)
       if (r.error) return r
@@ -64,13 +71,13 @@ export function supabaseOn(db: Db) {
   return {
     from: (table: string) => new Query(table),
     rpc: (name: string, args: Row) => run(`SELECT to_json(${name}(${Object.entries(args).map(([k, v]) => `${k} => ${lit(v)}`).join(', ')}))`),
-    auth: { getUser: async () => ({ data: { user: null }, error: null }) },
+    auth: { getUser: async () => ({ data: { user: null }, error: null }), admin: { deleteUser: async () => ({ error: null }) } },
   }
 }
 
-// 差し替える部品('@/lib/…' の形で書く)。after に渡された処理はためておき、runAfter で動かす
+// 差し替える部品('@/lib/…' の形で書く)。after に渡された処理(関数か Promise)はためておき、runAfter で動かして待つ
 export function stubModules(stubs: Record<string, unknown>) {
-  let pending: (() => unknown)[] = []
+  let pending: (Promise<unknown> | (() => unknown))[] = []
   const loader = Module as unknown as { _load: (request: string, parent: unknown, isMain: boolean) => unknown }
   const load = loader._load
   loader._load = function (request, parent, isMain) {
@@ -78,13 +85,17 @@ export function stubModules(stubs: Record<string, unknown>) {
     const name = Object.keys(stubs).find((k) => file === k || (k.startsWith('@/') && file.endsWith(`/src/${k.slice(2)}`)) || (k.startsWith('@/lib/server/') && file === `./${k.slice('@/lib/server/'.length)}`))
     if (name) return stubs[name]
     const loaded = load.call(this, request, parent, isMain)
-    return request === 'next/server' ? { ...(loaded as object), after: (f: () => unknown) => pending.push(f) } : loaded
+    return request === 'next/server' ? { ...(loaded as object), after: (task: Promise<unknown> | (() => unknown)) => pending.push(task) } : loaded
   }
   return {
+    waiting: () => pending.length,
+    // 動かした処理が、さらに after を呼ぶことがある
     async runAfter() {
-      const list = pending
-      pending = []
-      for (const f of list) await f()
+      while (pending.length > 0) {
+        const list = pending
+        pending = []
+        for (const task of list) await (typeof task === 'function' ? task() : task)
+      }
     },
   }
 }

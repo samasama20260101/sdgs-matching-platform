@@ -92,8 +92,8 @@ export async function listThread(access: CaseAccess, userId: string, lang: strin
   })
 }
 
-// submissionKey が同じ文がもう入っていれば、入れずにその文を返す(repeated)
-export async function postUserMessage(access: CaseAccess, userId: string, content: string, submissionKey: string | null): Promise<{ id: string; repeated: boolean }> {
+// submissionKey が同じ文がもう入っていれば、入れずにその文の番号を返す。notify(相手への知らせ)は、文を入れた 1 回だけ動く
+export async function postUserMessage(access: CaseAccess, userId: string, content: string, submissionKey: string | null, notify: () => Promise<unknown>): Promise<string> {
   // 送る人の呼び名・言語と、画面に出す名前(団体名・個人の支え手の本名・会社と地域の団体名)を並べて読む
   const nameQuery = access.role === 'SUPPORTER' && access.organizationId
     ? supabaseAdmin.from('organizations').select('name').eq('id', access.organizationId).maybeSingle()
@@ -114,7 +114,7 @@ export async function postUserMessage(access: CaseAccess, userId: string, conten
   if (access.role === 'SUPPORTER' && access.organizationId) organizationName = found?.name ?? null
   else if (access.role === 'SUPPORTER') displayName = found?.real_name ?? displayName
   else if (access.caseRow.subject_organization_id) displayName = found?.name ?? displayName
-  const { row, repeated } = await insertOnce('messages', {
+  const row = await insertOnce('messages', {
     case_id: access.caseRow.id,
     sender_user_id: userId,
     sender_organization_id: access.role === 'SUPPORTER' ? access.organizationId : null,
@@ -124,7 +124,9 @@ export async function postUserMessage(access: CaseAccess, userId: string, conten
     content,
     message_type: 'USER',
     original_language: me.locale as string,
-  }, submissionKey)
-  if (!repeated) await supabaseAdmin.from('cases').update({ updated_at: new Date().toISOString() }).eq('id', access.caseRow.id)
-  return { id: row.id, repeated }
+  }, submissionKey, async () => {
+    await supabaseAdmin.from('cases').update({ updated_at: new Date().toISOString() }).eq('id', access.caseRow.id)
+    await notify()
+  })
+  return row.id
 }

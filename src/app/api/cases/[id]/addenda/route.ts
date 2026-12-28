@@ -5,7 +5,7 @@
 // 経路は相談を届けるとき(/api/cases の POST)と同じ: 分類は応答の前に待ち(最大 15 秒。AI が使えなければ機微)、提案は応答のあと(after)で作る。
 // Workers は応答のあとの処理を 30 秒で打ち切るので、分類(最大 20 秒)と提案(埋め込み 8 秒 + AI 20 秒)を両方 after に入れない。
 // AI に渡す相談文は caseAi・suggestions の中で maskPii と fenceConsultation を通す
-import { NextResponse, after } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
@@ -20,6 +20,7 @@ import { notifyOps } from '@/lib/server/opsNotify'
 import { addendumBlocker, sanitizeAddendum } from '@/lib/domain/caseAddenda'
 import { caseBodyForAi, optionsFor, raiseWithAddendum } from '@/lib/domain/intake'
 import { normalizeReasons } from '@/lib/domain/sensitivity'
+import { findSubmitted, insertOnce, submissionKeyOf } from '@/lib/server/submission'
 
 const postSchema = z.object({ body: z.string() })
 
@@ -55,6 +56,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   ])
   if (metaError) return serverError('meta', metaError)
   if (countError) return serverError('count', countError)
+  // 返事が届かずに押し直された書き足しは、もう受けてある。書き足すと「まだ書き足せない」状態になるので、書き足せるかより先に見る
+  const submissionKey = await submissionKeyOf(request, 'addendum', auth.appUser.id, { caseId: id, body })
+  try {
+    if (await findSubmitted('case_addenda', submissionKey)) return NextResponse.json({ ok: true })
+  } catch (e) {
+    return serverError('submission', e)
+  }
   const blocker = addendumBlocker({
     canDecide: access.canDecide,
     status: c.status,
@@ -110,38 +118,41 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (updateError) return serverError('update', updateError)
   if (!updated) return conflict()
 
+  // 書き足せたあとの続き。行を入れた 1 回だけ動き、応答は待たない(submission.ts)
+  const followUp = async () => {
+    const aiIndicators = classified.ok ? classified.indicators.filter((i) => raised.aiIndicatorIds.includes(i.id)) : []
+    if (aiIndicators.length > 0) {
+      const { error: ciError } = await supabaseAdmin.from('case_indicators').upsert(
+        aiIndicators.map((i) => ({ case_id: id, indicator_code: i.id, source: 'AI', status: 'PROPOSED', confidence: i.confidence, reason: i.reason })),
+        { onConflict: 'case_id,indicator_code,source', ignoreDuplicates: true },
+      )
+      if (ciError) console.error('[api/cases/:id/addenda] case_indicators:', ciError)
+    }
+    await Promise.all([
+      // 提案を作り直す(画面は作り終えるまで待つ。作れなければ画面を開いたときと毎日の処理が作る)
+      generateSuggestions(id).catch((e) => console.error('[api/cases/:id/addenda] suggestions:', e)),
+      // 書き足しで緊急・機微に上がったら、運営に知らせる(届けたときの知らせと同じ経路。番号と上がった判定だけで、本文は載せない)。上がらなかったときは知らせない
+      raised.raised.urgent || raised.raised.sensitive
+        ? notifyOps({
+          kind: 'CASE_RAISED',
+          displayId: c.display_id,
+          caseId: id,
+          urgent: raised.raised.urgent,
+          sensitive: raised.raised.sensitive,
+          aiUnavailable: !classified.ok,
+        }).catch((e) => console.error('[api/cases/:id/addenda] notify:', e))
+        : undefined,
+    ])
+  }
+
   // 回数の上限は DB も持つ(case_addenda の seq は 1〜3 で、相談ごとに重ならない)
-  const { error: insertError } = await supabaseAdmin.from('case_addenda').insert({ case_id: id, seq, body, created_by_user_id: auth.appUser.id })
-  if (insertError) {
+  try {
+    await insertOnce('case_addenda', { case_id: id, seq, body, created_by_user_id: auth.appUser.id }, submissionKey, followUp)
+  } catch (e) {
     // 提案を作り終えた印は外れたままなので、画面を開いたときに作り直す(書き足しのない提案になるだけで、判定は下がらない)
-    if (insertError.code === '23505' || insertError.code === '23514') return conflict()
-    return serverError('insert', insertError)
+    const code = (e as { code?: string }).code
+    if (code === '23505' || code === '23514') return conflict()
+    return serverError('insert', e)
   }
-
-  const aiIndicators = classified.ok ? classified.indicators.filter((i) => raised.aiIndicatorIds.includes(i.id)) : []
-  if (aiIndicators.length > 0) {
-    const { error: ciError } = await supabaseAdmin.from('case_indicators').upsert(
-      aiIndicators.map((i) => ({ case_id: id, indicator_code: i.id, source: 'AI', status: 'PROPOSED', confidence: i.confidence, reason: i.reason })),
-      { onConflict: 'case_id,indicator_code,source', ignoreDuplicates: true },
-    )
-    if (ciError) console.error('[api/cases/:id/addenda] case_indicators:', ciError)
-  }
-
-  // 提案は返事のあとで作り直す(画面は作り終えるまで待つ。作れなければ画面を開いたときと毎日の処理が作る)
-  after(() => generateSuggestions(id).then(() => undefined).catch((e) => console.error('[api/cases/:id/addenda] suggestions:', e)))
-
-  // 書き足しで緊急・機微に上がったら、運営に知らせる(届けたときの知らせと同じ経路。番号と上がった判定だけで、本文は載せない)。
-  // 上がらなかったときは知らせない。知らせは返事のあとで(返事を待たせない)
-  if (raised.raised.urgent || raised.raised.sensitive) {
-    after(() => notifyOps({
-      kind: 'CASE_RAISED',
-      displayId: c.display_id,
-      caseId: id,
-      urgent: raised.raised.urgent,
-      sensitive: raised.raised.sensitive,
-      aiUnavailable: !classified.ok,
-    }).catch((e) => console.error('[api/cases/:id/addenda] notify:', e)))
-  }
-
   return NextResponse.json({ ok: true })
 }

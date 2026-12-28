@@ -17,13 +17,15 @@ let notices: string[] = []
 let classified = 0
 let captchaChecks = 0
 let counted = 0
+// 表に行を入れる SQL を流したときに、続きの処理がもう after に渡してあったか
+let handedOver: Record<string, boolean> = {}
 const auth = { appUser: { id: ME }, authUser: {}, aal: 'aal2', consents: { supporter: true } }
-const { runAfter } = stubModules({
+const { runAfter, waiting } = stubModules({
   'server-only': {},
-  '@/lib/supabase/server': { supabaseAdmin: supabaseOn(db) },
+  '@/lib/supabase/server': { supabaseAdmin: supabaseOn(db, (table) => { handedOver[table] ??= waiting() > 0 }) },
   '@/lib/api/auth': { requireActiveAppUser: async () => auth, getBearerToken: () => null },
   '@/lib/server/supportAuth': { requireFace: async () => ({ userId: ME, rf: { face: { kind: 'ORGANIZATION', organizationId: ORG, organizationApproved: true } } }), caseBlockedResponse: () => null },
-  '@/lib/server/caseAccess': { resolveCaseAccess: async () => ({ role: 'CONSULTEE', canDecide: true, caseRow: { id: CASE, status: ok(`SELECT status FROM cases WHERE id = '${CASE}'`), subject_organization_id: null } }) },
+  '@/lib/server/caseAccess': { resolveCaseAccess: async () => ({ role: 'CONSULTEE', canDecide: true, caseRow: JSON.parse(ok(`SELECT row_to_json(c) FROM cases c WHERE id = '${CASE}'`)) }) },
   // AI の分類を待つあいだに、2 回目の送信が来る
   '@/lib/server/caseAi': { classifyConsultation: async () => { classified += 1; await new Promise((r) => setTimeout(r, 100)); return { ok: true, title: '題', urgent: false, sensitive: false, indicators: [{ id: '1.2.1', confidence: 0.9, reason: 'x' }] } } },
   '@/lib/server/suggestions': { generateSuggestions: async () => { notices.push('suggest'); return true } },
@@ -47,9 +49,11 @@ before(() => {
     CREATE SEQUENCE numbers;
     CREATE TABLE cases (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_id text DEFAULT 'C-' || nextval('numbers'), owner_user_id uuid, assignee_user_id uuid, proxy_organization_id uuid, proxy_by_user_id uuid, proxy_consented_at timestamptz,
       subject_type text, subject_organization_id uuid, title text, description_free text, urgency text, status text DEFAULT 'OPEN', visibility text, intake_qna jsonb, region_country text, region_code text, municipality_code text, locale text,
-      is_minor boolean, is_sensitive boolean, sensitive_reasons text[], affected_population int, entry_channel text, entry_code text, ai_sdg_suggestion jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+      is_minor boolean, is_sensitive boolean, sensitive_reasons text[], affected_population int, entry_channel text, entry_code text, ai_sdg_suggestion jsonb, suggestions_generated_at timestamptz, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
     CREATE TABLE case_indicators (case_id uuid REFERENCES cases(id), indicator_code text, source text, status text, confidence real, reason text, UNIQUE (case_id, indicator_code, source));
     CREATE TABLE case_handover_codes (case_id uuid NOT NULL UNIQUE REFERENCES cases(id), code_hash text NOT NULL UNIQUE, expires_at timestamptz, created_by_user_id uuid);
+    CREATE TABLE case_suggestions (case_id uuid);
+    CREATE TABLE case_addenda (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), seq smallint CHECK (seq BETWEEN 1 AND 3), body text, created_by_user_id uuid, created_at timestamptz DEFAULT now(), UNIQUE (case_id, seq));
     CREATE TABLE messages (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), sender_user_id uuid, sender_organization_id uuid, sender_display_name_snapshot text, sender_organization_name_snapshot text,
       sender_role_snapshot text, content text, message_type text, original_language text, created_at timestamptz DEFAULT now());
     CREATE TABLE inquiries (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_id text, user_id uuid, role text, name text, email text, organization text, phone text, category text, message text);
@@ -63,9 +67,10 @@ after(() => { if (!skip) db.stop() })
 beforeEach(async () => {
   if (skip) return
   await runAfter()
-  ok(`TRUNCATE users, organizations, cases, case_indicators, case_handover_codes, messages, inquiries, audit_logs;
+  ok(`TRUNCATE users, organizations, cases, case_indicators, case_handover_codes, case_addenda, case_suggestions, messages, inquiries, audit_logs;
     INSERT INTO users (id, display_name, age_years, age_base_date, region_country) VALUES ('${ME}', 'わたし', 40, '2026-01-01', 'JP')`)
   notices = []
+  handedOver = {}
   classified = captchaChecks = counted = 0
 })
 const count = (table: string) => Number(ok(`SELECT count(*) FROM ${table}`))
@@ -146,6 +151,39 @@ test('お問い合わせ: 押し直しても 1 件。受け付け済みの分は
   assert.deepEqual(await send('contact', { ...inquiry, turnstileToken: 'b' }, id(50)), first)
   await runAfter()
   assert.deepEqual([count('inquiries'), notices, captchaChecks, counted], [1, ['NEW_INQUIRY'], 1, 2])
+})
+
+test('書き足し: 押し直しても 1 件で、受け付け済みとして返す', { skip }, async () => {
+  ok(`INSERT INTO cases (id, display_id, status, subject_type, title, description_free, intake_qna, is_minor, is_sensitive, sensitive_reasons, suggestions_generated_at) VALUES ('${CASE}', 'C-1', 'OPEN', 'PERSON', '題', '家賃が払えない', '{}', false, false, '{}', now())`)
+  const post = (key: string | null, body = '先月から') => send('cases/[id]/addenda', { body }, key, { id: CASE })
+  assert.deepEqual([await post(id(50)), await post(id(50))], [{ status: 200, body: { ok: true } }, { status: 200, body: { ok: true } }])
+  await runAfter()
+  assert.deepEqual([count('case_addenda'), classified, notices], [1, 1, ['suggest']])
+  // 別の書き足しは、提案を作り直しているあいだは今までどおり断る。0 件のまま作り終えても、押し直しでは増えない
+  assert.equal((await post(id(51))).body.code, 'PENDING')
+  ok('UPDATE cases SET suggestions_generated_at = now()')
+  assert.equal((await post(id(50))).status, 200)
+  assert.equal(count('case_addenda'), 1)
+  assert.equal((await post(id(51), '仕事を探したい')).status, 200)
+  assert.equal(count('case_addenda'), 2)
+})
+
+test('保存を待つあいだに応答の処理が止まっても、続き(知らせなど)まで進むように、先に after に渡してある', { skip }, async () => {
+  ok(`INSERT INTO cases (id, display_id, status, subject_type, description_free, intake_qna, is_sensitive, sensitive_reasons, suggestions_generated_at) VALUES ('${CASE}', 'C-1', 'OPEN', 'PERSON', 'x', '{}', false, '{}', now())`)
+  const inquiry = { name: '花子', email: 'hanako@example.com', organization: '', category: 'その他', message: 'こんにちは' }
+  const calls: [string, () => Promise<{ status: number }>][] = [
+    ['case_addenda', () => send('cases/[id]/addenda', { body: '先月から' }, id(50), { id: CASE })],
+    ['cases', () => send('cases', words, id(50))],
+    ['cases', () => send('support/proxy', proxy, id(50))],
+    ['inquiries', () => send('contact', inquiry, id(50))],
+    ['messages', async () => { ok(`UPDATE cases SET status = 'MATCHED' WHERE id = '${CASE}'`); return send('cases/[id]/messages', { content: 'はい' }, id(50), { id: CASE }) }],
+  ]
+  for (const [table, call] of calls) {
+    await runAfter()
+    handedOver = {}
+    assert.equal((await call()).status, 200, table)
+    assert.equal(handedOver[table], true, table)
+  }
 })
 
 test('印・送った人・中身・種類のどれかが違えば、別の送信', () => {

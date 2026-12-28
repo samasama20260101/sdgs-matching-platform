@@ -12,7 +12,7 @@ import { notifyOps } from '@/lib/server/opsNotify'
 import { allowedByRateLimit } from '@/lib/server/rateLimit'
 import { findSubmitted, insertOnce, submissionKeyOf } from '@/lib/server/submission'
 import { verifyTurnstile } from '@/lib/server/turnstile'
-import { after, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 
 const MAX_NAME_LENGTH = 100
 const MAX_EMAIL_LENGTH = 254
@@ -95,9 +95,9 @@ export async function POST(request: Request) {
         } else if (!(await allowedByRateLimit(PER_DAY, 'all', true))) return tooMany()
     }
 
-    let submitted
     try {
-        submitted = await insertOnce('inquiries', {
+        // 運営への知らせは、行を入れた 1 回だけ。応答は待たない(submission.ts)
+        const received = await insertOnce('inquiries', {
             display_id: '',  // トリガーで自動採番
             user_id: userId,
             role,
@@ -107,16 +107,9 @@ export async function POST(request: Request) {
             phone: null,
             category,
             message,
-        }, submissionKey)
+        }, submissionKey, (r) => notifyOps({ kind: 'NEW_INQUIRY', displayId: r.display_id, category, member: userId !== null, unchecked }))
+        return NextResponse.json({ ok: true, display_id: received.display_id })
     } catch (e) {
         return serverError(e)
     }
-    const { row: data, repeated } = submitted
-    if (repeated) return NextResponse.json({ ok: true, display_id: data.display_id })
-
-    // 運営への知らせは返事のあとで(返事を待たせない)
-    after(() => notifyOps({ kind: 'NEW_INQUIRY', displayId: data.display_id, category, member: userId !== null, unchecked })
-        .catch((e) => console.error('[contact] notify:', e)))
-
-    return NextResponse.json({ ok: true, display_id: data.display_id })
 }
