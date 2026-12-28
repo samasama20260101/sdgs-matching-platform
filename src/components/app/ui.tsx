@@ -384,12 +384,12 @@ export function TextField({ label, hint, error, className, ...rest }: InputHTMLA
   )
 }
 
-// compact: 一言そえる欄のように、短く書く前提の欄(低めにする)
-export function TextArea({ label, error, compact = false, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: ReactNode; error?: string | null; compact?: boolean }) {
+// compact: 一言そえる欄のように、短く書く前提の欄(低めにする)。hideLabel: すぐ上の題で何を書くかが分かるとき(読み上げには残す)
+export function TextArea({ label, error, compact = false, hideLabel = false, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: ReactNode; error?: string | null; compact?: boolean; hideLabel?: boolean }) {
   const id = useId()
   return (
     <label htmlFor={id} className="flex flex-col gap-2">
-      <span className={cx('text-body font-bold', spacingOf(label))}>{label}</span>
+      <span className={hideLabel ? 'sr-only' : cx('text-body font-bold', spacingOf(label))}>{label}</span>
       <textarea
         id={id}
         {...rest}

@@ -12,9 +12,10 @@ import { usePathname, useRouter } from '@/i18n/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { newSubmissionId } from '@/lib/client/submission'
 import { detectUrgency } from '@/lib/urgency'
-import { DESCRIPTION_MAX, EXTRA_MAX, type SubjectType } from '@/lib/domain/intake'
+import { DESCRIPTION_MAX, type SubjectType } from '@/lib/domain/intake'
+import { ExtraFields } from './ExtraFields'
 import { HeavyWordsNotice } from './HeavyWordsNotice'
-import { Button, ErrorNote, Heading, Lead, StepBar, TextArea, TextField, Tip } from '@/components/app/ui'
+import { Button, ErrorNote, Heading, Lead, StepBar, TextArea, Tip } from '@/components/app/ui'
 import { DRAFT_STORAGE_KEY, parseDraft, serializeDraft, type ConsultDraft } from '@/lib/domain/consultDraft'
 import { loginPathFor } from '@/lib/domain/safeNext'
 
@@ -140,17 +141,17 @@ export function WriteFlow({
               <Heading size={2} className="text-balance">{wordsTitle}</Heading>
               <Tip label={t('wordsTipLabel')}>{t('wordsTip')}</Tip>
             </div>
-            <Lead>{t('noPersonalInfo')}</Lead>
+            <Lead>{t(subject === 'PERSON' ? 'noPersonalInfo' : 'noPersonalInfoOrg')}</Lead>
           </div>
-          {/* 書く欄をこの画面でいちばん大きく取る(#219) */}
+          {/* 書く欄をこの画面でいちばん大きく取る(#219)。会社・地域は上に段の帯があるので、届けるボタンまで最初の 1 画面に入るように 2 行低くする */}
           <div className="flex flex-col gap-2">
-            <TextArea label={t('words')} rows={10} value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => edit({ words: e.target.value })} />
+            <TextArea label={t('words')} hideLabel rows={organizationStep ? 8 : 10} value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => edit({ words: e.target.value })} />
             <span className="self-end text-note text-mist">{t('charCount', { count: words.length })}</span>
           </div>
           {urgentWords && <HeavyWordsNotice />}
-          <TextField label={t('since')} hint={t('optional')} value={since} maxLength={EXTRA_MAX} onChange={(e) => edit({ since: e.target.value })} />
-          <TextField label={t('wish')} hint={t('optional')} value={wish} maxLength={EXTRA_MAX} onChange={(e) => edit({ wish: e.target.value })} />
-          {!signedIn && <p className="m-0 text-note leading-[1.7] text-mist">{t('loginToSendNote')}</p>}
+          <ExtraFields since={since} wish={wish} onChange={edit} />
+          {/* 書き始めて、下のボタンが「ログインして相談を届ける」に変わったら出す */}
+          {!signedIn && ready && <p className="m-0 text-note leading-[1.7] text-mist">{t('loginToSendNote')}</p>}
           <ErrorNote>{error}</ErrorNote>
           {organizationStep ? (
             <Button variant="night" disabled={!ready} onClick={() => { setError(null); if (signedIn) setStep(2); else goLogin() }}>
