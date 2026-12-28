@@ -67,3 +67,19 @@ test('開かないと見えない文・起きたあとに出す文・ボタン�
   assert.deepEqual(keys(`<Toggle label="x" description={on ? t('shown') : t('off')} />`), ['shown', 'off'])
   assert.deepEqual(keys('{list.map((k) => <p key={k}>{t(`points.${k}.body`)}</p>)}'), ['points.a.body', 'points.b.body'])
 })
+
+test('短くするために消してはいけない文が、開かなくても見える所にある', () => {
+  const now = analyzeRepo(root)
+  const kept: Record<string, string[]> = {
+    // 書いた内容は送られないこと・要配慮個人情報は書かないこと(プライバシーポリシー 第1条)
+    'src/app/[locale]/trial/page.tsx': ['consult.trial.safe', 'consult.trial.sensitiveBody'],
+    // 取り消せないこと・相談の内容も消せること・進行中の相談の扱い・LINE の連携の解除
+    'src/app/[locale]/me/withdraw/page.tsx': ['app.withdraw.lead', 'app.withdraw.choiceLead', 'app.withdraw.choiceNote', 'app.withdraw.openCases', 'app.me.withdrawLineNote'],
+    // 名前や連絡先を書かないこと
+    'src/components/consult/WriteFlow.tsx': ['consult.write.noPersonalInfo', 'consult.write.noPersonalInfoOrg'],
+  }
+  for (const [file, keys] of Object.entries(kept)) {
+    const shown = new Set(now.get(file)?.found.map((f) => f.key))
+    assert.deepEqual(keys.filter((k) => !shown.has(k)), [], `${file}: 見えなくなった文`)
+  }
+})

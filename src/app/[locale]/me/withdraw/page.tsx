@@ -16,7 +16,7 @@ import { AppFrame } from '@/components/app/AppShell'
 import { LineIcon } from '@/components/app/LineIcon'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, choiceOff, choiceOn, cx, ErrorNote, Frame, Heading, Lead, Spinner } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, Disclosure, ErrorNote, Frame, Heading, Lead, Spinner, Tip } from '@/components/app/ui'
 
 // eraseAll = 今の規約に同意していない人。相談の内容も社会貢献の記録もすべて消えるので、選んでもらわない
 type Preview = { openCases: number; consultations: number; organizations: WithdrawOrganization[]; eraseAll: boolean }
@@ -24,7 +24,7 @@ type Preview = { openCases: number; consultations: number; organizations: Withdr
 function Items({ items }: { items: string[] }) {
   return (
     <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
-      {items.map((text) => <li key={text} className="py-3 text-body leading-[1.7]">{text}</li>)}
+      {items.map((text) => <li key={text} className="py-3 text-body leading-[1.7] text-pretty [word-break:auto-phrase]">{text}</li>)}
     </ul>
   )
 }
@@ -33,7 +33,7 @@ function CheckRow({ checked, onChange, children }: { checked: boolean; onChange:
   return (
     <label className="flex min-h-[56px] cursor-pointer items-center gap-4 rounded-tool border border-field px-4 py-2">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-6 w-6 shrink-0 accent-night" />
-      <span className="text-body">{children}</span>
+      <span className="text-body text-balance [word-break:auto-phrase]">{children}</span>
     </label>
   )
 }
@@ -74,6 +74,8 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
   if (loadError) return <Lead>{t('loadFailed')}</Lead>
   if (!data) return <Spinner />
 
+  // 「相談の内容も消す」を選べるか
+  const canChoose = !data.eraseAll && data.consultations > 0
   const eraseContents = data.eraseAll || eraseChosen
   const missing = withoutSuccessor(data.organizations, successors).length > 0
   const ready = !missing && confirmed && !busy
@@ -92,6 +94,12 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
     await signOut()
     router.replace('/')
   })
+  // 残るもの。題だけを並べ、だれが読めるかなどの細かいことは、行ごとに開いて読む
+  const stays = [
+    ...(eraseContents || data.consultations === 0 ? [] : (['staysCases'] as const)),
+    ...(data.eraseAll ? [] : (['staysRecords'] as const)),
+    ...(['staysSummary', 'staysSupporterMessages', 'staysOrganizationCases'] as const),
+  ]
   const submitText = missing ? t('needSuccessor') : !confirmed ? t('needConfirm') : lineLinked ? tMe('withdrawWithLine') : t('submit')
 
   return (
@@ -101,11 +109,11 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
         <Lead>{t('lead')}</Lead>
       </div>
       {data.openCases > 0 && (
-        <p className="m-0 flex items-start gap-2 text-body leading-[1.7]">
+        <p className="m-0 flex items-start gap-2 text-body leading-[1.7] text-pretty">
           <LineIcon name="warn" size={20} className="mt-1 shrink-0 text-coral" />{t('openCases', { count: data.openCases })}
         </p>
       )}
-      {!data.eraseAll && data.consultations > 0 && (
+      {canChoose && (
         <Frame title={t('choiceTitle', { count: data.consultations })}>
           <Lead>{t('choiceLead')}</Lead>
           <CheckRow checked={eraseChosen} onChange={setEraseChosen}>{t('choice')}</CheckRow>
@@ -113,7 +121,13 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
         </Frame>
       )}
       <Frame title={t('gone')} list><Items items={[t('goneAccount'), t(eraseContents ? 'goneCases' : 'goneMessages'), t(data.eraseAll ? 'goneSupporterAndRecords' : 'goneSupporter')]} /></Frame>
-      <Frame title={t('stays')} list><Items items={[...(eraseContents || data.consultations === 0 ? [] : [t('staysCases')]), ...(data.eraseAll ? [] : [t('staysRecords')]), t('staysSummary'), t('staysSupporterMessages'), t('staysOrganizationCases')]} /></Frame>
+      <Frame title={t('stays')} aside={<Tip label={t('staysTipLabel')}>{t('staysTip')}</Tip>} list>
+        {stays.map((key) => (
+          <Disclosure key={key} title={t(`${key}.title`)}>
+            <Lead>{t(`${key}.body`)}{canChoose && (key === 'staysSummary' || key === 'staysOrganizationCases') && <> {t('staysEither')}</>}</Lead>
+          </Disclosure>
+        ))}
+      </Frame>
       {data.organizations.map((org) => (
         <Organization key={org.id} org={org} eraseContents={eraseContents} chosen={successors[org.id]} onChoose={(id) => setSuccessors((s) => ({ ...s, [org.id]: id }))} />
       ))}

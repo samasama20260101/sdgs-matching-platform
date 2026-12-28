@@ -6,9 +6,10 @@ import { useTranslations } from 'next-intl'
 import { AppHeader } from '@/components/app/AppShell'
 import { Footer } from '@/components/app/Footer'
 import { LineIcon } from '@/components/app/LineIcon'
-import { Button, buttonClass, Card, Facts, Heading, Lead, Rows, Screen, TextArea, TextField } from '@/components/app/ui'
+import { Button, buttonClass, Card, Facts, Heading, Lead, Rows, Screen, TextArea } from '@/components/app/ui'
+import { ExtraFields } from '@/components/consult/ExtraFields'
 import { HeavyWordsNotice } from '@/components/consult/HeavyWordsNotice'
-import { caseBodyForAi, DESCRIPTION_MAX, EXTRA_MAX } from '@/lib/domain/intake'
+import { caseBodyForAi, DESCRIPTION_MAX } from '@/lib/domain/intake'
 import { detectPiiSpans, PII_PLACEHOLDERS, type PiiCategory, type PiiSpan } from '@/lib/pii'
 import { detectUrgency } from '@/lib/urgency'
 import { ButtonLink } from '@/components/app/ButtonLink'
@@ -78,6 +79,8 @@ export default function TrialPage() {
   const [words, setWords] = useState('')
   const [since, setSince] = useState('')
   const [wish, setWish] = useState('')
+  // 例文を入れたか。入れたら、例文の断りと、例文が入った任意の欄を開いて出す
+  const [sampled, setSampled] = useState(false)
   // 届けてみる時点の文を固定する。
   const [result, setResult] = useState<Result | null>(null)
 
@@ -90,6 +93,7 @@ export default function TrialPage() {
     setWords(t('sample.words'))
     setSince(t('sample.since'))
     setWish(t('sample.wish'))
+    setSampled(true)
   }
 
   const send = () => {
@@ -108,38 +112,34 @@ export default function TrialPage() {
       <AppHeader />
       <main className="app-page">
         <div className="flex flex-col gap-2">
-          <span className="text-body text-mist">{t('badge')}</span>
           <Heading>{result ? t('resultTitle') : t('title')}</Heading>
-          <Lead>{result ? t('resultLead') : t('subtitle')}</Lead>
+          {result && <Lead>{t('resultLead')}</Lead>}
         </div>
-        <p className="m-0 rounded-tool bg-kinari p-4 text-body leading-[1.7]">{t('safe')}</p>
 
         {result ? (
-          <ResultView result={result} onRetry={retry} />
+          <>
+            <p className="m-0 rounded-tool bg-kinari p-4 text-body leading-[1.7]">{t('safe')}</p>
+            <ResultView result={result} onRetry={retry} />
+          </>
         ) : (
           <>
+            {/* 書く前に読んでもらう 2 つ。どちらも開かずに読めるように、1 つの枠にまとめる: 書いた内容の扱いと、要配慮個人情報は書かないでもらうこと(プライバシーポリシー) */}
+            <div role="note" className="flex flex-col gap-2 rounded-tool border-2 border-coral bg-coral-soft p-4 text-body leading-[1.7]">
+              <span className="flex items-start gap-2 font-bold text-coral-ink"><LineIcon name="warn" size={20} className="mt-1 shrink-0 text-coral" />{t('sensitiveTitle')}</span>
+              <span>{t('sensitiveBody')}</span>
+              <span>{t('safe')}</span>
+            </div>
             <div className="flex flex-col gap-2">
               <Heading level={2}>{tWrite('wordsTitle')}</Heading>
-              <div className="flex flex-col">
-                <Button variant="quiet" className="self-start" onClick={fillSample}>{t('fillSample')}</Button>
-                <span className="text-note leading-[1.7] text-mist">{t('sampleNote')}</span>
+              <TextArea label={tWrite('words')} hideLabel value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => setWords(e.target.value)} />
+              <div className="flex items-center justify-between gap-4">
+                <Button variant="quiet" onClick={fillSample}>{t('fillSample')}</Button>
+                <span className="text-note text-mist">{tWrite('charCount', { count: words.length })}</span>
               </div>
-            </div>
-            {/* 要配慮個人情報は書かないでもらう(プライバシーポリシー) */}
-            <div role="note" className="flex items-start gap-2 rounded-tool border-2 border-coral bg-coral-soft p-4 text-body leading-[1.7]">
-              <LineIcon name="warn" size={20} className="mt-1 shrink-0 text-coral" />
-              <div className="flex flex-col gap-1">
-                <span className="font-bold text-coral-ink">{t('sensitiveTitle')}</span>
-                <span>{t('sensitiveBody')}</span>
-              </div>
-            </div>
-            <div className="flex flex-col gap-2">
-              <TextArea label={tWrite('words')} value={words} maxLength={DESCRIPTION_MAX} onChange={(e) => setWords(e.target.value)} />
-              <span className="self-end text-note text-mist">{tWrite('charCount', { count: words.length })}</span>
+              {sampled && <p role="status" className="m-0 text-note leading-[1.7] text-mist">{t('sampleNote')}</p>}
             </div>
             {urgent && <HeavyWordsNotice />}
-            <TextField label={tWrite('since')} hint={tWrite('optional')} value={since} maxLength={EXTRA_MAX} onChange={(e) => setSince(e.target.value)} />
-            <TextField label={tWrite('wish')} hint={tWrite('optional')} value={wish} maxLength={EXTRA_MAX} onChange={(e) => setWish(e.target.value)} />
+            <ExtraFields key={String(sampled)} since={since} wish={wish} onChange={(changed) => { if (changed.since !== undefined) setSince(changed.since); if (changed.wish !== undefined) setWish(changed.wish) }} />
             <Button variant="night" disabled={!ready} onClick={send}>{!ready ? t('needsWords') : t('submit')}</Button>
           </>
         )}

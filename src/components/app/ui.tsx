@@ -90,7 +90,8 @@ export function Lamps({ count, lit, labels, current, label, onNight = false, str
         // 名前を出すときは、名前の長さに合わせて幅を分ける(等分だと、スペイン語の長い名前が隣に重なる)
         <li key={i} className={cx('flex min-w-0 flex-col gap-2', labels ? 'flex-auto hyphens-auto' : 'flex-1')} aria-current={current === i ? 'step' : undefined}>
           <span aria-hidden className={bar(i)} />
-          {labels && <span className={cx('text-note', spacingOf(labels[i]), current === i ? 'font-bold' : onNight ? 'text-on-night' : 'text-mist')}>{labels[i]}</span>}
+          {/* 文字「大きい」では字間を広げない(360px で、段の名前が途中で折れる) */}
+          {labels && <span className={cx('text-note in-data-[text-size=large]:tracking-normal!', spacingOf(labels[i]), current === i ? 'font-bold' : onNight ? 'text-on-night' : 'text-mist')}>{labels[i]}</span>}
         </li>
       ))}
     </ol>
@@ -368,7 +369,8 @@ export function MoreMenu({ label, children }: { label: string; children: ReactNo
   )
 }
 
-export function TextField({ label, hint, error, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode; error?: string | null }) {
+// short: 年齢のように短い値の欄。入力欄だけを狭くし、名前と補足は 1 行に収める
+export function TextField({ label, hint, error, short = false, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode; error?: string | null; short?: boolean }) {
   const id = useId()
   return (
     <label htmlFor={id} className={cx('flex flex-col gap-2', className)}>
@@ -377,19 +379,19 @@ export function TextField({ label, hint, error, className, ...rest }: InputHTMLA
         id={id}
         {...rest}
         aria-invalid={error ? true : undefined}
-        className="min-h-[48px] rounded-tool border border-field bg-paper px-4 text-lead text-ink outline-none focus:border-night focus:shadow-[inset_0_0_0_1px_var(--color-night)]"
+        className={cx('min-h-[48px] rounded-tool border border-field bg-paper px-4 text-lead text-ink outline-none focus:border-night focus:shadow-[inset_0_0_0_1px_var(--color-night)]', short && 'w-[160px]')}
       />
       {error && <span className="text-note text-coral">{error}</span>}
     </label>
   )
 }
 
-// compact: 一言そえる欄のように、短く書く前提の欄(低めにする)
-export function TextArea({ label, error, compact = false, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: ReactNode; error?: string | null; compact?: boolean }) {
+// compact: 一言そえる欄のように、短く書く前提の欄(低めにする)。hideLabel: すぐ上の題で何を書くかが分かるとき(読み上げには残す)
+export function TextArea({ label, error, compact = false, hideLabel = false, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: ReactNode; error?: string | null; compact?: boolean; hideLabel?: boolean }) {
   const id = useId()
   return (
     <label htmlFor={id} className="flex flex-col gap-2">
-      <span className={cx('text-body font-bold', spacingOf(label))}>{label}</span>
+      <span className={hideLabel ? 'sr-only' : cx('text-body font-bold', spacingOf(label))}>{label}</span>
       <textarea
         id={id}
         {...rest}

@@ -134,7 +134,7 @@ export function ProfileFields({ draft, onChange, showErrors }: { draft: ProfileD
         maxLength={3}
         onChange={(e) => set({ age: e.target.value.replace(/[^0-9]/g, '') })}
         error={showErrors && errors.age ? t('ageError') : null}
-        className="max-w-[160px]"
+        short
         onFocus={() => setAgeFocused(true)}
         onBlur={() => setAgeFocused(false)}
       />

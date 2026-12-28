@@ -6,8 +6,10 @@
     "wordsTipLabel": "How your words are handled",
     "wordsTip": "Before anything goes to AI, we hide only what looks like contact details. Supporters see your text exactly as you write it. Your request can be read by the team running this app and by members of support organizations, local governments and others we have checked through an interview or a contract. Requests from companies and communities can also be read by individual supporters. Readers can also see the title and category added by AI, your area (only the prefecture or state; if you registered your city or town, staff of local governments and others under contract with us may be able to tell that too) and whether you are under 18. If you ask as a company or community, they also see its registered name. Only the team running this app and the supporters you choose see your nickname. You can write in any language.",
     "noPersonalInfo": "Please don't write your name, phone number or address",
+    "noPersonalInfoOrg": "Please don't write anyone's name, phone number or address",
     "words": "In your own words",
     "charCount": "{count} characters",
+    "extra": "Since when, and what you hope for",
     "since": "Since when?",
     "wish": "What would you like to happen?",
     "optional": "(optional)",
@@ -238,7 +240,6 @@
     "rateLimit": "Too many wrong codes. Please wait a little"
   },
   "trial": {
-    "badge": "Trial",
     "title": "Try writing a consultation",
     "subtitle": "Try writing and sending a request, in the same order as the real service. No sign-up or login needed.",
     "safe": "What you write is not saved or sent to support organizations or AI.",
@@ -304,8 +305,8 @@
     "ctaSupportTitle": "If you or your support organization want to help",
     "ctaSupport": "Register as a supporter",
     "retry": "Try again",
-    "sensitiveTitle": "In this trial, please do not write about illness, disability or being a victim of crime",
-    "sensitiveBody": "Please also leave out medical treatment or medicine, criminal records, race and religion. All of these are information that needs special care. To try this out, use a made-up story or the sample text. You can write about them in a real request after you register."
+    "sensitiveTitle": "In this trial, please do not write about illness, disability or similar matters",
+    "sensitiveBody": "Please also leave out medical treatment or medicine, being a victim of crime, criminal records, race and religion. All of these are information that needs special care. Use a made-up story or the example. You can write about them in a real request."
   },
   "cancel": {
     "lead": "If you cancel, you won't receive offers from supporters anymore.",
@@ -323,7 +324,7 @@
     "submit": "Cancel this request",
     "back": "Back",
     "failed": "Couldn't cancel. Please try again.",
-    "leadMatched": "If you end this consultation, you won't be able to message your supporters anymore. You can still read past messages. A consultation can't be reopened once it has ended.",
+    "leadMatched": "If you end this request, you won't be able to message your supporters anymore. You can still read past messages. A request can't be reopened once it has ended.",
     "submitMatched": "End this request",
     "failedMatched": "Couldn't end the request. Please try again."
   }
