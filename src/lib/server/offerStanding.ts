@@ -34,16 +34,25 @@ async function individualsAbleToSupport(userIds: readonly string[]): Promise<Set
   return new Set(users.filter((u) => u.role === 'PERSON' && !u.is_suspended && !u.withdrawn_at && registered.has(u.id) && canSupportAtAge(currentAge(u.age_years, u.age_base_date, today))).map((u) => u.id))
 }
 
-type OfferedBy = { supporter_kind: string; supporter_user_id: string; supporter_organization_id: string | null }
+export type OfferedBy = { supporter_kind: string; supporter_user_id: string; supporter_organization_id: string | null }
 
 // まだ選ばれていない申し出のうち、相談者が選べるもの。選べないものは、相談者の画面にも出さない(行は残るので、また支えられるようになれば出る)
 export async function choosableOffers<T extends OfferedBy>(waiting: readonly T[]): Promise<T[]> {
   const individual = (o: T) => o.supporter_kind === 'INDIVIDUAL'
-  const [people, organizations] = await Promise.all([
+  const organizationIds = [...new Set(waiting.flatMap((o) => (!individual(o) && o.supporter_organization_id ? [o.supporter_organization_id] : [])))]
+  const chunks = Array.from({ length: Math.ceil(organizationIds.length / ID_CHUNK) }, (_, i) => organizationIds.slice(i * ID_CHUNK, (i + 1) * ID_CHUNK))
+  const [people, ...organizations] = await Promise.all([
     individualsAbleToSupport(waiting.filter(individual).map((o) => o.supporter_user_id)),
-    organizationsAbleToSupport([...new Set(waiting.flatMap((o) => (!individual(o) && o.supporter_organization_id ? [o.supporter_organization_id] : [])))]),
+    ...chunks.map(organizationsAbleToSupport),
   ])
-  return waiting.filter((o) => (individual(o) ? people.has(o.supporter_user_id) : o.supporter_organization_id !== null && organizations.has(o.supporter_organization_id)))
+  return waiting.filter((o) => (individual(o) ? people.has(o.supporter_user_id) : organizations.some((able) => able.has(o.supporter_organization_id as string))))
+}
+
+// 相談に付いた申し出から、相談者が選べない待ち(PENDING)を除く。申し出があるかを数えるときと、相談者に見せるときは、これを通す
+// (通さないと、相談者には申し出が見えないのに「申し出あり」と数えられ、コーディネーターと運営に回らない)
+export async function withoutUnchoosable<T extends OfferedBy & { status: string }>(offers: readonly T[]): Promise<T[]> {
+  const choosable = new Set(await choosableOffers(offers.filter((o) => o.status === 'PENDING')))
+  return offers.filter((o) => o.status !== 'PENDING' || choosable.has(o))
 }
 
 // 相談ごとの、返事を待っている申し出の数(相談する側の一覧)

@@ -6,7 +6,7 @@ import { MAX_SUPPORTERS_PER_CASE } from '@/lib/domain/offers'
 import type { CaseRow, OfferRow } from './caseAccess'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
 import { loadAddenda, type CaseAddendum } from './caseAddenda'
-import { choosableOffers } from './offerStanding'
+import { withoutUnchoosable } from './offerStanding'
 
 export type ConsulteeOffer = {
   id: string
@@ -82,9 +82,13 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
   ])
   if (gErr) throw gErr
   if (pErr) throw pErr
-  const { data: gone, error: wErr } = offers.length > 0
-    ? await supabaseAdmin.from('users').select('id').in('id', [...new Set(offers.map((o) => o.supporter_user_id))]).not('withdrawn_at', 'is', null)
-    : { data: [], error: null }
+  // 選べない申し出(止めた支え手など)は出さない。選んだあとの支え手は、やりとりが残っているので出す
+  const [{ data: gone, error: wErr }, shown] = await Promise.all([
+    offers.length > 0
+      ? supabaseAdmin.from('users').select('id').in('id', [...new Set(offers.map((o) => o.supporter_user_id))]).not('withdrawn_at', 'is', null)
+      : Promise.resolve({ data: [], error: null }),
+    withoutUnchoosable(offers),
+  ])
   if (wErr) throw wErr
   const goneIds = new Set((gone ?? []).map((u) => u.id as string))
   const orgById = new Map((orgs ?? []).map((o) => [o.id as string, o]))
@@ -96,9 +100,7 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
       : (profileById.get(o.supporter_user_id)?.real_name as string | undefined) ?? '—'
   const byId = new Map(offers.map((o) => [o.id, o]))
 
-  // 選べない申し出(止めた支え手など)は出さない。選んだあとの支え手は、やりとりが残っているので出す
-  const choosable = new Set((await choosableOffers(offers.filter((o) => o.status === 'PENDING'))).map((o) => o.id))
-  const view: ConsulteeOffer[] = offers.filter((o) => o.status !== 'PENDING' || choosable.has(o.id)).map((o) => {
+  const view: ConsulteeOffer[] = shown.map((o) => {
     const org = o.supporter_organization_id ? orgById.get(o.supporter_organization_id) : undefined
     const profile = o.supporter_kind === 'INDIVIDUAL' ? profileById.get(o.supporter_user_id) : undefined
     const inviter = o.invited_by_offer_id ? byId.get(o.invited_by_offer_id) : undefined

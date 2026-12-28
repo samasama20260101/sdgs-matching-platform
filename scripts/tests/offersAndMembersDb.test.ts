@@ -296,6 +296,17 @@ test('止めた個人の支え手・いま支えられない団体の待って�
     assert.deepEqual(await shown(), both, restore)
   }
   assert.equal((await waitingOfferCounts([CASE])).get(CASE), 2)
+  // 選べない申し出だけになったら、申し出のない相談として運営とコーディネーターに回る。戻すと、申し出ありに戻る
+  const { askable } = await import('../../src/lib/server/coordinator')
+  ok(`UPDATE offers SET status = 'DECLINED' WHERE id = '${OFFER_B}'`)
+  await daily()
+  assert.deepEqual([notices, await askable(CASE)], [[], 'HAS_OFFER'])
+  ok('UPDATE users SET is_suspended = true')
+  await daily()
+  assert.deepEqual([notices, await askable(CASE), caseState(), offerState()], [[['UNMATCHED', CASE]], 'OK', 'OPEN 知らせ済み', 'PENDING'])
+  ok('UPDATE users SET is_suspended = false')
+  assert.equal(await askable(CASE), 'HAS_OFFER')
+  ok(`UPDATE offers SET status = 'PENDING' WHERE id = '${OFFER_B}'`)
   assert.equal((await choose(OFFER)).status, 200)
   // 選んだあとに止まった人は、支援中の支え手として見えたまま(やりとりが残っている)
   ok('UPDATE users SET is_suspended = true')

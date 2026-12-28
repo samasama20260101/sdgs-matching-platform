@@ -29,6 +29,7 @@ import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { supportStanding } from '@/lib/domain/coordinator'
 import { todayInTokyo } from '@/lib/domain/age'
 import { loadContractPeriods } from './coordinatorContracts'
+import { withoutUnchoosable } from './offerStanding'
 
 // areas: 団体の取り組む社会課題(organizations.issue_areas)・個人の得意なこと(supporter_profiles.skill_areas)。一覧の並びにだけ使う(#211)
 export type ResolvedFace = { face: SupporterFace; key: FaceKey; label: string; phoneVerified: boolean; regionCodes: string[]; country: string; nationwide: boolean; isCoordinator: boolean; areas: string[] }
@@ -167,6 +168,8 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
   const indByCase = new Map<string, { indicator_code: string; source: 'SELF' | 'AI'; status: string }[]>()
   for (const i of indicators ?? []) indByCase.set(i.case_id as string, [...(indByCase.get(i.case_id as string) ?? []), i as { indicator_code: string; source: 'SELF' | 'AI'; status: string }])
   const orgName = new Map((orgs ?? []).map((o) => [o.id, o.name]))
+  // 申し出の数には、止めた支え手などの、相談者が選べない申し出を入れない
+  const counted = new Set((await withoutUnchoosable(((offers ?? []) as OfferRow[]).filter((o) => ['PENDING', 'ACCEPTED'].includes(o.status)))).map((o) => o.id))
 
   return rows.flatMap((c) => {
     const caseOffers = byCase.get(c.id) ?? []
@@ -201,7 +204,7 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
       language: hidden ? '' : c.locale,
       waitingHours: Math.max(0, Math.floor((nowMs - new Date(c.created_at).getTime()) / 3_600_000)),
       createdAt: c.created_at,
-      offersCount: hidden ? 0 : caseOffers.filter((o) => ['PENDING', 'ACCEPTED'].includes(o.status)).length,
+      offersCount: hidden ? 0 : caseOffers.filter((o) => counted.has(o.id)).length,
       myOfferStatus: mine?.status ?? null,
       canOffer: block === null,
       offerBlock: block,
