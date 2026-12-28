@@ -34,7 +34,7 @@
       },
       "whoSees": {
         "title": "Who reads a request",
-        "body": "The team running this app, staff of support organizations we have approved, and staff of coordinators under contract with us (such as local governments). Requests made as a company or community are also read by registered individual supporters. Requests about life-threatening situations or violence, and requests from people under 18, are read only by staff who have set up two-step verification and verify each time they sign in. If you register your city or town, staff of local governments and others under contract with us may be able to tell which one a request comes from."
+        "body": "The team running this app, and members of support organizations, local governments and others we have checked through an interview or a contract. Requests made as a company or community can also be read by registered individual supporters. Requests involving danger to life, violence or similar concerns, and requests from people under 18, can be read only by people who complete two-step verification (a second check) each time they sign in. If you register your city or town, staff of local governments and others under contract with us may be able to tell which one a request comes from."
       },
       "sensitive": {
         "title": "Health and family matters",
@@ -65,7 +65,7 @@
       },
       "anthropic": {
         "name": "Anthropic (United States)",
-        "body": "Classifies and summarizes requests with AI and suggests organizations. We send the request with contact details hidden."
+        "body": "Classifies and summarizes requests with AI, suggests organizations and translates messages. We send the text with contact details hidden."
       },
       "cloudflare": {
         "name": "Cloudflare (United States)",
@@ -178,7 +178,7 @@
   },
   "entry": {
     "fromShop": "You opened this page from a help point QR code",
-    "title": "Leave what's troubling you<br></br>here with us",
+    "title": "Tell us<br></br>what's troubling you",
     "lead": "We won't ask for your real name or phone number. We'll connect you with supporters and support organizations you can talk to.",
     "whose": "Whose problem is it?",
     "entriesLabel": "Ways to ask",
@@ -217,7 +217,7 @@
     "myCases": "Your requests",
     "status": {
       "OPEN": "Waiting for offers",
-      "MATCHED": "Working on it together",
+      "MATCHED": "Getting support",
       "RESOLVED": "Solved",
       "CLOSED": "Closed",
       "CANCELLED": "Cancelled"
@@ -232,7 +232,7 @@
       "step2": "See support organizations that may fit",
       "step2Note": "Right after you send it, we suggest up to 3",
       "step3": "Choose from the offers and talk",
-      "step3Note": "Personal requests are read by organizations we have checked through an interview or a contract"
+      "step3Note": "Personal requests can be read only by the team running this app, and by support organizations, local governments and others we have checked through an interview or a contract"
     },
     "empty": {
       "supporters": "Support organizations taking requests",
@@ -393,7 +393,7 @@
     "staysSummary": "The type of help you asked for, and summaries of your resolved requests (kept without showing whose they were; only our team can read them)",
     "staysSupporterMessages": "Messages you sent as a supporter on other people’s requests (the requester and supporters of that request can read them, shown as from “Former user”)",
     "staysOrganizationCases": "Requests made as a company or community that has other members (its members and the supporters can still read them)",
-    "openCases": "{count, plural, one {# request is} other {# requests are}} still in progress. If you leave, they are withdrawn, and supporters are told only that the person left.",
+    "openCases": "{count, plural, one {# request is} other {# requests are}} still in progress. If you leave, they are cancelled, and supporters are told only that the person left.",
     "successorTitle": "Next admin of {name}",
     "successorLead": "You are the only admin. Please choose who takes over. We will let them know after you leave.",
     "closeTitle": "{name} will be closed",

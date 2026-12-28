@@ -34,7 +34,7 @@
       },
       "whoSees": {
         "title": "Quién lee una consulta",
-        "body": "El equipo de esta aplicación, el personal de las organizaciones de apoyo que hemos aprobado y el de los coordinadores con contrato (por ejemplo, gobiernos locales). Las consultas hechas como empresa o comunidad también las leen personas registradas para apoyar a título individual. Las consultas sobre peligro de vida o violencia, y las de menores de 18 años, solo las lee el personal que ha configurado la verificación en dos pasos y se verifica cada vez que inicia sesión. Si registras tu ciudad o municipio, el personal de gobiernos locales y otras entidades con contrato puede llegar a saber desde cuál se hace la consulta."
+        "body": "El equipo de esta aplicación y los miembros de las organizaciones de apoyo, gobiernos locales y otras entidades que hemos verificado con una entrevista o un contrato. Las consultas hechas como empresa o comunidad también las pueden leer personas registradas para apoyar a título individual. Las consultas sobre peligro para la vida, violencia o situaciones similares, y las de menores de 18 años, solo las pueden leer quienes completan la verificación en dos pasos (una segunda comprobación) cada vez que inician sesión. Si registras tu ciudad o municipio, el personal de gobiernos locales y otras entidades con contrato puede llegar a saber desde cuál se hace la consulta."
       },
       "sensitive": {
         "title": "Salud y situación familiar",
@@ -65,7 +65,7 @@
       },
       "anthropic": {
         "name": "Anthropic (Estados Unidos)",
-        "body": "Clasifica y resume consultas con IA y sugiere organizaciones. Enviamos la consulta sin los datos de contacto."
+        "body": "Clasifica y resume consultas con IA, sugiere organizaciones y traduce mensajes. Enviamos los textos sin los datos de contacto."
       },
       "cloudflare": {
         "name": "Cloudflare (Estados Unidos)",
@@ -178,7 +178,7 @@
   },
   "entry": {
     "fromShop": "Has abierto esta página con el código QR de un punto de ayuda",
-    "title": "Deja aquí<br></br>lo que te preocupa",
+    "title": "Cuéntanos<br></br>lo que te preocupa",
     "lead": "No te pediremos tu nombre real ni tu teléfono. Te pondremos en contacto con personas que apoyan y con organizaciones de apoyo.",
     "whose": "¿De quién es el problema?",
     "entriesLabel": "Formas de consultar",
@@ -217,7 +217,7 @@
     "myCases": "Tus consultas",
     "status": {
       "OPEN": "Esperando ofrecimientos",
-      "MATCHED": "Avanzando juntos",
+      "MATCHED": "Recibiendo apoyo",
       "RESOLVED": "Resuelta",
       "CLOSED": "Cerrada",
       "CANCELLED": "Cancelada"
@@ -232,7 +232,7 @@
       "step2": "Conoce organizaciones de apoyo que pueden ayudarte",
       "step2Note": "Justo después de enviarla, te sugerimos hasta 3",
       "step3": "Elige entre los ofrecimientos y conversa",
-      "step3Note": "Las consultas personales las leen organizaciones que hemos verificado con una entrevista o un contrato"
+      "step3Note": "Las consultas personales solo las pueden leer el equipo de esta app y las organizaciones de apoyo, gobiernos locales y otras entidades que hemos verificado con una entrevista o un contrato"
     },
     "empty": {
       "supporters": "Organizaciones de apoyo que reciben consultas",
@@ -393,7 +393,7 @@
     "staysSummary": "El tipo de ayuda que pediste y los resúmenes de tus consultas resueltas (se guardan sin mostrar de quién eran; solo nuestro equipo puede leerlos)",
     "staysSupporterMessages": "Los mensajes que enviaste como apoyo en consultas de otras personas (pueden leerlos quien hizo la consulta y quienes la apoyan; aparecen como «Persona que se dio de baja»)",
     "staysOrganizationCases": "Las consultas hechas como empresa o comunidad con otros miembros (sus miembros y quienes las apoyan pueden seguir leyéndolas)",
-    "openCases": "{count, plural, one {Hay # consulta} other {Hay # consultas}} en curso. Si te das de baja, se retiran, y a quien te apoya solo se le avisa de que la persona se dio de baja.",
+    "openCases": "{count, plural, one {Hay # consulta} other {Hay # consultas}} en curso. Si te das de baja, se cancelan, y a quien te apoya solo se le avisa de que la persona se dio de baja.",
     "successorTitle": "Quién administrará {name}",
     "successorLead": "Eres la única persona que la administra. Elige quién se hará cargo. Le avisaremos después de tu baja.",
     "closeTitle": "{name} se cerrará",
