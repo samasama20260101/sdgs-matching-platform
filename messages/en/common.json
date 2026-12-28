@@ -16,8 +16,8 @@
     "badge": "Under maintenance",
     "title": "The service is temporarily paused",
     "body": "We are updating the system to keep the service safe. It will be available again as soon as the work is complete.",
-    "noteTitle": "If you are in the middle of a consultation",
-    "noteBody": "Your saved consultations and account information will not be deleted by this maintenance. Please try again after a while.",
+    "noteTitle": "If you are in the middle of a request",
+    "noteBody": "Your saved requests and account information will not be deleted by this maintenance. Please try again after a while.",
     "brand": "明日もsamasama | SDGs MATCH"
   }
 }

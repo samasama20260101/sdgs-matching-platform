@@ -10,7 +10,7 @@ import { Footer } from '@/components/app/Footer'
 import { SocialIcon } from '@/components/app/SocialIcon'
 import { LineIcon } from '@/components/app/LineIcon'
 import { ButtonLink } from '@/components/app/ButtonLink'
-import { Facts, Heading, Lead, Rows, Screen, SectionLabel } from '@/components/app/ui'
+import { Facts, Heading, Rows, Screen, SectionLabel, Tip } from '@/components/app/ui'
 import { SupporterAvatar } from '@/components/supporters/SupporterAvatar'
 import { isUuid } from '@/lib/api/validation'
 import { SUPPORTER_BADGES, type BadgeKey } from '@/lib/constants/sdgs'
@@ -43,8 +43,9 @@ export default async function SupporterPage({ params }: PageProps) {
   if (!supporter) notFound()
   if (supporter.id !== id) redirect({ href: `/supporters/${supporter.id}`, locale })
 
-  const [t, tType, tBadge, tArea, words] = await Promise.all([
-    getTranslations({ locale, namespace: 'app.supporters.detail' }),
+  // 1 行で読む(まとめて読むと、画面の文の量の検査 scripts/textBudget.ts がこの画面の文を数えられない)
+  const t = await getTranslations({ locale, namespace: 'app.supporters.detail' })
+  const [tType, tBadge, tArea, words] = await Promise.all([
     getTranslations({ locale, namespace: 'common.supporterType' }),
     getTranslations({ locale, namespace: 'sdgs.badge' }),
     getTranslations({ locale, namespace: 'sdgs.area' }),
@@ -87,6 +88,11 @@ export default async function SupporterPage({ params }: PageProps) {
           </div>
         </div>
 
+        <div className="flex flex-col gap-2">
+          <ButtonLink href="/consult/new">{t('ctaConsult')}</ButtonLink>
+          <p className="m-0 text-note leading-[1.6] text-pretty text-mist">{t('offerNote')}</p>
+        </div>
+
         {(supporter.bio || links.length > 0) && (
           <div className="flex flex-col gap-4">
             {supporter.bio && (
@@ -111,7 +117,8 @@ export default async function SupporterPage({ params }: PageProps) {
           </div>
         )}
 
-        <dl className="m-0 grid grid-cols-3 gap-4 border-y border-line py-4">
+        {/* 幅は名前の長さに合わせて分ける(等分だと、文字「大きい」のスペイン語で隣に重なる) */}
+        <dl className="m-0 grid grid-cols-[repeat(3,auto)] gap-4 border-y border-line py-4">
           {[
             { label: t('statResolved'), value: String(supporter.resolvedCount) },
             { label: t('statThanks'), value: String(thanksTotal) },
@@ -145,9 +152,9 @@ export default async function SupporterPage({ params }: PageProps) {
 
         {thanks.length > 0 && (
           <section className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
               <SectionLabel>{t('thanksTitle')}</SectionLabel>
-              <span className="text-note text-mist">{t('thanksLead')}</span>
+              <Tip label={t('thanksTitle')}>{t('thanksLead')}</Tip>
             </div>
             <Rows className="border-b-0">
               {thanks.map(([key, count]) => (
@@ -159,14 +166,6 @@ export default async function SupporterPage({ params }: PageProps) {
             </Rows>
           </section>
         )}
-
-        <section className="flex flex-col gap-4 border-t border-line pt-8">
-          <div className="flex flex-col gap-1">
-            <SectionLabel>{t('ctaTitle')}</SectionLabel>
-            <Lead>{t('ctaBody')}</Lead>
-          </div>
-          <ButtonLink href="/consult/new">{t('ctaConsult')}</ButtonLink>
-        </section>
       </main>
       <Footer />
     </Screen>

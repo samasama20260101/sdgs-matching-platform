@@ -90,14 +90,15 @@ export function AppHeader({ nav = true }: { nav?: boolean }) {
   // ログインする前に相談を書いている(相談は先に書き、届けるときにログインする。2026-11-17)
   const writingBeforeLogin = (state.status === 'anonymous' || state.status === 'needsOnboarding') && pathname.startsWith('/consult')
   return (
-    <header className="app-full flex h-14 items-center gap-2 border-b border-line bg-paper px-6 max-[22.5rem]:px-4 desk:h-16 desk:gap-8 desk:px-8">
-      <Link href={state.status === 'ready' ? '/home' : '/'} className="flex min-h-[44px] shrink-0 items-center gap-2 text-ink no-underline">
+    <header className="app-full flex h-14 items-center border-b border-line bg-paper px-6 max-[22.5rem]:px-4 desk:h-16 desk:gap-8 desk:px-8">
+      {/* 幅が足りないときは、名前だけを 2 行にする(360px・英語とスペイン語・文字「大きい」。「ログイン」は折らず、右にはみ出させない) */}
+      <Link href={state.status === 'ready' ? '/home' : '/'} className="flex min-h-[44px] min-w-0 items-center gap-2 text-ink no-underline desk:shrink-0">
         <Mark />
         {/* 切り替えが出る人は、スマホの幅では名前を印だけにする(390px で名前と切り替えが折り返す) */}
-        <span className={cx('whitespace-nowrap font-logo text-lead font-[700]', canSupport && 'max-sm:sr-only')}>{t('brand')}</span>
+        <span className={cx('font-logo text-lead font-[700] leading-[1.15] desk:whitespace-nowrap', canSupport && 'max-sm:sr-only')}>{t('brand')}</span>
       </Link>
       {nav && <HeaderNav />}
-      <div className="ml-auto flex min-w-0 items-center gap-1 desk:gap-4">
+      <div className="ml-auto flex shrink-0 items-center desk:min-w-0 desk:shrink desk:gap-4">
         {canSupport && mode === 'support' && current?.kind === 'ORGANIZATION' && <span className="hidden max-w-[240px] truncate text-body text-mist desk:block">{current.label}</span>}
         {canSupport && <ModeSwitch />}
         {state.status === 'anonymous' && (
@@ -105,7 +106,7 @@ export function AppHeader({ nav = true }: { nav?: boolean }) {
             <LanguageSwitcher />
             {/* 相談を書いている途中は出さない(ここから入ると書いた内容を預けずにホームへ進む。ログインは届けるボタンから) */}
             {pathname !== '/start' && !writingBeforeLogin && (
-              <Link href="/start" className="flex min-h-[44px] items-center px-2 text-body font-bold text-night no-underline">
+              <Link href="/start" className="-mr-2 flex min-h-[44px] items-center whitespace-nowrap pr-2 text-body font-bold text-night no-underline desk:mr-0 desk:px-2">
                 {t('login')}
               </Link>
             )}

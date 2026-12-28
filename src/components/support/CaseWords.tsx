@@ -1,6 +1,6 @@
 'use client'
 
-// 相談者が書いた言葉。本文のあとに、いつから・どうなったらよいか・書き足し(#193、古い順)を表で並べる。
+// 相談者が書いた言葉。本文のすぐ下に、いつから・どうなってほしいか・書き足し(#193、古い順)を続けて出す。
 // 支え手の相談の画面と、コーディネーターの画面で同じ形にする
 import { useLocale, useTranslations } from 'next-intl'
 import { addendumDate } from '@/lib/domain/caseAddenda'
@@ -16,18 +16,18 @@ export function CaseWords({ c }: { c: CaseWordsValue }) {
     ...c.addenda.map((a) => ({ key: a.id, label: t('addedOn', { date: addendumDate(a.createdAt, locale) }), value: a.body })),
   ]
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <p className="m-0 whitespace-pre-wrap text-lead leading-[1.9]">{c.description}</p>
       {facts.length > 0 && (
-        <dl className="m-0 flex flex-col divide-y divide-line border-y border-line text-body">
+        <dl className="m-0 flex flex-col gap-1 text-body leading-[1.7]">
           {facts.map((f) => (
-            <div key={f.key} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-4 py-4">
-              <dt className="text-mist">{f.label}</dt>
-              <dd className="m-0 whitespace-pre-wrap">{f.value}</dd>
+            <div key={f.key}>
+              <dt className="mr-4 inline text-mist">{f.label}</dt>
+              <dd className="m-0 inline whitespace-pre-wrap wrap-anywhere">{f.value}</dd>
             </div>
           ))}
         </dl>
       )}
-    </>
+    </div>
   )
 }
