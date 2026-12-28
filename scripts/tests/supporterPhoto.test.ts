@@ -44,6 +44,10 @@ const xmp = seg(0xe1, ascii('http://ns.adobe.com/xap/1.0/\0<x:xmpmeta/>'))
 const comment = seg(0xfe, ascii('made by phone'))
 const icc = seg(0xe2, ascii('ICC_PROFILE\0\x01\x01profile'))
 const mpf = seg(0xe2, ascii('MPF\0data'))
+// 縮小画像の入った区切り(JFXX と、縮小画像の付いた JFIF)と、決まりのない区切り
+const jfxx = seg(0xe0, ascii('JFXX\0\x10thumbnail'))
+const jfifThumb = seg(0xe0, [...ascii('JFIF\0\x01\x01\0\0\x01\0\x01'), 1, 1, ...ascii('RGB')])
+const unknown = [0x02, 0xbf, 0xc8, 0xf0, 0xfd].map((m) => seg(m, ascii('hidden note')))
 const has = (bytes: Uint8Array, text: string) => Buffer.from(bytes).includes(Buffer.from(text, 'latin1'))
 
 const dirty = jpeg(512, 512, [exif, xmp, comment, icc, mpf])
@@ -65,6 +69,11 @@ if (r.ok) {
   // 画像の中身(SOS から終わり)はそのまま
   assert.ok(Buffer.from(r.bytes).subarray(r.bytes.length - scan.length).equals(Buffer.from(scan)))
 }
+// 縮小画像と、決まりのない区切りの中身も残さない
+const hidden = inspectSupporterPhoto(jpeg(512, 512, [jfxx, ...unknown]))
+assert.ok(hidden.ok && Buffer.from(hidden.bytes).equals(Buffer.from(jpeg(512, 512))))
+const thumb = inspectSupporterPhoto(new Uint8Array([0xff, 0xd8, ...jfifThumb, ...sof(300, 300), ...scan]))
+assert.ok(thumb.ok && Buffer.from(thumb.bytes).equals(Buffer.from([0xff, 0xd8, ...seg(0xe0, ascii('JFIF\0\x01\x01\0\0\x01\0\x01\0\0')), ...sof(300, 300), ...scan])))
 // 付帯情報のない写真は形が変わらない
 const clean = jpeg(256, 256)
 const rc = inspectSupporterPhoto(clean)
