@@ -36,6 +36,7 @@
 | 個人の支え手が申し出るには電話番号の確認(SMS)が要る | `src/lib/domain/visibility.ts` の `canOffer` |
 | 社会貢献の記録は、関わった解決した相談の数(人口は掛けない)と指標ごとの数で見せ、「ありがとう」は別に数える。指標ごとに「世界の中で見る」で、起こりうる最大(世界の人口)・いま困っている人(国連の公表値から作った数。ない指標は「まだ数えられていない」)・明日もsamasama で解決した相談・目標(ゼロ)を並べる。代表の案の z・n・m・0 にあたるが、画面では記号を使わない(11/12 定例。11/5 の「指標の数 × 人口」のスコアは見せない。`contributions.points` は残る) | `src/lib/domain/score.ts`・`src/lib/domain/worldCount.ts`・`src/lib/constants/worldCountSources.ts`(n の系列の対応表)・`scripts/fetch-world-counts.ts` |
 | 社会貢献の記録は人に付き、その時の所属を残す。追記だけ(書き換えは DB が断る)。退会しても、名前と切り離して残す(2026-12-25。今の規約に同意していない人の分は消す)。退会したあとに解決しても付けない | `contributions`・`supporter_badges` の trigger |
+| ほかの人に見せる記録(証明書)に載せるのは、解決に関わった相談の数・ありがとうの数・指標ごとの数・期間(年月)・発行者だけ。命や暴力などに関わる指標と、伏せる相談(機微・18歳未満)に付いた指標は、件数には入れて番号は出さない。証明書の名前は本人が画面で入れ、端末の中だけで使う(送らない・保存しない)。団体の名前は、本人が選んだときだけ載せる。発行者は合同会社ｓａｍａｓａｍａ。2段階認証がまだの人には、自分の画面でも伏せる相談の指標を返さない(2026-12-28) | `contributionRecord.ts`・`lib/server/contributions.ts`・`support/contributions/certificate` |
 | 代理登録の引き継ぎコードは読み違えやすい字を使わず、DB にはハッシュだけを置く。30 日・使い切り・5 回失敗で使えなくする | `src/lib/domain/handover.ts` |
 | 知らせのメールには、件名にも本文にも相談の中身を書かない | 通知の送り口 |
 | AI に渡す文は `maskPii` と `fenceConsultation` を通す。届けるとき、保存する前に AI が指標を選び、大項目は指標からサーバーが決める。緊急度と機微は書いた言葉と年齢が下限で、AI は上げる方向にだけ効かせる。AI が使えない・時間切れ・壊れた応答のときは機微として届ける(#133) | `src/lib/server/caseAi.ts`・`src/lib/domain/intake.ts`・`src/lib/domain/sensitivity.ts` |

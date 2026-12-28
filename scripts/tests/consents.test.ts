@@ -59,8 +59,9 @@ test('相談を開く API は、同意や2段階認証がまだの人を caseBlo
 
 test('支える側の読み取りの API は、支え手向け利用規約への同意を確かめる(#229)', () => {
   const root = join(__dirname, '../../src/app/api/support')
-  for (const f of ['contributions/route.ts', 'indicators/[code]/route.ts', 'orgs/[id]/route.ts']) {
-    const src = readFileSync(join(root, f), 'utf8')
-    assert.match(src, /!auth\.consents\.supporter\) return supporterConsentResponse\(\)/, f)
+  assert.match(readFileSync(join(root, 'orgs/[id]/route.ts'), 'utf8'), /!auth\.consents\.supporter\) return supporterConsentResponse\(\)/)
+  // 自分の記録は、立場がなくなった人には求めない(ownRecordBlocked。動きは contributionRecord.test.ts が見る)
+  for (const f of ['contributions/route.ts', 'indicators/[code]/route.ts']) {
+    assert.match(readFileSync(join(root, f), 'utf8'), /const blocked = await ownRecordBlocked\(auth\)\s+if \(blocked\) return blocked/, f)
   }
 })

@@ -366,7 +366,6 @@
   },
   "contrib": {
     "title": "Mis contribuciones",
-    "resolvedCount": "Has ayudado a resolver {count} consultas",
     "thanks": "Agradecimientos",
     "byIndicator": "Indicadores en los que ayudaste",
     "records": "Registros",
@@ -382,9 +381,54 @@
     "growth": "+{month} en los últimos 30 días ・ +{year} en el último año",
     "howCountedLabel": "Cómo contamos",
     "howCounted": "Contamos una a una las consultas que quien consulta confirmó como resueltas. Una consulta de una empresa o de una comunidad también cuenta como una. No multiplicamos por el número de personas, y las ofertas o las respuestas rápidas no la aumentan. Solo cuentan los indicadores confirmados por samasama, y los agradecimientos se cuentan aparte. Los indicadores se basan en los indicadores globales de los ODS, pero esta forma de contar es propia de samasama y no la ha establecido ni avalado las Naciones Unidas ni nadie más.",
-    "worldHint": "Toca un indicador para verlo en el contexto del mundo",
+    "worldHint": "Toca un indicador para ver cuántas personas en el mundo enfrentan ese problema",
     "perIndicator": "{count}",
-    "loadFailed": "No se pudo cargar. Inténtalo de nuevo más tarde"
+    "loadFailed": "No se pudo cargar. Inténtalo de nuevo más tarde",
+    "hiddenIndicators": "En las consultas sobre peligro para la vida, violencia o situaciones similares, y en las de menores de 18 años, los indicadores aparecen cuando completas la verificación en dos pasos en «Yo».",
+    "hiddenIndicatorsNoAccess": "Como no eres miembro de una organización de apoyo, no se muestran los indicadores de las consultas sobre peligro para la vida, violencia o situaciones similares, ni los de las consultas de menores de 18 años.",
+    "share": {
+      "title": "Guardar tu registro",
+      "empty": "Cuando se resuelva una consulta y tengas un registro, podrás guardar un certificado.",
+      "certificate": "Guardar un certificado",
+      "certificateNote": "Reúne tu registro en un certificado A4 que puedes imprimir o guardar como PDF."
+    }
+  },
+  "record": {
+    "resolved": "Consultas que ayudó a resolver",
+    "cases": "{count}",
+    "times": "{count}",
+    "indicators": "Indicadores de los ODS de las consultas resueltas",
+    "howCounted": "Se cuentan las consultas que quien pidió ayuda confirmó como resueltas. También se cuentan como resueltas las consultas en las que esa persona no respondió durante 14 días después de que quien la apoyó informara de la resolución.",
+    "indicatorNote": "En las consultas sobre peligro para la vida, violencia o situaciones similares, y en las de menores de 18 años, no se incluyen los indicadores. Además, una consulta puede tener dos o más indicadores. Por eso, la suma por indicador puede no coincidir con el número de consultas.",
+    "ownMethod": "Los indicadores se basan en los indicadores globales de los ODS, pero esta forma de contar es propia de {issuer} y no la han establecido ni avalado las Naciones Unidas ni otros organismos similares."
+  },
+  "certificate": {
+    "title": "Guardar un certificado",
+    "lead": "Reúne tu registro de contribuciones en un certificado A4. Puedes imprimirlo o guardarlo como PDF.",
+    "noRecord": "Todavía no tienes registros. Cuando se resuelva una consulta y tengas un registro, podrás guardar un certificado.",
+    "name": "Nombre en el certificado",
+    "nameNeeded": "Escribe un nombre para abrir la pantalla de impresión.",
+    "nameUse": "El nombre solo se usa para hacer este certificado. No lo guardamos ni se envía al equipo de samasama.",
+    "showOrganizations": "Incluir los nombres de mis organizaciones de apoyo",
+    "preview": "Vista previa",
+    "print": "Abrir la pantalla de impresión",
+    "afterHandingOver": "Cuando entregas una copia en papel o un PDF, ya no puedes retirarlo.",
+    "issuedOn": "Fecha de emisión: {date}",
+    "sheetTitle": "Certificado de contribución",
+    "sheetName": "Nombre",
+    "intro": "La persona indicada arriba tiene el siguiente registro en Ashita mo samasama, un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas.",
+    "asMember": "Como miembro de una organización de apoyo",
+    "thanks": "Agradecimientos recibidos",
+    "period": "Período",
+    "fromTo": "{from} – {to}",
+    "about": "Sobre este certificado",
+    "asOfIssue": "Muestra el registro en la fecha de emisión. No garantiza el carácter ni las capacidades de nadie.",
+    "nameNote": "El nombre lo escribió la propia persona y el emisor no lo ha comprobado.",
+    "issuer": "Emitido por",
+    "pdfHow": "Para hacer un PDF",
+    "pdfDesktop": "En Android o en un ordenador, elige «Guardar como PDF» en la pantalla de impresión.",
+    "pdfIphone": "En iPhone, toca el botón de compartir de la pantalla de impresión y elige «Guardar en Archivos».",
+    "printBlocked": "Si la pantalla de impresión no se abre, abre esta página en Safari o Chrome."
   },
   "invitations": {
     "title": "{name} te ha invitado",
@@ -494,7 +538,7 @@
     "outsideIn": "Desde el lado del mundo, acercar el propio problema a cero (de fuera hacia dentro)",
     "people": "{value} personas",
     "cases": "{count}",
-    "growth": "+{month} en los últimos 30 días ・ +{year} en el último año",
+    "growth": "En los últimos 30 días: {month} ・ En el último año: {year}",
     "mine": "Tú ayudaste en {count}",
     "footnote": "«El máximo posible» y «lo enfrentan hoy» son estadísticas de la ONU y otros; «resueltas con samasama» es el número de resoluciones sumadas una a una. Lo mostramos como resoluciones sumadas, no como una estimación. Esta forma de contar es propia de samasama y no la ha establecido ni avalado las Naciones Unidas ni nadie más.",
     "loadFailed": "No se pudo cargar. Inténtalo de nuevo más tarde",
@@ -517,7 +561,9 @@
     "resolvedTitle": "Consultas resueltas a través de samasama",
     "goalTitle": "Objetivo",
     "goalValue": "Cero",
-    "goalNote": "El problema ya no existe en el mundo. Las metas de los ODS dicen cosas como «reducirlo a la mitad», pero samasama apunta a cero."
+    "goalNote": "El problema ya no existe en el mundo. Las metas de los ODS dicen cosas como «reducirlo a la mitad», pero samasama apunta a cero.",
+    "few": "Menos de 5",
+    "added": "{count}"
   },
   "coordinator": {
     "title": "Coordinación",

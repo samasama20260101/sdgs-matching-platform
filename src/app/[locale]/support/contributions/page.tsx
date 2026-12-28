@@ -4,20 +4,17 @@
 // 指標ごとの数から「世界の中で見る」へつなぐ形にした。その数だけを紺の面に置く(#219)。人口を掛けるスコアは出さない。ありがとうは別に数える
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { apiFetch } from '@/lib/client/api'
+import { fetchContributions } from '@/lib/client/contributions'
 import { useLoad } from '@/lib/client/useLoad'
-import { findIndicator, indicatorMessageKey } from '@/lib/constants/intakeIndicators'
+import { recordLabelKey } from '@/lib/domain/contributionRecord'
 import { Link } from '@/i18n/navigation'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
+import { useReadyMe } from '@/components/app/SessionProvider'
 import { LineIcon } from '@/components/app/LineIcon'
+import { LinkRow } from '@/components/support/formParts'
 import { cx, ErrorNote, Facts, Lead, NightBand, RowArrow, Rows, SectionLabel, Tip } from '@/components/app/ui'
-import type { RecordSummary } from '@/lib/domain/score'
 import { formatNewsDate } from '@/lib/news/format'
-
-type Payload = { summary: RecordSummary; thanksWords: Record<string, number>; records: { kind: 'RESOLVED' | 'THANKS'; at: string; organization: string | null; indicators: string[] }[] }
-
-const fetchContributions = () => apiFetch<Payload>('/api/support/contributions')
 
 function Contributions() {
   const t = useTranslations('support.contrib')
@@ -26,7 +23,9 @@ function Contributions() {
   const tBadge = useTranslations('sdgs.badge')
   const [thanksOpen, setThanksOpen] = useState(false)
   const { data, error } = useLoad(fetchContributions)
-  const label = (code: string) => (findIndicator(code) ? tSdgs(`indicator.${indicatorMessageKey(code)}`) : code)
+  // 2段階認証を「わたし」でできるのは、支援団体のメンバーだけ
+  const canVerify = useReadyMe()?.faces.organizations.some((o) => o.supporter) === true
+  const label = (code: string) => { const key = recordLabelKey(code); return key ? tSdgs(key) : code }
   if (!data) return error ? <ErrorNote>{t('loadFailed')}</ErrorNote> : null
   const s = data.summary
   const words = Object.entries(data.thanksWords).sort((a, b) => b[1] - a[1])
@@ -88,13 +87,26 @@ function Contributions() {
           </Rows>
         </section>
       )}
+      {data.indicatorsHidden && <p className="m-0 text-note leading-[1.7] text-mist">{t(canVerify ? 'hiddenIndicators' : 'hiddenIndicatorsNoAccess')}</p>}
+      <section className="flex flex-col gap-4">
+        <SectionLabel>{t('share.title')}</SectionLabel>
+        {!data.certificate && <Lead>{t('share.empty')}</Lead>}
+        <Rows>
+          {data.certificate ? <LinkRow href="/support/contributions/certificate" note={t('share.certificateNote')}>{t('share.certificate')}</LinkRow> : (
+            <li className="flex min-h-[56px] flex-col justify-center py-2 text-mist">
+              <span className="text-body">{t('share.certificate')}</span>
+              <span className="text-note">{t('share.certificateNote')}</span>
+            </li>
+          )}
+        </Rows>
+      </section>
       <section className="flex flex-col gap-4">
         <div className="flex items-center gap-2"><SectionLabel>{t('records')}</SectionLabel><Tip label={t('keepLabel')}>{t('keep')}</Tip></div>
         {data.records.length === 0 ? <Lead>{t('noRecords')}</Lead> : (
           <Rows>
             {data.records.map((r, i) => (
               <li key={i} className="flex flex-col gap-1 py-4">
-                <span className="text-body">{r.kind === 'THANKS' ? t('thanksArrived') : t('resolvedRecord', { count: r.indicators.length })}</span>
+                <span className="text-body">{r.kind === 'THANKS' ? t('thanksArrived') : t('resolvedRecord', { count: r.indicatorCount })}</span>
                 <Facts><span>{formatNewsDate(r.at, locale)}</span><span>{r.organization ? t('asMemberOf', { name: r.organization }) : t('asIndividual')}</span></Facts>
               </li>
             ))}

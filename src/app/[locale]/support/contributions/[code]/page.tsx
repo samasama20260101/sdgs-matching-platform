@@ -9,7 +9,8 @@ import { useParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
-import { findIndicator, indicatorMessageKey } from '@/lib/constants/intakeIndicators'
+import { recordLabelKey } from '@/lib/domain/contributionRecord'
+import type { SafeCount } from '@/lib/domain/coordinatorStats'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { cx, ErrorNote, Heading, Rows, SectionLabel, Tip } from '@/components/app/ui'
@@ -18,7 +19,8 @@ import type { WorldCount, WorldPopulation } from '@/lib/domain/worldCount'
 
 type Payload = {
   code: string
-  resolved: { count: number; growth: { month: number; year: number } }
+  // null = 5 件に満たない数
+  resolved: { count: SafeCount; growth: { month: SafeCount; year: SafeCount } }
   mine: number
   facing: WorldCount | null
   possible: WorldPopulation
@@ -71,7 +73,10 @@ function World() {
   const fetcher = useCallback(() => apiFetch<Payload>(`/api/support/indicators/${encodeURIComponent(code)}`), [code])
   const { data, error } = useLoad(fetcher)
   const big = (v: number) => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(v)
-  const label = findIndicator(code) ? tSdgs(`indicator.${indicatorMessageKey(code)}`) : null
+  const labelKey = recordLabelKey(code)
+  const label = labelKey ? tSdgs(labelKey) : null
+  const mine = data ? t('mine', { count: data.mine }) : ''
+  const grown = (n: SafeCount) => (n === null ? t('few') : t('added', { count: n }))
   return (
     <>
       <BackLink href="/support/contributions">{t('back')}</BackLink>
@@ -99,7 +104,7 @@ function World() {
             ) : (
               <Row swatch={SWATCH.facingUnknown} title={t('facingTitle')} value={t('facingUnknown')} note={t('facingUnknownNote')} />
             )}
-            <Row swatch={SWATCH.resolved} title={t('resolvedTitle')} value={t('cases', { count: data.resolved.count })} note={`${t('growth', { month: data.resolved.growth.month, year: data.resolved.growth.year })} ・ ${t('mine', { count: data.mine })}`} />
+            <Row swatch={SWATCH.resolved} title={t('resolvedTitle')} value={data.resolved.count === null ? t('few') : t('cases', { count: data.resolved.count })} note={data.resolved.count === null ? mine : `${t('growth', { month: grown(data.resolved.growth.month), year: grown(data.resolved.growth.year) })} ・ ${mine}`} />
             <Row swatch={SWATCH.goal} title={t('goalTitle')} value={t('goalValue')} note={t('goalNote')} />
           </Rows>
           <p className="m-0 text-note leading-[1.8] text-mist">{t('footnote')}</p>
