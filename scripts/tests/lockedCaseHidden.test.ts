@@ -5,13 +5,26 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { stubModules } from './apiOnPostgres'
+import { hasAuthenticator } from '../../src/lib/domain/authenticator'
+import { buildCoordinatorMorningEmail, type MorningSection } from '../../src/lib/server/noticeEmail'
 import { visibleCases, type CaseForVisibility, type SupporterFace } from '../../src/lib/domain/visibility'
 
 type Row = Record<string, unknown>
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ORG = id(1), ME = id(2), OWNER = id(3)
 let db: Record<string, Row[]> = {}
-let mails = new Map<string, unknown>()
+let mails = new Map<string, MorningSection[]>()
+// Auth が返す、認証アプリの登録。'ERROR' = エラーが返る / 'THROW' = つながらない
+type Factors = { factor_type: string; status: string }[] | undefined
+let factorsOf: Record<string, Factors | 'ERROR' | 'THROW'> = {}
+let authReads: string[] = []
+const TOTP: Factors = [{ factor_type: 'totp', status: 'verified' }]
+const getUserById = async (authId: string) => {
+  authReads.push(authId)
+  const factors = factorsOf[authId]
+  if (factors === 'THROW') throw new Error('つながらない')
+  return factors === 'ERROR' ? { data: { user: null }, error: new Error('読めない') } : { data: { user: { factors } }, error: null }
+}
 
 // PostgREST の代わり。使う条件だけを効かせ、知らない条件が来たら落とす
 class Query {
@@ -52,9 +65,9 @@ let face: SupporterFace
 const rf = () => ({ face, key: { kind: 'ORGANIZATION', organizationId: ORG }, label: '団体', phoneVerified: true, regionCodes: ['JP-43'], country: 'JP', nationwide: false, isCoordinator: true, areas: ['PERSON:1'] })
 stubModules({
   'server-only': {},
-  '@/lib/supabase/server': { supabaseAdmin: { from: (t: string) => new Query(t) } },
+  '@/lib/supabase/server': { supabaseAdmin: { from: (t: string) => new Query(t), auth: { admin: { getUserById } } } },
   '@/lib/server/supportAuth': { requireFace: async () => ({ userId: ME, rf: rf() }) },
-  '@/lib/server/notifyUser': { sendCoordinatorMorning: async (sections: Map<string, unknown>) => { mails = sections; return sections.size } },
+  '@/lib/server/notifyUser': { sendCoordinatorMorning: async (sections: Map<string, MorningSection[]>) => { mails = sections; return sections.size } },
   '@/lib/server/publicSupporters': {}, '@/lib/server/suggestions': {},
 })
 process.env.CRON_SECRET = 'cron'
@@ -85,6 +98,7 @@ function buildDb(hidden: Hidden, visible: Row[] = [addCase(1), addCase(2, { regi
       { id: id(42), organization_id: ORG, name: 'チーム', nationwide: false, region_codes: ['JP-13'], municipality_code: null, issue_areas: ['COMPANY:8'] },
     ],
     coordinator_team_members: [],
+    users: [{ id: ME, auth_user_id: 'auth-me' }],
   }
 }
 const org = (o: Partial<Extract<SupporterFace, { kind: 'ORGANIZATION' }>> = {}): SupporterFace => ({ kind: 'ORGANIZATION', userId: ME, organizationId: ORG, organizationApproved: true, membershipActive: true, mfaVerified: false, ...o })
@@ -155,16 +169,79 @@ test('個人の支え手には、伏せた相談があることも返さない',
   assert.deepEqual([r.cases.map((c: Row) => c.title), r.lockedCount], [['題4'], 0])
 })
 
-test('朝のメールの担当の件数は、伏せた相談の分野・地域で変わらない。全国の数だけを添える', async () => {
+test('朝のメール: 認証アプリの登録がまだの人の件数は、伏せた相談の分野・地域で変わらない。全国の数だけを添える', async () => {
   const seen: unknown[] = []
   for (const w of WORLDS) {
     buildDb(w)
+    factorsOf = {}
     await get('cron/coordinator-mail')
     seen.push([...mails.entries()])
   }
   assert.deepEqual(seen[1], seen[0])
   assert.deepEqual(seen[2], seen[0])
   assert.deepEqual((seen[0] as [string, Row[]][])[0][1], [{ organizationId: ORG, label: '団体', breakdown: true, fresh: { total: 2, region: 1, area: 1, both: 0 }, waiting: 2, locked: 2 }])
+})
+
+const morning = async (userId = ME) => {
+  mails = new Map()
+  authReads = []
+  await get('cron/coordinator-mail')
+  const sections = mails.get(userId)
+  return sections ? { section: sections[0], text: buildCoordinatorMorningEmail('ja', sections, 'https://app.example')!.text } : null
+}
+const LOCKED_LINE = /2段階認証|認証アプリ|機微|18歳未満/
+
+test('朝のメール: 登録を済ませた人には、伏せる相談も担当の件数に入れ、含まれていることは書かない', async () => {
+  buildDb(WORLDS[0])
+  factorsOf = { 'auth-me': TOTP }
+  const mail = (await morning())!
+  assert.deepEqual([mail.section.fresh, mail.section.waiting, mail.section.locked], [{ total: 4, region: 3, area: 3, both: 2 }, 4, 0])
+  assert.match(mail.text, /新しく加わった相談 4 件/)
+  assert.doesNotMatch(mail.text, LOCKED_LINE)
+})
+
+test('朝のメール: 登録がまだ・確認の途中・ほかの方法だけ・読めなかった人には、見せてよい相談だけを数える', async () => {
+  const quiet = console.error
+  console.error = () => undefined
+  for (const factors of [undefined, [], [{ factor_type: 'totp', status: 'unverified' }], [{ factor_type: 'phone', status: 'verified' }], 'ERROR', 'THROW'] as (Factors | 'ERROR' | 'THROW')[]) {
+    buildDb(WORLDS[0])
+    factorsOf = { 'auth-me': factors }
+    const mail = (await morning())!
+    assert.deepEqual([mail.section.fresh.total, mail.section.waiting, mail.section.locked], [2, 2, 2], JSON.stringify(factors))
+    assert.match(mail.text, /2段階認証をすると見られる相談が、全国で 2 件あります/)
+  }
+  console.error = quiet
+  assert.equal(hasAuthenticator(TOTP), true)
+  assert.equal(hasAuthenticator(null), false)
+})
+
+test('朝のメール: 担当に加わったのが伏せる相談だけの日も、登録を済ませた人には届く', async () => {
+  buildDb(WORLDS[0], [addCase(1)])
+  factorsOf = { 'auth-me': TOTP }
+  const mail = (await morning())!
+  assert.equal(mail.section.fresh.total, 2)
+  assert.doesNotMatch(mail.text, LOCKED_LINE)
+  factorsOf = {}
+  assert.equal(await morning(), null)
+})
+
+test('朝のメール: 1 人の登録を読めなくても、ほかの人には決まりどおりに届く。受け取らない人の登録は読まない', async () => {
+  const OTHER = id(5), CHILD = id(6), OFF = id(7)
+  const quiet = console.error
+  console.error = () => undefined
+  buildDb(WORLDS[0])
+  const [me] = db.organization_memberships
+  db.organization_memberships.push({ ...me, user_id: OTHER }, { ...me, user_id: CHILD, users: { age_years: 15, age_base_date: '2026-12-01' } }, { ...me, user_id: OFF, coordinator_mail_enabled: false })
+  db.users.push({ id: OTHER, auth_user_id: 'auth-other' }, { id: CHILD, auth_user_id: 'auth-child' }, { id: OFF, auth_user_id: 'auth-off' })
+  factorsOf = { 'auth-me': 'THROW', 'auth-other': TOTP, 'auth-child': TOTP, 'auth-off': TOTP }
+  assert.equal((await morning())!.section.fresh.total, 2)
+  assert.deepEqual([[...mails.keys()].sort(), mails.get(OTHER)![0].fresh.total], [[ME, OTHER], 4])
+  assert.deepEqual(authReads.sort(), ['auth-me', 'auth-other'])
+  console.error = quiet
+  // 伏せる相談がない日は、だれの登録も読まない
+  db.cases = db.cases.filter((c) => !c.is_sensitive && !c.is_minor)
+  await morning()
+  assert.deepEqual(authReads, [])
 })
 
 test('visibleCases: 中身を見せてよい相談と、伏せた数だけに分ける', () => {

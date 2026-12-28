@@ -119,7 +119,7 @@ export type MorningSection = {
   fresh: { total: number; region: number; area: number; both: number }
   // 前からの分と合わせた、申し出を待っている担当の相談
   waiting: number
-  // 2段階認証をすると見られる、申し出を待っている相談(全国の数。担当に入るかは書かない)
+  // 認証アプリの登録がまだの人にだけ添える、2段階認証をすると見られる相談の数(全国の数。担当に入るかは書かない)。登録済みの人は 0
   locked: number
 }
 
