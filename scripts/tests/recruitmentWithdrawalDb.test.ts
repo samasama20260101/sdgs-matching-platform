@@ -156,3 +156,21 @@ test('移行の冒頭に書いた 3 行で trigger が外れ、流し直すと�
   db.migrate(MIGRATION)
   assert.deepEqual([triggers(), rows()], ['3', saved])
 })
+
+test('手引き §5.9 の SQL で、trigger を外していたあいだの退会・停止を片付けられる', { skip }, () => {
+  const sql = readFileSync('docs/operations.md', 'utf8').split('### 5.9 ')[1].match(/```sql\n([\s\S]*?)```/)![1]
+  const undo = readFileSync(join(process.cwd(), 'migrations', MIGRATION), 'utf8').match(/^--\s+DROP TRIGGER IF EXISTS \w+ ON \w+;/gm)!.map((l) => l.slice(2)).join('\n')
+  const changes = [`SELECT withdraw_person('${P.花子}')`, `UPDATE users SET is_suspended = true WHERE id = '${P.花子}'`, `UPDATE supporter_profiles SET status = 'SUSPENDED' WHERE user_id = '${P.花子}'`,
+    `DELETE FROM supporter_profiles WHERE user_id = '${P.花子}'`, `UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'`, 'SELECT 1']
+  for (const change of changes) {
+    const result = (off: boolean) => {
+      db.reset()
+      const a = apps()
+      if (off) ok(undo)
+      ok(change)
+      if (off) { db.migrate(MIGRATION); ok(sql); ok(sql) }
+      return [...Object.values(a).map((x) => [db.state(x), db.copy(x)]), talk(), db.jobState(JOB), db.jobState(JOB_B), db.jobState(PAST), db.jobState(OTHER_JOB)]
+    }
+    assert.deepEqual(result(true), result(false), change)
+  }
+})
