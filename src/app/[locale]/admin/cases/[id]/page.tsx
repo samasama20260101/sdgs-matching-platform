@@ -41,6 +41,8 @@ type AdminCase = {
   entryCode: string | null
   proxyName: string | null
   proxyDisplayName: string | null
+  // 相談者の呼び名。団体に伝える分がある相談でだけ返る
+  consulteeName: string | null
   locale: string | null
   country: string | null
   regionName: string | null
@@ -57,7 +59,7 @@ type Payload = {
   case: AdminCase
   // hidden: 待っているが、支え手がいまは支えられないか、この相談を開けないので、相談者には出していない
   offers: { id: string; kind: string; name: string; status: string; hidden: boolean; acceptedOrder: number | null; createdAt: string }[]
-  referrals: { id: string; status: string; consentedAt: string | null; toldAt: string | null; toldBy: string | null; name: string; phone: string | null; website: string | null }[]
+  referrals: { id: string; status: string; consentedAt: string | null; toldAt: string | null; toldBy: string | null; name: string; phone: string | null; website: string | null; unlisted?: boolean; phoneUnchecked?: boolean }[]
   suggestions: { rank: number; reason: string | null; method: string; name: string; phone: string | null; website: string | null }[]
 }
 
@@ -170,7 +172,8 @@ function ToldButton({ id, told, onDone }: { id: string; told: boolean; onDone: (
   )
 }
 
-function Inner({ id }: { id: string }) {
+// onTold: 伝えた記録が変わったとき(左の一覧の件数を数え直す)
+function Inner({ id, onTold }: { id: string; onTold: () => void }) {
   const fetchCase = useCallback(() => apiFetch<Payload>(`/api/admin/cases/${id}`), [id])
   const { data, error, reload } = useLoad(fetchCase)
   if (error) return <Lead>{error instanceof ApiError && error.status === 404 ? '相談が見つかりません。' : '読み込めませんでした。'}</Lead>
@@ -249,16 +252,19 @@ function Inner({ id }: { id: string }) {
 
         <Section title="相談者が「運営から伝えてもらう」を選んだ団体" tip={toTell && TELL_TIP}>
           {toTell && <Lead>{TELL_RULE}</Lead>}
+          {toTell && <Details rows={[['相談者の呼び名', c.proxyDisplayName ?? c.consulteeName ?? '—']]} />}
           {data.referrals.length === 0 ? <Lead>ありません。</Lead> : (
             <Rows>
               {data.referrals.map((r) => (
                 <Line key={r.id} title={r.name}>
-                  <Chip color={r.status === 'CONTACTED' ? 'leaf' : r.status === 'CONSENTED' && telling ? 'tomoshibi' : 'steel'}>{r.status === 'CONSENTED' && !telling ? '伝える前に相談が終了' : REFERRAL_STATUS[r.status] ?? r.status}</Chip>
+                  <Chip color={r.status === 'CONTACTED' ? 'leaf' : r.status === 'CONSENTED' && telling ? 'tomoshibi' : 'steel'}>{r.status === 'CONSENTED' && !telling ? '伝えた記録なし' : REFERRAL_STATUS[r.status] ?? r.status}</Chip>
                   <span>{jst(r.consentedAt)} に依頼</span>
                   {r.toldAt && <span>{jst(r.toldAt)} に記録{r.toldBy && `(${r.toldBy})`}</span>}
-                  {r.phone && <span>電話 {r.phone}</span>}
+                  {r.phone && <span>電話 {r.phone}{r.phoneUnchecked && '(未確認)'}</span>}
                   {r.website && <a href={r.website} target="_blank" rel="noopener noreferrer" className="text-night">サイト</a>}
-                  {telling && (r.status === 'CONSENTED' || r.status === 'CONTACTED') && <ToldButton key={r.status} id={r.id} told={r.status === 'CONTACTED'} onDone={reload} />}
+                  {r.unlisted && <Chip color="coral">掲載停止</Chip>}
+                  {/* 電話したあとに相談が終わっていても、記録はできる。取り消せるのは、続いている相談だけ */}
+                  {!gone && (r.status === 'CONSENTED' || (r.status === 'CONTACTED' && telling)) && <ToldButton key={r.status} id={r.id} told={r.status === 'CONTACTED'} onDone={async () => { await reload(); onTold() }} />}
                 </Line>
               ))}
             </Rows>
@@ -309,9 +315,10 @@ function Inner({ id }: { id: string }) {
 
 export default function AdminCasePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
+  const [told, setTold] = useState<object | null>(null)
   return (
-    <AdminShell title="相談">
-      <Inner id={id} />
+    <AdminShell title="相談" fresh={told}>
+      <Inner id={id} onTold={() => setTold({})} />
     </AdminShell>
   )
 }

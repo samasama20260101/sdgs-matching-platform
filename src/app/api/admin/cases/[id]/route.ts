@@ -11,13 +11,14 @@ import { optionsFor, type SubjectType } from '@/lib/domain/intake'
 import { normalizeReasons, markSensitiveByAdmin } from '@/lib/domain/sensitivity'
 import { areaLabels } from '@/lib/server/opsNotifyFormat'
 import { withoutUnchoosable } from '@/lib/server/offerStanding'
+import { entryNotes, mayTell } from '@/lib/domain/tellReferral'
 import { loadAddenda } from '@/lib/server/caseAddenda'
 import { logAdminCaseView } from '@/lib/server/caseViewLog'
 import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const patchSchema = z.object({ sensitive: z.literal(true) }).strict()
 
-const CASE_COLUMNS = 'id, display_id, title, status, subject_type, subject_organization_id, proxy_organization_id, description_free, intake_qna, urgency, is_minor, is_sensitive, sensitive_reasons, region_country, region_code, municipality_code, locale, entry_channel, entry_code, created_at, escalated_at, supporter_resolved_at, resolved_at, ai_sdg_suggestion, consultee_withdrawn_at, cancel_reason, cancel_reason_note'
+const CASE_COLUMNS = 'id, owner_user_id, display_id, title, status, subject_type, subject_organization_id, proxy_organization_id, description_free, intake_qna, urgency, is_minor, is_sensitive, sensitive_reasons, region_country, region_code, municipality_code, locale, entry_channel, entry_code, created_at, escalated_at, supporter_resolved_at, resolved_at, ai_sdg_suggestion, consultee_withdrawn_at, cancel_reason, cancel_reason_note'
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -31,7 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const [indicators, offers, referrals, region, suggestions, municipality, addenda] = await Promise.all([
     supabaseAdmin.from('case_indicators').select('indicator_code, source, status, confidence, reason').eq('case_id', id).order('created_at', { ascending: true }),
     supabaseAdmin.from('offers').select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, created_at').eq('case_id', id).order('created_at', { ascending: true }),
-    supabaseAdmin.from('case_referrals').select('id, status, consented_at, handled_at, handled_by_user_id, directory_entries(name, phone, kind, website_url)').eq('case_id', id).order('consented_at', { ascending: true }),
+    supabaseAdmin.from('case_referrals').select('id, status, consented_at, handled_at, handled_by_user_id, directory_entries(name, phone, kind, website_url, visibility, verification_status)').eq('case_id', id).order('consented_at', { ascending: true }),
     c.region_code ? supabaseAdmin.from('regions').select('name_local').eq('code', c.region_code).maybeSingle() : Promise.resolve({ data: null, error: null }),
     // 相談者に提案した支援団体(#138)
     supabaseAdmin.from('case_suggestions').select('rank, reason, method, directory_entries(name, phone, website_url)').eq('case_id', id).order('rank', { ascending: true }),
@@ -49,12 +50,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const orgIds = [...new Set([c.subject_organization_id, c.proxy_organization_id, ...offerRows.map((o) => o.supporter_organization_id)].filter((v): v is string => Boolean(v)))]
   const individualIds = offerRows.filter((o) => o.supporter_kind === 'INDIVIDUAL').map((o) => o.supporter_user_id as string)
   const tellerIds = [...new Set((referrals.data ?? []).map((r) => r.handled_by_user_id as string | null).filter((v): v is string => Boolean(v)))]
-  const [orgs, profiles, tellers] = await Promise.all([
+  // 相談者の呼び名は、団体に伝えるときにだけ返す
+  const consulteeId = mayTell(c) && (referrals.data ?? []).length > 0 ? c.owner_user_id as string | null : null
+  const [orgs, profiles, users] = await Promise.all([
     orgIds.length ? supabaseAdmin.from('organizations').select('id, name').in('id', orgIds) : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
     individualIds.length ? supabaseAdmin.from('supporter_profiles').select('user_id, real_name').in('user_id', individualIds) : Promise.resolve({ data: [] as { user_id: string; real_name: string }[], error: null }),
-    tellerIds.length ? supabaseAdmin.from('users').select('id, display_name').in('id', tellerIds) : Promise.resolve({ data: [] as { id: string; display_name: string | null }[], error: null }),
+    tellerIds.length || consulteeId ? supabaseAdmin.from('users').select('id, display_name').in('id', [...tellerIds, ...(consulteeId ? [consulteeId] : [])]) : Promise.resolve({ data: [] as { id: string; display_name: string | null }[], error: null }),
   ])
-  if (orgs.error ?? profiles.error ?? tellers.error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  if (orgs.error ?? profiles.error ?? users.error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   // 相談者に出している申し出(止めた支え手・相談を開けなくなった支え手の、待っている申し出を除く)
   const choosable = await withoutUnchoosable((offers.data ?? []) as { id: string; case_id: string; supporter_kind: string; supporter_user_id: string; supporter_organization_id: string | null; status: string }[]).catch((e: unknown) => { console.error('[api/admin/cases/[id]] offers:', e); return null })
   if (!choosable) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
@@ -97,6 +100,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       entryChannel: c.entry_channel,
       entryCode: c.entry_code,
       proxyName: c.proxy_organization_id ? orgName.get(c.proxy_organization_id) ?? null : null,
+      consulteeName: (users.data ?? []).find((u) => u.id === consulteeId)?.display_name ?? null,
       proxyDisplayName: intake.proxy_display_name ?? null,
       locale: c.locale,
       country: c.region_country,
@@ -120,9 +124,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       createdAt: o.created_at,
     })),
     referrals: (referrals.data ?? []).map((r) => {
-      const e = r.directory_entries as unknown as { name: string; phone: string | null; kind: string; website_url: string | null } | null
-      const teller = (tellers.data ?? []).find((u) => u.id === r.handled_by_user_id)
-      return { id: r.id, status: r.status, consentedAt: r.consented_at, toldAt: r.handled_at, toldBy: teller?.display_name ?? null, name: e?.name ?? '—', phone: e?.phone ?? null, website: e?.website_url ?? null }
+      const e = r.directory_entries as unknown as { name: string; phone: string | null; kind: string; website_url: string | null; visibility: string; verification_status: string } | null
+      const teller = (users.data ?? []).find((u) => u.id === r.handled_by_user_id)
+      return { id: r.id, status: r.status, consentedAt: r.consented_at, toldAt: r.handled_at, toldBy: teller?.display_name ?? null, name: e?.name ?? '—', phone: e?.phone ?? null, website: e?.website_url ?? null, ...(e && entryNotes(e)) }
     }),
     suggestions: (suggestions.data ?? []).map((r) => {
       const e = r.directory_entries as unknown as { name: string; phone: string | null; website_url: string | null } | null

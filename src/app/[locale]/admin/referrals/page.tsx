@@ -9,11 +9,11 @@ import { jstTime } from '@/lib/domain/jstDate'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminItem, AdminList } from '@/components/admin/parts'
 import { TELL_RULE, TELL_TIP } from '@/components/admin/tellCopy'
-import { Button, ErrorNote, Lead, Spinner } from '@/components/app/ui'
+import { Button, Chip, ErrorNote, Lead, Spinner } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { LineIcon } from '@/components/app/LineIcon'
 
-type Referral = { id: string; caseId: string; displayId: string; askedAt: string; name: string; phone: string | null; website: string | null }
+type Referral = { id: string; caseId: string; displayId: string; askedAt: string; name: string; phone: string | null; website: string | null; unlisted?: boolean; phoneUnchecked?: boolean }
 
 function Item({ r, onTold, onStale }: { r: Referral; onTold: (r: Referral) => Promise<void>; onStale: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
@@ -45,8 +45,9 @@ function Item({ r, onTold, onStale }: { r: Referral; onTold: (r: Referral) => Pr
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
         <span>{r.displayId}</span>
         <span>{jstTime(r.askedAt)} に依頼</span>
-        {r.phone && <span>電話 {r.phone}</span>}
+        {r.phone && <span>電話 {r.phone}{r.phoneUnchecked && '(未確認)'}</span>}
         {r.website && <a href={r.website} target="_blank" rel="noopener noreferrer" className="text-night">サイト</a>}
+        {r.unlisted && <Chip color="coral">掲載停止</Chip>}
       </div>
     </AdminItem>
   )
@@ -55,15 +56,15 @@ function Item({ r, onTold, onStale }: { r: Referral; onTold: (r: Referral) => Pr
 // 記録した直後の知らせ。押し間違えたら、ここで取り消す(ほかの画面に移ったあとは、相談の画面から取り消せる)
 function Told({ r, onUndone }: { r: Referral; onUndone: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const undo = async () => {
     setBusy(true)
-    setFailed(false)
+    setError(null)
     try {
       await apiFetch(`/api/admin/referrals/${r.id}`, { method: 'PATCH', json: { told: false } })
       await onUndone()
-    } catch {
-      setFailed(true)
+    } catch (e) {
+      setError(e instanceof ApiError && e.code === 'CASE_ENDED' ? '相談が終わったので、取り消せません。' : '取り消せませんでした。もう一度お試しください。')
     } finally {
       setBusy(false)
     }
@@ -74,12 +75,13 @@ function Told({ r, onUndone }: { r: Referral; onUndone: () => Promise<void> }) {
         <span className="flex items-center gap-2 text-leaf-ink"><LineIcon name="check" size={20} className="shrink-0" />「{r.name}」に伝えたと記録しました。</span>
         <Button variant="quiet" disabled={busy} onClick={() => void undo()}>記録を取り消す</Button>
       </div>
-      <ErrorNote>{failed && '取り消せませんでした。もう一度お試しください。'}</ErrorNote>
+      <ErrorNote>{error}</ErrorNote>
     </div>
   )
 }
 
-export default function AdminReferralsPage() {
+// onChanged: 記録が変わって読み直したとき(左の一覧の件数を数え直す)
+function Inner({ onChanged }: { onChanged: () => void }) {
   const fetchReferrals = useCallback(() => apiFetch<{ referrals: Referral[] }>('/api/admin/referrals').then((d) => d.referrals), [])
   const { data: items, error, reload } = useLoad(fetchReferrals)
   const [told, setTold] = useState<Referral | null>(null)
@@ -88,9 +90,10 @@ export default function AdminReferralsPage() {
     setTold(r)
     setStale(isStale)
     await reload()
+    onChanged()
   }
   return (
-    <AdminShell title="団体に伝える相談" fresh={items} tip={TELL_TIP}>
+    <>
       {told && <Told key={told.id} r={told} onUndone={() => show(null)} />}
       <ErrorNote>{stale && '記録できませんでした。ほかの人が先に記録したか、相談が取り消されています。'}</ErrorNote>
       {error ? <Lead>読み込めませんでした。</Lead> : !items ? <Spinner /> : items.length === 0 ? <Lead>まだ伝えていない相談はありません。</Lead> : (
@@ -99,6 +102,15 @@ export default function AdminReferralsPage() {
           <AdminList>{items.map((r) => <Item key={r.id} r={r} onTold={show} onStale={() => show(null, true)} />)}</AdminList>
         </>
       )}
+    </>
+  )
+}
+
+export default function AdminReferralsPage() {
+  const [changed, setChanged] = useState<object | null>(null)
+  return (
+    <AdminShell title="団体に伝える相談" fresh={changed} tip={TELL_TIP}>
+      <Inner onChanged={() => setChanged({})} />
     </AdminShell>
   )
 }

@@ -26,7 +26,7 @@ before(() => {
   db.start()
   ok(`
     CREATE TABLE cases (id uuid PRIMARY KEY, display_id text, status text DEFAULT 'OPEN', consultee_withdrawn_at timestamptz);
-    CREATE TABLE directory_entries (id uuid PRIMARY KEY, name text, phone text, website_url text, visibility text DEFAULT 'PUBLIC');
+    CREATE TABLE directory_entries (id uuid PRIMARY KEY, name text, phone text, website_url text, visibility text DEFAULT 'PUBLIC', verification_status text DEFAULT 'SOURCE_OFFICIAL');
     CREATE TABLE case_referrals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), directory_entry_id uuid, status text DEFAULT 'CONSENTED', consented_at timestamptz DEFAULT now(), handled_by_user_id uuid, handled_at timestamptz, UNIQUE (case_id, directory_entry_id));
     CREATE TABLE audit_logs (actor_user_id uuid, action text, target_table text, target_id uuid, metadata jsonb);
   `)
@@ -44,7 +44,7 @@ beforeEach(async () => {
 
 const REFERRAL = id(41)
 const ask = (referralId = REFERRAL, caseId = CASE, entry = ENTRY, at = '2026-12-25T05:20:00Z') => ok(`INSERT INTO case_referrals (id, case_id, directory_entry_id, consented_at) VALUES ('${referralId}', '${caseId}', '${entry}', '${at}')`)
-const list = async () => (await callApi('admin/referrals', 'GET')).body.referrals as { id: string; displayId: string; name: string; phone: string | null }[]
+const list = async () => (await callApi('admin/referrals', 'GET')).body.referrals as { id: string; displayId: string; name: string; phone: string | null; unlisted: boolean; phoneUnchecked: boolean }[]
 const record = (told: boolean, referralId = REFERRAL) => callApi('admin/referrals/[referralId]', 'PATCH', { params: { referralId }, json: { told } })
 const row = () => ok(`SELECT concat_ws(' ', status, handled_by_user_id, handled_at IS NOT NULL) FROM case_referrals WHERE id = '${REFERRAL}'`)
 const logs = () => ok(`SELECT string_agg(action || ' ' || actor_user_id, ',') FROM audit_logs`)
@@ -57,6 +57,9 @@ test('一覧には、受付中と支援中の相談のまだ伝えていない�
     ask(id(60 + n), id(50 + n), ENTRY, `2026-12-26T0${n}:00:00Z`)
   }
   assert.deepEqual((await list()).map((r) => [r.displayId, r.name, r.phone]), [['CASE-1', '窓口A', '00-0000-0001'], ['CASE-50', '窓口A', '00-0000-0001'], ['CASE-1', '窓口B', null]])
+  // 台帳から外した団体と、照合していない番号には、印を付けて残す
+  ok(`UPDATE directory_entries SET visibility = 'HIDDEN', verification_status = 'UNVERIFIED'`)
+  assert.deepEqual((await list()).map((r) => [r.unlisted, r.phoneUnchecked]), [[true, true], [true, true], [true, false]])
 })
 
 test('伝えたと記録すると一覧から消え、だれが・いつが残る。押し直しても、ほかの人が押しても、記録は 1 回', { skip }, async () => {
