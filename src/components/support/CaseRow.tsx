@@ -7,7 +7,7 @@ import { Link } from '@/i18n/navigation'
 import { Chip, cx, Facts, Heading, NightBand } from '@/components/app/ui'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { waitingLabel } from '@/lib/domain/schedule'
-import { Goal, regionText, useSupportCaseTitle, useWaitingText, WaitingNumber } from './caseText'
+import { CaseGoals, regionText, useSupportCaseTitle, useWaitingText, WaitingNumber } from './caseText'
 import { ButtonLink } from '@/components/app/ButtonLink'
 
 export function supportCaseHref(item: Pick<SupportCaseItem, 'id'>, face: string): string {
@@ -28,8 +28,8 @@ export function CaseFacts({ item }: { item: SupportCaseItem }) {
       {item.urgent && <Chip color="coral">{t('urgent')}</Chip>}
       {item.isMinor && <Chip color="lamp">{t('minor')}</Chip>}
       {item.isSensitive && <Chip color="coral">{t('sensitive')}</Chip>}
-      {item.subjectType !== 'PERSON' && <Chip color="lamp">{item.subjectType === 'COMPANY' ? t('company') : t('community')}</Chip>}
-      {item.areaGoals.map((g) => <Goal key={g} subject={item.subjectType} goal={g} />)}
+      {item.subjectType && item.subjectType !== 'PERSON' && <Chip color="lamp">{item.subjectType === 'COMPANY' ? t('company') : t('community')}</Chip>}
+      <CaseGoals item={item} />
     </>
   )
 }
@@ -91,8 +91,8 @@ export function CaseHero({ item, face, wide = false }: { item: SupportCaseItem; 
           {item.urgent && <span className="font-bold text-white">{t('urgent')}</span>}
           {item.isMinor && <span className="text-white">{t('minor')}</span>}
           {item.isSensitive && <span className="font-bold text-white">{t('sensitive')}</span>}
-          {item.subjectType !== 'PERSON' && <span>{item.subjectType === 'COMPANY' ? t('company') : t('community')}</span>}
-          {item.areaGoals.map((g) => <Goal key={g} subject={item.subjectType} goal={g} onNight />)}
+          {item.subjectType && item.subjectType !== 'PERSON' && <span>{item.subjectType === 'COMPANY' ? t('company') : t('community')}</span>}
+          <CaseGoals item={item} onNight />
           {item.regionCode && <span>{regionText(item, locale)}</span>}
           <span>{waiting(waitingLabel(item.waitingHours))}</span>
           <span>{item.myOfferStatus ? t(`mine.${item.myOfferStatus}`) : t('offersShort', { count: item.offersCount })}</span>

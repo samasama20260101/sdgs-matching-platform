@@ -1,14 +1,17 @@
 // コーディネーターの画面「集計」(#212)。?face&team&period=month|quarter|year&range=all|mine&block=<地方>&subject=PERSON|COMPANY|COMMUNITY&format=csv
-// 出すのは、5 件未満を伏せた件数だけ。相談ごとの行は出さない。CSV を出したことは監査ログに残す
+// 機微・18歳未満の相談も数に入るので、2段階認証がまだの人には返さない(CSV も)。出すのは、5 件未満を伏せた件数だけ。相談ごとの行は出さない。CSV を出したことは監査ログに残す
 import { NextResponse } from 'next/server'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { todayInTokyo } from '@/lib/domain/age'
+import { opensSensitive } from '@/lib/domain/visibility'
 import { AREA_SUBJECTS, isAreaSubject } from '@/lib/domain/supportAreas'
 import { SUPPORT_AREA_LABELS_JA } from '@/lib/constants/supportAreas.generated'
 import { columnTotals, csvRows, heatmap, periodStart, STATS_PERIODS, summarize, toCsv, type SafeCount, type StatsPeriod } from '@/lib/domain/coordinatorStats'
 import { loadTeams, requireCoordinator, teamFor } from '@/lib/server/coordinator'
 import { loadStatsCases, statsLayout, type StatsColumnLabel, type StatsRange } from '@/lib/server/coordinatorStats'
+import { requireMfaForSensitive } from '@/lib/server/mfaPolicy'
+import { caseBlockedResponse } from '@/lib/server/supportAuth'
 
 const BLOCK_JA: Record<string, string> = { hokkaido: '北海道', tohoku: '東北', kanto: '関東', chubu: '中部', kinki: '近畿', chugoku: '中国', shikoku: '四国', kyushu: '九州・沖縄' }
 const SUBJECT_JA = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域' } as const
@@ -20,6 +23,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams
   const ctx = await requireCoordinator(request, params.get('face'))
   if ('response' in ctx) return ctx.response
+  if (!opensSensitive(ctx.rf.face, requireMfaForSensitive())) return caseBlockedResponse({ role: 'BLOCKED', reason: 'MFA' })
   try {
     const teams = (await loadTeams([ctx.organizationId])).get(ctx.organizationId) ?? []
     const teamParam = params.get('team')

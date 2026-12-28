@@ -1,5 +1,6 @@
 // 運営｜指標の仕分け(盤 51)。届けるときに AI が選んだ指標(v2 の初めの相談は本人が選んだ指標)を確定するか外す。運営が足すこともできる。
-// 確定した指標だけが社会貢献の記録と地図に数えられる。解決済みの相談なら記録を付け直す(record_case_resolution)
+// 確定は取り消せる(UNDO。確かめ待ちに戻る)。
+// 確定した指標だけが社会貢献の記録と地図に数えられる。解決済みの相談なら記録を付け直す(decide_case_indicator の中の record_case_resolution)
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/api/auth'
@@ -10,7 +11,7 @@ import { logAdminCaseExcerpts } from '@/lib/server/caseViewLog'
 const decideSchema = z.object({
   caseId: z.string().uuid(),
   code: z.string().regex(/^\d{1,2}\.[0-9a-z]{1,2}\.\d{1,2}$/),
-  decision: z.enum(['CONFIRM', 'REJECT', 'ADD']),
+  decision: z.enum(['CONFIRM', 'REJECT', 'ADD', 'UNDO']),
 })
 
 export async function GET(request: Request) {
@@ -45,7 +46,8 @@ export async function GET(request: Request) {
       // 相談の時点の AI の要約は作らなくなった(#134)ので、本文の書き出しを出す
       summary: (c.description_free as string).slice(0, 200),
       proposed: (proposed ?? []).filter((p) => p.case_id === c.id).map((p) => ({ code: p.indicator_code, text: text(c.subject_type as string, p.indicator_code as string), source: p.source, confidence: p.confidence, reason: p.reason })),
-      confirmed: (confirmed ?? []).filter((p) => p.case_id === c.id).map((p) => ({ code: p.indicator_code, text: text(c.subject_type as string, p.indicator_code as string) })),
+      // 同じ番号を AI と運営の両方が挙げていたら、1 つにまとめる
+      confirmed: (confirmed ?? []).filter((p, n, all) => p.case_id === c.id && all.findIndex((x) => x.case_id === c.id && x.indicator_code === p.indicator_code) === n).map((p) => ({ code: p.indicator_code, text: text(c.subject_type as string, p.indicator_code as string) })),
     })),
   })
 }
@@ -56,28 +58,25 @@ export async function POST(request: Request) {
   const parsed = decideSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
   const { caseId, code, decision } = parsed.data
-  const now = new Date().toISOString()
   if (decision === 'ADD') {
-    const { error } = await supabaseAdmin.from('case_indicators').upsert(
-      { case_id: caseId, indicator_code: code, source: 'ADMIN', status: 'CONFIRMED', decided_by_user_id: auth.appUser.id, decided_at: now },
-      { onConflict: 'case_id,indicator_code,source' },
-    )
+    // 足せるのは、その相談の種類の選択肢にある番号だけ(打ち間違いを、記録と地図に数えない)
+    const { data: c, error } = await supabaseAdmin.from('cases').select('subject_type').eq('id', caseId).maybeSingle()
     if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
-  } else {
-    // 同じ番号の候補(AI・v2 の初めの本人)をまとめて決める
-    const { error } = await supabaseAdmin
-      .from('case_indicators')
-      .update({ status: decision === 'CONFIRM' ? 'CONFIRMED' : 'REJECTED', decided_by_user_id: auth.appUser.id, decided_at: now })
-      .eq('case_id', caseId)
-      .eq('indicator_code', code)
-      .eq('status', 'PROPOSED')
-    if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+    if (!c) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (!optionsFor(c.subject_type as SubjectType).some((o) => o.id === code)) {
+      return NextResponse.json({ error: 'その番号の指標はありません', code: 'UNKNOWN_INDICATOR' }, { status: 400 })
+    }
   }
-  const { data: c } = await supabaseAdmin.from('cases').select('status').eq('id', caseId).maybeSingle()
-  if (c?.status === 'RESOLVED') {
-    const { error } = await supabaseAdmin.rpc('record_case_resolution', { p_case_id: caseId })
-    if (error) console.error('[admin/indicators] record', error)
+  // 指標と、解決済みの相談の社会貢献の記録を、DB の中で一緒に変える(migrations/v2_39)
+  const { data: result, error } = await supabaseAdmin.rpc('decide_case_indicator', { p_case_id: caseId, p_code: code, p_decision: decision, p_admin_id: auth.appUser.id })
+  if (error) {
+    console.error('[admin/indicators] decide', error)
+    return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   }
+  const { changed, error: refused } = result as { changed?: number; error?: 'NOT_FOUND' }
+  if (refused) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  // もう決まっていた(二度押し・ほかの運営と重なった)なら、記録は残さない
+  if (!changed) return NextResponse.json({ ok: true })
   await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.appUser.id, action: 'admin.indicator_decide', target_table: 'cases', target_id: caseId, metadata: { code, decision } })
   return NextResponse.json({ ok: true })
 }

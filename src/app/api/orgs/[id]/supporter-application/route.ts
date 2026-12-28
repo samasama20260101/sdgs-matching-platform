@@ -133,7 +133,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       orgType: org.org_type as string,
       country: (org.region_country as string | null) ?? null,
       regionName: (region?.name_local as string | undefined) ?? null,
-    }).catch(() => undefined)
+    })
   })
   return NextResponse.json({ id })
 }

@@ -2,7 +2,7 @@
 // GET: 提案した支援団体(3 つまで。緊急と判定した相談では全国の電話窓口が入ることがある) / POST: 「運営から伝えてもらう」を選ぶ
 // 運営の担当者が支援団体の受付(電話や問い合わせフォーム)から伝える。自動のメールにはしない(2026-11-19 定例)
 // 提案が 0 件のときは、分野を問わない窓口(提案ではない。「運営から伝えてもらう」は出さない)と、書き足せるかも返す(#193)
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
@@ -121,13 +121,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { data: entry } = await supabaseAdmin.from('directory_entries').select('id, visibility, name, phone').eq('id', parsed.data.entryId).maybeSingle()
   if (!entry || entry.visibility !== 'PUBLIC') return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const { data: saved, error } = await supabaseAdmin.from('case_referrals').upsert(
+  const saving = Promise.resolve(supabaseAdmin.from('case_referrals').upsert(
     { case_id: id, directory_entry_id: parsed.data.entryId, status: 'CONSENTED', consented_at: new Date().toISOString() },
     { onConflict: 'case_id,directory_entry_id' },
-  ).select('id').maybeSingle()
+  ).select('id').maybeSingle())
+  // 応答を待たせない。保存を待つ前に after に渡す(保存のあいだに端末との接続が切れても、同意を受けたことが運営に届く)
+  after(saving.then(
+    ({ data }) => (data ? notifyOps({ kind: 'REFERRAL_CONSENT', displayId: access.caseRow.display_id, caseId: id, entryName: entry.name as string, entryPhone: (entry.phone as string | null) ?? null }) : undefined),
+    // 保存できなかったことは、下で扱う
+    () => undefined,
+  ))
+  const { data: saved, error } = await saving
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   // 同時に退会していると、DB が行を入れない(migrations/v2_29)。運営に「伝えてよい」と知らせない
   if (!saved) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  await notifyOps({ kind: 'REFERRAL_CONSENT', displayId: access.caseRow.display_id, caseId: id, entryName: entry.name as string, entryPhone: (entry.phone as string | null) ?? null }).catch(() => undefined)
   return NextResponse.json({ ok: true })
 }

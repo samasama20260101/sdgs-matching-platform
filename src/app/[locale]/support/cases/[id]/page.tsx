@@ -15,7 +15,7 @@ import { Button, Card, ErrorNote, Facts, Heading, Lead, NightBand, SectionLabel,
 import { Thread } from '@/components/thread/Thread'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { waitingLabel } from '@/lib/domain/schedule'
-import { Goal, regionText, useSupportCaseTitle, useWaitingText } from '@/components/support/caseText'
+import { CaseGoals, regionText, useSupportCaseTitle, useWaitingText } from '@/components/support/caseText'
 import { CaseWords } from '@/components/support/CaseWords'
 import { ButtonLink } from '@/components/app/ButtonLink'
 
@@ -201,6 +201,7 @@ function Inner({ id }: { id: string }) {
     )
   }
   const c = data.case
+  const subject = c.subjectType
   const mine = data.myOffer
   const accepted = mine?.status === 'ACCEPTED'
 
@@ -208,9 +209,9 @@ function Inner({ id }: { id: string }) {
     <>
       <CaseWords c={c} />
       {/* 分類した指標(届けるときに AI が選んだもの。v2 の初めの相談は本人が選んだもの)。運営が確かめる前の候補を含む(#133) */}
-      {c.indicators.length > 0 && (
+      {subject && c.indicators.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-note text-mist">
-          {c.indicators.map((i) => <li key={`${i.source}${i.code}`}>{`${i.code} ${label(c.subjectType, i.code) ?? i.text}`}</li>)}
+          {c.indicators.map((i) => <li key={`${i.source}${i.code}`}>{`${i.code} ${label(subject, i.code) ?? i.text}`}</li>)}
         </ul>
       )}
     </>
@@ -227,7 +228,7 @@ function Inner({ id }: { id: string }) {
         <Facts onNight>
           {c.urgent && <span className="font-bold text-white">{tCard('urgent')}</span>}
           {c.isMinor && <span className="text-white">{tCard('minor')}</span>}
-          {c.areaGoals.map((g) => <Goal key={g} subject={c.subjectType} goal={g} onNight />)}
+          <CaseGoals item={c} onNight />
           {c.regionCode && <span>{regionText(c, locale)}</span>}
           <span>{waiting(waitingLabel(c.waitingHours))}</span>
         </Facts>

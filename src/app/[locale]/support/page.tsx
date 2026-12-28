@@ -94,7 +94,7 @@ function Home() {
       action: who ? t('replyTo', { name: who }) : t('reply'), notice: c.replyWait?.overdue ? t('overdue') : undefined,
     }
   })
-  const candidates = fresh.filter((c) => !nudgedIds.has(c.id) && !c.locked)
+  const candidates = fresh.filter((c) => !nudgedIds.has(c.id))
   const hero = turnItems.length === 0 && nudges.length === 0 ? candidates[0] ?? null : null
   const forYou = candidates.filter((c) => c !== hero).slice(0, 3)
   // 契約のない団体(コーディネーターの契約だけの団体の、確認待ち・終わったあと)には、新しい相談が見えないので出さない

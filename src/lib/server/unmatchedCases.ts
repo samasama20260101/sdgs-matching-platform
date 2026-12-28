@@ -29,7 +29,7 @@ export async function escalateUnmatchedCases(caseIds?: readonly string[]): Promi
     .select('id, display_id')
   if (markError) throw markError
   const cases = (marked ?? []).map((c) => ({ caseId: c.id as string, displayId: c.display_id as string }))
-  if (cases.length > 0) await notifyOps({ kind: 'UNMATCHED', cases }).catch((e) => console.error('[unmatchedCases] notify', e))
+  if (cases.length > 0) await notifyOps({ kind: 'UNMATCHED', cases })
   return cases.length
 }
 

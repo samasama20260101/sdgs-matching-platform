@@ -4,7 +4,7 @@ import 'server-only'
 // 見える相談の範囲は visibility.ts(承認済みの支援団体と同じ)、担当の決まりは src/lib/domain/coordinator.ts
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { consulteeWithdrew, isOwnCase, supporterCaseAccess, type CaseForVisibility } from '@/lib/domain/visibility'
+import { consulteeWithdrew, isOwnCase, supporterCaseAccess, visibleCases, type CaseForVisibility } from '@/lib/domain/visibility'
 import { isListedSupporter } from '@/lib/domain/publicSupporter'
 import { caseMatch, matchTier, type CaseMatch } from '@/lib/domain/caseRanking'
 import {
@@ -156,19 +156,17 @@ export async function unmatchedCases(options: { since?: string } = {}): Promise<
   }))
 }
 
-// 自分が持ち主の相談・自分の団体の相談・相談者が退会した相談は、支える側には出さない(visibility.ts)。機微で中身を伏せる相談は件数に入る
-export function visibleTo(rf: ResolvedFace, cases: readonly UnmatchedCase[]): UnmatchedCase[] {
-  return cases.filter((c) => ['FULL', 'LOCKED'].includes(supporterCaseAccess(c, rf.face, { involved: false, requireMfaForSensitive: requireMfaForSensitive() })))
-}
-
 export type CoordinatorCaseItem = SupportCaseItem & { nudges: number }
 
-export async function coordinatorList(rf: ResolvedFace, team: Assignment, scope: CoordinatorScope, offset: number): Promise<{ counts: ScopeCounts; cases: CoordinatorCaseItem[]; hasMore: boolean; nextOffset: number }> {
-  const all = visibleTo(rf, await unmatchedCases()).map((c) => ({ id: c.id, createdAt: c.created_at, match: assignmentMatch(c.assignable, team) }))
+// 担当と突き合わせるのは、中身を見せてよい相談だけ(visibility.ts の visibleCases)。
+// 2段階認証がまだで伏せている相談は、担当の件数にも一覧にも入れず、担当や切り替えによらない全体の数(lockedCount)だけを返す
+export async function coordinatorList(rf: ResolvedFace, team: Assignment, scope: CoordinatorScope, offset: number): Promise<{ counts: ScopeCounts; cases: CoordinatorCaseItem[]; lockedCount: number; hasMore: boolean; nextOffset: number }> {
+  const { open, lockedCount } = visibleCases(await unmatchedCases(), rf.face, { requireMfaForSensitive: requireMfaForSensitive() })
+  const all = open.map((c) => ({ id: c.id, createdAt: c.created_at, match: assignmentMatch(c.assignable, team) }))
   const counts = scopeCounts(all.map((c) => c.match), team)
   const ranked = rankAssigned(all.filter((c) => inScope(c.match, team, scope)))
   const page = ranked.slice(offset, offset + COORDINATOR_PAGE_SIZE)
-  if (page.length === 0) return { counts, cases: [], hasMore: false, nextOffset: offset }
+  if (page.length === 0) return { counts, cases: [], lockedCount, hasMore: false, nextOffset: offset }
   const ids = page.map((c) => c.id)
   const [{ data, error }, { data: nudges, error: nError }] = await Promise.all([
     supabaseAdmin.from('cases').select(CASE_COLUMNS).in('id', ids),
@@ -177,10 +175,12 @@ export async function coordinatorList(rf: ResolvedFace, team: Assignment, scope:
   if (error ?? nError) throw error ?? nError
   const byId = new Map(((data ?? []) as CaseRow[]).map((r) => [r.id, r]))
   const matchById = new Map<string, CaseMatch>(page.map((c) => [c.id, c.match]))
-  const items = await decorate(ids.flatMap((id) => byId.get(id) ?? []), rf, Date.now())
+  // 読み直すあいだに機微になった・退会した相談は、行ごと落とす
+  const items = (await decorate(ids.flatMap((id) => byId.get(id) ?? []), rf, Date.now())).filter((i) => !i.locked && !i.consulteeWithdrawn)
   return {
     counts,
-    cases: items.map((i) => ({ ...i, match: i.locked || i.consulteeWithdrawn ? null : matchById.get(i.id) ?? null, nudges: (nudges ?? []).filter((n) => n.case_id === i.id).length })),
+    cases: items.map((i) => ({ ...i, match: matchById.get(i.id) ?? null, nudges: (nudges ?? []).filter((n) => n.case_id === i.id).length })),
+    lockedCount,
     hasMore: offset + page.length < ranked.length,
     nextOffset: offset + page.length,
   }

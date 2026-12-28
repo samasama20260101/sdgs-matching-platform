@@ -25,6 +25,7 @@ import { ButtonAnchor } from '@/components/app/ButtonLink'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Button, buttonClass, Card, Chip, cx, ErrorNote, Facts, FieldName, Heading, Rows, Segmented, SelectField, Spinner, TextArea, TextField, Tip } from '@/components/app/ui'
 import { hasUnresolvedPlaceholder, parseNewsBody } from '@/lib/news/bodyBlocks'
+import { hiddenNote } from '@/lib/news/draftMask'
 import { isMailableNews } from '@/lib/domain/newsMail'
 
 type FormState = {
@@ -393,6 +394,7 @@ export default function AdminNewsPage() {
 
     // AI に下書きを書かせる(材料: 手で書いたメモ + ページから読み取った内容)
     // externalUrl: 記事の外部リンク(インタビューの締めの一文が、リンク先に合わせて変わる)
+    // 返すもの: AI に送る前に伏せたものの知らせ(なければ空)
     const requestDraft = async (headers: Record<string, string>, notes: string, pageText: string, externalUrl: string) => {
         setGenPhase('writing')
         const res = await fetch('/api/admin/news/draft', {
@@ -403,6 +405,7 @@ export default function AdminNewsPage() {
         const result = await res.json()
         if (!res.ok) throw new Error(result.error || '下書きを作れませんでした')
         setForm((prev) => ({ ...prev, title: result.draft.title, body: result.draft.body }))
+        return hiddenNote(result.hidden ?? {})
     }
 
     const confirmOverwrite = () => !(form.title.trim() || form.body.trim()) || window.confirm('タイトルか本文が入力済みです。AIの下書きで上書きしますか?')
@@ -420,8 +423,8 @@ export default function AdminNewsPage() {
         try {
             const headers = await authHeader()
             if (!headers) return
-            await requestDraft(headers, materials.notes, materials.pageText, form.external_url.trim())
-            setAiMessage({ kind: 'ok', text: 'AIの下書きを入れました。内容を確かめて直してください([要確認]の所は必ず書き換える)。まだ保存していません' })
+            const hidden = await requestDraft(headers, materials.notes, materials.pageText, form.external_url.trim())
+            setAiMessage({ kind: 'ok', text: `AIの下書きを入れました。${hidden}内容を確かめて直してください([要確認]の所は必ず書き換える)。まだ保存していません` })
         } catch (err) {
             setAiMessage({ kind: 'error', text: err instanceof Error ? err.message : '下書きを作れませんでした' })
         } finally {
@@ -464,10 +467,10 @@ export default function AdminNewsPage() {
             // 読み取ったページ(1 つ目)を記事の外部リンクにする(空のときだけ。記事の下にカードとボタンが出る)
             const firstUrl = urls[pages.findIndex((p) => p.ok)]
             const linked = !form.external_url.trim() && Boolean(firstUrl)
-            await requestDraft(headers, materials.notes, pageText, form.external_url.trim() || firstUrl)
+            const hidden = await requestDraft(headers, materials.notes, pageText, form.external_url.trim() || firstUrl)
             if (linked) setForm((prev) => ({ ...prev, external_url: firstUrl }))
             const note = failed.length > 0 ? `(読み取れなかったページ: ${failed.map((f) => f.url).join('、')})` : ''
-            setAiMessage({ kind: 'ok', text: `ページを読み取って下書きを入れました${note}。${linked ? '読み取ったページを外部リンクに入れました。' : ''}AIが読んだ内容は「AI が読んだ内容を確かめる」を開くと見られます。内容を確かめて直してください([要確認]の所は必ず書き換える)。まだ保存していません` })
+            setAiMessage({ kind: 'ok', text: `ページを読み取って下書きを入れました${note}。${linked ? '読み取ったページを外部リンクに入れました。' : ''}AIが読んだ内容は「AI が読んだ内容を確かめる」を開くと見られます。${hidden}内容を確かめて直してください([要確認]の所は必ず書き換える)。まだ保存していません` })
         } catch (err) {
             setAiMessage({ kind: 'error', text: err instanceof Error ? err.message : '下書きを作れませんでした' })
         } finally {
@@ -627,7 +630,7 @@ export default function AdminNewsPage() {
 
     const isSupporterJoined = form.category === 'SUPPORTER_JOINED'
     const isUrlSource = URL_SOURCE_CATEGORIES.includes(form.category)
-    // AI の下書きが残す「[要確認]」(公開はサーバーでも止める)
+    // AI の下書きが残す「[要確認]」と、伏せた印(公開はサーバーでも止める)
     const hasPlaceholder = hasUnresolvedPlaceholder(form.title, form.body)
     const query = listQuery.trim().toLowerCase()
     const visiblePosts = posts.filter((p) =>
@@ -780,7 +783,7 @@ export default function AdminNewsPage() {
                                         <div className="flex flex-col gap-6 pt-4">
                                             <div className="flex items-center gap-2">
                                                 <span>材料を貼って押すと、タイトルと本文の下書きが入ります。</span>
-                                                <Tip label="AIの下書きについて">AI が材料から下書きを作ります。材料に足りない所は、下書きに [要確認] と入ります。AI が間違えることもあるので、公開する前に材料と見比べて確かめてください。個人名・連絡先は、材料に「掲載可」と書いた場合だけ下書きに使われます。</Tip>
+                                                <Tip label="AIの下書きについて">AI が材料から下書きを作ります。材料に足りない所は、下書きに [要確認] と入ります。AI が間違えることもあるので、公開する前に材料と見比べて確かめてください。電話番号・メールアドレス・住所・URL などは、AI に送る前に伏せます。伏せたもののうち、記事に載せるものは、自分で書き足してください。個人名は伏せずに AI に送ります。下書きに個人名を使うのは、材料に「掲載可」と書いた場合だけです。</Tip>
                                             </div>
                                             {/* 話題: 外の記事を紹介するときの決まり(設計 §5・決定ログ 2026-10-24) */}
                                             {form.category === 'TOPIC' && (
@@ -919,7 +922,7 @@ export default function AdminNewsPage() {
                             {hasPlaceholder && (
                                 <p className="m-0 flex gap-2 rounded-tool bg-kinari p-4 leading-[1.6]">
                                     <LineIcon name="warn" size={20} className="shrink-0 text-coral" />
-                                    <span>「[要確認]」が残っています。AI が材料から分からなかった所なので、正しい内容に書き換えてください。残っている間は公開できません(下書きとしては保存できます)。</span>
+                                    <span>「[要確認]」か、連絡先などを伏せた印(【電話番号】など)が残っています。正しい内容に書き換えるか、消してください。残っている間は公開できません(下書きとしては保存できます)。</span>
                                 </p>
                             )}
 

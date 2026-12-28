@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   const externalUrl = normalizeHttpUrl(body.externalUrl) ?? undefined
 
   const result = await generateNewsDraft(body.category, materials, externalUrl)
-  if (result.ok) return NextResponse.json({ draft: result.draft })
+  if (result.ok) return NextResponse.json({ draft: result.draft, hidden: result.hidden })
 
   if (result.code === 'EMPTY_MATERIALS') {
     return NextResponse.json({ error: '材料を入力してください', code: result.code }, { status: 400 })

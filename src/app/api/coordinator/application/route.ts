@@ -128,7 +128,7 @@ export async function POST(request: Request) {
       const { data: region } = checked.prefectureCode
         ? await supabaseAdmin.from('regions').select('name_local').eq('code', checked.prefectureCode).maybeSingle()
         : { data: null }
-      await notifyOps({ kind: 'COORDINATOR_APPLICATION', organizationDisplayId: org.display_id as string, name: org.name as string, orgType, regionName: (region?.name_local as string | undefined) ?? null }).catch(() => undefined)
+      await notifyOps({ kind: 'COORDINATOR_APPLICATION', organizationDisplayId: org.display_id as string, name: org.name as string, orgType, regionName: (region?.name_local as string | undefined) ?? null })
     })
     return NextResponse.json({ ok: true, organizationId })
   } catch (e) {

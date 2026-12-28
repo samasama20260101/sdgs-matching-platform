@@ -75,7 +75,7 @@ function Find() {
     let alive = true
     setItems(null)
     apiFetch<{ cases: SupportCaseItem[]; lockedCount: number; hasMore: boolean; nextOffset: number }>(query(0))
-      .then((d) => { if (!alive) return; setItems(d.cases.filter((c) => !c.locked)); setLockedCount(d.lockedCount); setHasMore(d.hasMore); setNextOffset(d.nextOffset); setError(null) })
+      .then((d) => { if (!alive) return; setItems(d.cases); setLockedCount(d.lockedCount); setHasMore(d.hasMore); setNextOffset(d.nextOffset); setError(null) })
       .catch(() => { if (!alive) return; setItems([]); setHasMore(false); setError(t('loadFailed')) })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,8 +84,8 @@ function Find() {
     setLoadingMore(true)
     try {
       const d = await apiFetch<{ cases: SupportCaseItem[]; lockedCount: number; hasMore: boolean; nextOffset: number }>(query(nextOffset))
-      setItems((prev) => [...(prev ?? []), ...d.cases.filter((c) => !c.locked)])
-      setLockedCount((n) => n + d.lockedCount)
+      setItems((prev) => [...(prev ?? []), ...d.cases])
+      setLockedCount(d.lockedCount)
       setHasMore(d.hasMore)
       setNextOffset(d.nextOffset)
     } catch {

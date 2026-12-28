@@ -84,27 +84,19 @@ export function buildNewOwnerEmail(locale: string, organization: { id: string; n
 }
 
 // ---------------------------------------------------------------------------
-// コーディネーターからの声かけ(#212)。支援団体のメンバー宛てなので、相談の番号とコーディネーターの団体名は書く。相談の内容は書かない
+// コーディネーターからの声かけ(#212)。支援団体のメンバー宛てなので、相談の番号とコーディネーターの団体名は本文に書く。相談の内容は書かない。
+// 件名は、ほかの知らせと同じ 1 つだけ(プライバシーポリシー 第6条の表と、「わたし」の受け取り方の説明に書いてある)
 // ---------------------------------------------------------------------------
-const NUDGE: Record<string, { subject: string; body: (name: string, displayId: string) => string }> = {
-  ja: {
-    subject: '【明日もsamasama】相談の紹介が届きました',
-    body: (name, id) => `申し出のない相談を支援団体につなぐコーディネーターの${name}から、相談 ${id} を見てほしいと声がかかりました。内容は「明日もsamasama」で確かめてください。`,
-  },
-  en: {
-    subject: '[samasama] A coordinator would like you to look at a request',
-    body: (name, id) => `${name}, a coordinator who connects unanswered requests with support organizations, would like you to look at request ${id}. Please open samasama to see the details.`,
-  },
-  es: {
-    subject: '[samasama] Un coordinador quiere que veas una consulta',
-    body: (name, id) => `${name}, que conecta las consultas sin respuesta con organizaciones de apoyo, quiere que veas la consulta ${id}. Abre samasama para ver los detalles.`,
-  },
+const NUDGE: Record<string, (name: string, displayId: string) => string> = {
+  ja: (name, id) => `申し出のない相談を支援団体につなぐコーディネーターの${name}から、相談 ${id} を見てほしいと声がかかりました。内容は「明日もsamasama」で確かめてください。`,
+  en: (name, id) => `${name}, a coordinator who connects unanswered requests with support organizations, would like you to look at request ${id}. Please open samasama to see the details.`,
+  es: (name, id) => `${name}, que conecta las consultas sin respuesta con organizaciones de apoyo, quiere que veas la consulta ${id}. Abre samasama para ver los detalles.`,
 }
 
 export function buildNudgeEmail(locale: string, nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }, origin: string, contactOf?: ContactOf): { subject: string; text: string } {
   const l = locale in NUDGE ? locale : 'ja'
   const url = `${origin}${localePath(l, `/support/cases/${nudge.caseId}?face=org:${nudge.organizationId}`)}`
-  return { subject: NUDGE[l].subject, text: `${NUDGE[l].body(nudge.coordinatorName, nudge.displayId)}\n\n${url}\n\n${footerFor(l, origin, contactOf)}\n` }
+  return { subject: SUBJECT[l], text: `${NUDGE[l](nudge.coordinatorName, nudge.displayId)}\n\n${url}\n\n${footerFor(l, origin, contactOf)}\n` }
 }
 
 // ---------------------------------------------------------------------------
@@ -119,6 +111,8 @@ export type MorningSection = {
   fresh: { total: number; region: number; area: number; both: number }
   // 前からの分と合わせた、申し出を待っている担当の相談
   waiting: number
+  // 認証アプリの登録がまだの人にだけ添える、2段階認証をすると見られる相談の数(全国の数。担当に入るかは書かない)。登録済みの人は 0
+  locked: number
 }
 
 type MorningText = {
@@ -129,6 +123,7 @@ type MorningText = {
   area: (n: number) => string
   both: (n: number) => string
   waiting: (n: number) => string
+  locked: (n: number) => string
   footer: string
 }
 
@@ -141,6 +136,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `・担当の社会課題の相談 ${n} 件`,
     both: (n) => `・地域と社会課題の両方に当てはまる相談 ${n} 件(上の 2 つにも含みます)`,
     waiting: (n) => `前からの分と合わせて、申し出を待っている相談は ${n} 件です。`,
+    locked: (n) => `ほかに、2段階認証をすると見られる相談が、全国で ${n} 件あります。担当の相談が含まれているかを確かめるには、ログインして、「わたし」の画面で認証アプリを登録してください。`,
     footer: 'このメールを止めるときは、コーディネーターの画面の「設定」でオフにしてください。',
   },
   en: {
@@ -151,6 +147,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `- On your social issues: ${n}`,
     both: (n) => `- Matching both (also counted above): ${n}`,
     waiting: (n) => `Including earlier ones, requests waiting for an offer: ${n}`,
+    locked: (n) => `Other requests nationwide that need two-step verification to view: ${n}. To check whether any are assigned to you, sign in and register an authenticator app on the Me page.`,
     footer: 'To stop these emails, turn them off under Settings on the coordinator page.',
   },
   es: {
@@ -161,6 +158,7 @@ const MORNING: Record<string, MorningText> = {
     area: (n) => `- De tus temas sociales: ${n}`,
     both: (n) => `- De ambos (también incluidas arriba): ${n}`,
     waiting: (n) => `Con las anteriores, consultas que esperan un ofrecimiento: ${n}`,
+    locked: (n) => `Otras consultas de todo el país que requieren la verificación en dos pasos: ${n}. Para comprobar si alguna está asignada a tu organización, inicia sesión y registra una app de autenticación en la página Yo.`,
     footer: 'Para dejar de recibir estos correos, desactívalos en Ajustes, en la página de coordinación.',
   },
 }
@@ -181,7 +179,8 @@ export function buildCoordinatorMorningEmail(locale: string, sections: readonly 
     `${origin}${localePath(l, `/support/coordinator?face=org:${s.organizationId}`)}`,
   ].join('\n'))
   // 2 つ以上のチームに入っている人は、同じ相談を 2 度数えることがあるので、件名には一番多い担当の件数を書く
-  return { subject: m.subject(Math.max(...shown.map((s) => s.fresh.total))), text: `${blocks.join('\n\n----\n\n')}\n\n${m.footer}\n` }
+  const locked = Math.max(...shown.map((s) => s.locked))
+  return { subject: m.subject(Math.max(...shown.map((s) => s.fresh.total))), text: `${blocks.join('\n\n----\n\n')}\n\n${locked > 0 ? `${m.locked(locked)}\n\n` : ''}${m.footer}\n` }
 }
 
 // ---------------------------------------------------------------------------

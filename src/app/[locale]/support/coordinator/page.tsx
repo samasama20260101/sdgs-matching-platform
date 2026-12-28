@@ -32,6 +32,8 @@ type Payload = {
   hasArea: boolean
   counts: ScopeCounts
   cases: CoordinatorCaseItem[]
+  // 2段階認証がまだで伏せている相談の数(担当や切り替えによらない)
+  lockedCount: number
   hasMore: boolean
   nextOffset: number
   nudged: NudgedCase[]
@@ -127,9 +129,8 @@ function CaseList({ face }: { face: FaceOption }) {
   const scopes: CoordinatorScope[] = data.hasRegion && data.hasArea ? ['mine', 'region', 'area', 'all'] : ['mine', 'all']
   const shown = [...data.cases, ...(added?.cases ?? [])]
   // パソコンでは、選んだ相談(まだ選んでいないか、一覧から消えたら先頭)を右に出す
-  const open = shown.filter((c) => !c.locked)
-  const locked = shown.length - open.length
-  const selected = desk ? open.find((c) => c.id === picked) ?? open[0] ?? null : null
+  const locked = data.lockedCount
+  const selected = desk ? shown.find((c) => c.id === picked) ?? shown[0] ?? null : null
   const rowClass = cx('flex w-full items-start gap-4 border-b border-line py-4 text-left text-ink no-underline', PAD)
   return (
     <>
@@ -152,7 +153,7 @@ function CaseList({ face }: { face: FaceOption }) {
           {error !== null && <div className={cx('py-4', PAD)}><ErrorNote>{t('loadFailed')}</ErrorNote></div>}
           {shown.length === 0 && <p className={cx('m-0 border-b border-line py-6 text-body text-mist', PAD)}>{t('list.none')}</p>}
           <ul className="m-0 flex list-none flex-col p-0">
-            {open.map((c) => (
+            {shown.map((c) => (
               <li key={c.id}>
                 {desk ? (
                   <button type="button" aria-current={c.id === selected?.id ? 'true' : undefined} onClick={() => setPicked(c.id)} className={cx(rowClass, c.id === selected?.id ? 'bg-paper' : 'hover:bg-kinari-deep')}>
@@ -189,7 +190,7 @@ function CaseList({ face }: { face: FaceOption }) {
           )}
         </section>
         {/* 一覧を下まで送っても、中身が見えたままにする */}
-        {desk && shown.length > 0 && (
+        {desk && (shown.length > 0 || locked > 0) && (
           <section aria-label={t('list.selected')} key={selected?.id ?? 'locked'} className="sticky top-0 max-h-dvh min-w-0 self-start overflow-y-auto">
             {selected
               ? <CaseDetail id={selected.id} face={face} onAsked={reload} />

@@ -21,7 +21,8 @@ function MemberRow({ org, member }: { org: Org; member: Member }) {
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState(false)
+  // previousNotified: 今までのアドレスに知らせを送れたか(アドレスがなかった人は null)
+  const [done, setDone] = useState<{ previousNotified: boolean | null } | null>(null)
 
   const submit = async () => {
     const address = normalizeEmail(email)
@@ -36,8 +37,8 @@ function MemberRow({ org, member }: { org: Org; member: Member }) {
     setBusy(true)
     setError(null)
     try {
-      await apiFetch('/api/admin/accounts/email', { method: 'POST', json: { organizationId: org.id, userId: member.userId, email: address, confirmedWithOrganization: true } })
-      setDone(true)
+      const result = await apiFetch<{ previousNotified: boolean | null }>('/api/admin/accounts/email', { method: 'POST', json: { organizationId: org.id, userId: member.userId, email: address, confirmedWithOrganization: true } })
+      setDone(result)
       setOpen(false)
       setEmail('')
       setConfirmed(false)
@@ -55,9 +56,11 @@ function MemberRow({ org, member }: { org: Org; member: Member }) {
           <span className="text-body font-bold">{member.displayName || '—'}</span>
           <Facts><span>{member.displayId}</span><span>{member.role === 'OWNER' ? '管理者' : '一般メンバー'}</span>{member.suspended && <Chip color="coral">停止中</Chip>}</Facts>
         </span>
-        {!open && !member.suspended && <Button variant="outline" onClick={() => { setDone(false); setOpen(true) }}>メールアドレスを変える</Button>}
+        {!open && !member.suspended && <Button variant="outline" onClick={() => { setDone(null); setOpen(true) }}>メールアドレスを変える</Button>}
       </div>
-      {done && <p className="m-0 rounded-tool bg-leaf-soft px-4 py-3 text-body text-leaf-ink" role="status">変えました。新しいアドレスに届くコードでログインできることを、本人に伝えてください。</p>}
+      {done && <p className="m-0 rounded-tool bg-leaf-soft px-4 py-3 text-body text-leaf-ink" role="status">{done.previousNotified === false
+        ? 'メールアドレスを変えました。前のアドレスには、変更をお知らせするメールを送れませんでした。アドレスが変わったことと、新しいアドレスに届くコードでログインできることを、本人に伝えてください。'
+        : 'メールアドレスを変えました。新しいアドレスに届くコードでログインできることを、本人に伝えてください。'}</p>}
       {open && (
         <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
           <Inset>

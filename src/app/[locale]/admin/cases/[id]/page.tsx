@@ -1,6 +1,6 @@
 'use client'
 
-// 運営｜相談の中身。運営への知らせ(Discord)のリンクから開く。指標を決めるのは「指標の仕分け」。
+// 運営｜相談の中身。運営への知らせ(Discord)のリンクから開く。指標を決めるのは「指標の仕分け」。ここでは確定の取り消しだけができる。
 // ここでは運営が相談を機微として扱うことができる。
 import { use, useCallback, useState, type ReactNode } from 'react'
 import { apiFetch, ApiError } from '@/lib/client/api'
@@ -116,6 +116,30 @@ function SensitivityPanel({ c, onDone }: { c: AdminCase; onDone: () => Promise<v
       <ErrorNote>{error}</ErrorNote>
       {!c.isSensitive && <><span className="text-note text-mist">機微にすると戻せません。</span><Button variant="outline" disabled={busy} onClick={() => void set()}>機微として扱う</Button></>}
     </Inset>
+  )
+}
+
+// 指標の確定を取り消す。取り消した指標は「指標の仕分け」の確かめ待ちに戻る
+function UndoIndicator({ caseId, code, onDone }: { caseId: string; code: string; onDone: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const undo = async () => {
+    setBusy(true)
+    setFailed(false)
+    try {
+      await apiFetch('/api/admin/indicators', { method: 'POST', json: { caseId, code, decision: 'UNDO' } })
+      await onDone()
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <Button variant="quiet" disabled={busy} aria-label={`${code} の確定を取り消す`} onClick={() => void undo()}>取り消す</Button>
+      {failed && <span role="alert" className="text-coral-ink">取り消せませんでした。もう一度お試しください。</span>}
+    </>
   )
 }
 
@@ -240,6 +264,7 @@ function Inner({ id }: { id: string }) {
                   <Chip color={i.status === 'CONFIRMED' ? 'leaf' : 'steel'}>{INDICATOR_STATUS[i.status] ?? i.status}</Chip>
                   <span>{SOURCE[i.source] ?? i.source}</span>
                   {i.source === 'AI' && i.reason && <span className="tracking-normal">{i.reason}</span>}
+                  {i.status === 'CONFIRMED' && <UndoIndicator caseId={c.id} code={i.code} onDone={reload} />}
                 </Line>
               ))}
             </Rows>

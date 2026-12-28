@@ -652,6 +652,7 @@
       "applyAnyway": "You can still apply as a support organization without an invitation."
     },
     "data": {
+      "mfaLead": "These figures include requests that involve danger to life or violence, and requests from people under 18. You need two-step verification to view them. Follow the steps below and enter the code from your authenticator app.",
       "periodLabel": "Period",
       "period": {
         "month": "This month",
