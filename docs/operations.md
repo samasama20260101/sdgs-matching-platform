@@ -94,7 +94,7 @@
 | `BULK_MAIL_TEST_TO`(本番のほか) | まとめて送るメール(返事のリマインド・お知らせのメール・合う相談のメール、#241)を、本番でない環境で送ってよい宛先。カンマ区切りで、`+` の別名は同じ人とみなす。**入れなければ、本番のほかではだれにも送らない**(Staging の DB に実在の人のアドレスがあっても届かない)。本番(`APP_ENV=production`)では見ない。Secret で入れ、値をリポジトリに書かない |
 | `APP_ORIGIN` | 知らせのメールに書くアプリの URL(既定 https://app.samasama.site) |
 | `COORDINATOR_APPLICATIONS_OPEN` | `true` のときだけ、コーディネーターの新しい申し込みを受け付ける(#212。既定は閉じている)。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.3.1) |
-| `RECRUITMENTS_OPEN` | `true` のときだけ、手伝いの募集と応募(#242)の画面と API を開ける。無ければ閉じている。いまはどの環境にも入れていない。開け方は §5.9 |
+| `RECRUITMENTS_OPEN` | `true` のときだけ、手伝いの募集と応募(#242)の画面と API を開ける。無ければ閉じている。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.9) |
 | `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2段階認証を外す(既定は要る) |
 | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `true` で「Google で続ける」を出す(Supabase に Google の設定が要る)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-11-10 から `true`、本番は未設定)。Google の設定は `ops/supabase-auth/staging` |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google の OAuth クライアントの ID(#183。公開してよい値)。入れると、Google の公式のボタンで自分のドメインの画面からログインし、Google の画面に Supabase のドメインが出ない。なければ今までの方式(Supabase の画面を通る)のまま。上のスイッチが `true` のときだけ使う。Workers では GitHub の Environment の変数で渡す。**Google の側の登録が先**(§2.4) |
@@ -197,7 +197,7 @@ Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今ま�
 
 **入れる順番(環境ごと)。画面が先、Auth の設定があと。** 逆にすると、前の画面は 1 つ目のコードだけで「変えました」と出すのに、アドレスは変わらない。
 
-1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33` → `v2_34` → `v2_35` → `v2_36` → `v2_37` → `v2_38` → `v2_39` → `v2_40` → `v2_41` → `v2_42` → `v2_43` → `v2_44` → `v2_45`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できず(`v2_31`)、支える側のホームとやりとりの一覧が開かず(`v2_34`)、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できず(`v2_35`)、申し出を取り下げも見送りもできず(`v2_36`)、団体への招待を受けられず(`v2_37`)、運営が指標を仕分けられず(`v2_39`)、「マイページ」から社会貢献の記録を開けず、記録の公開もできず(`v2_40`)、「マイページ」の通知設定が開かず(`v2_42`)、個人の支え手の申し出がある相談と、運営の相談の画面が開かず、退会で消すファイルも消えず(`v2_43`)、支援団体のページと公開ページが開かず(`v2_44`)、手伝いの募集の画面が動かず、退会・停止のあとと毎日の処理のログに誤りが残る(`v2_45`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)。`v2_38` と `v2_41` はアプリとの前後が決まっていない(どちらが先でも動く)。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す
+1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33` → `v2_34` → `v2_35` → `v2_36` → `v2_37` → `v2_38` → `v2_39` → `v2_40` → `v2_41` → `v2_42` → `v2_43` → `v2_44` → `v2_45` → `v2_46`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できず(`v2_31`)、支える側のホームとやりとりの一覧が開かず(`v2_34`)、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できず(`v2_35`)、申し出を取り下げも見送りもできず(`v2_36`)、団体への招待を受けられず(`v2_37`)、運営が指標を仕分けられず(`v2_39`)、「マイページ」から社会貢献の記録を開けず、記録の公開もできず(`v2_40`)、「マイページ」の通知設定が開かず(`v2_42`)、個人の支え手の申し出がある相談と、運営の相談の画面が開かず、退会で消すファイルも消えず(`v2_43`)、支援団体のページと公開ページが開かず(`v2_44`)、手伝いの募集の画面が動かず、退会・停止のあとと毎日の処理のログに誤りが残り(`v2_45`)、「わたしの社会貢献」・証明書・公開した記録が開かない(`v2_46`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)。`v2_38` と `v2_41` はアプリとの前後が決まっていない(どちらが先でも動く)。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す
 2. アプリを出す。新しい画面は、Auth の設定が古いままでもメールアドレスを変えられる(そのあいだは今までどおり、新しいアドレスのコードだけで確定する)
 3. Auth の設定を入れる。`ops/supabase-auth/<環境>` で先に `config diff` を見て、変わるのが `auth.email.double_confirm_changes`・`auth.email.enable_confirmations`・`auth.rate_limit.email_sent`・`auth.email.template.email_change` だけなのを確かめてから push する(これは Staging の場合。本番は切り替えの日が初めての push なので、ほかの項目も変わる。§5.6 の「当日の 4 で渡す値と、変わる項目」と照らす)。**文面の中身は diff に出ない**ので、`login-code.html` と `email-changed-notification.html` が変わっていないことを git で見る
    - 本番の `config.toml` には送信(smtp)を書いていないので、`email_sent` は CLI では流れない。**push の前に** Supabase の画面(Authentication → Rate Limits)で、1 時間のメールの数を 300 以上にする
@@ -350,7 +350,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 | `organization_invitations` | 団体への招待。14 日で切れ、管理の人が取り消せる。出した人が管理でなくなると DB が取り消す(`v2_37`) |
 | `recruitments` | 手伝いの募集(#242)。「締め切り」「満員」「終わり」は保存せず、日付と人数から決める(`src/lib/domain/recruitment.ts`) |
 | `recruitment_applications` | 応募と、応募した時点で団体に渡した写し(`shared_*`。本名と、本人が選んだ項目だけ)。状態を変えるのは DB の関数だけ。`notice_due` は、まだ送っていない知らせの印 |
-| `recruitment_messages` | 参加が決まった人と団体のやりとり。まだ使っていない(次の PR で使う) |
+| `recruitment_messages` | 参加が決まった人と団体のやりとり。読むコードは `src/lib/server/recruitmentThread.ts` だけ。手伝いの日から 90 日で、応募の写しと一緒に消える(`v2_46`) |
 
 - 保存場所: 非公開の `case-photos`(相談の写真)と `supporter-face-photos`(個人の支え手の顔写真、#178)、公開の `supporter-photos`(支援団体の写真)。顔写真のバケットは公開にせず、ポリシーも足さない(見てよい人かは API が確かめる)。
 - RLS は有効。アプリはサーバーから `service_role` で読み書きするので、**認可は API のコードで行う**(§7)。
@@ -413,6 +413,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 - 同じ日に、`v2_42` までの 42 本も同じやり方で 2 回通して流した。エラーなし、件数と形と中身は 2 回とも同じ。合う相談のメールの印(`v2_42`)が、同時に 2 回動いても 2 通にならないことは `scripts/tests/matchMail.test.ts` が毎回確かめる
 - 2026-12-29 に、`v2_44` までの 44 本も同じやり方で 2 回通して流した。エラーなし、件数と形と中身は 2 回とも同じ。本物の `withdraw_person` で、顔写真(`v2_43`)が消すファイルの控えに入り、公開ページの名前(`v2_44`)が消えることも見た。見られる人・消えるときは `scripts/tests/facePhotoDb.test.ts`・`publicMemberNameDb.test.ts` が毎回確かめる
 - 同じ日に、`v2_45` までの 45 本も同じやり方で 2 回通して流した。エラーなし、件数と形と中身は 2 回とも同じ。募集が 0 件のときに退会・停止の結果が変わらないこと、応募があるときに取り消す物・消す物は `scripts/tests/recruitmentWithdrawalDb.test.ts` が毎回確かめる
+- 同じ日に、`v2_46` までの 46 本も同じやり方で 2 回通して流した。エラーなし、件数と形と中身は 2 回とも同じ。確定・記録の取り消し・90 日の片付けの境目と続きは `scripts/tests/recruitmentRecordsDb.test.ts` が毎回確かめる
 - 掲載台帳の取り込み(36,818 行)と埋め込み(1,790 行ほど)は、合わせて数分の見込み。DB は 70〜100 MB ほど増える(2026-12-28。手元の予行で 67 MB、何度も取り込み直した Staging の表は索引と合わせて 98 MB)
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
@@ -439,7 +440,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_45` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない。`v2_35` の前に出すと、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できない。`v2_36` の前に出すと、申し出を取り下げも見送りもできない。`v2_37` の前に出すと、団体への招待を受けられない。`v2_39` の前に出すと、運営が指標を仕分けられない。`v2_42` の前に出すと、「マイページ」の通知設定が開かない。`v2_43` の前に出すと、個人の支え手の申し出がある相談と、運営の相談の画面が開かず、退会で消すファイルも消えない。`v2_44` の前に出すと、支援団体のページと公開ページが開かない。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す。**`v2_36`・`v2_37` の冒頭の件数の SQL は、v1 の形の DB では列がなくてエラーになる。`v2_35` まで流したところで見る**(2026-12-28 に手元で確かめた)。`v2_41` の冒頭の件数の SQL も同じで、`v2_40` まで流したところで見る
+4. `migrations/v2_01`〜`v2_46` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない。`v2_35` の前に出すと、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できない。`v2_36` の前に出すと、申し出を取り下げも見送りもできない。`v2_37` の前に出すと、団体への招待を受けられない。`v2_39` の前に出すと、運営が指標を仕分けられない。`v2_42` の前に出すと、「マイページ」の通知設定が開かない。`v2_43` の前に出すと、個人の支え手の申し出がある相談と、運営の相談の画面が開かず、退会で消すファイルも消えない。`v2_44` の前に出すと、支援団体のページと公開ページが開かない。`v2_46` の前に出すと、「わたしの社会貢献」・証明書・公開した記録が開かない。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す。**`v2_36`・`v2_37` の冒頭の件数の SQL は、v1 の形の DB では列がなくてエラーになる。`v2_35` まで流したところで見る**(2026-12-28 に手元で確かめた)。`v2_41` の冒頭の件数の SQL も同じで、`v2_40` まで流したところで見る
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
@@ -533,6 +534,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 | 11 のあと | 戻すと v2 で入った相談が消えるので、戻さずに直す。急ぐときは `MAINTENANCE_MODE` を入れ直して止める |
 
 #### 公開のあと
+- 手伝いの募集(#242)を開ける日を決めて、`RECRUITMENTS_OPEN` を Secret で入れる(§5.9)。公開の日に開けなくてもよく、開けるまでは画面に何も出ない。`v2_45`・`v2_46` は、開けなくても当日の 2 で流す
 - 次の毎時(JST 8:00〜20:00): Workers Logs に `/api/cron/reply-reminders` と `/api/cron/news-mail` の `[cron] … status=200` が出る。翌朝を待たずに、毎日の処理が動くことを確かめられる
 - **2027-02-03 まで: v1 で取得した氏名・電話番号・住所・性別・生年月日を消す。** プライバシーポリシー第1条で、施行日(2027-01-04)から 30 日以内に削除すると約束している。消す移行 `v2_90_drop_pii.sql` はまだない。作って Staging で確かめてから、本番に流す(§5.1)
 - 翌朝: 毎日の処理のログ(JST 2:00 と 8:00)、運営への知らせ、Workers Logs のエラーを見る
@@ -722,14 +724,20 @@ WHERE target_id = '<利用者の id>' AND action IN ('person.suspend', 'person.u
 
 ### 5.9 手伝いの募集と応募(#242)
 
-`migrations/v2_45_recruitments.sql` を流してから、コードを出す。流しただけ・出しただけでは、画面には何も出ない。
+`migrations/v2_45_recruitments.sql`・`v2_46_recruitment_records.sql` を流してから、コードを出す。流しただけ・出しただけでは、画面には何も出ない。`v2_46` の前にコードを出すと、手伝いを使っていない人も「わたしの社会貢献」・証明書・公開した記録を開けない。
 
 **開ける・閉じる**。決めるのは `RECRUITMENTS_OPEN` だけで、`true` のときだけ開く(`src/lib/recruitmentsOpen.ts`)。
 
-- 開ける: `npx wrangler secret put RECRUITMENTS_OPEN --env <環境>`(値は `true`)。デプロイし直さなくてよい。支える側の「探す」に「手伝いの募集」が出れば開いている(開いたままの画面は読み込み直す)
-- 閉じる: `npx wrangler secret delete RECRUITMENTS_OPEN --env <環境>`。募集・応募は消えずに残り、だれにも見えなくなる。参加が決まっている人がいるときは、先に団体と本人に知らせる
-- `wrangler.jsonc` の vars には、同じ名前の Secret を消してから書く(両方あるとぶつかる)
-- 閉じているあいだも、退会・利用停止・団体の停止で応募と募集を片付ける DB の trigger は動く
+- Staging: `wrangler.jsonc` の vars に `true` を書いてあり、デプロイすると開く。閉じるときは、その行を消してデプロイする
+- 本番を開ける: `npx wrangler secret put RECRUITMENTS_OPEN --env production`(値は `true`)。デプロイし直さなくてよい。支える側の「探す」に「手伝いの募集」が出れば開いている(開いたままの画面は読み込み直す)
+- 本番を閉じる: `npx wrangler secret delete RECRUITMENTS_OPEN --env production`。募集・応募は消えずに残る。応募した本人だけは、自分の応募とやりとりを見て、取り下げと参加の取り消しができる(支え手向け利用規約 第5条4項)。やりとりを書くこと・応募・確定はできず、団体と運営には何も見えない。参加が決まっている人がいるときは、先に団体と本人に知らせる
+- Staging に同じ名前の Secret を入れない。本番の vars に書かない(vars と Secret の両方にあるとぶつかり、デプロイか Secret の登録が失敗する)
+- 閉じているあいだも、退会・利用停止・団体の停止で応募と募集を片付ける DB の trigger と、90 日の片付けは動く。社会貢献の記録に入った手伝いも、「わたしの社会貢献」・証明書・公開した記録に出たまま
+
+**参加が決まったあと**。
+- 確定(「来てくれた」「来なかった」)は、団体のメンバーが手伝いの日から行う。確定すると団体は変えられず(誤りは、運営が下の手順で直す)、操作は `audit_logs`(`recruitment.settle`)に残る。手伝いの日から 90 日のうちに確定しなかった人には、記録が付かない
+- 手伝いの日から 3 日たっても、参加が決まった人の確定が残っている募集は、毎日の処理が団体に 1 度だけメールで知らせる(`take_settle_reminders`。送った印は `recruitments.settle_reminded_at`)。宛先は募集を出した人で、もうメンバーでなければ管理者全員。「メール」の通知をオンにしている人にだけ届き、団体の連絡先のメールには送らない。入口が閉じているあいだは送らず、開けたあとに送る。ログの `settleReminders` が、その日に取り出した募集の数
+- 90 日の片付けは、毎日の処理(`/api/cron/auto-close-cases`)が行う。手伝いの日(期限までの手伝いは期限の日)から 90 日目の日本時間の日に、団体に渡した写しとやりとりを消す。募集・応募の状態・社会貢献の記録は残る。1 日に最大 1 万件で、残りは次の日に続ける。ログの `erasedRecruitments` が、その日に片付けた募集の数
 
 **1 件の募集を止める**。`/admin/recruitments` の「この募集を停止する」。元に戻せない。応募した人には、アプリで中止と出る。「メール」の通知をオンにしている人には、メールも届く。理由は `audit_logs`(`admin.recruitment_stop`)にだけ残る。運営の画面には、応募した人の名前も内容も出さない。
 
@@ -741,6 +749,26 @@ UPDATE supporter_profiles SET status = status WHERE user_id IN (SELECT user_id F
 SELECT cancel_open_applications(a.user_id, false) FROM (SELECT DISTINCT user_id FROM recruitment_applications) a WHERE NOT EXISTS (SELECT 1 FROM supporter_profiles p WHERE p.user_id = a.user_id);
 UPDATE organizations g SET status = status WHERE id IN (SELECT organization_id FROM recruitments) AND NOT is_listed_supporter(g);
 ```
+
+**手伝いの記録を取り消す**(虚偽だったとき。支え手向け利用規約 第6条6項)。画面はない。元に戻せないので、本番では対象と理由を見せて、直前に明示の OK をもらう。応募の番号を次で調べる。名前を出さずに、募集と人の番号で確かめる。
+
+```sql
+SELECT a.id AS application_id, a.user_id, a.settled_at, r.title FROM recruitment_applications a JOIN recruitments r ON r.id = a.recruitment_id WHERE a.recruitment_id = '<募集の番号>' AND a.status = 'ATTENDED';
+SELECT revoke_help_record('<application_id>', '<運営の users.id>', '<理由>');
+```
+
+`{"ok": true}` が返れば済み(2 回流しても 1 回分)。記録の行は消さず、取り消しの行を足す。本人の「わたしの社会貢献」・証明書・公開した記録の回数から外れ、本人の応募の画面には、運営が取り消したと出る。理由は `audit_logs`(`admin.help_record_revoke`)にだけ残る。渡し済みの証明書は、紙や PDF では変わらない。
+
+**「来なかった」の誤りを直す**(団体が押し間違えたとき)。画面はない。本人からのお問い合わせだけで直さず、団体に事実を確かめてから流す。本番では対象と理由を見せて、直前に明示の OK をもらう。
+
+```sql
+SELECT a.id AS application_id, a.user_id, a.settled_at, r.title FROM recruitment_applications a JOIN recruitments r ON r.id = a.recruitment_id WHERE a.recruitment_id = '<募集の番号>' AND a.status = 'ABSENT';
+SELECT correct_absence('<application_id>', '<運営の users.id>', '<理由>');
+```
+
+`{"ok": true}` が返れば済み(2 回流しても 1 回分)。応募は「来てくれた」になり、本人の記録に 1 回加わる。本人にはメールで知らせない。理由は `audit_logs`(`admin.absence_correct`)にだけ残る。退会した人(`WITHDRAWN`)・90 日の片付けのあと(`FINISHED`)・取り消した記録(`REVOKED`)は断る。
+
+**`v2_46` を戻す**。先にアプリを前の版に戻してから、ファイルの冒頭の「戻し方」を流す。手伝いの記録は消え、確定した応募の状態は残る。`v2_45` も戻すときは、`v2_46` を先に戻す。
 
 ## 6. メンテナンスモード
 

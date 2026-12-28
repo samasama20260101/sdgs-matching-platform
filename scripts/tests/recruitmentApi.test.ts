@@ -2,6 +2,7 @@
 //   1. だれが何を見られるか・できるか(人 × API の総当たり)
 //   2. 団体に渡るのは本人が選んだ物だけ。運営には、名前も写しも渡らない
 //   3. 状態が変わったときの答え・知らせ・操作の記録
+//   4. 参加が決まったあとの、やりとり・来てくれたかの確定・90 日の片付けのあと
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { stubModules, supabaseOn, callApi } from './apiOnPostgres'
@@ -24,7 +25,7 @@ const told = (kind: string, users: string[], more = '') => { notices.push(`${kin
 const { runAfter } = stubModules({
   'server-only': {},
   '@/lib/supabase/server': { supabaseAdmin: { ...base, from, auth: { getUser }, storage: { from: () => ({ download: async () => ({ data: new Blob(['photo']), error: null }) }) } } },
-  '@/lib/server/notifyUser': { notifyUsers: async (users: string[], kind: string) => { if (users.length > 0) told(kind, users); return [] } },
+  '@/lib/server/notifyUser': { notifyUsers: async (users: string[], kind: string, path?: string) => { if (users.length > 0) told(kind, users, path ? ` ${path}` : ''); return [] } },
   '@/lib/server/organizationContact': { notifyWithContact: async (users: string[], org: string, kind: string, path: string) => told(kind, users, ` +連絡先${org === ORG ? '' : '(別の団体)'} ${path}`) },
   '@/lib/server/keyedHash': { keyedHash: async (scope: string, key: string) => Buffer.from(`${scope}:${key}`).toString('hex').padEnd(64, '0').slice(-64) },
 })
@@ -79,6 +80,10 @@ const actions = {
   change: (u: string | null, change: object = { action: 'CLOSE' }, job = JOB_B, org = ORG) => call(u, `${TEAM}/[rid]`, 'PATCH', { id: org, rid: job }, change),
   decide: (u: string | null, a = waiting, action = 'CONFIRM', job = JOB_B, org = ORG) => call(u, `${TEAM}/[rid]/applications/[aid]`, 'PATCH', { id: org, rid: job, aid: a }, { action }),
   watch: (u: string | null) => call(u, ADMIN),
+  read: (u: string | null, a = confirmed, query = '') => call(u, `${MINE}/[id]/messages`, 'GET', { id: a }, undefined, {}, query),
+  send: (u: string | null, content: unknown = 'よろしくお願いします', a = confirmed, headers = {}) => call(u, `${MINE}/[id]/messages`, 'POST', { id: a }, { content }, headers),
+  talks: (u: string | null, face = 'individual') => call(u, `${MINE}/talks`, 'GET', {}, undefined, {}, `?face=${face}`),
+  records: (u: string | null) => call(u, 'support/contributions'),
   stop: (u: string | null, reason = '通報があったため', job = JOB_B) => call(u, `${ADMIN}/[id]`, 'PATCH', { id: job }, { action: 'STOP', reason }),
 }
 // 顔写真は画像を返すので、状態だけを見る
@@ -357,4 +362,209 @@ test('回数の上限: 募集は 1 団体 1 日 10 件、応募は 1 人 1 日 2
     ok(`UPDATE recruitment_applications SET status = 'WITHDRAWN', shared_name = NULL WHERE user_id = '${P.三郎}'`)
   }
   assert.deepEqual(applied, [...Array(20).fill(200), 429])
+})
+
+// ---------------------------------------------------------------------------
+// 4. 参加が決まったあと。次郎(confirmed)の手伝いの日を当日にして見る
+// ---------------------------------------------------------------------------
+const onTheDay = () => ok(`UPDATE recruitments SET apply_by = ${today}, held_on = ${today} WHERE id = '${JOB_B}'`)
+type Talk = { open: boolean; name: string | null; messages: { id: string; own: boolean; mine: boolean; content: string }[] }
+const talk = async (u: string, a = confirmed) => (await actions.read(u, a)).body as unknown as Talk
+const SECRET = '倉庫の鍵は 1234 です'
+
+test('やりとり・確定 × 人の総当たり: 読み書きできるのは、応募した本人と、募集した団体の今のメンバーだけ。運営も読めない', { skip }, async () => {
+  const table: Record<string, [string | null, number[]]> = {
+    //                       読む 送る 確定 個人の一覧 団体の一覧
+    応募した本人: [P.次郎, [200, 200, 404, 200, 404]],
+    ほかの応募者: [P.花子, [404, 404, 404, 200, 404]],
+    ほかの支え手: [P.三郎, [404, 404, 404, 200, 404]],
+    管理者: [P.管理者, [200, 200, 200, 200, 200]],
+    メンバー: [P.メンバー, [200, 200, 200, 200, 200]],
+    脱退した人: [P.脱退した人, [404, 404, 404, 200, 404]],
+    他団体の管理者: [P.他団体の管理者, [404, 404, 404, 200, 404]],
+    契約だけの団体の人: [P.契約だけの団体の人, [404, 404, 404, 200, 404]],
+    相談者: [P.相談者, [404, 404, 404, 200, 404]],
+    運営: [P.運営, [403, 403, 403, 403, 403]],
+    ログインしていない人: [null, Array(5).fill(401)],
+  }
+  const reads: string[] = []
+  for (const [who, [user, expected]] of Object.entries(table)) {
+    reset()
+    onTheDay()
+    assert.equal((await actions.send(P.次郎, SECRET)).status, 200)
+    const answers = { 読む: await actions.read(user), 個人の一覧: await actions.talks(user), 団体の一覧: await actions.talks(user, `org:${ORG}`), 送る: await actions.send(user), 確定: await actions.decide(user, confirmed, 'ATTENDED') }
+    assert.deepEqual([answers.読む, answers.送る, answers.確定, answers.個人の一覧, answers.団体の一覧].map((a) => a.status), expected, who)
+    for (const [name, a] of Object.entries(answers)) {
+      if (a.text.includes(SECRET)) reads.push(`${who} ${name}`)
+      assert.doesNotMatch(a.text, new RegExp(`${Object.values(P).join('|')}|sender|auth_user_id|よびな`), `${who} ${name}`)
+    }
+    await runAfter()
+  }
+  assert.deepEqual(reads, ['応募した本人 読む', '応募した本人 個人の一覧', '管理者 読む', '管理者 団体の一覧', 'メンバー 読む', 'メンバー 団体の一覧'])
+  // ほかの API の答えには、やりとりの中身が出ない。運営の画面にも
+  for (const a of [actions.job(P.管理者), actions.team(P.管理者), actions.application(P.次郎, confirmed), actions.mine(P.次郎), actions.watch(P.運営), actions.records(P.次郎)]) assert.ok(!(await a).text.includes(SECRET))
+  // 自分の団体の番号に、よその応募は付けられない。形の違う番号・ない番号も 404
+  assert.deepEqual([(await actions.decide(P.他団体の管理者, confirmed, 'ATTENDED', JOB_B, OTHER_ORG)).status, (await actions.read(P.次郎, 'x')).status, (await actions.read(P.管理者, id(99))).status, (await actions.talks(P.管理者, 'org:x')).status, (await actions.talks(P.管理者, '')).status], [404, 404, 404, 404, 404])
+})
+
+test('やりとり: どちらの側が書いたかと自分の文かだけが分かり、団体のだれが書いたかは応募した人に見えない。二重に送っても 1 通', { skip }, async () => {
+  const key = { 'Idempotency-Key': '22222222-2222-4222-8222-222222222222' }
+  const [a, b] = [await actions.send(P.次郎, '当日の持ち物を教えてください', confirmed, key), await actions.send(P.次郎, '当日の持ち物を教えてください', confirmed, key)]
+  assert.equal(a.body.id, b.body.id)
+  await actions.send(P.管理者, '軍手をお願いします\r\n駐車場はありません\u0000')
+  await actions.send(P.メンバー, 'お待ちしています')
+  const shape = (d: Talk) => [d.open, d.name, ...d.messages.map((m) => [m.own, m.mine, m.content])]
+  assert.deepEqual(shape(await talk(P.次郎)), [true, '見本くらしの相談室', [true, true, '当日の持ち物を教えてください'], [false, false, '軍手をお願いします\n駐車場はありません'], [false, false, 'お待ちしています']])
+  assert.deepEqual(shape(await talk(P.管理者)), [true, NAME.次郎, [false, false, '当日の持ち物を教えてください'], [true, true, '軍手をお願いします\n駐車場はありません'], [true, false, 'お待ちしています']])
+  // 空・長すぎる・文でない
+  for (const wrong of ['', '  ', 'あ'.repeat(2001), null, 3]) assert.equal((await actions.send(P.次郎, wrong)).status, 400)
+  assert.equal((await actions.send(P.次郎, 'あ'.repeat(2000))).status, 200)
+  // 新しい分だけを読む
+  assert.equal(((await actions.read(P.次郎, confirmed, `?after=${encodeURIComponent('2099-01-01T00:00:00Z')}`)).body as unknown as Talk).messages.length, 0)
+  // 一覧は最後の 1 通だけ。相手が書いたままなら、返す番の印が付く
+  const [mine] = (await actions.talks(P.次郎)).body.talks as { name: string; waiting: boolean; last: { preview: string; own: boolean } }[]
+  assert.deepEqual([mine.name, mine.waiting, mine.last.own, [...mine.last.preview].length], ['見本くらしの相談室', false, true, 61])
+  assert.deepEqual(((await actions.talks(P.メンバー, `org:${ORG}`)).body.talks as { name: string; waiting: boolean }[]).map((x) => [x.name, x.waiting]), [[NAME.次郎, true]])
+  assert.deepEqual((await actions.talks(P.花子)).body, { talks: [] })
+})
+
+test('やりとりの知らせ: 相手の側にだけ、中身と名前を渡さずに送る。団体は、募集を出した人とこのやりとりに書いた人', { skip }, async () => {
+  const toTeam = `/support/org/${ORG}/recruitments/${JOB_B}/applications/${confirmed}`
+  const after = async (u: string) => { notices = []; assert.equal((await actions.send(u, SECRET)).status, 200); await runAfter(); return notices }
+  assert.deepEqual(await after(P.次郎), [`RECRUIT_MESSAGE 管理者 ${toTeam}`])
+  assert.deepEqual(await after(P.メンバー), [`RECRUIT_MESSAGE 次郎 /support/applications/${confirmed}`])
+  assert.deepEqual(await after(P.次郎), [`RECRUIT_MESSAGE メンバー・管理者 ${toTeam}`])
+  // 書いた人が団体を抜けていれば送らない。だれもいなければ管理者に送る
+  ok(`UPDATE recruitments SET created_by_user_id = '${P.脱退した人}'; UPDATE organization_memberships SET status = 'LEFT', left_at = now() WHERE organization_id = '${ORG}' AND user_id = '${P.メンバー}'`)
+  assert.deepEqual(await after(P.次郎), [`RECRUIT_MESSAGE 管理者 ${toTeam}`])
+  assert.equal((await actions.read(P.メンバー)).status, 404)
+})
+
+test('やりとりができるのは参加が決まってから。取り消し・来なかった・退会・団体の停止・片付けのあとは、書けないか、読めない', { skip }, async () => {
+  const both = async (a = confirmed) => [(await actions.read(P.次郎, a)).status, (await actions.send(P.次郎, '文', a)).status, (await actions.read(P.メンバー, a)).status, (await actions.send(P.メンバー, '文', a)).status]
+  // 返事の前・見送ったあと
+  assert.deepEqual([(await actions.read(P.花子, waiting)).status, (await actions.send(P.花子, '文', waiting)).status, (await actions.read(P.メンバー, waiting)).status, (await actions.send(P.メンバー, '文', waiting)).status], [404, 404, 404, 404])
+  await actions.decide(P.メンバー, waiting, 'DECLINE')
+  assert.deepEqual([(await actions.read(P.花子, waiting)).status, (await actions.read(P.メンバー, waiting)).status], [404, 404])
+  const cases: [string, () => unknown, number[]][] = [
+    ['本人が参加を取り消した', () => actions.leave(P.次郎, confirmed, 'CANCEL'), [200, 409, 200, 409]],
+    ['団体が参加を取り消した', () => actions.decide(P.メンバー, confirmed, 'CANCEL'), [200, 409, 200, 409]],
+    ['来てくれた', () => actions.decide(P.メンバー, confirmed, 'ATTENDED'), [200, 200, 200, 200]],
+    ['来なかった', () => actions.decide(P.メンバー, confirmed, 'ABSENT'), [200, 409, 200, 409]],
+    ['団体が止まった', () => ok(`UPDATE recruitments SET apply_by = ${today} - 3, held_on = ${today} - 2 WHERE id = '${JOB_B}'; UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'`), [200, 409, 403, 403]],
+    ['利用を止められた', () => ok(`UPDATE users SET is_suspended = true WHERE id = '${P.次郎}'`), [403, 403, 200, 409]],
+    ['退会した', () => ok(`SELECT withdraw_person('${P.次郎}')`), [403, 403, 404, 404]],
+    ['規約に同意し直していない', () => ok(`DELETE FROM user_consents WHERE user_id = '${P.次郎}' AND document = 'SUPPORTER_TERMS'`), [200, 403, 200, 200]],
+    ['90 日の片付けのあと', () => ok(`UPDATE recruitments SET apply_by = ${today} - 90, held_on = ${today} - 90 WHERE id = '${JOB_B}'; SELECT erase_finished_recruitments()`), [404, 404, 404, 404]],
+  ]
+  for (const [name, change, expected] of cases) {
+    reset()
+    onTheDay()
+    await actions.send(P.次郎, SECRET)
+    await change()
+    assert.deepEqual(await both(), expected, name)
+    if (expected[0] === 200) assert.equal((await talk(P.次郎)).open, expected[1] === 200 || expected[1] === 403, name)
+  }
+})
+
+test('やりとりの上限: 1 人 1 時間 60 通。同じ文の送り直しは、上限でも断らない', { skip }, async () => {
+  const key = { 'Idempotency-Key': '33333333-3333-4333-8333-333333333333' }
+  const first = await actions.send(P.次郎, '最初の文', confirmed, key)
+  ok(`UPDATE rate_limit_hits SET hits = 60 WHERE bucket = 'recruit-message'`)
+  assert.deepEqual([(await actions.send(P.次郎, '次の文')).body.code, (await actions.send(P.次郎, '最初の文', confirmed, key)).body.id, (await actions.send(P.管理者, '団体の文')).status], ['RATE_LIMIT', first.body.id, 200])
+})
+
+test('来てくれた・来なかったの確定: 本人の記録に 1 回だけ加わり、本人の画面に結果が出る。どちらも変えられない', { skip }, async () => {
+  const early = await actions.decide(P.メンバー, confirmed, 'ATTENDED')
+  assert.deepEqual([early.status, early.body.code, (await actions.job(P.メンバー)).body.canSettle], [409, 'NOT_YET', false])
+  onTheDay()
+  assert.deepEqual([(await actions.job(P.メンバー)).body.canSettle, ((await actions.team(P.メンバー)).body.recruitments as { id: string; unsettled: number }[]).find((r) => r.id === JOB_B)!.unsettled], [true, 1])
+  const both = await Promise.all([actions.decide(P.メンバー, confirmed, 'ATTENDED'), actions.decide(P.管理者, confirmed, 'ATTENDED')])
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409])
+  assert.equal(db.helped(confirmed), `HELPED ${P.次郎}`)
+  await runAfter()
+  const again = await actions.decide(P.メンバー, confirmed, 'ABSENT')
+  assert.deepEqual([again.body.code, again.body.status, (await actions.application(P.次郎, confirmed)).body.view], ['CHANGED', 'ATTENDED', 'ATTENDED'])
+  // 返事をしていない人・見送った人は、確定できない
+  assert.deepEqual([(await actions.decide(P.メンバー, waiting, 'ATTENDED')).body.code, db.helped(waiting)], ['CHANGED', ''])
+  // 本人の記録
+  const seen = (await actions.records(P.次郎)).body as { helped: number; summary: { resolvedCases: number }; records: { kind: string; organization: string }[]; certificate: { helped: number; organizations: unknown[] } }
+  assert.deepEqual([seen.helped, seen.summary.resolvedCases, seen.records.map((r) => [r.kind, r.organization]), seen.certificate.helped, seen.certificate.organizations], [1, 0, [['HELPED', '見本くらしの相談室']], 1, []])
+  assert.deepEqual((await call(P.次郎, 'me/record')).body, { hasRecord: true, token: null })
+  assert.equal((await call(P.次郎, 'me/record/publication', 'PUT')).status, 200)
+  // 運営が取り消すと、記録からも本人の応募の画面からも外れる
+  db.rpc(`revoke_help_record('${confirmed}', '${P.運営}', '虚偽のため')`)
+  const after = (await actions.records(P.次郎)).body as typeof seen
+  assert.deepEqual([after.helped, after.records, after.certificate, (await actions.application(P.次郎, confirmed)).body.view, ((await actions.mine(P.次郎)).body.applications as { view: string }[])[0].view], [0, [], null, 'REVOKED', 'REVOKED'])
+  assert.equal(((await call(P.次郎, 'me/record')).body as { hasRecord: boolean }).hasRecord, false)
+  // 来なかった
+  reset()
+  onTheDay()
+  await actions.decide(P.メンバー, confirmed, 'ABSENT')
+  assert.deepEqual([(await actions.application(P.次郎, confirmed)).body.view, db.helped(confirmed), (await actions.records(P.次郎)).body.helped], ['ABSENT', '', 0])
+})
+
+test('90 日の片付けのあと: 団体には応募した人の情報も写真も出ず、本人には結果だけが残る', { skip }, async () => {
+  onTheDay()
+  await actions.decide(P.メンバー, confirmed, 'ATTENDED')
+  ok(`UPDATE recruitments SET apply_by = ${today} - 90, held_on = ${today} - 90 WHERE id = '${JOB_B}'`)
+  assert.equal(await photo(P.管理者, confirmed), 200)
+  const { eraseFinishedRecruitments } = (await import('../../src/lib/server/recruitmentCleanup')) as typeof import('../../src/lib/server/recruitmentCleanup')
+  assert.deepEqual([await eraseFinishedRecruitments(), await eraseFinishedRecruitments()], [1, 0])
+  const { body, text } = await actions.job(P.管理者)
+  assert.deepEqual([body.applicants, body.erased, (body.recruitment as { taken: number }).taken, await photo(P.管理者, confirmed), await photo(P.管理者)], [[], true, 1, 404, 404])
+  assert.doesNotMatch(text, /本名/)
+  const own = (await actions.application(P.次郎, confirmed)).body
+  assert.deepEqual([own.view, own.erased, own.talk, (own.shared as { name: null }).name, (await actions.records(P.次郎)).body.helped], ['ATTENDED', true, false, null, 1])
+  // 返事をしないまま終わった応募は、消えたあとも確定できない
+  assert.equal((await actions.decide(P.メンバー, waiting, 'ATTENDED')).status, 409)
+})
+
+test('自分の手伝いは、あとで団体のメンバーになっても、自分では確定できない。応募のときとは別の理由を返す', { skip }, async () => {
+  onTheDay()
+  ok(`INSERT INTO organization_memberships (organization_id, user_id, role, status) VALUES ('${ORG}', '${P.次郎}', 'MEMBER', 'ACTIVE')`)
+  const own = await actions.decide(P.次郎, confirmed, 'ATTENDED')
+  assert.deepEqual([own.status, own.body.code, db.helped(confirmed)], [403, 'OWN_APPLICATION', ''])
+  assert.equal((await actions.decide(P.メンバー, confirmed, 'ATTENDED')).status, 200)
+})
+
+test('確定が残っている知らせ: 募集を出した人に 1 度だけ。いなければ管理者全員。連絡先のメールには送らず、名前も渡さない。入口が閉じていれば送らず、開けたあとに送る', { skip }, async () => {
+  const { sendSettleReminders } = (await import('../../src/lib/server/recruitmentNotices')) as typeof import('../../src/lib/server/recruitmentNotices')
+  const past = (n: number, author = P.メンバー) => ok(`UPDATE recruitments SET apply_by = ${today} - ${n}, held_on = ${today} - ${n}, created_by_user_id = '${author}' WHERE id = '${JOB_B}'`)
+  const page = `/support/org/${ORG}/recruitments/${JOB_B}`
+  past(2)
+  assert.deepEqual([await sendSettleReminders(), notices], [0, []])
+  past(3)
+  process.env.RECRUITMENTS_OPEN = ''
+  assert.deepEqual([await sendSettleReminders(), notices], [0, []])
+  process.env.RECRUITMENTS_OPEN = 'true'
+  assert.deepEqual([await sendSettleReminders(), await sendSettleReminders(), notices], [1, 0, [`RECRUIT_SETTLE メンバー ${page}`]])
+  // 知らせたあとも、確定はそのままできる
+  assert.equal((await actions.decide(P.メンバー, confirmed, 'ATTENDED')).status, 200)
+  reset()
+  past(5, P.脱退した人)
+  assert.deepEqual([await sendSettleReminders(), notices], [1, [`RECRUIT_SETTLE 管理者 ${page}`]])
+})
+
+test('入口を閉じたあと: 応募した本人は、自分の応募とやりとりを見て、取り下げと参加の取り消しができる。書くこと・応募すること・団体の側・運営は通さない', { skip }, async () => {
+  await actions.send(P.次郎, SECRET)
+  // 規約に同意し直していない人でも同じ
+  ok(`DELETE FROM user_consents WHERE user_id = '${P.花子}'`)
+  process.env.RECRUITMENTS_OPEN = ''
+  for (const [user, app] of [[P.花子, waiting], [P.次郎, confirmed]]) {
+    const [list, one] = [await actions.mine(user), await actions.application(user, app)]
+    assert.deepEqual([list.status, (list.body.applications as { id: string }[]).map((a) => a.id), one.status, (one.body.shared as { name: string }).name], [200, [app], 200, user === P.花子 ? NAME.花子 : NAME.次郎])
+  }
+  // やりとりは読めるが、書く欄は出ない
+  const read = await talk(P.次郎)
+  assert.deepEqual([read.open, read.messages.map((m) => m.content), ((await actions.talks(P.次郎)).body.talks as unknown[]).length], [false, [SECRET], 1])
+  // 応募が 0 件の人には何も返らず、ほかの人の応募にも届かない
+  assert.deepEqual([(await actions.mine(P.三郎)).body, (await actions.talks(P.三郎)).body, (await actions.application(P.三郎, confirmed)).status, (await actions.leave(P.三郎, confirmed, 'CANCEL')).status], [{ applications: [] }, { talks: [] }, 404, 404])
+  const [others, missing] = [await actions.read(P.三郎), await actions.read(P.三郎, id(99))]
+  assert.deepEqual([others.status, others.text], [missing.status, missing.text])
+  const refused = [actions.find(P.三郎), actions.open(P.三郎), actions.apply(P.三郎), actions.send(P.次郎), actions.team(P.管理者), actions.post(P.管理者), actions.job(P.管理者), actions.change(P.管理者), actions.decide(P.管理者, confirmed, 'ATTENDED'), actions.read(P.管理者), actions.send(P.管理者), actions.talks(P.管理者, `org:${ORG}`), actions.watch(P.運営), actions.stop(P.運営), actions.read(P.三郎)]
+  for (const a of refused) assert.deepEqual([(await a).status, (await a).body.code], [403, 'RECRUITMENTS_CLOSED'])
+  assert.equal(await photo(P.管理者), 403)
+  // 取り下げと、参加の取り消し
+  assert.deepEqual([(await actions.leave(P.花子)).status, (await actions.leave(P.次郎, confirmed, 'CANCEL')).status, db.state(waiting), db.state(confirmed)], [200, 200, 'WITHDRAWN', 'CANCELLED PERSON'])
 })

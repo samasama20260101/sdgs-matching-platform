@@ -1,6 +1,6 @@
 // 社会貢献の記録を、本人のほかの人に見せるときの中身(証明書と、公開ページ)。何を載せるかは、このファイルだけで決める。
-//   載せる: 解決に関わった相談の数・ありがとうの数・指標ごとの数。証明だけ、立場ごとの数と、最初と最後に解決した年月
-//   載せない: 名前・呼び名・利用者の番号・相談の番号・日・1 件ずつの記録。証明の団体の名前は、本人が選んだときだけ画面が出す
+//   載せる: 解決に関わった相談の数・ありがとうの数・指標ごとの数・手伝いに参加した回数。証明だけ、立場ごとの数と、最初と最後に解決した(手伝いが確定した)年月
+//   載せない: 名前・呼び名・利用者の番号・相談の番号・日・1 件ずつの記録・手伝った団体の名前。証明の所属の団体の名前は、本人が選んだときだけ画面が出す
 //   指標ごとの数から除く: 命や暴力などに関わる指標と、伏せる相談(機微・18歳未満)に付いた指標のすべて。
 //     前者は、周りの人が相談者に気づくおそれがあるため。後者は、2段階認証の前には本人にも見せない決まり(visibility.ts)とそろえるため
 //   件数には、除いた分も入れる(合わないことがあると書き添える)
@@ -9,7 +9,7 @@
 //   - 公開ページに名前を出さない(PublicRecord に名前の項目を作らない)
 import { indicatorLabelKey, urgentCodes } from './intake'
 import { todayInTokyo } from './age'
-import { summarizeContributions, type ContributionRow } from './score'
+import { helpedRows, summarizeContributions, type ContributionRow } from './score'
 import { isSensitiveIndicator } from './sensitivity'
 
 const RECORD_ISSUER: Record<string, string> = { ja: '合同会社ｓａｍａｓａｍａ' }
@@ -37,6 +37,8 @@ export type OwnRow = ContributionRow & { organization_id: string | null }
 export type PublicRecord = {
   resolvedCases: number
   thanks: number
+  // 手伝いに参加した回数(#242)。解決した相談の数には足さない。0 のときは画面に出さない
+  helped: number
   indicators: { code: string; count: number }[]
 }
 
@@ -64,19 +66,23 @@ export function publicRecord(rows: readonly OwnRow[], openCaseIds: ReadonlySet<s
     .map(([code, count]) => ({ code, count }))
     // 記録の順(新しい順)のまま出すと、いちばん新しい相談の分野が分かる
     .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code, 'en', { numeric: true }))
-  return { resolvedCases, thanks, indicators }
+  return { resolvedCases, thanks, helped: helpedRows(rows).length, indicators }
 }
 
-// 解決した記録がないときは null(証明を作れない)
+// 公開や証明ができる記録があるか。解決した相談か、手伝いが 1 つでもあればよい
+export const hasRecord = (r: Pick<PublicRecord, 'resolvedCases' | 'helped'>): boolean => r.resolvedCases > 0 || r.helped > 0
+
+// 解決した記録も手伝いの記録もないときは null(証明を作れない)
 export function certificateRecord(rows: readonly OwnRow[], openCaseIds: ReadonlySet<string>, organizationName: ReadonlyMap<string, string>): CertificateRecord | null {
   // 1 人の 1 つの相談に、解決の行は 1 つだけ(DB の一意の索引)。相談が分からない行は、件数と同じく数えない
   const resolved = rows.filter((r) => r.kind === 'RESOLVED' && r.case_id)
-  if (resolved.length === 0) return null
-  const months = resolved.map((r) => todayInTokyo(new Date(r.created_at)).slice(0, 7)).sort()
+  const shown = publicRecord(rows, openCaseIds)
+  if (!hasRecord(shown)) return null
+  const months = [...resolved, ...helpedRows(rows)].map((r) => todayInTokyo(new Date(r.created_at)).slice(0, 7)).sort()
   const byOrganization = new Map<string, number>()
   for (const r of resolved) if (r.organization_id) byOrganization.set(r.organization_id, (byOrganization.get(r.organization_id) ?? 0) + 1)
   return {
-    ...publicRecord(rows, openCaseIds),
+    ...shown,
     individual: resolved.filter((r) => !r.organization_id).length,
     organizations: [...byOrganization].map(([id, count]) => ({ name: organizationName.get(id) ?? null, count }))
       .sort((a, b) => b.count - a.count || (a.name ?? '').localeCompare(b.name ?? '')),

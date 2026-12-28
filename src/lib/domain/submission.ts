@@ -5,7 +5,7 @@
 //   - 印のない送信(前から開いていた画面)は、これまでどおり受ける
 export const SUBMISSION_HEADER = 'Idempotency-Key'
 
-export type SubmissionKind = 'case' | 'proxy' | 'message' | 'inquiry' | 'addendum' | 'recruitment'
+export type SubmissionKind = 'case' | 'proxy' | 'message' | 'inquiry' | 'addendum' | 'recruitment' | 'recruitment-message'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

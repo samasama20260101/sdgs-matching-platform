@@ -46,7 +46,7 @@
       "records": {
         "title": "When you leave",
         "summary": "Requests made as an individual: messages are deleted, the content stays (you can choose to delete it)",
-        "body": "Deleted: your nickname, age, area and login information, and the messages between you and supporters on requests you made as an individual.\nYou choose: the title, details and area of your requests. They are deleted if you choose “Also delete what I wrote” when you leave. If you do not, they stay, separated from your nickname, and only our team can read them. Names and other details you wrote in the text also stay.\nKept: your contribution records, summaries of resolved requests (without showing whose they were), messages you sent to others as a supporter, and requests of a company or community that has other members."
+        "body": "Deleted: your nickname, age, area and login information, and the messages between you and supporters on requests you made as an individual.\nYou choose: the title, details and area of your requests. They are deleted if you choose “Also delete what I wrote” when you leave. If you do not, they stay, separated from your nickname, and only our team can read them. Names and other details you wrote in the text also stay.\nKept: your contribution records, summaries of resolved requests (without showing whose they were), messages you sent as a supporter on other people’s requests, and requests of a company or community that has other members."
       }
     },
     "terms": "Terms of Use",

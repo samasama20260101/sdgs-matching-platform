@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { stubModules } from './apiOnPostgres'
 import { certificateRecord, publicRecord, recordIssuer, recordLabelKey, type OwnRow } from '../../src/lib/domain/contributionRecord'
+import { summarizeContributions } from '../../src/lib/domain/score'
 import { INTAKE_INDICATORS } from '../../src/lib/constants/intakeIndicators'
 import { EXTRA_SENSITIVE_INDICATORS } from '../../src/lib/domain/sensitivity'
 
@@ -19,13 +20,13 @@ test('命や暴力などに関わる指標は、どれも載せない。件数�
   const sensitive = [...INTAKE_INDICATORS.filter((i) => i.urgent).map((i) => i.id), ...EXTRA_SENSITIVE_INDICATORS, '11.7.2', '8.7.1', '3.3.2', '3.d.2']
   assert.ok(sensitive.length > 20)
   for (const code of sensitive) {
-    assert.deepEqual(publicRecord([row({ indicator_codes: [code, '4.4.1'] })], new Set(['c1'])), { resolvedCases: 1, thanks: 0, indicators: [{ code: '4.4.1', count: 1 }] }, code)
+    assert.deepEqual(publicRecord([row({ indicator_codes: [code, '4.4.1'] })], new Set(['c1'])), { resolvedCases: 1, thanks: 0, helped: 0, indicators: [{ code: '4.4.1', count: 1 }] }, code)
   }
 })
 
 test('伏せる相談(機微・18歳未満)と、読めなかった相談の指標は、番号によらず載せない。件数には入れる', () => {
   const rows = [row({ case_id: 'open', indicator_codes: ['4.4.1'] }), row({ case_id: 'hidden', indicator_codes: ['4.4.1', '11.2.1'] })]
-  assert.deepEqual(publicRecord(rows, new Set(['open'])), { resolvedCases: 2, thanks: 0, indicators: [{ code: '4.4.1', count: 1 }] })
+  assert.deepEqual(publicRecord(rows, new Set(['open'])), { resolvedCases: 2, thanks: 0, helped: 0, indicators: [{ code: '4.4.1', count: 1 }] })
   assert.deepEqual(publicRecord(rows, new Set()).indicators, [])
 })
 
@@ -42,9 +43,9 @@ test('指標は件数の多い順・番号の順で、記録の新しい順が�
   assert.deepEqual(publicRecord([rows[2], rows[0], rows[1]], open).indicators, expected)
 })
 
-test('載せる項目は 3 つだけ。日付・団体・相談の番号は入らない', () => {
+test('載せる項目は 4 つだけ。日付・団体・相談の番号は入らない', () => {
   const r = publicRecord([row({ organization_id: 'org-1', indicator_codes: ['4.4.1'] }), row({ kind: 'THANKS', organization_id: 'org-1' })], new Set(['c1']))
-  assert.deepEqual(r, { resolvedCases: 1, thanks: 1, indicators: [{ code: '4.4.1', count: 1 }] })
+  assert.deepEqual(r, { resolvedCases: 1, thanks: 1, helped: 0, indicators: [{ code: '4.4.1', count: 1 }] })
 })
 
 test('証明: 立場ごとの数を足すと件数になり、期間は日本時間の年月だけ', () => {
@@ -59,6 +60,23 @@ test('証明: 立場ごとの数を足すと件数になり、期間は日本時
   assert.equal(r.individual + r.organizations.reduce((n, o) => n + o.count, 0), r.resolvedCases)
   assert.equal(certificateRecord([row({ kind: 'THANKS' })], new Set(), new Map()), null)
   assert.deepEqual([recordIssuer('ja'), recordIssuer('en'), recordIssuer('es')], ['合同会社ｓａｍａｓａｍａ', 'samasama, LLC', 'samasama, LLC'])
+})
+
+test('手伝い(#242): 解決した相談の数・指標・ありがとうに混ざらず、別に数える。取り消した手伝いは数えない', () => {
+  const help = (n: number, o: Partial<OwnRow> = {}) => row({ kind: 'HELPED', case_id: null, recruitment_application_id: `a${n}`, created_at: '2026-12-31T16:00:00Z', ...o })
+  const resolved = [row({ indicator_codes: ['4.4.1'] }), row({ kind: 'THANKS' })]
+  const open = new Set(['c1'])
+  const rows = [help(3, { kind: 'CORRECTION' }), help(1), help(2), help(3), ...resolved]
+  const { helped, ...rest } = publicRecord(rows, open)
+  assert.equal(helped, 2)
+  assert.deepEqual(rest, (({ helped: _helped, ...same }) => same)(publicRecord(resolved, open)))
+  assert.deepEqual(summarizeContributions(rows, new Date('2027-01-31')), summarizeContributions(resolved, new Date('2027-01-31')))
+  // 手伝いだけの人も証明を作れる。期間は確定した日(日本時間)の年月。取り消した手伝いだけの人は作れない
+  const only = certificateRecord([help(1), help(2, { created_at: '2026-11-01T00:00:00Z' })], open, new Map())!
+  assert.deepEqual(only, { resolvedCases: 0, thanks: 0, helped: 2, indicators: [], individual: 0, organizations: [], from: '2026-11', to: '2027-01' })
+  assert.equal(certificateRecord([help(3, { kind: 'CORRECTION' }), help(3)], open, new Map()), null)
+  // 相談の訂正(応募を指さない CORRECTION)では、手伝いは消えない
+  assert.equal(publicRecord([row({ kind: 'CORRECTION' }), help(1)], open).helped, 1)
 })
 
 // ---------------------------------------------------------------------------

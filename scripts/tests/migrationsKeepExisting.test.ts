@@ -1,25 +1,38 @@
-// 新しい移行(migrations/)が、前からある物の定義と権限を変えていないかを、流す前と後の DB を比べて確かめる。実行: npm run test:units
+// 新しい移行(migrations/)が、前からある物を変えていないかを、流す前と後の DB を比べて確かめる。実行: npm run test:units
+//   1. 前からある関数・表・列・連番(sequence)・制約・索引・trigger・ポリシーの、定義と権限
+//   2. 前からある表に足した、列・制約・索引・trigger・ポリシー(新しい表に付くものは見ない)
+//   3. 前からある表に入っている行(前からある列の中身と、行の数)
 // FIRST から最新までのすべての移行に当てはまる。変えるつもりで変えた物だけを INTENDED に書く(書いたのに変わっていなくても落ちる)。
 // v2_45 が、v2_41 の person_may_support を作り直して service_role の実行権を外し、支え手を選べなくなるところだった(#275)
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { disposablePostgres } from './postgres'
-import { loadFullSchema } from './fullSchema'
-import { undoSteps } from './recruitmentUndo'
+import { recruitmentDb, id, JOB, LIFE, NAME, ORG, P } from './recruitmentFixture'
+import { undoRecords, undoSteps } from './recruitmentUndo'
 
 const FIRST = 'v2_45_recruitments.sql'
-// 移行のファイル名: 変えた物の名前(下の SNAPSHOT の 1 列目)
-const INTENDED: Record<string, string[]> = {}
+// 移行のファイル名: 変えた物の名前。足した物は「足した 」、行の中身や数が変わった表は「行 」で始まる
+const INTENDED: Record<string, string[]> = {
+  // 退会・利用停止・登録の取りやめ・団体の停止で、手伝いの応募と募集を取り消す
+  'v2_45_recruitments.sql': ['足した trigger organizations.cancel_recruitments_of_organization', '足した trigger supporter_profiles.end_applications_of_supporter', '足した trigger users.end_applications_of_person'],
+  // 社会貢献の記録に、手伝い(HELPED)を足す。募集に、確定が残っていることを知らせた印を足す
+  'v2_46_recruitment_records.sql': [
+    'constraint contributions.contributions_kind_check',
+    '足した column contributions.recruitment_application_id',
+    '足した constraint contributions.contributions_helped', '足した constraint contributions.contributions_recruitment_application_id_fkey',
+    '足した index contributions.idx_contributions_help_corrected_once', '足した index contributions.idx_contributions_helped_once',
+    '足した column recruitments.settle_reminded_at',
+  ],
+}
 
-const db = disposablePostgres('migrationsKeepExisting', 55451)
+const db = recruitmentDb('migrationsKeepExisting', 55451, FIRST)
 const { skip, ok } = db
 before(() => { if (!skip) db.start() })
 after(() => { if (!skip) db.stop() })
 
 const ROLES = "unnest(ARRAY['anon', 'authenticated', 'service_role']) AS role"
-// 名前と、いまの中身。関数・表・列・制約・索引・trigger・ポリシー
+// 名前と、いまの中身。関数・表・列・連番・制約・索引・trigger・ポリシー
 const SNAPSHOT = `
   SELECT 'function ' || p.oid::regprocedure AS name, pg_get_functiondef(p.oid) || (SELECT string_agg(role || '=' || has_function_privilege(role, p.oid, 'EXECUTE'), ' ' ORDER BY role) FROM ${ROLES}) AS state
     FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prokind = 'f' AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
@@ -30,46 +43,105 @@ const SNAPSHOT = `
       (SELECT string_agg(role || '.' || privilege || '=' || has_column_privilege(role, c.oid, a.attnum, privilege), ' ' ORDER BY role, privilege) FROM ${ROLES}, unnest(ARRAY['SELECT', 'INSERT', 'UPDATE']) AS privilege))
     FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'v')
+  UNION ALL SELECT 'sequence ' || c.relname, concat_ws(' ', format_type(s.seqtypid, NULL), s.seqstart, s.seqincrement, s.seqmax, s.seqmin, s.seqcycle,
+      (SELECT string_agg(role || '.' || privilege || '=' || has_sequence_privilege(role, c.oid, privilege), ' ' ORDER BY role, privilege) FROM ${ROLES}, unnest(ARRAY['USAGE', 'SELECT', 'UPDATE']) AS privilege))
+    FROM pg_class c JOIN pg_sequence s ON s.seqrelid = c.oid WHERE c.relnamespace = 'public'::regnamespace
   UNION ALL SELECT 'constraint ' || conrelid::regclass || '.' || conname, pg_get_constraintdef(oid) || convalidated::text FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND conrelid <> 0 AND contype <> 'n'
-  UNION ALL SELECT 'index ' || indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'
+  UNION ALL SELECT 'index ' || tablename || '.' || indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'
   UNION ALL SELECT 'trigger ' || tgrelid::regclass || '.' || tgname, pg_get_triggerdef(oid) || tgenabled::text FROM pg_trigger WHERE NOT tgisinternal
   UNION ALL SELECT 'policy ' || tablename || '.' || policyname, concat_ws(' ', permissive, roles::text, cmd, qual, with_check) FROM pg_policies`
-const snapshot = (): Record<string, string> => JSON.parse(ok(`SELECT json_object_agg(name, md5(state)) FROM (${SNAPSHOT}) s`))
-const changed = (then: Record<string, string>, now: Record<string, string>) => Object.keys(then).filter((k) => then[k] !== now[k]).sort()
+type Shot = { state: Record<string, string>; rows: Record<string, string>; columns: Record<string, string[]> }
+// columns: 行の中身を比べる表と列(流す前の形)。渡さなければ、いまの形
+const shotSql = (columns: Record<string, string[]>) => `SELECT json_build_object('state', (SELECT json_object_agg(name, md5(state)) FROM (${SNAPSHOT}) s), 'rows', json_build_object(${Object.entries(columns)
+  .map(([table, list]) => `'${table}', (SELECT count(*) || ' ' || coalesce(md5(string_agg(x, '' ORDER BY x)), '') FROM (SELECT md5(ROW(${list.map((c) => `"${c}"`).join(', ')})::text) AS x FROM "${table}") r)`).join(', ')}))`
+const columnsNow = (): Record<string, string[]> => JSON.parse(ok(`SELECT json_object_agg(relname, columns) FROM (SELECT c.relname, json_agg(a.attname ORDER BY a.attnum) AS columns FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' GROUP BY c.relname) t`))
+// 1 つの問い合わせで渡せる引数は 100 まで(json_build_object)なので、表を分けて読む
+function shoot(columns = columnsNow()): Shot {
+  const tables = Object.entries(columns)
+  const parts = Array.from({ length: Math.ceil(tables.length / 40) }, (_, n) => JSON.parse(ok(shotSql(Object.fromEntries(tables.slice(n * 40, (n + 1) * 40))))) as Shot)
+  return { state: parts[0].state, rows: Object.assign({}, ...parts.map((x) => x.rows)), columns }
+}
+function changed(then: Shot, now: Shot): string[] {
+  const names = Object.keys(then.state).filter((k) => then.state[k] !== now.state[k])
+  const added = Object.keys(now.state).filter((k) => !(k in then.state) && /^(column|constraint|index|trigger|policy) /.test(k) && k.split(' ')[1].split('.')[0] in then.columns).map((k) => `足した ${k}`)
+  const rows = Object.keys(then.rows).filter((t) => then.rows[t] !== now.rows[t]).map((t) => `行 ${t}`)
+  return [...names, ...added, ...rows].sort()
+}
 
-test('新しい移行は、前からある関数・表・列などの定義と権限を変えない。2 回流しても同じ', { skip }, () => {
-  loadFullSchema(db, FIRST)
+// 行の書き換えに気づけるように、おもな表に見本の行を入れておく
+const SEEDED = ['users', 'user_consents', 'supporter_profiles', 'organizations', 'organization_memberships', 'coordinator_contracts', 'cases', 'case_indicators', 'offers', 'messages', 'contributions', 'supporter_badges', 'record_publications', 'notification_prefs', 'audit_logs']
+function seed() {
+  db.people()
+  ok(LIFE)
+  ok(`INSERT INTO user_consents (user_id, document, version) VALUES ('${P.花子}', 'TERMS', '1');
+    INSERT INTO case_indicators (case_id, indicator_code, status, source) VALUES ('${id(51)}', 'COMPANY:4', 'CONFIRMED', 'ADMIN');
+    INSERT INTO contributions (user_id, case_id, organization_id, kind, points, indicator_codes, note) VALUES ('${P.花子}', '${id(51)}', NULL, 'THANKS', 0, '{}', NULL), ('${P.管理者}', '${id(51)}', '${ORG}', 'RESOLVED', 5, '{4.4.1}', NULL), ('${P.管理者}', '${id(51)}', '${ORG}', 'CORRECTION', -5, '{}', '訂正');
+    INSERT INTO supporter_badges (case_id, supporter_user_id, given_by_user_id, badge_key) VALUES ('${id(51)}', '${P.花子}', '${P.相談者}', 'x');
+    INSERT INTO notification_prefs (user_id, email_enabled) VALUES ('${P.花子}', true);
+    INSERT INTO audit_logs (actor_user_id, action) VALUES ('${P.運営}', 'x')`)
+}
+// v2_45 が作った表にも、あとの移行が書き換えたら分かるように行を入れる
+function seedRecruitment() {
+  db.job(JOB)
+  const app = db.applied(JOB, P.花子)
+  db.decide(app, 'CONFIRM')
+  ok(`INSERT INTO recruitment_messages (application_id, sender_user_id, side, content) VALUES ('${app}', '${P.花子}', 'PERSON', '文')`)
+  assert.equal(db.copy(app), NAME.花子)
+}
+
+test('新しい移行は、前からある物の定義・権限・行を変えず、前からある表に何も足さない(INTENDED に書いた物を除く)。2 回流しても同じ', { skip }, () => {
+  seed()
   const files = readdirSync(join(process.cwd(), 'migrations')).filter((f) => f.startsWith('v2_') && f >= FIRST).sort()
   assert.equal(files[0], FIRST)
+  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords }
   for (const file of files) {
-    const then = snapshot()
-    assert.ok(Object.keys(then).length > 900, '比べる物が読めていない')
+    const then = shoot()
+    assert.ok(Object.keys(then.state).length > 900, '比べる物が読めていない')
+    for (const t of SEEDED) assert.ok(!then.rows[t].startsWith('0 '), `${t} に見本の行がない`)
     db.migrate(file)
-    const now = snapshot()
+    const now = shoot(then.columns)
     assert.deepEqual(changed(then, now), [...(INTENDED[file] ?? [])].sort(), file)
+    const after = shoot()
     db.migrate(file)
-    assert.deepEqual(snapshot(), now, `${file} の 2 回目`)
-    // v2_45 は、冒頭に書いた戻し方で、流す前とまったく同じ形に戻る
-    if (file === FIRST) {
-      const { triggers, all } = undoSteps()
-      ok(`${triggers} ${all}`)
-      assert.deepEqual(snapshot(), then, '戻したあと')
+    assert.deepEqual(changed(after, shoot(after.columns)), [], `${file} の 2 回目`)
+    // 冒頭に書いた戻し方で、流す前とまったく同じ形に戻る
+    if (undo[file]) {
+      ok(undo[file]())
+      assert.deepEqual(shoot(), then, `${file} を戻したあと`)
       db.migrate(file)
     }
+    if (file === FIRST) seedRecruitment()
   }
 })
 
-test('権限だけ・定義だけの変化も見つける', { skip }, () => {
-  const then = snapshot()
-  const cases: [string, string][] = [
-    ['REVOKE EXECUTE ON FUNCTION person_may_support(users) FROM service_role', 'function person_may_support(users)'],
-    ['GRANT EXECUTE ON FUNCTION person_may_support(users) TO anon', 'function person_may_support(users)'],
-    ['ALTER FUNCTION withdraw_offer(uuid, uuid, text) SECURITY DEFINER', 'function withdraw_offer(uuid,uuid,text)'],
-    ['DROP TRIGGER settle_leads_on_change ON users', 'trigger users.settle_leads_on_change'],
-    ['ALTER TABLE offers ALTER COLUMN message DROP NOT NULL', 'column offers.message'],
+test('権限だけ・定義だけの変化も、前からある表に足した物・行の書き換えも見つける', { skip }, () => {
+  const then = shoot()
+  const cases: [string, string[]][] = [
+    ['REVOKE EXECUTE ON FUNCTION person_may_support(users) FROM service_role', ['function person_may_support(users)']],
+    ['GRANT EXECUTE ON FUNCTION person_may_support(users) TO anon', ['function person_may_support(users)']],
+    ['ALTER FUNCTION withdraw_offer(uuid, uuid, text) SECURITY DEFINER', ['function withdraw_offer(uuid,uuid,text)']],
+    ['REVOKE USAGE ON SEQUENCE cases_display_seq FROM service_role', ['sequence cases_display_seq']],
+    ['ALTER SEQUENCE cases_display_seq INCREMENT 2', ['sequence cases_display_seq']],
+    ['DROP TRIGGER settle_leads_on_change ON users', ['trigger users.settle_leads_on_change']],
+    ['ALTER TABLE offers ALTER COLUMN message DROP NOT NULL', ['column offers.message']],
+    ["ALTER TABLE offers ADD CONSTRAINT short_message CHECK (message <> 'x')", ['足した constraint offers.short_message']],
+    ['CREATE TRIGGER extra BEFORE INSERT ON offers FOR EACH ROW EXECUTE FUNCTION prevent_contribution_update()', ['足した trigger offers.extra']],
+    ['CREATE INDEX extra ON offers (message)', ['足した index offers.extra']],
+    ['ALTER TABLE offers ADD COLUMN extra text', ['足した column offers.extra']],
+    ['CREATE POLICY extra ON offers USING (true)', ['足した policy offers.extra']],
+    [`UPDATE users SET locale = 'en' WHERE id = '${P.次郎}'`, ['行 users']],
+    [`DELETE FROM contributions WHERE kind = 'THANKS'`, ['行 contributions']],
+    [`INSERT INTO audit_logs (action) VALUES ('x')`, ['行 audit_logs']],
+    // 新しい表と、その制約・索引は数えない
+    ['CREATE TABLE extra (id uuid PRIMARY KEY, user_id uuid REFERENCES users(id))', []],
   ]
-  for (const [change, name] of cases) {
-    const now = JSON.parse(ok(`BEGIN; ${change}; SELECT json_object_agg(name, md5(state)) FROM (${SNAPSHOT}) s; ROLLBACK`)) as Record<string, string>
-    assert.deepEqual(changed(then, now), [name], change)
+  for (const [change, names] of cases) {
+    // 途中の状態を読むので、変えたあとの形は同じトランザクションの中で取る
+    const half = Object.entries(then.columns)
+    const read = [half.slice(0, 40), half.slice(40)].map((x) => shotSql(Object.fromEntries(x)))
+    const shots = read.map((q) => JSON.parse(ok(`BEGIN; ${change}; ${q}; ROLLBACK`)) as Shot)
+    const now = { state: shots[0].state, rows: { ...shots[0].rows, ...shots[1].rows }, columns: then.columns }
+    assert.deepEqual(changed(then, now), names, change)
   }
 })

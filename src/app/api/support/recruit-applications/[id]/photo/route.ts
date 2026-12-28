@@ -4,10 +4,7 @@ import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { facePhotoResponse } from '@/lib/server/facePhotos'
 import { photoOfApplicant } from '@/lib/server/individualIdentity'
-import { closedResponse, loadRecruitment, requireRecruiter, serverError } from '@/lib/server/recruitments'
-
-// ない応募の番号でも、同じ関門を通して同じ答えにする
-const NOBODY = '00000000-0000-4000-8000-000000000000'
+import { closedResponse, loadRecruitment, NOBODY, requireRecruiter, serverError } from '@/lib/server/recruitments'
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const closed = closedResponse()

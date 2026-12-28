@@ -405,7 +405,8 @@
       "title": "Publicar o guardar tu registro",
       "empty": "Cuando se resuelva una consulta y tengas un registro, podrás publicarlo o guardar un certificado.",
       "certificate": "Guardar un certificado",
-      "certificateNote": "Reúne tu registro en un certificado A4 que puedes imprimir o guardar como PDF. Puedes usarlo sin publicar."
+      "certificateNote": "Reúne tu registro en un certificado A4 que puedes imprimir o guardar como PDF. Puedes usarlo sin publicar.",
+      "emptyRecruit": "Tendrás un registro cuando se resuelva una consulta en la que ayudaste o cuando una organización de apoyo confirme tu participación. Entonces podrás publicarlo o guardar un certificado."
     },
     "publication": {
       "shown": "En la página pública aparece",
@@ -436,8 +437,12 @@
       "stopFailedAgain": "No se pudo dejar de publicar. Tu registro sigue siendo público. Espera un momento y vuelve a pulsar el botón.",
       "unknownTitle": "Publicación de tu registro de contribuciones",
       "unknownLead": "No se pudo comprobar si tu registro es público. Espera un momento y vuelve a abrir esta pantalla. Si quieres dejar de publicarlo, puedes hacerlo ahora mismo con el botón de abajo.",
-      "stopFailedUnknown": "No se pudo dejar de publicar tu registro. Espera un momento y vuelve a pulsar el botón."
-    }
+      "stopFailedUnknown": "No se pudo dejar de publicar tu registro. Espera un momento y vuelve a pulsar el botón.",
+      "shownHelped": "El número de veces que participaste como ayudante"
+    },
+    "helped": "Voluntariado",
+    "helpedTimes": "{count, plural, one {# vez} other {# veces}}",
+    "helpedRecord": "Se registró tu ayuda en {name}"
   },
   "record": {
     "title": "Registro de contribuciones",
@@ -454,7 +459,10 @@
     "indicators": "Indicadores de los ODS de las consultas resueltas",
     "howCounted": "Se cuentan las consultas que quien pidió ayuda confirmó como resueltas. También se cuentan como resueltas las consultas en las que esa persona no respondió durante 14 días después de que quien la apoyó informara de la resolución.",
     "indicatorNote": "En las consultas sobre peligro para la vida, violencia o situaciones similares, y en las de menores de 18 años, no se incluyen los indicadores. Además, una consulta puede tener dos o más indicadores. Por eso, la suma por indicador puede no coincidir con el número de consultas.",
-    "ownMethod": "Los indicadores se basan en los indicadores globales de los ODS, pero esta forma de contar es propia de {issuer} y no la han establecido ni avalado las Naciones Unidas ni otros organismos similares."
+    "ownMethod": "Los indicadores se basan en los indicadores globales de los ODS, pero esta forma de contar es propia de {issuer} y no la han establecido ni avalado las Naciones Unidas ni otros organismos similares.",
+    "helped": "Veces que participó como ayudante",
+    "leadHelped": "Ashita mo samasama es un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas. En esta página, alguien que ayudó en las actividades de una organización de apoyo comparte su propio registro. No se muestra ningún nombre.",
+    "helpedCounted": "Las veces que participó como ayudante son las que confirmó la organización de apoyo que pidió la ayuda."
   },
   "certificate": {
     "title": "Guardar un certificado",
@@ -484,7 +492,10 @@
     "pdfIphone": "En iPhone, toca el botón de compartir de la pantalla de impresión y elige «Guardar en Archivos».",
     "printBlocked": "Si la pantalla de impresión no se abre, abre esta página en Safari o Chrome.",
     "afterHandingOverPublished": "Las copias en papel y los PDF que hayas entregado siguen en manos de quien los tiene, aunque dejes de publicar.",
-    "checkOnline": "Este registro solo se puede comprobar en la página web indicada a continuación mientras la persona lo mantenga público. La página web no muestra el nombre de la persona. Las cifras que aparecen en ella pueden cambiar después de la fecha de emisión de este certificado."
+    "checkOnline": "Este registro solo se puede comprobar en la página web indicada a continuación mientras la persona lo mantenga público. La página web no muestra el nombre de la persona. Las cifras que aparecen en ella pueden cambiar después de la fecha de emisión de este certificado.",
+    "introHelped": "La persona indicada arriba ayudó en actividades de organizaciones de apoyo a través de Ashita mo samasama, un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas.",
+    "introBoth": "La persona indicada arriba ayudó a resolver consultas y colaboró en actividades de organizaciones de apoyo a través de Ashita mo samasama, un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas.",
+    "noRecordRecruit": "Todavía no tienes registros. Tendrás uno cuando se resuelva una consulta en la que ayudaste o cuando una organización de apoyo confirme tu participación. Entonces podrás guardar un certificado."
   },
   "invitations": {
     "title": "{name} te ha invitado",
@@ -1036,7 +1047,9 @@
       "cancel": "Cancelar mi participación",
       "cancelNote": "Si cancelas, no podrás volver a presentarte a esta oportunidad.",
       "cancelDo": "Cancelar mi participación",
-      "withoutConsent": "Ver o retirar mis solicitudes sin aceptar"
+      "withoutConsent": "Ver o retirar mis solicitudes sin aceptar",
+      "erased": "Han pasado 90 días desde el día de la actividad, así que se borraron los datos que compartiste y los mensajes.",
+      "wrong": "Contáctanos si no es correcto"
     },
     "share": {
       "canWithdraw": "Puedes retirarla hasta que se confirme tu participación.",
@@ -1147,7 +1160,8 @@
       "NOT_LISTED": "Solo pueden publicar oportunidades las organizaciones aprobadas por nuestro equipo.",
       "POST_LIMIT": "Puedes publicar hasta 10 oportunidades al día. Inténtalo de nuevo mañana.",
       "TEAM_FULL": "Ya no quedan plazas. Aumenta el número de personas para confirmar a más gente.",
-      "OWN_MEMBER": "Esta persona ya es miembro de tu organización, así que no se puede confirmar."
+      "OWN_MEMBER": "Esta persona ya es miembro de tu organización, así que no se puede confirmar.",
+      "OWN_APPLICATION": "No puedes confirmar tu propia asistencia. Pídeselo a otra persona de la organización."
     },
     "shared": {
       "name": "Nombre real",
@@ -1169,7 +1183,10 @@
       "LEFT": "Cancelaste tu participación",
       "REMOVED": "La organización canceló tu participación",
       "STOPPED": "La oportunidad se canceló",
-      "ENDED": "Tu solicitud se canceló porque durante un tiempo no podías apoyar en la app (por ejemplo, por una suspensión o porque dejaste de apoyar)"
+      "ENDED": "Tu solicitud se canceló porque durante un tiempo no podías apoyar en la app (por ejemplo, por una suspensión o porque dejaste de apoyar)",
+      "ATTENDED": "Tu ayuda quedó registrada",
+      "ABSENT": "La organización registró que no participaste",
+      "REVOKED": "El equipo de Ashita mo samasama anuló el registro de tu ayuda"
     },
     "team": {
       "none": "No has publicado ninguna oportunidad.",
@@ -1183,10 +1200,7 @@
       "withdrawn": "Alguien que dejó el servicio",
       "confirm": "Confirmar",
       "decline": "Esta vez no",
-      "declineNote": "No se puede deshacer.",
-      "declineDo": "Rechazar",
       "remove": "Cancelar su participación",
-      "removeNote": "No se puede deshacer y no podrá volver a presentarse.",
       "useOnly": "Usa estos datos solo para comunicarte sobre esta oportunidad.",
       "menu": "Más acciones",
       "edit": "Editar la oportunidad",
@@ -1195,8 +1209,52 @@
       "cancel": "Cancelar la oportunidad",
       "cancelNote": "No se puede deshacer. Quienes se presentaron podrán ver en la app que se canceló. Solo recibirán un correo quienes tengan activados los avisos por correo.",
       "cancelDo": "Cancelarla",
-      "content": "Detalles"
+      "content": "Detalles",
+      "openTalk": "Abrir los mensajes",
+      "attended": "Vino",
+      "absent": "No vino",
+      "unsettled": "Asistencia sin registrar: {count}",
+      "erased": "Han pasado 90 días desde el día de la actividad, así que se borraron los datos de quienes se presentaron.",
+      "ask": {
+        "DECLINE": {
+          "title": "Esta vez no",
+          "note": "No se puede deshacer.",
+          "do": "Rechazar"
+        },
+        "CANCEL": {
+          "title": "Cancelar su participación",
+          "note": "No se puede deshacer y no podrá volver a presentarse.",
+          "do": "Cancelar su participación"
+        },
+        "ATTENDED": {
+          "title": "Vino",
+          "note": "Si confirmas que vino, esta ayuda se añadirá a su registro de contribución social. No se puede cambiar después.",
+          "do": "Confirmar"
+        },
+        "ABSENT": {
+          "title": "No vino",
+          "note": "Si confirmas que no vino, esa persona verá «La organización registró que no participaste». No se puede cambiar después.",
+          "do": "Confirmar"
+        }
+      }
     },
-    "mailNotSaved": "Te has presentado, pero no pudimos activar los avisos por correo. Actívalos en Mi página."
+    "mailNotSaved": "Te has presentado, pero no pudimos activar los avisos por correo. Actívalos en Mi página.",
+    "talk": {
+      "title": "Mensajes con la organización",
+      "expires": "Los mensajes se borran 90 días después del día de la actividad.",
+      "empty": "Todavía no hay mensajes.",
+      "colleague": "Otra persona del equipo",
+      "message": "Mensaje",
+      "send": "Enviar",
+      "closed": "Esta conversación terminó.",
+      "needConsent": "Los términos han cambiado. Para enviar mensajes, tienes que aceptar los nuevos.",
+      "toConsent": "Revisar los términos",
+      "gone": "No se puede mostrar esta conversación.",
+      "loadFailed": "No se pudo cargar. Vuelve a abrir la página.",
+      "listFailed": "No se pudieron cargar los mensajes de las oportunidades para ayudar. Vuelve a abrir la página.",
+      "sendFailed": "No se pudo enviar. Inténtalo de nuevo.",
+      "tooMany": "Has llegado al límite de mensajes por hora. Inténtalo más tarde.",
+      "paused": "Ahora no se pueden enviar mensajes."
+    }
   }
 }

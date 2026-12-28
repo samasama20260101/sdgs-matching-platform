@@ -83,3 +83,15 @@ test('DB の制約と、値の範囲が同じ', () => {
   assert.match(sql, new RegExp(`capacity BETWEEN 1 AND ${r.RECRUITMENT_CAPACITY_MAX}\\)`))
   assert.match(sql, new RegExp(`char_length\\(shared_note\\) <= ${r.APPLICATION_NOTE_MAX}\\)`))
 })
+
+test('確定できる日: 日を決めた手伝いは当日から、期限までの手伝いはいつでも', () => {
+  assert.deepEqual([['DAY', '2027-01-21'], ['DAY', '2027-01-20'], ['DAY', '2027-01-19'], ['UNTIL', '2027-02-01']].map(([dateKind, heldOn]) => r.canSettle({ dateKind: dateKind as 'DAY' | 'UNTIL', heldOn }, '2027-01-20')), [false, true, true, true])
+})
+
+test('やりとり: 参加が決まってから書け、取り消し・来なかったあとは読むだけ。返事の前・見送り・退会・片付けのあとはない', () => {
+  const state = (status: r.ApplicationStatus, o: object = {}) => r.talkState({ status, decidedAt: '2027-01-01T00:00:00Z', withdrawn: false, erased: false, ...o })
+  assert.deepEqual((['CONFIRMED', 'ATTENDED', 'ABSENT', 'CANCELLED', 'APPLIED', 'DECLINED', 'WITHDRAWN'] as const).map((s) => state(s)), ['OPEN', 'OPEN', 'READ', 'READ', 'NONE', 'NONE', 'NONE'])
+  // 返事の前に取り消しになった応募には、やりとりがない
+  assert.equal(state('CANCELLED', { decidedAt: null }), 'NONE')
+  for (const s of ['CONFIRMED', 'ATTENDED', 'ABSENT', 'CANCELLED'] as const) assert.deepEqual([state(s, { withdrawn: true }), state(s, { erased: true })], ['NONE', 'NONE'])
+})

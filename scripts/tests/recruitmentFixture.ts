@@ -13,6 +13,18 @@ export const JOB = id(31), JOB_B = id(32), OTHER_JOB = id(33)
 export const NAME = { 花子: '本名 花子', 次郎: '本名 次郎', 三郎: '本名 三郎' }
 export const today = "(now() AT TIME ZONE 'Asia/Tokyo')::date"
 
+// 相談・申し出・やりとり・社会貢献の記録・同意のある人たち
+export const LIFE = `
+  INSERT INTO cases (id, title, description_free, owner_user_id, status, display_id) VALUES ('${id(51)}', '題', '本文', '${P.相談者}', 'MATCHED', 'C-1'), ('${id(52)}', '題', '本文', '${P.相談者}', 'OPEN', 'C-2'), ('${id(53)}', '題', '本文', '${P.花子}', 'OPEN', 'C-3');
+  INSERT INTO offers (id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, created_by_user_id, message, status, accepted_order, accepted_at) VALUES
+    ('${id(61)}', '${id(51)}', 'INDIVIDUAL', '${P.花子}', NULL, '${P.花子}', '手伝います', 'ACCEPTED', 1, now()), ('${id(62)}', '${id(51)}', 'ORGANIZATION', '${P.管理者}', '${ORG}', '${P.管理者}', '手伝います', 'ACCEPTED', 2, now()),
+    ('${id(63)}', '${id(52)}', 'INDIVIDUAL', '${P.花子}', NULL, '${P.花子}', '手伝います', 'PENDING', NULL, NULL), ('${id(64)}', '${id(53)}', 'ORGANIZATION', '${P.他団体の管理者}', '${OTHER_ORG}', '${P.他団体の管理者}', '手伝います', 'PENDING', NULL, NULL);
+  INSERT INTO messages (id, case_id, sender_user_id, content, sender_display_name_snapshot, sender_role_snapshot) VALUES ('${id(71)}', '${id(51)}', '${P.花子}', 'やりとり', '${NAME.花子}', 'SUPPORTER');
+  INSERT INTO contributions (id, user_id, case_id, kind, points) VALUES ('${id(81)}', '${P.花子}', '${id(51)}', 'RESOLVED', 1);
+  INSERT INTO record_publications (user_id, token) VALUES ('${P.花子}', 'abcdefghijklmnopqrstuv');
+  UPDATE organization_memberships SET public_name = '公開 花子' WHERE user_id = '${P.メンバー}';
+  UPDATE supporter_profiles SET photo_path = user_id || '/${id(91)}.jpg' WHERE user_id = '${P.花子}'`
+
 // before: この移行より前までの DB にする(今までの動きと比べるとき。募集の表はない)
 export function recruitmentDb(name: string, port: number, before?: string) {
   const db = disposablePostgres(name, port)
@@ -63,10 +75,13 @@ export function recruitmentDb(name: string, port: number, before?: string) {
       return r.application_id as string
     },
     decide: (application: string, action: string, org = ORG) => rpc(`decide_application('${application}', '${org}', '${P.管理者}', '${action}')`),
+    settle: (application: string, attended: boolean, actor = P.管理者, org = ORG) => rpc(`settle_attendance('${application}', '${org}', '${actor}', ${attended})`),
     leave: (application: string, user: string, expected: string) => rpc(`leave_recruitment('${application}', '${user}', '${expected}')`),
     // 応募の状態・取り消した側・知らせる相手
     state: (application: string) => ok(`SELECT concat_ws(' ', status, cancelled_by, notice_due) FROM recruitment_applications WHERE id = '${application}'`),
     copy: (application: string) => ok(`SELECT concat_ws('|', shared_name, shared_skill_areas::text, shared_region_country, shared_region_code, shared_remote_ok::text, shared_note) FROM recruitment_applications WHERE id = '${application}'`),
+    // 手伝いの記録の行(種類と、だれの記録か)
+    helped: (application: string) => ok(`SELECT string_agg(kind || ' ' || user_id, ',' ORDER BY created_at, kind DESC) FROM contributions WHERE recruitment_application_id = '${application}'`),
     jobState: (job: string) => ok(`SELECT concat_ws(' ', status, cancelled_by) FROM recruitments WHERE id = '${job}'`),
     counts: () => JSON.parse(ok(`SELECT recruitment_counts(ARRAY(SELECT id FROM recruitments))`)) as Record<string, Record<string, number>>,
     // first を流して 0.6 秒そのまま置き、そのあいだに second を流す。どちらも commit できたかと、second の答えを返す

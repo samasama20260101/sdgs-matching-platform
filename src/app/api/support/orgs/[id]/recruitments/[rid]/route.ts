@@ -4,7 +4,7 @@ import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { todayInTokyo } from '@/lib/domain/age'
-import { parseRecruitment } from '@/lib/domain/recruitment'
+import { canSettle, parseRecruitment } from '@/lib/domain/recruitment'
 import { sendRecruitmentNoticesSoon } from '@/lib/server/recruitmentNotices'
 import { applicantsFor, callRecruitmentRpc, loadRecruitment, recruitmentCounts, recruitmentItems, recruitmentRow, refuse, requireRecruiter, serverError } from '@/lib/server/recruitments'
 
@@ -18,8 +18,14 @@ export async function GET(request: Request, { params }: Context) {
   try {
     const row = await loadRecruitment(rid)
     if (!row || row.organization_id !== auth.organizationId) return refuse('NOT_FOUND')
-    const [[{ issueAreas: _issueAreas, ...recruitment }], applicants] = await Promise.all([recruitmentCounts([row.id]).then((counts) => recruitmentItems([row], counts)), applicantsFor(row.id)])
-    return NextResponse.json({ canManage: auth.owner, closedByHand: row.status === 'CLOSED', recruitment, applicants })
+    const [[{ issueAreas: _issueAreas, ...recruitment }], applicants] = await Promise.all([recruitmentCounts([row.id]).then((counts) => recruitmentItems([row], counts)), row.erased_at ? [] : applicantsFor(row.id)])
+    return NextResponse.json({
+      canManage: auth.owner, closedByHand: row.status === 'CLOSED', recruitment, applicants,
+      // 来てくれた・来なかったを確定できる日になったか
+      canSettle: canSettle({ dateKind: row.date_kind, heldOn: row.held_on }, todayInTokyo()),
+      // 90 日の片付けが済み、応募した人の情報がない
+      erased: row.erased_at !== null,
+    })
   } catch (e) {
     return serverError('organization detail', e)
   }

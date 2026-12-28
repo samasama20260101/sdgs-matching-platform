@@ -25,7 +25,7 @@ function Applications() {
     <Rows>
       {data.applications.map((a) => (
         <LinkRow key={a.id} href={`/support/applications/${a.id}`} note={<span className="flex flex-col"><span>{whenText(a)}</span><span>{a.organizationName}</span></span>}>
-          <span className="flex flex-col"><span className="wrap-anywhere font-bold">{a.title}</span><span className={a.view === 'CONFIRMED' ? 'text-leaf-ink' : undefined}>{t(`view.${a.view}`)}</span></span>
+          <span className="flex flex-col"><span className="wrap-anywhere font-bold">{a.title}</span><span className={a.view === 'CONFIRMED' || a.view === 'ATTENDED' ? 'text-leaf-ink' : undefined}>{t(`view.${a.view}`)}</span></span>
         </LinkRow>
       ))}
     </Rows>

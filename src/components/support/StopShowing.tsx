@@ -8,6 +8,7 @@ import { apiFetch } from '@/lib/client/api'
 import { useReadyMe } from '@/components/app/SessionProvider'
 import { Button, ErrorNote, Frame, Lead } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
+import { useApplied } from '@/components/support/useApplied'
 
 function Item({ kind, text, path }: { kind: 'photo' | 'name'; text: string; path: string }) {
   const t = useTranslations('support.stopShowing')
@@ -53,9 +54,10 @@ export function StopShowing() {
   )
 }
 
-// 同意しなくても、自分の手伝いの応募を見て取り下げられるようにする入口(#242)
+// 同意しなくても、自分の手伝いの応募を見て取り下げられるようにする入口(#242)。手伝いの募集を閉じている環境では、応募がある人にだけ出す
 export function MyApplicationsLink() {
   const t = useTranslations('support.recruit.mine')
   const me = useReadyMe()
-  return me?.recruitmentsOpen && me.faces.individual ? <ButtonLink href="/support/applications" variant="quiet" className="text-left">{t('withoutConsent')}</ButtonLink> : null
+  const applied = useApplied(me?.recruitmentsOpen === false && me.faces.individual !== null)
+  return me?.faces.individual && (me.recruitmentsOpen || applied) ? <ButtonLink href="/support/applications" variant="quiet" className="text-left">{t('withoutConsent')}</ButtonLink> : null
 }

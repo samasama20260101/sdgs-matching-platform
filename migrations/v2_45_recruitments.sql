@@ -23,7 +23,7 @@
 --   外しているあいだは、退会した人の写しが残り、止めた団体の募集も中止にならない。原因を直したら、この移行を流し直して trigger を戻し、
 --   外していたあいだに退会した人・止めた団体の分を片付ける(docs/operations.md §5.9)
 --   機能を閉じるだけなら、アプリの RECRUITMENTS_OPEN を外す(DB は変えなくてよい)。
---   すべて消すとき(募集・応募・やりとりが消える): 上の 3 行のあと、次を流す。前からある関数は消さない(person_may_support を消すと、退会も停止も、支え手を選ぶこともできなくなる)
+--   すべて消すとき(募集・応募・やりとりが消える): v2_46 を流してあれば、先に v2_46 の戻し方を流す。上の 3 行のあと、次を流す。前からある関数は消さない(person_may_support を消すと、退会も停止も、支え手を選ぶこともできなくなる)
 --     DROP TABLE recruitment_messages, recruitment_applications, recruitments;
 --     DROP FUNCTION end_applications_of_person(), end_applications_of_supporter(), cancel_recruitments_of_organization(), cancel_open_applications(uuid, boolean),
 --       refuse_unlisted_recruitment(), refuse_closed_recruitment_message(), apply_to_recruitment(uuid, uuid, boolean, boolean, boolean, text), leave_recruitment(uuid, uuid, text),

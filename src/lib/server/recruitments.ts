@@ -1,10 +1,11 @@
 import 'server-only'
 
 // 手伝いの募集と応募(#242)。API の入口の関門と、返す形をここで決める。
-//   - どの API も、入口が閉じていれば 403(recruitmentsOpen)。支える側の関門(requireFace)と、公開の一覧に載る団体か(isListedSupporter)を毎回見る。
+//   - 入口が閉じていれば 403(recruitmentsOpen)。通すのは、自分の応募を見る・取り下げる・参加を取り消す・やりとりを読むことだけ(requireApplicant)。支える側の関門(requireFace)と、公開の一覧に載る団体か(isListedSupporter)を毎回見る。
 //     requireFace の organizationApproved は、コーディネーターの契約だけでも true になるので使わない
 //   - 見られない物は、理由を分けずに 404 を返す
 //   - 団体に返すのは、応募の写し(shared_*)だけ。支え手の登録(supporter_profiles)を読んで返さない(支え手向け利用規約 第5条2項)
+//   - 参加が決まった人と団体のやりとりは recruitmentThread.ts だけが読む
 //   - 運営に返すのは、募集の中身と、状態ごとの人数だけ。応募の行は読まない(プライバシーポリシー 第10条・第11条1項)
 // 写しを読むファイルは scripts/tests/recruitmentReaders.test.ts が固定する
 import { NextResponse } from 'next/server'
@@ -18,7 +19,7 @@ import { applicantPhotoShown, applicantShown, recruitmentPhase, takenPlaces, typ
 import { withFacePhoto } from './individualIdentity'
 import { myOrgRole } from './orgAccess'
 import { retryDeadlock } from './retryDeadlock'
-import { requireFace } from './supportAuth'
+import { requireFace, supporterConsentResponse } from './supportAuth'
 import type { ResolvedFace } from './supportCases'
 
 type Refused = { response: NextResponse }
@@ -31,6 +32,7 @@ const STATUS: Record<string, [number, string]> = {
   NOT_LISTED: [403, '承認された支援団体だけが使えます'],
   NOT_ALLOWED: [403, 'この操作はできません'],
   OWN_ORGANIZATION: [403, '所属する団体の募集には応募できません'],
+  OWN_APPLICATION: [403, '自分の手伝いは、自分では確定できません'],
   NOT_FOUND: [404, 'Not found'],
   CLOSED: [409, 'この募集は締め切りました'],
   FULL: [409, '定員に達しました'],
@@ -38,6 +40,8 @@ const STATUS: Record<string, [number, string]> = {
   CHANGED: [409, 'ほかの操作で状態が変わりました'],
   HAS_APPLICANTS: [409, '応募した人がいるので、人数と締め切り以外は変更できません'],
   BELOW_CONFIRMED: [409, '参加が決まった人数より少なくできません'],
+  TALK_CLOSED: [409, 'このやりとりは終了しました'],
+  NOT_YET: [409, '手伝いの日になると確定できます'],
   FINISHED: [409, 'この募集は終わりました'],
   RATE_LIMIT: [429, '回数の上限に達しました。時間をおいて、もう一度お試しください'],
 }
@@ -50,6 +54,9 @@ export function serverError(where: string, error: unknown): NextResponse {
   console.error(`[recruitments] ${where}:`, error)
   return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
 }
+
+// ない団体の番号。ない応募の番号でも、同じ関門を通して同じ答えにする
+export const NOBODY = '00000000-0000-4000-8000-000000000000'
 
 export const closedResponse = (): NextResponse | null => (recruitmentsOpen() ? null : refuse('RECRUITMENTS_CLOSED'))
 
@@ -75,12 +82,14 @@ export async function requirePerson(request: Request): Promise<Person | Refused>
 }
 
 // 自分の応募を見る・取り下げる・参加を取り消す人。いつでもできる約束(支え手向け利用規約 第5条4項)なので、規約に同意し直していない人・
-// 支え手の登録が止まった人も通す。読む行は、必ず本人の応募だけに絞る
-export async function requireApplicant(request: Request): Promise<{ userId: string } | Refused> {
-  const closed = closedResponse()
+// 支え手の登録が止まった人も、入口を閉じたあとも通す。読む行は、必ず本人の応募だけに絞る。
+// sending: 団体に文を送る。これは入口が開いているときに、今の規約に同意した人だけができる
+export async function requireApplicant(request: Request, sending = false): Promise<{ userId: string } | Refused> {
+  const closed = sending ? closedResponse() : null
   if (closed) return { response: closed }
-  const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: true })
-  return 'response' in auth ? auth : { userId: auth.appUser.id }
+  const auth = await requireActiveAppUser(request, { roles: ['PERSON'], allowOutdatedConsent: !sending })
+  if ('response' in auth) return auth
+  return sending && !auth.consents.supporter ? { response: supporterConsentResponse() } : { userId: auth.appUser.id }
 }
 
 type Member = { userId: string; organizationId: string; owner: boolean }
@@ -114,11 +123,11 @@ export async function requireRecruitmentAdmin(request: Request): Promise<{ userI
 // ---------------------------------------------------------------------------
 // 募集
 // ---------------------------------------------------------------------------
-const RECRUITMENT_COLUMNS = 'id, organization_id, created_by_user_id, title, body, date_kind, held_on, starts_at, ends_at, capacity, apply_by, region_code, place, remote_ok, payment, insurance, status, cancelled_by, created_at'
+const RECRUITMENT_COLUMNS = 'id, organization_id, created_by_user_id, title, body, date_kind, held_on, starts_at, ends_at, capacity, apply_by, region_code, place, remote_ok, payment, insurance, status, cancelled_by, erased_at, created_at'
 export type RecruitmentRow = {
   id: string; organization_id: string; created_by_user_id: string | null; title: string; body: string; date_kind: 'DAY' | 'UNTIL'; held_on: string; starts_at: string | null; ends_at: string | null
   capacity: number; apply_by: string; region_code: string | null; place: string | null; remote_ok: boolean; payment: string | null; insurance: 'COVERED' | 'NONE'
-  status: RecruitmentStatus; cancelled_by: string | null; created_at: string
+  status: RecruitmentStatus; cancelled_by: string | null; erased_at: string | null; created_at: string
 }
 export type RegionName = { local: string; en: string | null }
 export type RecruitmentItem = RecruitmentInput & {
@@ -236,6 +245,30 @@ export async function myApplication(userId: string, by: { id: string } | { recru
   const { data, error } = await supabaseAdmin.from('recruitment_applications').select(APPLICATION_COLUMNS).eq('user_id', userId).eq(column, value).maybeSingle()
   if (error) throw error
   return data as unknown as ApplicationRow | null
+}
+
+export async function loadApplications(ids: readonly string[]): Promise<ApplicationRow[]> {
+  if (ids.length === 0) return []
+  const { data, error } = await supabaseAdmin.from('recruitment_applications').select(APPLICATION_COLUMNS).in('id', [...ids])
+  if (error) throw error
+  return (data ?? []) as unknown as ApplicationRow[]
+}
+
+// 応募 1 件と、その募集(やりとりで、だれの応募かを確かめるとき)
+export async function loadApplication(id: string): Promise<{ application: ApplicationRow; row: RecruitmentRow } | null> {
+  if (!isUuid(id)) return null
+  const application = (await loadApplications([id]))[0] ?? null
+  const row = application && await loadRecruitment(application.recruitment_id)
+  return application && row ? { application, row } : null
+}
+
+// 運営が手伝いの記録を取り消した応募(revoke_help_record、v2_46)
+export async function revokedHelp(applications: readonly ApplicationRow[]): Promise<Set<string>> {
+  const ids = applications.filter((a) => a.status === 'ATTENDED').map((a) => a.id)
+  if (ids.length === 0) return new Set()
+  const { data, error } = await supabaseAdmin.from('contributions').select('recruitment_application_id').eq('kind', 'CORRECTION').in('recruitment_application_id', ids)
+  if (error) throw error
+  return new Set((data ?? []).map((c) => c.recruitment_application_id as string))
 }
 
 // 団体に見せる応募した人。利用者の id・電話番号・メールは返さない。name が null なのは退会した人

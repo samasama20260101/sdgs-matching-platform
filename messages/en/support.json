@@ -405,7 +405,8 @@
       "title": "Publish or save your record",
       "empty": "Once a request is resolved and you have a record, you can publish it or save a certificate.",
       "certificate": "Save a certificate",
-      "certificateNote": "Puts your record on an A4 certificate you can print or save as a PDF. You can use it without publishing."
+      "certificateNote": "Puts your record on an A4 certificate you can print or save as a PDF. You can use it without publishing.",
+      "emptyRecruit": "You get a record when a request you helped with is resolved, or when a support organization confirms that you volunteered. Once you have a record, you can publish it or save a certificate."
     },
     "publication": {
       "shown": "On the public page",
@@ -436,8 +437,12 @@
       "stopFailedAgain": "Couldn't stop publishing. Your record is still public. Please wait a while and press the button again.",
       "unknownTitle": "Public access to your contribution record",
       "unknownLead": "We couldn't check whether your record is public. Please open this screen again later. If you want to stop publishing it, you can do so now with the button below.",
-      "stopFailedUnknown": "We couldn't stop publishing your record. Please press the button again later."
-    }
+      "stopFailedUnknown": "We couldn't stop publishing your record. Please press the button again later.",
+      "shownHelped": "The number of times you volunteered"
+    },
+    "helped": "Volunteering",
+    "helpedTimes": "{count, plural, one {# time} other {# times}}",
+    "helpedRecord": "Your help at {name} was recorded"
   },
   "record": {
     "title": "Contribution record",
@@ -454,7 +459,10 @@
     "indicators": "SDG indicators of the resolved requests",
     "howCounted": "This counts requests that the person who asked for help confirmed as resolved. It also counts requests as resolved when that person did not reply for 14 days after a supporter reported them resolved.",
     "indicatorNote": "For requests involving danger to life, violence or similar concerns, and requests from people under 18, indicators are left out. One request can also have two or more indicators. For these reasons, the numbers by indicator may not add up to the number of requests.",
-    "ownMethod": "The indicators are based on the SDG global indicators, but this way of counting is {issuer}'s own and is not set or endorsed by the United Nations or any other such body."
+    "ownMethod": "The indicators are based on the SDG global indicators, but this way of counting is {issuer}'s own and is not set or endorsed by the United Nations or any other such body.",
+    "helped": "Times volunteered",
+    "leadHelped": "Ashita mo samasama is a service that connects people who ask for help with support organizations and others. On this page, someone who volunteered with a support organization is sharing their own record. No name is shown.",
+    "helpedCounted": "The number of times volunteered is how many times a support organization that asked for help confirmed that the person took part."
   },
   "certificate": {
     "title": "Save a certificate",
@@ -484,7 +492,10 @@
     "pdfIphone": "On iPhone, tap the share button on the print screen and choose “Save to Files”.",
     "printBlocked": "If the print screen doesn't open, open this page in Safari or Chrome.",
     "afterHandingOverPublished": "Paper copies and PDFs you have given out stay with the people who have them, even if you stop publishing.",
-    "checkOnline": "This record can be checked on the web page below only while the person keeps it public. The web page does not show the person's name. The figures on it may change after this certificate's issue date."
+    "checkOnline": "This record can be checked on the web page below only while the person keeps it public. The web page does not show the person's name. The figures on it may change after this certificate's issue date.",
+    "introHelped": "The person named above has volunteered with support organizations through Ashita mo samasama, a service that connects people who ask for help with support organizations and others.",
+    "introBoth": "The person named above has helped resolve requests and volunteered with support organizations through Ashita mo samasama, a service that connects people who ask for help with support organizations and others.",
+    "noRecordRecruit": "You have no record yet. You get one when a request you helped with is resolved, or when a support organization confirms that you volunteered. Then you can save a certificate."
   },
   "invitations": {
     "title": "{name} has invited you",
@@ -1036,7 +1047,9 @@
       "cancel": "Cancel my place",
       "cancelNote": "If you cancel, you can't apply to this opportunity again.",
       "cancelDo": "Cancel my place",
-      "withoutConsent": "View or withdraw my applications without agreeing"
+      "withoutConsent": "View or withdraw my applications without agreeing",
+      "erased": "It has been 90 days since the day of the activity, so what you shared and the messages have been deleted.",
+      "wrong": "Contact us if this is wrong"
     },
     "share": {
       "canWithdraw": "You can withdraw until your place is confirmed.",
@@ -1147,7 +1160,8 @@
       "NOT_LISTED": "Only support organizations approved by our team can post opportunities.",
       "POST_LIMIT": "You can post up to 10 opportunities a day. Please try again tomorrow.",
       "TEAM_FULL": "All places are filled. Increase the number of people to confirm more.",
-      "OWN_MEMBER": "This person is now a member of your organization, so they can't be confirmed."
+      "OWN_MEMBER": "This person is now a member of your organization, so they can't be confirmed.",
+      "OWN_APPLICATION": "You can't confirm your own attendance. Please ask another member of the organization to do it."
     },
     "shared": {
       "name": "Real name",
@@ -1169,7 +1183,10 @@
       "LEFT": "You cancelled your place",
       "REMOVED": "The organization cancelled your place",
       "STOPPED": "The opportunity was cancelled",
-      "ENDED": "Your application was cancelled because you couldn't act as a supporter for a time (for example, your account was suspended or you stopped being a supporter)"
+      "ENDED": "Your application was cancelled because you couldn't act as a supporter for a time (for example, your account was suspended or you stopped being a supporter)",
+      "ATTENDED": "Your help was recorded",
+      "ABSENT": "The organization recorded that you didn't come",
+      "REVOKED": "The team that runs Ashita mo samasama cancelled this record of your help"
     },
     "team": {
       "none": "You haven't posted any opportunities.",
@@ -1183,10 +1200,7 @@
       "withdrawn": "Someone who left the service",
       "confirm": "Confirm",
       "decline": "Not this time",
-      "declineNote": "This can't be undone.",
-      "declineDo": "Decline",
       "remove": "Cancel their place",
-      "removeNote": "This can't be undone, and they can't apply again.",
       "useOnly": "Use these details only to contact people about this opportunity.",
       "menu": "More actions",
       "edit": "Edit opportunity",
@@ -1195,8 +1209,52 @@
       "cancel": "Cancel opportunity",
       "cancelNote": "This can't be undone. People who applied can see in the app that it was cancelled. Only those who turned on email notifications will get an email.",
       "cancelDo": "Cancel it",
-      "content": "Details"
+      "content": "Details",
+      "openTalk": "Open messages",
+      "attended": "They came",
+      "absent": "They didn't come",
+      "unsettled": "Attendance not yet recorded: {count}",
+      "erased": "It has been 90 days since the day of the activity, so applicants' details have been deleted.",
+      "ask": {
+        "DECLINE": {
+          "title": "Not this time",
+          "note": "This can't be undone.",
+          "do": "Decline"
+        },
+        "CANCEL": {
+          "title": "Cancel their place",
+          "note": "This can't be undone, and they can't apply again.",
+          "do": "Cancel their place"
+        },
+        "ATTENDED": {
+          "title": "They came",
+          "note": "If you confirm that they came, this will be added to their contribution record. You can't change it later.",
+          "do": "Confirm"
+        },
+        "ABSENT": {
+          "title": "They didn't come",
+          "note": "If you confirm that they didn't come, they will see “The organization recorded that you didn't come”. You can't change it later.",
+          "do": "Confirm"
+        }
+      }
     },
-    "mailNotSaved": "You've applied, but we couldn't turn on email notifications. Please set them on My page."
+    "mailNotSaved": "You've applied, but we couldn't turn on email notifications. Please set them on My page.",
+    "talk": {
+      "title": "Messages with the organization",
+      "expires": "Messages are deleted 90 days after the day of the activity.",
+      "empty": "No messages yet.",
+      "colleague": "Another member",
+      "message": "Message",
+      "send": "Send",
+      "closed": "This conversation has ended.",
+      "needConsent": "Our terms have changed. To send messages, you need to agree to the new terms.",
+      "toConsent": "Review the terms",
+      "gone": "This conversation can't be shown.",
+      "loadFailed": "Couldn't load. Please reopen the page.",
+      "listFailed": "Couldn't load messages about volunteer opportunities. Please reopen the page.",
+      "sendFailed": "Couldn't send. Please try again.",
+      "tooMany": "You've reached the hourly limit for messages. Please try again later.",
+      "paused": "Messages can't be sent right now."
+    }
   }
 }
