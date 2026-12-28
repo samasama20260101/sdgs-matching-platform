@@ -68,7 +68,7 @@ function OfferCard({ offer, canChoose, full, onAct }: { offer: ConsulteeOffer; c
       {offer.invitedByName && <p className="m-0 text-note text-ink-soft">{t('invitedBy', { name: offer.invitedByName })}</p>}
       <div id={bodyId} className="flex flex-col gap-2">
         <p className={cx('m-0 text-lead leading-[1.7]', opened ? 'whitespace-pre-wrap' : 'line-clamp-2')}>{offer.message}</p>
-        {opened && offer.remoteOk && <Facts><span>{t('remote')}</span></Facts>}
+        {offer.remoteOk && <Facts><span>{t('remote')}</span></Facts>}
       </div>
       {canChoose && (
         <div className="flex flex-col">

@@ -319,7 +319,7 @@
     "withdrawNoLineBody": "Si no puedes entrar en LINE, puedes borrar tu cuenta dejando la conexión con LINE. Puedes quitar la conexión en la app de LINE, en Ajustes > Cuenta > Apps autorizadas.",
     "withdrawNoLineYes": "Borrar mi cuenta y dejar la conexión con LINE",
     "translate": "Traducción de mensajes",
-    "translateNote": "Cuando tú o la otra persona pulsáis «Ver traducción», los mensajes se envían a una empresa de IA (Estados Unidos)",
+    "translateNote": "Al pulsar «Ver traducción» (tú o la otra persona), los mensajes se envían a una empresa de IA (Estados Unidos)",
     "translateTipLabel": "Sobre la traducción de mensajes",
     "translateTip": "Al pulsar «Ver traducción» enviamos los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos). Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción». Si está desactivado, tus mensajes no se envían y no puedes ver traducciones.",
     "translateFailed": "No se pudo cambiar. Inténtalo de nuevo.",
