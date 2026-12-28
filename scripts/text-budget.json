@@ -30,7 +30,7 @@
   "src/app/[locale]/support/org/[id]/public-name/page.tsx": {"sentences":5,"ja":100,"en":250,"es":250,"why":"だれでも見られるようになる名前を決めるための 3 点 (本名でなくてよい・いつでもやめられるが検索サイトに残ることがある・呼び名と同じだと相談者だと気づかれるおそれ)。最後の 1 点は、同じ名前を入れたときだけ出る (2026-12-29)"},
   "src/app/[locale]/support/org/[id]/recruitments/[rid]/page.tsx": {"sentences":2,"ja":60,"en":200,"es":200,"why":"90 日の片付けのあとだけ、応募した人の欄の代わりに出る 1 文 (#242、2026-12-29)。useOnly とは同時に出ない"},
   "src/app/[locale]/support/org/[id]/recruitments/page.tsx": {"sentences":2,"ja":60,"en":100,"es":100,"why":"手伝いの日が過ぎて、来てくれたかを確定していない人がいる募集にだけ出る 1 文 (90 日を過ぎると記録が付かないため。#242、2026-12-29)"},
-  "src/app/[locale]/support/page.tsx": {"sentences":24,"ja":600,"en":1500,"es":1650,"why":"「主担当になりました」の知らせと、個人の支え手が得意なことと活動地域を選びに行く行。同時には出ない文も数えている (2026-12-29)"},
+  "src/app/[locale]/support/page.tsx": {"sentences":25,"ja":620,"en":1550,"es":1750,"why":"「主担当になりました」の知らせ、個人の支え手が得意なことと活動地域を選びに行く行、2段階認証がまだで見られない相談があることの 1 行。同時には出ない文も数えている (2026-12-29)"},
   "src/app/[locale]/support/proxy/page.tsx": {"sentences":5,"ja":160,"en":500,"es":550},
   "src/app/[locale]/support/recruitments/[id]/page.tsx": {"sentences":12,"ja":340,"en":800,"es":750,"why":"本名などを団体に渡す前の、伝わる物・伝わらない物・取り下げられること (支え手向け利用規約 第5条)。「メール」の通知がオフの人にだけ、結果の受け取り方を 1 組出す (プライバシーポリシー 第2条6項。#275、2026-12-29)"},
   "src/app/[locale]/trial/layout.tsx": {"sentences":2,"ja":40,"en":150,"es":150},

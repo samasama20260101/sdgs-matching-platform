@@ -22,6 +22,8 @@ let me = OWNER
 let notices: unknown[] = []
 // 主担当を引き継いだ知らせの宛先: [人, 団体]
 let leadNotices: unknown[] = []
+// 送るときに、知らせた印が付いている引き継ぎの数
+let markedWhenSent: string[] = []
 // loadSupportCase が読んだときの申し出の状態(読んだあとに DB が変わったことにする)
 let seen = 'PENDING'
 // 毎日の処理が、分類の抜けた相談を分類し直すか
@@ -34,7 +36,7 @@ const { runAfter } = stubModules({
   '@/lib/api/auth': { requireActiveAppUser: async () => auth(), requireAdmin: async () => auth() },
   '@/lib/server/supportAuth': { requireFace: async () => ({ userId: me, rf: { face: { kind: 'ORGANIZATION', organizationId: ORG, organizationApproved: true } } }), supporterConsentResponse: () => null },
   '@/lib/server/supportCases': { loadSupportCase: async () => ({ caseRow: { id: CASE, status: 'OPEN' }, item: { canOffer: true }, mine: { id: OFFER, status: seen } }) },
-  '@/lib/server/organizationContact': { notifyConsultees: async (caseId: string, kind: string) => { notices.push([caseId, kind]) }, notifyWithContact: async (users: string[], organizationId: string | null, kind: string) => { if (kind === 'LEAD') leadNotices.push([users, organizationId]) } },
+  '@/lib/server/organizationContact': { notifyConsultees: async (caseId: string, kind: string) => { notices.push([caseId, kind]) }, notifyWithContact: async (users: string[], organizationId: string | null, kind: string) => { if (kind === 'LEAD') { leadNotices.push([users, organizationId]); markedWhenSent.push(ok('SELECT count(*) FROM offers WHERE lead_notified_at IS NOT NULL')) } } },
   '@/lib/server/opsNotify': { notifyOps: async (n: { kind: string; cases: { caseId: string }[] }) => { notices.push([n.kind, ...n.cases.map((c) => c.caseId).sort()]) } },
   '@/lib/server/caseAccess': { resolveCaseAccess: async () => ({ role: 'CONSULTEE', canDecide: true, caseRow: { subject_type: 'PERSON', owner_user_id: ASKER } }) }, '@/lib/faces': { canSupportNow: async () => true },
   '@/lib/server/directoryClaim': {}, '@/lib/server/supporterPhotos': { photoUrlOf: () => null },
@@ -93,6 +95,7 @@ beforeEach(async () => {
   classifying = false
   notices = []
   leadNotices = []
+  markedWhenSent = []
 })
 
 const addCase = (caseId: string, columns: Record<string, string> = {}) => {
@@ -873,7 +876,33 @@ test('同時に 2 回送っても 1 通。同じ団体が一度に 2 件を引�
   }
   ok(`UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'`)
   const counts = await Promise.all([send(), send()])
-  assert.deepEqual([counts.sort(), leadNotices], [[0, 2], [[[OWNER, OWNER], OTHER]]])
+  assert.deepEqual([counts.sort(), leadNotices], [[0, 2], [[[OWNER], OTHER]]])
+})
+
+test('担当者が利用停止か退会で受け取れない団体では、いまいる管理者の全員に送る。担当者が受け取れるなら、担当者だけ', { skip }, async () => {
+  for (const gone of ['is_suspended = true', 'withdrawn_at = now()']) {
+    ok(`TRUNCATE ${TABLES}; ${PEOPLE}`)
+    leadNotices = []
+    threeOffers(2)
+    ok(`INSERT INTO organization_memberships (organization_id, user_id, role, status) VALUES ('${OTHER}', '${HELPER}', 'OWNER', 'ACTIVE'), ('${OTHER}', '${STAFF}', 'MEMBER', 'ACTIVE'), ('${OTHER}', '${ASKER}', 'OWNER', 'LEFT')`)
+    ok(`UPDATE users SET ${gone} WHERE id = '${OWNER}'`)
+    ok(leave(OFFER))
+    assert.equal(await send(), 1)
+    const [[users, organization]] = leadNotices as [string[], string][]
+    assert.deepEqual([leadNotices.length, [...users].sort(), organization], [1, [SECOND, HELPER], OTHER], gone)
+  }
+})
+
+test('引き継ぎが多いときは、20 件ずつ取り出して送り終えてから次を取り出し、残さない。同じ団体には 1 通', { skip }, async () => {
+  ok(`INSERT INTO organizations (id) VALUES ('${THIRD}'); INSERT INTO organization_memberships (organization_id, user_id, role) VALUES ('${OTHER}', '${SECOND}', 'OWNER'), ('${THIRD}', '${STAFF}', 'OWNER')`)
+  for (let n = 0; n < 45; n += 1) {
+    addCase(id(100 + n))
+    addOffer(id(200 + n), id(100 + n), 'PENDING', { org: n < 25 ? OTHER : THIRD })
+    ok(`UPDATE cases SET status = 'MATCHED' WHERE id = '${id(100 + n)}'; UPDATE offers SET status = 'ACCEPTED', accepted_order = 1, accepted_at = now() - interval '1 day', lead_handed_at = now() - interval '1 hour' + interval '1 second' * ${n} WHERE id = '${id(200 + n)}'`)
+  }
+  assert.equal(await send(), 45)
+  assert.deepEqual([leadNotices, markedWhenSent], [[[[OWNER], OTHER], [[OWNER], THIRD]], ['20', '40']])
+  assert.equal(await send(), 0)
 })
 
 test('主担当が抜けるのを待つあいだに選ばれた人が引き継いでも、知らせる', { skip }, async () => {

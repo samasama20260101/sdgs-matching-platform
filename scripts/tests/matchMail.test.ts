@@ -52,11 +52,14 @@ test('数えるのは、分野と地域の両方が合い、その人が中身�
 
 test('ホームの案内は 1 つだけ。受け取れている人と、この知らせを送らない立場には出さない', () => {
   const org = { kind: 'ORGANIZATION', vetted: true, approved: true, role: 'OWNER' } as const
-  const on = { matchable: true, email: true }
-  assert.deepEqual([matchMailGuide(org, on), matchMailGuide(org, { ...on, email: false }), matchMailGuide(org, { matchable: false, email: false }), matchMailGuide({ ...org, role: 'MEMBER' }, { matchable: false, email: true })], [null, 'EMAIL', 'AREAS', 'ASK_ADMIN'])
-  assert.equal(matchMailGuide({ ...org, vetted: false }, { matchable: false, email: false }), null)
+  const on = { matchable: true, email: true, regionsListed: true }
+  const off = { matchable: false, email: false, regionsListed: true }
+  assert.deepEqual([matchMailGuide(org, on), matchMailGuide(org, { ...on, email: false }), matchMailGuide(org, off), matchMailGuide({ ...org, role: 'MEMBER' }, { ...off, email: true })], [null, 'EMAIL', 'AREAS', 'ASK_ADMIN'])
+  assert.equal(matchMailGuide({ ...org, vetted: false }, off), null)
   const person = { kind: 'INDIVIDUAL', approved: true } as const
-  assert.deepEqual([matchMailGuide(person, { ...on, email: false }), matchMailGuide(person, { matchable: false, email: false }), matchMailGuide({ ...person, approved: false }, { ...on, email: false })], ['EMAIL', 'AREAS', null])
+  assert.deepEqual([matchMailGuide(person, { ...on, email: false }), matchMailGuide(person, off), matchMailGuide({ ...person, approved: false }, { ...on, email: false })], ['EMAIL', 'AREAS', null])
+  // 地域の一覧がない国の個人は、選びに行っても合う相談が決まらないので出さない
+  assert.deepEqual([false, true].map((email) => matchMailGuide(person, { ...off, email, regionsListed: false })), [null, null])
 })
 
 test('メールには件数・一覧へのボタン・止め方だけを書き、件名はほかの知らせと同じ', () => {
@@ -84,6 +87,7 @@ const EMAIL = { send: async (m: { to: string; subject: string; text: string }) =
 } }
 const onPostgres = supabaseOn(db)
 let me = STAFF
+let country = 'JP'
 stubModules({
   'server-only': {},
   '@opennextjs/cloudflare': { getCloudflareContext: async () => ({ env: binding ? { EMAIL } : {} }) },
@@ -93,7 +97,7 @@ stubModules({
     getUserById: async (authId: string) => authId === unreadable ? { data: { user: null }, error: new Error('unreadable') } : ({ data: { user: { email: emailOf(authId), ...(authenticators.includes(authId) ? { factors: [{ factor_type: 'totp', status: 'verified' }] } : {}) } }, error: null }),
   } } } },
   // 立場の確かめは supportAuth.ts の仕事。STAFF は社会課題を選んだ団体、ほかは何も選んでいない立場にする
-  '@/lib/server/supportAuth': { requireFace: async () => ({ userId: me, rf: { areas: me === STAFF ? ['PERSON:1'] : [], regionCodes: ['JP-13'], nationwide: false } }) },
+  '@/lib/server/supportAuth': { requireFace: async () => ({ userId: me, rf: { areas: me === STAFF ? ['PERSON:1'] : [], regionCodes: ['JP-13'], country, nationwide: false } }) },
   '@/lib/api/auth': { requireActiveAppUser: async () => ({ appUser: { id: me } }) },
 })
 process.env.CRON_SECRET = 'cron'
@@ -111,6 +115,7 @@ before(() => {
     CREATE TABLE organizations (id uuid PRIMARY KEY, status text DEFAULT 'ACTIVE', vetting_status text DEFAULT 'APPROVED', application jsonb DEFAULT '{"purpose":"SUPPORT"}', prefecture text, issue_areas text[] DEFAULT '{PERSON:1}');
     CREATE TABLE organization_memberships (organization_id uuid, user_id uuid, status text DEFAULT 'ACTIVE');
     CREATE TABLE supporter_service_areas (id bigserial, organization_id uuid, region_code text, is_nationwide boolean DEFAULT false);
+    CREATE TABLE regions (code text, country text, level text); INSERT INTO regions VALUES ('JP-13', 'JP', 'prefecture');
     CREATE TABLE cases (id uuid PRIMARY KEY, status text DEFAULT 'OPEN', visibility text DEFAULT 'LISTED', subject_type text DEFAULT 'PERSON', subject_organization_id uuid, owner_user_id uuid, assignee_user_id uuid, title text DEFAULT 'ひみつの題', description_free text DEFAULT 'ひみつの本文',
       is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false, consultee_withdrawn_at timestamptz, region_code text DEFAULT 'JP-13', intake_qna jsonb DEFAULT '{"indicators":["1.2.1"]}', created_at timestamptz DEFAULT now());
     CREATE TABLE offers (case_id uuid REFERENCES cases(id), supporter_kind text DEFAULT 'ORGANIZATION', supporter_user_id uuid, supporter_organization_id uuid, status text DEFAULT 'PENDING');
@@ -130,6 +135,7 @@ beforeEach(() => {
   binding = true
   unreadable = ''
   me = STAFF
+  country = 'JP'
   process.env.APP_ENV = 'production'
   delete process.env.BULK_MAIL_TEST_TO
   // STAFF = 承認された団体のメンバー、HELPER = 個人の支え手。どちらも受け取れる形
@@ -322,14 +328,16 @@ test('移行は、今ある相談をすべて知らせ済みにする。流し�
 test('「マイページ」の設定: 既定はオン。オフにすると、ほかの設定を変えずに、朝のメールだけが止まる', { skip }, async () => {
   const read = async () => (await callApi('me/notifications', 'GET')).body
   const guide = async () => (await callApi('support/match-mail', 'GET')).body
-  assert.deepEqual([await read(), await guide()], [{ email: true, push: false, match: true }, { matchable: true, email: true }])
+  assert.deepEqual([await read(), await guide()], [{ email: true, push: false, match: true }, { matchable: true, email: true, regionsListed: true }])
   assert.equal((await callApi('me/notifications', 'PATCH', { json: { match: false } })).status, 200)
   assert.deepEqual(await read(), { email: true, push: false, match: false })
   addCase(21)
   assert.deepEqual(await morning(), { cases: 1, targets: 0, sent: 0 })
   me = HELPER
   assert.equal((await callApi('me/notifications', 'PATCH', { json: { email: false } })).status, 200)
-  assert.deepEqual([await read(), await guide()], [{ email: false, push: false, match: true }, { matchable: false, email: false }])
+  assert.deepEqual([await read(), await guide()], [{ email: false, push: false, match: true }, { matchable: false, email: false, regionsListed: true }])
+  country = 'ES'
+  assert.deepEqual(await guide(), { matchable: false, email: false, regionsListed: false })
   me = id(9)
   assert.deepEqual(await read(), { email: false, push: false, match: true })
 })

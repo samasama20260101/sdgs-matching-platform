@@ -35,11 +35,13 @@ export function countMatches(cases: readonly MatchCase[], faces: readonly MatchF
 
 // 支える側のホームの「あなたに合う相談」に出す案内。1 つだけ出し、受け取れている人には出さない。
 //   AREAS = 社会課題(個人は得意なこと)か活動地域を選ぶ(団体の管理の人と、個人の支え手) / ASK_ADMIN = 選べるのは管理の人(団体のメンバー) / EMAIL = メールがオフ
-// 承認の前と、コーディネーターの契約だけの団体には、この知らせを送らないので出さない
+// 承認の前と、コーディネーターの契約だけの団体には、この知らせを送らないので出さない。
+// regionsListed: その国の地域の一覧があるか。ない国の個人は地域を選べず、選びに行っても案内が消えないので出さない
 export type MatchMailGuide = 'AREAS' | 'ASK_ADMIN' | 'EMAIL'
-export function matchMailGuide(face: { kind: 'ORGANIZATION' | 'INDIVIDUAL'; vetted?: boolean; approved: boolean; role?: 'OWNER' | 'MEMBER' }, setup: { matchable: boolean; email: boolean }): MatchMailGuide | null {
+export function matchMailGuide(face: { kind: 'ORGANIZATION' | 'INDIVIDUAL'; vetted?: boolean; approved: boolean; role?: 'OWNER' | 'MEMBER' }, setup: { matchable: boolean; email: boolean; regionsListed: boolean }): MatchMailGuide | null {
   if (face.kind === 'ORGANIZATION' ? !face.vetted : !face.approved) return null
-  if (!setup.matchable) return face.kind === 'INDIVIDUAL' || face.role === 'OWNER' ? 'AREAS' : 'ASK_ADMIN'
+  if (!setup.matchable && face.kind === 'INDIVIDUAL') return setup.regionsListed ? 'AREAS' : null
+  if (!setup.matchable) return face.role === 'OWNER' ? 'AREAS' : 'ASK_ADMIN'
   return setup.email ? null : 'EMAIL'
 }
 

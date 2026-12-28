@@ -61,6 +61,7 @@
     "replyTo": "Reply to {name}",
     "reply": "Write a reply",
     "overdue": "Waiting longer than our 3-business-day guideline",
+    "lockedInvolved": "Some requests will be visible after two-step verification",
     "newLead": "You are now leading",
     "messageFrom": "Message from {name} · {time}",
     "messageOnly": "Message from the requester · {time}",
