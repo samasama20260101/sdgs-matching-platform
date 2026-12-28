@@ -5,7 +5,8 @@ import { getTranslations } from 'next-intl/server'
 import { AppHeader } from '@/components/app/AppShell'
 import { Footer } from '@/components/app/Footer'
 import { ButtonLink } from '@/components/app/ButtonLink'
-import { ErrorNote, Heading, Lead, Screen, SectionLabel } from '@/components/app/ui'
+import { ErrorNote, Heading, Lead, Rows, Screen } from '@/components/app/ui'
+import { LinkRow } from '@/components/support/formParts'
 import { SupporterList, type SupporterCardData } from '@/components/supporters/SupporterList'
 import { listPublicSupporters } from '@/lib/server/publicSupporters'
 
@@ -51,17 +52,11 @@ export default async function SupportersPage({ params }: PageProps) {
           </Lead>
         </div>
 
-        {supporters ? <SupporterList supporters={supporters} /> : <ErrorNote>{t('loadFailed')}</ErrorNote>}
-
         <ButtonLink href="/consult/new">{t('consultCta')}</ButtonLink>
 
-        <section className="flex flex-col gap-4 border-t border-line pt-8">
-          <div className="flex flex-col gap-1">
-            <SectionLabel>{t('joinTitle')}</SectionLabel>
-            <Lead>{t('joinBody')}</Lead>
-          </div>
-          <ButtonLink href="/support/join" variant="outline">{t('joinCta')}</ButtonLink>
-        </section>
+        {supporters ? <SupporterList supporters={supporters} /> : <ErrorNote>{t('loadFailed')}</ErrorNote>}
+
+        <Rows><LinkRow href="/support/join">{t('joinCta')}</LinkRow></Rows>
       </main>
       <Footer />
     </Screen>

@@ -487,8 +487,8 @@
   },
   "supporters": {
     "title": "Organizaciones de apoyo",
-    "lead": "Son organizaciones de apoyo que nuestro equipo entrevistó y aprobó. Cuando escribes una consulta, las organizaciones de apoyo que encajan te envían ofrecimientos.",
-    "count": "{count} organizaciones",
+    "lead": "Cuando escribes una consulta, las organizaciones de apoyo que encajan te envían ofrecimientos.",
+    "count": "{count} organizaciones que nuestro equipo entrevistó y aprobó",
     "regionFirst": "Mostramos primero {count} organizaciones que actúan en tu zona",
     "regionChip": "Tu zona",
     "filterLabel": "Tipo de organización",
@@ -500,7 +500,7 @@
     "resolved": "{count} resueltas",
     "thanks": "{count} agradecimientos",
     "showMore": "Ver más ({count})",
-    "joinCta": "Registrarse para apoyar",
+    "joinCta": "Registrarse para apoyar a quienes consultan",
     "consultCta": "Escribir una consulta",
     "detail": {
       "backToList": "Organizaciones de apoyo",
@@ -527,8 +527,6 @@
         "COMMUNITY": "Consultas de comunidades"
       }
     },
-    "loadFailed": "No pudimos cargar la lista de organizaciones de apoyo. Inténtalo de nuevo más tarde.",
-    "joinTitle": "¿Quieres apoyar?",
-    "joinBody": "Las organizaciones de apoyo pueden leer las consultas después de solicitarlo, tener una entrevista con nuestro equipo y ser aprobadas. Las personas también pueden apoyar consultas de empresas y comunidades."
+    "loadFailed": "No pudimos cargar la lista de organizaciones de apoyo. Inténtalo de nuevo más tarde."
   }
 }

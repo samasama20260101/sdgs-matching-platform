@@ -487,8 +487,8 @@
   },
   "supporters": {
     "title": "Support organizations",
-    "lead": "These support organizations have been interviewed and approved by our team. When you write a request, support organizations that fit it send you offers.",
-    "count": "{count} organizations",
+    "lead": "When you write a request, support organizations that fit it send you offers.",
+    "count": "{count} organizations interviewed and approved by our team",
     "regionFirst": "{count} organizations active in your area are shown first",
     "regionChip": "Your area",
     "filterLabel": "Type of organization",
@@ -500,7 +500,7 @@
     "resolved": "{count} resolved",
     "thanks": "{count} thanks",
     "showMore": "Show more ({count})",
-    "joinCta": "Register as a supporter",
+    "joinCta": "Register as a supporter and help with requests",
     "consultCta": "Write a request",
     "detail": {
       "backToList": "Support organizations",
@@ -527,8 +527,6 @@
         "COMMUNITY": "Requests from communities"
       }
     },
-    "loadFailed": "We could not load the list of support organizations. Please try again later.",
-    "joinTitle": "Would you like to help?",
-    "joinBody": "Support organizations can read requests after they apply, have an interview with our team and are approved. Individuals can also help with company and community requests."
+    "loadFailed": "We could not load the list of support organizations. Please try again later."
   }
 }
