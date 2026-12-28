@@ -4,7 +4,7 @@
 // 数字のまとまり(空白・ハイフン・かっこ・点で区切った並び)を取り出し、語(空白までの並び)の組み合わせのうち、電話番号の形のものを選ぶ。
 //   国番号つき(+ で始まる): 合計 7〜15 桁
 //   0 で始まる: 9〜17 桁(国際電話の 00・010・011 から書いたものを含む)
-//   すぐ前に「電話」「WhatsApp」などの言葉がある: 7〜15 桁
+//   すぐ前に「電話」「WhatsApp」などの言葉がある: 7〜15 桁。2 桁ずつの並び(55 12 34 56 78)も
 //   どれでもない: 電話番号によくある区切り方(PLAIN_SHAPE)のものだけ。血圧・家賃・人数などの数の並びと区別できないため
 // 金額・日付・年・指標の番号(3.4.2)・小数・範囲の並び(120-80 130-85)と、すぐ前か後ろに数量の言葉があるものは、相談の中身なので電話とみなさない。
 // 区切りのない 7 桁以上の数字は、pii.ts の【番号】が拾う
@@ -112,6 +112,7 @@ function isPhone(words: Word[], text: string, o: Context): boolean {
     const thousands = groups.at(-1) === '000' && groups.slice(1).every((g) => g.length === 3)
     return !o.quantity && !round && !thousands && PLAIN_SHAPE.test(groups.join(' '))
   }
+  if (o.cue && groups.every((g) => g.length === 2)) return digits >= 8 && digits <= 14 && !round && (words.length === 1 || words.every((w) => !w.joined))
   // 1 桁のまとまりは、国番号(1・7)や市外局番の 1 つだけ
   const singles = groups.flatMap((g, i) => (g.length === 1 ? [i] : []))
   if (singles.length > 1 || (singles[0] ?? 0) > 1) return false
