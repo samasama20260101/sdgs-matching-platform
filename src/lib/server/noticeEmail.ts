@@ -84,27 +84,19 @@ export function buildNewOwnerEmail(locale: string, organization: { id: string; n
 }
 
 // ---------------------------------------------------------------------------
-// コーディネーターからの声かけ(#212)。支援団体のメンバー宛てなので、相談の番号とコーディネーターの団体名は書く。相談の内容は書かない
+// コーディネーターからの声かけ(#212)。支援団体のメンバー宛てなので、相談の番号とコーディネーターの団体名は本文に書く。相談の内容は書かない。
+// 件名は、ほかの知らせと同じ 1 つだけ(プライバシーポリシー 第6条の表と、「わたし」の受け取り方の説明に書いてある)
 // ---------------------------------------------------------------------------
-const NUDGE: Record<string, { subject: string; body: (name: string, displayId: string) => string }> = {
-  ja: {
-    subject: '【明日もsamasama】相談の紹介が届きました',
-    body: (name, id) => `申し出のない相談を支援団体につなぐコーディネーターの${name}から、相談 ${id} を見てほしいと声がかかりました。内容は「明日もsamasama」で確かめてください。`,
-  },
-  en: {
-    subject: '[samasama] A coordinator would like you to look at a request',
-    body: (name, id) => `${name}, a coordinator who connects unanswered requests with support organizations, would like you to look at request ${id}. Please open samasama to see the details.`,
-  },
-  es: {
-    subject: '[samasama] Un coordinador quiere que veas una consulta',
-    body: (name, id) => `${name}, que conecta las consultas sin respuesta con organizaciones de apoyo, quiere que veas la consulta ${id}. Abre samasama para ver los detalles.`,
-  },
+const NUDGE: Record<string, (name: string, displayId: string) => string> = {
+  ja: (name, id) => `申し出のない相談を支援団体につなぐコーディネーターの${name}から、相談 ${id} を見てほしいと声がかかりました。内容は「明日もsamasama」で確かめてください。`,
+  en: (name, id) => `${name}, a coordinator who connects unanswered requests with support organizations, would like you to look at request ${id}. Please open samasama to see the details.`,
+  es: (name, id) => `${name}, que conecta las consultas sin respuesta con organizaciones de apoyo, quiere que veas la consulta ${id}. Abre samasama para ver los detalles.`,
 }
 
 export function buildNudgeEmail(locale: string, nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }, origin: string, contactOf?: ContactOf): { subject: string; text: string } {
   const l = locale in NUDGE ? locale : 'ja'
   const url = `${origin}${localePath(l, `/support/cases/${nudge.caseId}?face=org:${nudge.organizationId}`)}`
-  return { subject: NUDGE[l].subject, text: `${NUDGE[l].body(nudge.coordinatorName, nudge.displayId)}\n\n${url}\n\n${footerFor(l, origin, contactOf)}\n` }
+  return { subject: SUBJECT[l], text: `${NUDGE[l](nudge.coordinatorName, nudge.displayId)}\n\n${url}\n\n${footerFor(l, origin, contactOf)}\n` }
 }
 
 // ---------------------------------------------------------------------------

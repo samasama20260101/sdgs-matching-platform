@@ -1,11 +1,18 @@
 // コーディネーターの声かけと朝のメールの文面(#212)。実行: npm run test:units
 import assert from 'node:assert/strict'
-import { buildCoordinatorMorningEmail, buildNudgeEmail, type MorningSection } from '../../src/lib/server/noticeEmail'
+import { buildCoordinatorMorningEmail, buildNoticeEmail, buildNudgeEmail, type MorningSection } from '../../src/lib/server/noticeEmail'
 
 const ORIGIN = 'https://app.example'
 const nudge = { caseId: 'c-1', displayId: 'CASE-00012', coordinatorName: 'テスト支援センター', organizationId: 'o-9' }
 const ja = buildNudgeEmail('ja', nudge, ORIGIN)
-assert.equal(ja.subject, '【明日もsamasama】相談の紹介が届きました')
+// 件名は、ほかの知らせと同じ 1 つだけ。どこからの何の知らせかは、本文の 1 行目で分かる
+assert.equal(ja.subject, '明日もsamasama からのお知らせ')
+for (const locale of ['ja', 'en', 'es']) {
+  const mail = buildNudgeEmail(locale, nudge, ORIGIN)
+  assert.equal(mail.subject, buildNoticeEmail(locale, 'CHOSEN', ORIGIN).subject, locale)
+  const [first] = mail.text.split('\n')
+  assert.ok(first.includes(nudge.coordinatorName) && first.includes(nudge.displayId), first)
+}
 assert.ok(ja.text.includes('テスト支援センターから、相談 CASE-00012 を見てほしい'))
 assert.ok(ja.text.includes('https://app.example/support/cases/c-1?face=org:o-9'))
 assert.ok(buildNudgeEmail('es', nudge, ORIGIN).text.includes('https://app.example/es/support/cases/c-1'))
