@@ -1,7 +1,9 @@
 // 運営の指標の仕分け(migrations/v2_39): ない番号を断る・確定を取り消せる・社会貢献の記録が指標と食い違わない。実行: npm run test:units
-// 移行の SQL を使い捨ての Postgres に流し、本物の API をつないで確かめる。記録を付ける record_case_resolution は v2_29 のものをそのまま使う
+// 移行の SQL を使い捨ての Postgres に流し、本物の API をつないで確かめる。record_case_resolution は v2_29 のものを入れてから、v2_39 で作り直す
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { disposablePostgres } from './postgres'
@@ -121,6 +123,54 @@ test('続けて押しても、訂正の行と操作の記録は二重に入ら�
   assert.ok(results.every((r) => r.status === 200))
   assert.equal(points(), '0 (3 行)')
   assert.equal(ok(`SELECT count(*) FROM audit_logs WHERE metadata ->> 'decision' = 'UNDO'`), '1')
+})
+
+// 別の接続で、途中で少し止まる処理を流し、止まっているあいだに meanwhile を始める
+async function overlap(statements: string, meanwhile: () => Promise<unknown>) {
+  const held = promisify(execFile)(db.psql, [...db.args(), '-c', `BEGIN; ${statements}; COMMIT`])
+  while (ok(`SELECT count(*) FROM pg_stat_activity WHERE wait_event = 'PgSleep'`) === '0') await new Promise((r) => setTimeout(r, 20))
+  const other = meanwhile()
+  await Promise.all([held, other])
+}
+const decideSql = (code: string) => `SELECT decide_case_indicator('${CASE}', '${code}', 'CONFIRM', '${ADMIN}')`
+const PAUSE = 'SELECT pg_sleep(0.8)'
+// 記録の並び(時刻の順)と、画面に出る数
+const both = { '1.2.1': 1, '4.1.1': 1 }
+const assertBoth = (label: string) => {
+  assert.equal(states(), '1.2.1 AI CONFIRMED, 4.1.1 AI CONFIRMED', label)
+  assert.deepEqual([points().split(' ')[0], shown()], ['6', [1, both]], label)
+  assert.equal(ok(`SELECT count(*) - count(DISTINCT created_at) FROM contributions WHERE user_id = '${HELPER}'`), '0', label)
+}
+
+test('別々の番号を同時に決めても、最新の記録が、確定した指標のすべてになる', { skip }, async () => {
+  // 先に始めた処理が、あとから鍵を取る(先に始めた時刻で記録すると、並びが逆になる)
+  await overlap(`${PAUSE}; ${decideSql('1.2.1')}`, () => decide('4.1.1', 'CONFIRM'))
+  assertBoth('先に始めて、あとで決める')
+})
+
+test('先の処理が終わるのを待ってから、決める', { skip }, async () => {
+  await overlap(`${decideSql('1.2.1')}; ${PAUSE}`, () => decide('4.1.1', 'CONFIRM'))
+  assertBoth('先に決めて、まだ終わっていない')
+  // 解決したことが決まる途中に指標を決めても、記録に入る(相談の状態を、鍵を取ってから見る)
+  ok(`TRUNCATE contributions; UPDATE cases SET status = 'MATCHED'; UPDATE case_indicators SET status = 'PROPOSED'`)
+  await overlap(`${decideSql('1.2.1')}; UPDATE cases SET status = 'RESOLVED'; SELECT record_case_resolution('${CASE}'); ${PAUSE}`, () => decide('4.1.1', 'CONFIRM'))
+  assertBoth('解決と重なった')
+})
+
+test('解決の記録を付ける処理が重なっても、失敗せず、記録は 1 つだけ', { skip }, async () => {
+  ok('TRUNCATE contributions')
+  const record = `SELECT record_case_resolution('${CASE}')`
+  let second = ''
+  await overlap(`${record}; ${PAUSE}`, async () => { second = (await promisify(execFile)(db.psql, [...db.args(), '-c', record])).stdout })
+  assert.equal(JSON.parse(second).rows, 0)
+  assert.equal(points(), '0 (1 行)')
+})
+
+test('時計が戻っても、あとに付けた記録が最新になる', { skip }, async () => {
+  ok(`TRUNCATE contributions; INSERT INTO contributions (user_id, case_id, kind, indicator_codes, population, points, created_at) VALUES ('${HELPER}', '${CASE}', 'RESOLVED', '{}', 3, 0, now() + interval '30 seconds')`)
+  await decide('1.2.1', 'CONFIRM')
+  await decide('4.1.1', 'CONFIRM')
+  assertBoth('先の時刻の記録がある')
 })
 
 test('記録の付け直しに失敗したら、指標も元のままで、失敗と返す', { skip }, async () => {
