@@ -46,7 +46,7 @@
       "records": {
         "title": "Si te das de baja",
         "summary": "Consultas a título personal: los mensajes se borran y el contenido se conserva (puedes elegir borrarlo)",
-        "body": "Se borra: tu apodo, edad, zona y datos de acceso, y los mensajes entre tú y quienes te apoyaron en las consultas que hiciste a título personal.\nTú eliges: el título, el contenido y la zona de tus consultas. Se borran si eliges «Borrar también lo que escribí» al darte de baja. Si no lo eliges, se conservan separados de tu apodo y solo puede leerlos nuestro equipo. También se quedan los nombres y otros datos que escribiste en el texto.\nSe conserva: tus registros de contribución, los resúmenes de consultas resueltas (sin mostrar de quién eran), los mensajes que enviaste como apoyo y las consultas de una empresa o comunidad con otros miembros."
+        "body": "Se borra: tu apodo, edad, zona y datos de acceso, y los mensajes entre tú y quienes te apoyaron en las consultas que hiciste a título personal.\nTú eliges: el título, el contenido y la zona de tus consultas. Se borran si eliges «Borrar también lo que escribí» al darte de baja. Si no lo eliges, se conservan separados de tu apodo y solo puede leerlos nuestro equipo. También se quedan los nombres y otros datos que escribiste en el texto.\nSe conserva: tus registros de contribución, los resúmenes de consultas resueltas (sin mostrar de quién eran), los mensajes que enviaste como apoyo en consultas de otras personas y las consultas de una empresa o comunidad con otros miembros."
       }
     },
     "terms": "Términos de uso",
