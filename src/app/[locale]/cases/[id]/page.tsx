@@ -23,6 +23,8 @@ import { AskedReferrals, Referrals } from '@/components/consult/Referrals'
 import { FacePhoto } from '@/components/supporters/FacePhoto'
 import type { ConsulteeCaseView, ConsulteeOffer } from '@/lib/server/consulteeView'
 import { caseTitle } from '@/lib/domain/intake'
+import { detectUrgency } from '@/lib/urgency'
+import { HeavyWordsNotice } from '@/components/consult/HeavyWordsNotice'
 import { ADDENDUM_MAX_CHARS, addendumDate } from '@/lib/domain/caseAddenda'
 import { CANCEL_NOTE_MAX_CHARS, CANCEL_REASONS, type CancelReason } from '@/lib/domain/cancelReason'
 import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
@@ -98,6 +100,7 @@ function OutcomeField({ title, defaultOpen, value, onChange, children }: { title
     <div className="border-y border-line">
       <Disclosure title={title} defaultOpen={defaultOpen}>
         <TextArea compact style={{ fieldSizing: 'content' }} label={t('label')} placeholder={t('placeholder')} maxLength={ADDENDUM_MAX_CHARS} value={value} onChange={(e) => onChange(e.target.value)} />
+        {detectUrgency(value) && <HeavyWordsNotice />}
         <p className="m-0 text-note leading-[1.8] text-mist">{t('note')}</p>
         {children}
       </Disclosure>

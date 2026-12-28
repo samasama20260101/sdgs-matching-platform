@@ -10,6 +10,7 @@ const { skip, ok } = db
 let me = P.相談者
 // 経過の保存がこわれている: 例外(つながらない) / DB が断る
 let broken: 'throw' | null = null
+let ops: unknown[] = []
 let ai: { user: string; system: string }[] = []
 let answer: () => Promise<unknown> | unknown = () => ({})
 const good = { ok: true, provider: 'x', model: 'm', json: { content: '要約', actions: 'AI の対策', aftermath: 'AI のその後' } }
@@ -21,6 +22,7 @@ const { runAfter } = stubModules({
     requireAdmin: async () => ({ appUser: { id: P.運営 } }),
   },
   '@/lib/ai/client': { generateJson: async (_: string, prompt: { user: string; system: string }) => { ai.push(prompt); return answer() } },
+  '@/lib/server/opsNotify': { notifyOps: async (event: unknown) => { ops.push(event) } },
   '@/lib/server/consents': { withCurrentConsent: async (rows: unknown[]) => rows },
 })
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'test'
@@ -35,6 +37,7 @@ beforeEach(async () => {
   me = P.相談者
   broken = null
   ai = []
+  ops = []
   answer = () => good
   ok(`INSERT INTO cases (id, title, description_free, owner_user_id, assignee_user_id, status, display_id, subject_type, supporter_resolved_at) VALUES ('${CASE}', '題', '家賃が払えない', '${P.相談者}', '${P.相談者}', 'MATCHED', 'C-1', 'PERSON', now());
     INSERT INTO offers (case_id, supporter_kind, supporter_user_id, supporter_organization_id, created_by_user_id, message, status, accepted_order, accepted_at) VALUES ('${CASE}', 'ORGANIZATION', '${P.管理者}', '${ORG}', '${P.管理者}', '手伝います', 'ACCEPTED', 1, now())`)
@@ -226,5 +229,80 @@ test('作り直しに失敗した経過は、毎日の処理が拾う。見直�
     ok(`INSERT INTO case_addenda (case_id, kind, seq, body) VALUES ('${CASE}', 'OUTCOME', 4, '経過'); ${change}`)
     ai = []
     assert.deepEqual([await summarizeMissedCases(later), ai.length], [0, 0], change)
+  }
+})
+
+const HEAVY = '今も暴力が続いている'
+const judged = () => ok(`SELECT concat_ws('|', status, urgency, is_sensitive, array_to_string(sensitive_reasons, ',')) FROM cases WHERE id = '${CASE}'`)
+const alert = (urgent: boolean, sensitive: boolean) => ({ kind: 'OUTCOME_WORDS', caseId: CASE, displayId: 'C-1', urgent, sensitive })
+
+test('経過に命・暴力の言葉があれば、緊急・機微に上げて運営に 1 回知らせる。文は載せず、解決は止めない', { skip }, async () => {
+  ok(`UPDATE cases SET urgency = 'Medium', is_sensitive = false, sensitive_reasons = '{}'`)
+  assert.deepEqual((await confirm(HEAVY)).body, { ok: true, outcomeSaved: true })
+  await runAfter()
+  assert.deepEqual([judged(), ops, resolution(), summary()], ['RESOLVED|High|t|WORDS', [alert(true, true)], RESOLUTION, FULL])
+  assert.ok(!JSON.stringify(ops).includes('暴力'))
+
+  // 解決のあとに書いたとき。同時に押し直しても、知らせは 1 回
+  ok(`TRUNCATE case_addenda, case_summaries; UPDATE cases SET urgency = NULL, is_sensitive = false, sensitive_reasons = '{}'`)
+  ops = []
+  const send = () => act({ action: 'outcome', outcome: HEAVY }, id(91))
+  assert.deepEqual((await Promise.all([send(), send()])).map((r) => r.status), [200, 200])
+  assert.equal((await send()).status, 200)
+  await runAfter()
+  assert.deepEqual([judged(), ops.length, written()], ['RESOLVED|High|t|WORDS', 1, `OUTCOME4${HEAVY}`])
+})
+
+test('言葉がなければ判定も知らせも変えない。前から機微なら理由を残して知らせ、運営が外した機微は戻さない。断る経過では上げない', { skip }, async () => {
+  settled()
+  const set = (urgency: string, sensitive: boolean, reasons: string) => { ops = []; ok(`TRUNCATE case_addenda, case_summaries; UPDATE cases SET urgency = '${urgency}', is_sensitive = ${sensitive}, sensitive_reasons = '{${reasons}}'`) }
+  const write = async (outcome: string) => { const r = await act({ action: 'outcome', outcome }); await runAfter(); return r.status }
+  set('Medium', false, '')
+  assert.deepEqual([await write('補助を受けた'), judged(), ops], [200, 'RESOLVED|Medium|f|', []])
+  assert.deepEqual([await write(HEAVY), judged(), ops], [409, 'RESOLVED|Medium|f|', []])
+  set('High', true, 'MINOR')
+  assert.deepEqual([await write(HEAVY), judged(), ops], [200, 'RESOLVED|High|t|WORDS,MINOR', [alert(false, false)]])
+  set('Medium', false, 'AI,ADMIN_CLEARED')
+  assert.deepEqual([await write(HEAVY), judged(), ops], [200, 'RESOLVED|High|f|WORDS,AI,ADMIN_CLEARED', [alert(true, false)]])
+})
+
+test('判定を上げられないときは、経過を保存しない。解決は止めない', { skip }, async () => {
+  ok(`UPDATE cases SET urgency = 'Medium', is_sensitive = false, sensitive_reasons = '{}';
+    CREATE FUNCTION refuse_raise() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '上げられない'; END; $$;
+    CREATE TRIGGER refuse_raise BEFORE UPDATE OF is_sensitive ON cases FOR EACH ROW EXECUTE FUNCTION refuse_raise()`)
+  try {
+    assert.deepEqual((await confirm(HEAVY)).body, { ok: true, outcomeSaved: false })
+    await runAfter()
+    assert.deepEqual([resolution(), written(), summary(), ops], [RESOLUTION, '', PLAIN, []])
+    assert.equal((await act({ action: 'outcome', outcome: HEAVY })).status, 500)
+    assert.equal(written(), '')
+  } finally {
+    ok('DROP FUNCTION refuse_raise CASCADE')
+  }
+})
+
+test('経過つきの要約を断られた・失敗したら、経過なしの要約を残す。断られた相談は送り直さず、失敗は毎日の処理が経過つきで作り直す', { skip }, async () => {
+  const { summarizeMissedCases } = (await import('../../src/lib/server/caseKnowledge')) as typeof import('../../src/lib/server/caseKnowledge')
+  const later = new Date(Date.now() + 60 * 60 * 1000)
+  for (const [failure, redone] of [[{ ok: false, code: 'REFUSED' }, 0], [{ ok: false, code: 'REQUEST_FAILED' }, 1], [{ ...good, json: { content: '' } }, 1]] as const) {
+    ok(`TRUNCATE case_summaries, case_addenda, contributions, supporter_badges, messages CASCADE; UPDATE cases SET status = 'MATCHED', ai_sdg_suggestion = NULL`)
+    ai = []
+    answer = () => (ai.at(-1)!.user.includes('その後の経過') ? failure : good)
+    await confirm('経過')
+    await runAfter()
+    assert.deepEqual([summary(), ai.length], [PLAIN, 2], JSON.stringify(failure))
+    answer = () => good
+    assert.equal(await summarizeMissedCases(later), redone, JSON.stringify(failure))
+    assert.equal(summary(), redone ? FULL : PLAIN)
+  }
+  // どちらも失敗したら残さない。要約がもうあれば、経過なしでは頼み直さない
+  answer = () => ({ ok: false, code: 'REQUEST_FAILED' })
+  for (const [prepare, calls, left] of [[() => undefined, 2, ''], [insertSummary, 1, '前の要約|||f']] as const) {
+    ok('TRUNCATE case_summaries, case_addenda; UPDATE cases SET ai_sdg_suggestion = NULL')
+    prepare()
+    ai = []
+    await act({ action: 'outcome', outcome: '経過' })
+    await runAfter()
+    assert.deepEqual([ai.length, summary()], [calls, left])
   }
 })

@@ -215,6 +215,16 @@ export function raiseWithAddendum(input: {
   }
 }
 
+// 解決のあとの経過(v2_49)に、命・暴力にかかわる言葉があるか。なければ null。
+// 判定は書き足しと同じ決まった言葉(detectUrgency)だけで行い、AI では分類しない。上げ方も書き足しと同じ(上げる方向だけ。運営が外した機微は戻さない)
+export function raiseWithOutcome(input: { subject: SubjectType; urgency: string | null; isSensitive: boolean; reasons: readonly SensitiveReason[]; body: string }) {
+  if (!detectUrgency(input.body)) return null
+  const { urgency, isSensitive, sensitiveReasons, raised } = raiseWithAddendum({
+    ...input, text: input.body, currentIndicatorIds: [], indicatorSource: null, ai: { ok: true, indicatorIds: [], urgent: false, sensitive: false },
+  })
+  return { urgency, isSensitive, sensitiveReasons, raised }
+}
+
 // 相談所コード(本屋などの QR)。英数字とハイフンだけ、32 字まで
 export function sanitizeEntryCode(value: unknown): string | null {
   if (typeof value !== 'string') return null

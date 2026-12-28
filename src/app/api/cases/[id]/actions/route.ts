@@ -12,7 +12,9 @@ import { summarizeResolvedCase } from '@/lib/server/caseKnowledge'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
 import { parseCancelReason } from '@/lib/domain/cancelReason'
 import { OUTCOME_SEQ, sanitizeAddendum } from '@/lib/domain/caseAddenda'
-import { insertOnce, submissionKeyOf } from '@/lib/server/submission'
+import { loadOutcome, raiseCaseForOutcome } from '@/lib/server/caseAddenda'
+import { notifyOps, type OpsEvent } from '@/lib/server/opsNotify'
+import { findSubmitted, insertOnce, submissionKeyOf } from '@/lib/server/submission'
 
 const schema = z.object({
   action: z.enum(['cancel', 'confirmResolved', 'notYet', 'thanks', 'outcome']),
@@ -60,17 +62,21 @@ const outcomeRow = (caseId: string, userId: string, body: string) => ({ case_id:
 
 const summarize = (caseId: string) => summarizeResolvedCase(caseId).then(() => undefined).catch((e) => console.error('[api/cases/actions] knowledge:', e))
 
-// 解決の確定と一緒に書いた経過を保存する。保存できなくても例外にせず false を返す(解決はもう決まっている)
-async function saveWithResolution(caseId: string, userId: string, outcome: unknown): Promise<boolean> {
+// 応答のあとの続き。どちらも待つので、並べて流す(Workers は応答のあとを 30 秒で打ち切る)
+const followUp = (caseId: string, alert: OpsEvent | null) => Promise.all([alert && notifyOps(alert), summarize(caseId)])
+
+// 解決の確定と一緒に書いた経過を保存する。保存できなくても例外にせず saved: false を返す(解決はもう決まっている)
+async function saveWithResolution(caseId: string, userId: string, outcome: unknown): Promise<{ saved: boolean; alert: OpsEvent | null }> {
   try {
     const body = sanitizeAddendum(outcome)
-    if (!body) return false
+    if (!body) return { saved: false, alert: null }
+    const alert = await raiseCaseForOutcome(caseId, body)
     const { data, error } = await supabaseAdmin.from('case_addenda').insert(outcomeRow(caseId, userId, body)).select('id').maybeSingle()
     if (error) throw error
-    return data !== null
+    return { saved: data !== null, alert }
   } catch (e) {
     console.error('[api/cases/actions] outcome:', (e as { code?: string }).code ?? 'unknown')
-    return false
+    return { saved: false, alert: null }
   }
 }
 
@@ -129,7 +135,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!body) return fail(400, '入力を確かめてください', 'INVALID')
     try {
       const key = await submissionKeyOf(request, 'outcome', userId, { caseId: id, body })
-      await insertOnce('case_addenda', outcomeRow(id, userId, body), key, () => summarize(id))
+      if (await findSubmitted('case_addenda', key)) return NextResponse.json({ ok: true })
+      // 断る経過で判定を上げないように、書いてあるかを先に見る(同時に来た 2 つ目は DB が断る)
+      if (await loadOutcome(id)) return fail(409, 'もう経過を書いています', 'ALREADY')
+      const alert = await raiseCaseForOutcome(id, body)
+      await insertOnce('case_addenda', outcomeRow(id, userId, body), key, async () => { await followUp(id, alert) })
     } catch (e) {
       const code = (e as { code?: string }).code
       if (code === '23505') return fail(409, 'もう経過を書いています', 'ALREADY')
@@ -163,8 +173,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const saving = written ? saveWithResolution(id, userId, outcome) : null
   // 要約には経過も使うので、保存が終わってから作る(保存できなくても作る)
   after(async () => {
-    await saving
-    await summarize(id)
+    await followUp(id, (await saving)?.alert ?? null)
   })
-  return NextResponse.json({ ok: true, ...(saving && { outcomeSaved: await saving }) })
+  return NextResponse.json({ ok: true, ...(saving && { outcomeSaved: (await saving).saved }) })
 }

@@ -17,6 +17,9 @@ import { consulteeWithdrew } from '@/lib/domain/visibility'
 
 // 要約の出力の上限(考える分を含む。答えは 2〜4 文)
 const SUMMARY_MAX_TOKENS = 2048
+// 経過なしで頼み直すときも、応答のあとの処理(Workers が 30 秒で打ち切る)に収める。残りがこれより短ければ頼まず、毎日の処理に任せる
+const SUMMARY_BUDGET_MS = 27_000
+const SUMMARY_RETRY_MIN_MS = 5_000
 
 const fenced = (text: string) => fenceConsultation(maskPii(text))
 
@@ -31,7 +34,8 @@ type Summary = { case_id: string; source: string; reviewed_at: string | null; in
 // 要約がある相談を、作り直してよいか。経過を使っていない AI の要約で、運営がまだ見直していないときだけ
 const mayRedo = (s: Summary) => s.source === 'AI' && s.reviewed_at === null && !s.includes_outcome
 
-// 要約を作って残せたら true。もう要約があるときは、相談者が経過を書いたあとで、作り直してよいときだけ作り直す
+// 要約を作って残せたら true。もう要約があるときは、相談者が経過を書いたあとで、作り直してよいときだけ作り直す。
+// 経過つきで作れず、要約がまだないときは、経過なしの要約を残す(includes_outcome は false。断られたのでなければ、毎日の処理が経過つきで作り直す)
 export async function summarizeResolvedCase(caseId: string): Promise<boolean> {
   const [{ data: existing, error: sErr }, outcome] = await Promise.all([
     supabaseAdmin.from('case_summaries').select('case_id, source, reviewed_at, includes_outcome').eq('case_id', caseId).maybeSingle<Summary>(),
@@ -47,23 +51,31 @@ export async function summarizeResolvedCase(caseId: string): Promise<boolean> {
   const intake = (c.intake_qna ?? {}) as { indicator_texts?: string[] }
   const caseText = [(intake.indicator_texts ?? []).join('、'), c.description_free].filter(Boolean).join('\n')
   if (!caseText.trim()) return false
-  const result = await generateJson('summarize', buildKnowledgePrompt(fenced(caseText), outcome && fenced(outcome.body)), { schema: KNOWLEDGE_SCHEMA, maxTokens: SUMMARY_MAX_TOKENS, timeoutMs: AFTER_RESPONSE_AI_TIMEOUT_MS })
-  if (!result.ok) {
-    // 断られた相談には印を残し、次の日から送らない。ほかの失敗(時間切れなど)は、毎日の処理がもう一度作る
-    if (result.code === 'REFUSED') {
-      const { error } = await supabaseAdmin.from('cases').update({ ai_sdg_suggestion: withSummaryRefusal(c.ai_sdg_suggestion, new Date()) }).eq('id', caseId).eq('status', 'RESOLVED')
-      if (error) throw error
+  const startedAt = Date.now()
+  const ask = async (used: typeof outcome, timeoutMs: number) => {
+    const result = await generateJson('summarize', buildKnowledgePrompt(fenced(caseText), used && fenced(used.body)), { schema: KNOWLEDGE_SCHEMA, maxTokens: SUMMARY_MAX_TOKENS, timeoutMs })
+    if (!result.ok) {
+      // 断られた相談には印を残し、次の日から送らない。ほかの失敗(時間切れなど)は、毎日の処理がもう一度作る
+      if (result.code === 'REFUSED') {
+        const { error } = await supabaseAdmin.from('cases').update({ ai_sdg_suggestion: withSummaryRefusal(c.ai_sdg_suggestion, new Date()) }).eq('id', caseId).eq('status', 'RESOLVED')
+        if (error) throw error
+      }
+      return null
     }
-    return false
+    const k = parseKnowledge(result.json, used !== null)
+    return k && { ...k, source: 'AI', model: `${result.provider}:${result.model}`, includes_outcome: used !== null }
   }
-  const k = parseKnowledge(result.json, outcome !== null)
-  if (!k) return false
-  const row = { ...k, source: 'AI', model: `${result.provider}:${result.model}`, includes_outcome: outcome !== null }
+  let row = await ask(outcome, AFTER_RESPONSE_AI_TIMEOUT_MS)
+  if (!row && outcome && !existing) {
+    const left = SUMMARY_BUDGET_MS - (Date.now() - startedAt)
+    if (left >= SUMMARY_RETRY_MIN_MS) row = await ask(null, Math.min(left, AFTER_RESPONSE_AI_TIMEOUT_MS))
+  }
+  if (!row) return false
   const { error } = await supabaseAdmin.from('case_summaries').insert({ case_id: caseId, ...row })
   if (!error) return true
   // 23505 = 同じ相談の要約がもうある(作り直し・ほかの処理が先に残した)
   if (error.code !== '23505') throw error
-  if (!outcome) return false
+  if (!row.includes_outcome) return false
   // AI を待つあいだに運営が見直した要約は変えない(条件は mayRedo と同じ)
   const { data: redone, error: uErr } = await supabaseAdmin.from('case_summaries').update(row).eq('case_id', caseId).eq('source', 'AI').is('reviewed_at', null).eq('includes_outcome', false).select('case_id')
   if (uErr) throw uErr
