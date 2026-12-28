@@ -45,6 +45,8 @@ export type MeResponse =
       supporterConsentUpToDate: boolean
       // やりとりの訳に同意しているか(利用規約 第5条5項)
       translateConsent: boolean
+      // コーディネーターの新しい申し込みを受け付けているか(#212)
+      coordinatorApplicationsOpen: boolean
       faces: { organizations: MeOrganizationFace[]; individual: { realName: string; phoneVerified: boolean; status: 'ACTIVE' | 'SUSPENDED' } | null }
       mfa: { enrolled: boolean; verified: boolean }
       loginMethods: string[]

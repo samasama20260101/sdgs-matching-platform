@@ -1,7 +1,7 @@
 'use client'
 
 // コーディネーターの申し込み(#212)。市区町村と中間支援団体だけ。面談の審査はなく、運営が契約を確認すると使えるようになる。
-// 今ある団体(管理の人)で申し込むか、新しい団体を登録する
+// 今ある団体(管理の人)で申し込むか、新しい団体を登録する。申し込みを閉じているあいだは「準備中」と問い合わせの案内だけを出す
 import { useCallback, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
@@ -99,6 +99,8 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
       const code = e instanceof ApiError ? e.code : undefined
       setError(code === 'ALREADY_REQUESTED' ? t('apply.already') : code === 'ALREADY_ACTIVE' ? t('apply.active') : t('apply.failed'))
       if (code === 'ALREADY_REQUESTED') void reload()
+      // 書いているあいだに申し込みを閉じた。読み直して「準備中」を出す
+      if (code === 'APPLICATIONS_CLOSED') void refresh()
     } finally {
       setBusy(false)
     }
@@ -197,11 +199,21 @@ export default function CoordinatorApplyPage() {
       {(me) => (
         <AppFrame tone="support">
           <BackLink href="/support/join">{t('apply.back')}</BackLink>
-          <div className="flex flex-col gap-2">
-            <Heading className="text-balance [word-break:auto-phrase]">{t('apply.title')}</Heading>
-            <Lead>{t('apply.lead')}</Lead>
-          </div>
-          {canSupportAtAge(me.person.age) ? <Apply /> : <UnderAge />}
+          {me.coordinatorApplicationsOpen ? (
+            <>
+              <div className="flex flex-col gap-2">
+                <Heading className="text-balance [word-break:auto-phrase]">{t('apply.title')}</Heading>
+                <Lead>{t('apply.lead')}</Lead>
+              </div>
+              {canSupportAtAge(me.person.age) ? <Apply /> : <UnderAge />}
+            </>
+          ) : (
+            <div className="flex flex-col items-start gap-4">
+              <Heading className="text-balance [word-break:auto-phrase]">{t('apply.closedTitle')}</Heading>
+              <Lead>{t('apply.closedBody')}</Lead>
+              <ButtonLink href="/contact" variant="night">{t('apply.closedContact')}</ButtonLink>
+            </div>
+          )}
         </AppFrame>
       )}
     </RequireMe>

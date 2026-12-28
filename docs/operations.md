@@ -93,6 +93,7 @@
 | `NOTIFY_FROM_EMAIL` と バインディング `EMAIL` | 利用者への知らせのメール(本人がオンにしたときだけ。件名と本文に中身を書かない)。支援団体への知らせは、団体の連絡先のメール(`organizations.contact_email`)にも送る(#229。支えられる団体だけ・やりとりの 1 通ごとは送らない。`src/lib/server/organizationContact.ts`)。Cloudflare Email Sending の `send_email` バインディングで送るので鍵は要らない(2026-11-26 に Resend から移した、#166)。差出人は `wrangler.jsonc` の vars(`明日もsamasama <no-reply@samasama.site>`)で、バインディングも同じアドレスに限定している。どちらかがなければ送らない。送れるのは取引のメールだけ(Cloudflare の規約でお知らせの一斉配信は不可)。Workers Paid に月 3,000 通まで込み(アカウント単位、超えると 1,000 通 0.35 USD) |
 | `BULK_MAIL_TEST_TO`(本番のほか) | まとめて送るメール(返事のリマインド・お知らせのメール、#241)を、本番でない環境で送ってよい宛先。カンマ区切りで、`+` の別名は同じ人とみなす。**入れなければ、本番のほかではだれにも送らない**(Staging の DB に実在の人のアドレスがあっても届かない)。本番(`APP_ENV=production`)では見ない。Secret で入れ、値をリポジトリに書かない |
 | `APP_ORIGIN` | 知らせのメールに書くアプリの URL(既定 https://app.samasama.site) |
+| `COORDINATOR_APPLICATIONS_OPEN` | `true` のときだけ、コーディネーターの新しい申し込みを受け付ける(#212。既定は閉じている)。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.3.1) |
 | `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2段階認証を外す(既定は要る) |
 | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `true` で「Google で続ける」を出す(Supabase に Google の設定が要る)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-11-10 から `true`、本番は未設定)。Google の設定は `ops/supabase-auth/staging` |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google の OAuth クライアントの ID(#183。公開してよい値)。入れると、Google の公式のボタンで自分のドメインの画面からログインし、Google の画面に Supabase のドメインが出ない。なければ今までの方式(Supabase の画面を通る)のまま。上のスイッチが `true` のときだけ使う。Workers では GitHub の Environment の変数で渡す。**Google の側の登録が先**(§2.4) |
@@ -354,6 +355,12 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 ### 5.3.1 コーディネーターの契約(#212)
 - `migrations/v2_26_coordinator.sql` を流してから、このコードを出す(団体に入っている人の `/api/me` が契約の表を読むので、先にコードを出すと、その人たちの画面が開かなくなる)
 - 本契約の年額(税別)は、公開のリポジトリに書かずに DB へ直接入れる: `update coordinator_plans set fee_yen = <年額>, updated_at = now() where plan = 'ANNUAL';`。空のあいだは、申し込みの画面に「金額は運営からご案内します」と出る
+- **新しい申し込みは、既定で閉じている**(2026-12-28 岡本さん。2027-01-04 の公開では「準備中」にし、契約の約款ができて代表の確認が済んだら開く)。決めるのは `COORDINATOR_APPLICATIONS_OPEN` だけで、`true` のときだけ開く(`src/lib/coordinatorApplications.ts`)。画面は `/api/me` で同じ値を受け取る
+  - 閉じているあいだ止まるもの: `/api/coordinator/application`(403 `APPLICATIONS_CLOSED`)と、そこへの入口。`/support/join/coordinator` は「準備中」と問い合わせの案内になる。契約が終わった団体の申し込み直しも同じ API なので止まる(続けたいときは問い合わせてもらう)
+  - 止まらないもの: 契約中の団体の画面と本契約の申し込み(`/api/support/coordinator/contract`)、運営の契約の確認・更新・終了(`/admin/coordinators`)、受け付け済みの申し込み
+  - **本番で開く**: 上の年額を入れたかを見てから `npx wrangler secret put COORDINATOR_APPLICATIONS_OPEN --env production`(値は `true`)。デプロイし直さなくてよい。`/support/join` の下に入口が出れば開いている(開いたままの画面は読み込み直す)
+  - **本番で閉じる**: `npx wrangler secret delete COORDINATOR_APPLICATIONS_OPEN --env production`
+  - Staging は `wrangler.jsonc` の vars で開けてある。閉じた画面を見るときは、そこを `false` にして出す。production の vars には書かない(同じ名前の Secret とぶつかる)
 - お試し契約の月数は `coordinator_plans.months`(TRIAL)。運営が契約を確認するときの終了日の初期値になり、日付は 1 件ずつ変えられる
 - 申し込みと更新の知らせは「サポーター申請」、未登録の団体への連絡の頼まれごとは「新着sos」に出る。契約の確認・請求と入金の記録・更新・終了は `/admin/coordinators` で行い、`audit_logs` に残る。請求書そのものは会計のソフトで出す
 

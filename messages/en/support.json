@@ -832,7 +832,10 @@
       "failed": "Could not apply. Please try again.",
       "doneTitle": "We received your application",
       "doneBody": "We will email your contract contact about the next steps. Once we confirm the contract, the coordinator page becomes available.",
-      "toHome": "Go to the support page"
+      "toHome": "Go to the support page",
+      "closedTitle": "Coordinator applications are not open yet",
+      "closedBody": "We are not yet accepting applications from municipalities or intermediary organizations that support nonprofits. If you have any questions, please contact us.",
+      "closedContact": "Contact us"
     }
   },
   "terms": {

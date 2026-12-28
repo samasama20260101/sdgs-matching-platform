@@ -1,11 +1,13 @@
 // コーディネーターの申し込み(#212)。GET: 契約の種類と料金・申し込める自分の団体 / POST: 申し込む。
 // 面談の審査はしない。運営が契約を確認すると(/api/admin/coordinators)、その期間だけ使える。
+// 申し込みを閉じているあいだは、どちらも断る(src/lib/coordinatorApplications.ts)。
 // 新しい団体は用途 COORDINATOR で作り、支援団体の審査にも公開の一覧にも出さない(src/lib/domain/orgVetting.ts)
 import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { canSupportNow, loadFaces } from '@/lib/faces'
+import { coordinatorApplicationsOpen } from '@/lib/coordinatorApplications'
 import { underSupporterAgeResponse } from '@/lib/server/supportAuth'
 import { recordSupporterConsent } from '@/lib/server/consents'
 import { supporterConsentShape } from '@/lib/validation/person'
@@ -16,6 +18,7 @@ import { assignmentSchema, checkAssignment, contactSchema } from '@/lib/server/c
 import { saveWholeAssignment } from '@/lib/server/coordinator'
 
 const serverError = () => NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+const closed = () => NextResponse.json({ error: 'コーディネーターの申し込みは準備中です', code: 'APPLICATIONS_CLOSED' }, { status: 403 })
 
 const schema = z.object({
   // どちらか片方: 今ある団体で申し込む / 新しい団体を登録する
@@ -33,6 +36,7 @@ const schema = z.object({
 export async function GET(request: Request) {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
   if ('response' in auth) return auth.response
+  if (!coordinatorApplicationsOpen()) return closed()
   try {
     const [{ data: plans, error }, faces] = await Promise.all([
       supabaseAdmin.from('coordinator_plans').select('plan, fee_yen, months'),
@@ -58,6 +62,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
   if ('response' in auth) return auth.response
+  if (!coordinatorApplicationsOpen()) return closed()
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
   const input = parsed.data
