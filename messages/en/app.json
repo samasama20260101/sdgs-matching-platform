@@ -34,7 +34,7 @@
       },
       "whoSees": {
         "title": "Who reads a request",
-        "body": "The team running this app, staff of support organizations we have approved, and staff of coordinators under contract with us (such as local governments). Requests made as a company or community are also read by registered individual supporters. Requests about life-threatening situations or violence, and requests from people under 18, are read only by staff who have set up two-step verification and verify each time they sign in."
+        "body": "The team running this app, staff of support organizations we have approved, and staff of coordinators under contract with us (such as local governments). Requests made as a company or community are also read by registered individual supporters. Requests about life-threatening situations or violence, and requests from people under 18, are read only by staff who have set up two-step verification and verify each time they sign in. If you register your city or town, staff of local governments and others under contract with us may be able to tell which one a request comes from."
       },
       "sensitive": {
         "title": "Health and family matters",
@@ -113,6 +113,7 @@
     "region": "Prefecture / state",
     "optional": "(optional)",
     "city": "City or town",
+    "cityHint": "(optional; staff of local governments and others under contract with us may be able to tell)",
     "language": "Language"
   },
   "start": {

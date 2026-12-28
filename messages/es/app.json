@@ -34,7 +34,7 @@
       },
       "whoSees": {
         "title": "Quién lee una consulta",
-        "body": "El equipo de esta aplicación, el personal de las organizaciones de apoyo que hemos aprobado y el de los coordinadores con contrato (por ejemplo, gobiernos locales). Las consultas hechas como empresa o comunidad también las leen personas registradas para apoyar a título individual. Las consultas sobre peligro de vida o violencia, y las de menores de 18 años, solo las lee el personal que ha configurado la verificación en dos pasos y se verifica cada vez que inicia sesión."
+        "body": "El equipo de esta aplicación, el personal de las organizaciones de apoyo que hemos aprobado y el de los coordinadores con contrato (por ejemplo, gobiernos locales). Las consultas hechas como empresa o comunidad también las leen personas registradas para apoyar a título individual. Las consultas sobre peligro de vida o violencia, y las de menores de 18 años, solo las lee el personal que ha configurado la verificación en dos pasos y se verifica cada vez que inicia sesión. Si registras tu ciudad o municipio, el personal de gobiernos locales y otras entidades con contrato puede llegar a saber desde cuál se hace la consulta."
       },
       "sensitive": {
         "title": "Salud y situación familiar",
@@ -113,6 +113,7 @@
     "region": "Prefectura / provincia",
     "optional": "(opcional)",
     "city": "Ciudad o municipio",
+    "cityHint": "(opcional; el personal de gobiernos locales y otras entidades con contrato puede llegar a saberlo)",
     "language": "Idioma"
   },
   "start": {
