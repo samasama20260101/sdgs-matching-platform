@@ -134,7 +134,7 @@
     "phoneVerified": "Teléfono verificado",
     "remote": "Puedes hablar a distancia",
     "lead": "Principal",
-    "invitedBy": "Invitación de {name}. Se une si estás de acuerdo",
+    "invitedBy": "{name} invitó a {guest}. Tú decides si se une",
     "choose": "Empezar a conversar",
     "agreeInvite": "Aceptar que se una",
     "pass": "Esta vez no",

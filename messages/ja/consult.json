@@ -134,7 +134,7 @@
     "phoneVerified": "電話番号を確認済み",
     "remote": "離れた場所からも相談できます",
     "lead": "中心",
-    "invitedBy": "{name} が招きました。あなたが同意すると加わります",
+    "invitedBy": "{name} が {guest} を招きました。加わるかは、あなたが決めます",
     "choose": "やりとりを始める",
     "agreeInvite": "加わってもらう",
     "pass": "今回は見送る",

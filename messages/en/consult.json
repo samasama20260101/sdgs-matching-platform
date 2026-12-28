@@ -134,7 +134,7 @@
     "phoneVerified": "Phone verified",
     "remote": "You can talk remotely",
     "lead": "Lead",
-    "invitedBy": "Invited by {name}. They join if you agree",
+    "invitedBy": "{name} invited {guest}. You decide whether they join",
     "choose": "Start messaging",
     "agreeInvite": "Let them join",
     "pass": "Not this time",
