@@ -108,9 +108,9 @@ function buildDb(hidden: Hidden, visible: Row[] = [addCase(1), addCase(2, { regi
 }
 const org = (o: Partial<Extract<SupporterFace, { kind: 'ORGANIZATION' }>> = {}): SupporterFace => ({ kind: 'ORGANIZATION', userId: ME, organizationId: ORG, organizationApproved: true, membershipActive: true, mfaVerified: false, ...o })
 
-async function call(path: string, query = '') {
-  const route = (await import(join(process.cwd(), 'src/app/api', path, 'route.ts'))) as { GET: (r: Request) => Promise<Response> }
-  const response = await route.GET(new Request(`https://example.invalid/api/${path}?${query}`, { headers: { Authorization: 'Bearer cron' } }))
+async function call(path: string, query = '', params: Record<string, string> = {}) {
+  const route = (await import(join(process.cwd(), 'src/app/api', path, 'route.ts'))) as { GET: (r: Request, c: { params: Promise<Record<string, string>> }) => Promise<Response> }
+  const response = await route.GET(new Request(`https://example.invalid/api/${path}?${query}`, { headers: { Authorization: 'Bearer cron' } }), { params: Promise.resolve(params) })
   return { status: response.status, text: await response.text() }
 }
 async function get(path: string, query = '') {
@@ -220,6 +220,26 @@ test('朝のメール: 認証アプリの登録がまだの人の件数は、伏
   assert.deepEqual(seen[1], seen[0])
   assert.deepEqual(seen[2], seen[0])
   assert.deepEqual((seen[0] as [string, Row[]][])[0][1], [{ organizationId: ORG, label: '団体', breakdown: true, fresh: { total: 2, region: 1, area: 1, both: 0 }, waiting: 2, locked: 2 }])
+})
+
+test('伏せた相談を 1 件ずつ出す所(詳細・関わっている相談・声がかかった相談)でも、種類・分野・地域が分からない', async () => {
+  const read = async (hidden: Hidden, as: SupporterFace) => {
+    buildDb(hidden)
+    db.offers = [100, 190].map((n) => ({ case_id: id(n), supporter_kind: 'ORGANIZATION', supporter_organization_id: ORG, status: 'ACCEPTED' }))
+    db.messages = []
+    db.reply_waits = []
+    face = as
+    const detail = await call('support/cases/[id]', '', { id: id(100) })
+    const involved = await get('support/involved')
+    db.offers = []
+    db.coordinator_nudges = [{ case_id: id(100), coordinator_organization_id: id(9), target_organization_id: ORG, message: '伝言', created_at: '2026-12-28', 'cases.status': 'OPEN' }]
+    const { nudges } = await get('support/nudges')
+    assert.deepEqual([detail.status, involved.cases.length, nudges.length], [200, 2, 1])
+    return { text: same([JSON.parse(detail.text), involved, nudges]), subjects: [JSON.parse(detail.text).case, ...involved.cases, nudges[0].item].map((c: Row) => c.subjectType) }
+  }
+  const first = await read(WORLDS[0], org())
+  assert.deepEqual(first.subjects, [null, null, null, null])
+  for (const w of WORLDS.slice(1)) assert.deepEqual(await read(w, org()), first)
 })
 
 test('集計と CSV: 2段階認証がまだなら何も返さない。した人には、伏せる相談も含めた正しい数を返す', async () => {

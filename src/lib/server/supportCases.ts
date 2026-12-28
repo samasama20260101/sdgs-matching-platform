@@ -116,7 +116,8 @@ export type SupportCaseItem = {
   // 分類した1つ目の指標(届けるときに AI が選んだもの。v2 の初めの相談は本人が選んだもの)。日本語以外の画面で、題をその訳に替えるために使う(caseTitle)
   firstIndicator: string | null
   status: CaseRow['status']
-  subjectType: CaseRow['subject_type']
+  // 中身を見せられない相談(2段階認証がまだ・相談者が退会した)では null
+  subjectType: CaseRow['subject_type'] | null
   subjectName: string | null
   indicators: { code: string; text: string; source: 'SELF' | 'AI'; status: string }[]
   // 支える側の大項目(相談者の種類ごとの名前で出す。src/lib/domain/supportAreas.ts)
@@ -185,8 +186,8 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
       title: hidden ? null : c.title,
       firstIndicator: hidden ? null : c.intake_qna?.indicators?.[0] ?? null,
       status: c.status,
-      subjectType: c.subject_type,
-      // 2段階認証がまだ(LOCKED)なら、相談者の会社・地域の名前・地域・印・言語・申し出の数も出さない(セキュリティのレビュー 11/5)
+      // 2段階認証がまだ(LOCKED)なら、相談者の種類・会社・地域の名前・地域・印・言語・申し出の数も出さない(セキュリティのレビュー 11/5)
+      subjectType: hidden ? null : c.subject_type,
       subjectName: !hidden && c.subject_organization_id ? orgName.get(c.subject_organization_id) ?? null : null,
       // 同じ番号を本人と AI の両方が挙げた v2 の初めの相談は、1つにまとめる
       indicators: hidden ? [] : (indByCase.get(c.id) ?? []).filter((i, n, all) => all.findIndex((x) => x.indicator_code === i.indicator_code) === n).map((i) => ({ code: i.indicator_code, text: indicatorText(c.subject_type, i.indicator_code), source: i.source, status: i.status })),

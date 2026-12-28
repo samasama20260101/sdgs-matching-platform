@@ -9,7 +9,7 @@ import { useLoad } from '@/lib/client/useLoad'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Button, ErrorNote, Facts, Heading, Lead, SectionLabel, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { CaseWords } from '@/components/support/CaseWords'
-import { Goal, regionText, useSupportCaseTitle } from '@/components/support/caseText'
+import { CaseGoals, Goal, regionText, useSupportCaseTitle } from '@/components/support/caseText'
 import type { FaceOption } from '@/components/support/useFace'
 import { parseAreaKey } from '@/lib/domain/supportAreas'
 import { telHref } from '@/lib/domain/tel'
@@ -53,8 +53,8 @@ function CaseHead({ c, nudged }: { c: CaseData['case']; nudged: number | null })
         <Facts onNight>
           {c.urgent && <span className="font-bold text-white">{tCard('urgent')}</span>}
           {c.isMinor && <span className="text-white">{tCard('minor')}</span>}
-          {c.subjectType !== 'PERSON' && <span>{c.subjectType === 'COMPANY' ? tCard('company') : tCard('community')}</span>}
-          {c.areaGoals.map((g) => <Goal key={g} subject={c.subjectType} goal={g} onNight />)}
+          {c.subjectType && c.subjectType !== 'PERSON' && <span>{c.subjectType === 'COMPANY' ? tCard('company') : tCard('community')}</span>}
+          <CaseGoals item={c} onNight />
           {c.regionCode && <span>{regionText(c, locale)}</span>}
         </Facts>
       </div>
@@ -232,12 +232,12 @@ export function CaseDetail({ id, face, onAsked }: { id: string; face: FaceOption
                 </div>
                 {orgs.orgs.length === 0 && <p className="m-0 border-t border-line py-4 text-body text-mist">{t('case.registeredNone')}</p>}
                 {orgs.orgs.slice(0, limit).map((o) => {
-                  const goals = o.issueAreas.flatMap((k) => { const a = parseAreaKey(k); return a && a.subject === c.subjectType ? [a.goal] : [] })
+                  const areas = o.issueAreas.flatMap((k) => parseAreaKey(k) ?? []).filter((a) => a.subject === c.subjectType)
                   return (
                     <div key={o.organizationId} className={ORG_ROW}>
                       <span className={ORG_NAME}>
                         <span className="text-body font-bold leading-[1.6]">{o.name}</span>
-                        {goals.length > 0 && <Facts>{goals.map((g) => <Goal key={g} subject={c.subjectType} goal={g} />)}</Facts>}
+                        {areas.length > 0 && <Facts>{areas.map((a) => <Goal key={a.goal} subject={a.subject} goal={a.goal} />)}</Facts>}
                       </span>
                       {nudgeButton(o.organizationId, o.name, o.organizationId === best)}
                     </div>

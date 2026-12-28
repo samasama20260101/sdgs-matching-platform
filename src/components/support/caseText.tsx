@@ -27,6 +27,12 @@ export function Goal({ subject, goal, onNight = false, wrap = false }: { subject
   )
 }
 
+// 相談の大項目を並べる。種類が分からない相談(中身を見せられない相談)では出さない
+export function CaseGoals({ item, onNight }: { item: Pick<SupportCaseItem, 'subjectType' | 'areaGoals'>; onNight?: boolean }) {
+  const subject = item.subjectType
+  return subject && item.areaGoals.map((g) => <Goal key={g} subject={subject} goal={g} onNight={onNight} />)
+}
+
 export function useWaitingText(): (wait: WaitingLabel) => string {
   const t = useTranslations('support.card')
   return (wait) => (wait.unit === 'hours' ? t('waitingHours', { value: wait.value }) : t('waitingDays', { value: wait.value }))
@@ -50,5 +56,5 @@ export function useSupportCaseTitle(): (item: Pick<SupportCaseItem, 'title' | 's
   const locale = useLocale()
   const label = useIndicatorLabel()
   const t = useTranslations('support.card')
-  return (c) => c.consulteeWithdrawn ? t('consulteeWithdrawn') : caseTitle({ locale, savedTitle: c.title ?? '', firstIndicatorLabel: c.firstIndicator ? label(c.subjectType, c.firstIndicator) : null, ownWords: null })
+  return (c) => c.consulteeWithdrawn ? t('consulteeWithdrawn') : caseTitle({ locale, savedTitle: c.title ?? '', firstIndicatorLabel: c.subjectType && c.firstIndicator ? label(c.subjectType, c.firstIndicator) : null, ownWords: null })
 }
