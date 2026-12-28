@@ -4,7 +4,6 @@ import 'server-only'
 //   - 送るのは、いま支えられる団体だけ(運営が承認した団体と契約中のコーディネーター。止めた・閉じた団体と、相談のためだけの団体には送らない)
 //   - 止め方は、団体のページで連絡先のメールを消すこと(個人の「メール」の設定は見ない)
 //   - やりとりの 1 通ごとの知らせ(NEW_MESSAGE・RECRUIT_MESSAGE)は送らない。まとめて送る仕組みがなく、部署のアドレスに何通も届いてしまう
-//   - 確定が残っている知らせ(RECRUIT_SETTLE)は、個人の「メール」の設定に従い、募集を出した人か管理者にだけ送る
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { consulteeOrganizationId, contactAddress } from '@/lib/domain/organizationContact'
 import type { ReplyCounts } from '@/lib/domain/replyReminder'
@@ -13,7 +12,7 @@ import { buildNoticeEmail, buildNudgeEmail, type ContactOf } from './noticeEmail
 import { consulteeUserIds, notifyNudged, notifyUsers, openMailer, type Mail, type NoticeKind, type SendGate } from './notifyUser'
 import { organizationsAbleToSupport } from './offerStanding'
 
-type ContactNoticeKind = Exclude<NoticeKind, 'NEW_MESSAGE' | 'RECRUIT_MESSAGE' | 'RECRUIT_SETTLE'>
+type ContactNoticeKind = Exclude<NoticeKind, 'NEW_MESSAGE' | 'RECRUIT_MESSAGE'>
 
 async function sendToContact(organizationId: string | null, alreadySent: readonly string[], build: (locale: string, origin: string, contactOf: ContactOf) => Mail, gate?: SendGate): Promise<void> {
   if (!organizationId) return

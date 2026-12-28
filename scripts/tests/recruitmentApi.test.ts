@@ -528,7 +528,7 @@ test('自分の手伝いは、あとで団体のメンバーになっても、�
   assert.equal((await actions.decide(P.メンバー, confirmed, 'ATTENDED')).status, 200)
 })
 
-test('確定が残っている知らせ: 募集を出した人に 1 度だけ。いなければ管理者全員。連絡先のメールには送らず、名前も渡さない。入口が閉じていれば送らず、開けたあとに送る', { skip }, async () => {
+test('確定が残っている知らせ: 募集を出した人に 1 度だけ。いなければ管理者全員。応募の知らせと同じく、連絡先のメールにも送る。入口が閉じていれば送らず、開けたあとに送る', { skip }, async () => {
   const { sendSettleReminders } = (await import('../../src/lib/server/recruitmentNotices')) as typeof import('../../src/lib/server/recruitmentNotices')
   const past = (n: number, author = P.メンバー) => ok(`UPDATE recruitments SET apply_by = ${today} - ${n}, held_on = ${today} - ${n}, created_by_user_id = '${author}' WHERE id = '${JOB_B}'`)
   const page = `/support/org/${ORG}/recruitments/${JOB_B}`
@@ -538,12 +538,12 @@ test('確定が残っている知らせ: 募集を出した人に 1 度だけ。
   process.env.RECRUITMENTS_OPEN = ''
   assert.deepEqual([await sendSettleReminders(), notices], [0, []])
   process.env.RECRUITMENTS_OPEN = 'true'
-  assert.deepEqual([await sendSettleReminders(), await sendSettleReminders(), notices], [1, 0, [`RECRUIT_SETTLE メンバー ${page}`]])
+  assert.deepEqual([await sendSettleReminders(), await sendSettleReminders(), notices], [1, 0, [`RECRUIT_SETTLE メンバー +連絡先 ${page}`]])
   // 知らせたあとも、確定はそのままできる
   assert.equal((await actions.decide(P.メンバー, confirmed, 'ATTENDED')).status, 200)
   reset()
   past(5, P.脱退した人)
-  assert.deepEqual([await sendSettleReminders(), notices], [1, [`RECRUIT_SETTLE 管理者 ${page}`]])
+  assert.deepEqual([await sendSettleReminders(), notices], [1, [`RECRUIT_SETTLE 管理者 +連絡先 ${page}`]])
 })
 
 test('入口を閉じたあと: 応募した本人は、自分の応募とやりとりを見て、取り下げと参加の取り消しができる。書くこと・応募すること・団体の側・運営は通さない', { skip }, async () => {
