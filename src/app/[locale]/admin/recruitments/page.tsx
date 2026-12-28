@@ -57,7 +57,7 @@ function Recruitment({ r, onStopped }: { r: Item; onStopped: () => Promise<void>
         ['場所', [r.regionName?.local, r.place, r.remoteOk && '離れた場所からできる'].filter(Boolean).join(' ')],
         ['人数', `定員 ${r.capacity}人・決定 ${r.taken}人・返事待ち ${r.waiting}人`],
         ['応募の締め切り', day(r.applyBy)],
-        ['交通費や謝礼', r.payment ?? '支払いなし'],
+        ['交通費や謝礼', r.payment ?? '支給なし'],
         ['保険', r.insurance === 'COVERED' ? '参加者も対象の保険に加入している' : '保険には加入していない'],
       ]} />
     </AdminItem>

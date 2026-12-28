@@ -1018,7 +1018,7 @@
     "title": "Your photo and name on display",
     "lead": "You can remove these without agreeing to the terms.",
     "photo": "Photo of you",
-    "name": "Name on the public page of {organization}: {name}",
+    "name": "Your name on the public page of {organization}: {name}",
     "removePhoto": "Remove photo",
     "removeName": "Remove name",
     "photoRemoved": "Photo removed.",
@@ -1033,7 +1033,7 @@
       "none": "You haven't applied to anything yet.",
       "shared": "What you shared with the organization",
       "withdraw": "Withdraw my application",
-      "cancel": "Tell them I can't come",
+      "cancel": "Cancel my place",
       "cancelNote": "If you cancel, you can't apply to this opportunity again.",
       "cancelDo": "Cancel my place"
     },
@@ -1079,7 +1079,7 @@
     "verifyPhone": "Verify my phone number",
     "applyFailed": "We couldn't send your application. Please try again.",
     "leaveFailed": "We couldn't cancel this. Please try again.",
-    "saveFailed": "We couldn't save the change. Please try again.",
+    "saveFailed": "Something went wrong. Please try again.",
     "wrongSome": "Some fields need your attention.",
     "locked": "People have applied, so you can change only the number of people and the deadline.",
     "lockLater": "Once someone applies, you can change only the number of people and the deadline.",
@@ -1123,7 +1123,7 @@
       "heldOn": "Choose a date within one year from today",
       "time": "The end time must be after the start time",
       "capacity": "Enter a number from 1 to 100",
-      "applyBy": "Choose a date between today and the day of the activity",
+      "applyBy": "Choose a date between today and the date of the activity or its due date",
       "regionCode": "Please choose a prefecture",
       "place": "Enter 1 to 200 characters",
       "payment": "Choose whether you pay, and if so, enter what for and how much",
@@ -1165,7 +1165,7 @@
       "LEFT": "You cancelled your place",
       "REMOVED": "The organization cancelled your place",
       "STOPPED": "The opportunity was cancelled",
-      "ENDED": "Your application was cancelled because you couldn't act as a supporter for a time"
+      "ENDED": "Your application was cancelled because you couldn't act as a supporter for a time (for example, your account was suspended or you stopped being a supporter)"
     },
     "team": {
       "none": "You haven't posted any opportunities.",

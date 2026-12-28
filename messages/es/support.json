@@ -1018,7 +1018,7 @@
     "title": "Tu foto y tu nombre visibles",
     "lead": "Puedes quitarlos sin aceptar las condiciones.",
     "photo": "Foto tuya",
-    "name": "Nombre en la página pública de {organization}: {name}",
+    "name": "Tu nombre en la página pública de {organization}: {name}",
     "removePhoto": "Quitar la foto",
     "removeName": "Quitar el nombre",
     "photoRemoved": "Foto quitada.",
@@ -1033,7 +1033,7 @@
       "none": "Todavía no te has presentado a nada.",
       "shared": "Lo que compartiste con la organización",
       "withdraw": "Retirar mi solicitud",
-      "cancel": "Avisar de que no puedo ir",
+      "cancel": "Cancelar mi participación",
       "cancelNote": "Si cancelas, no podrás volver a presentarte a esta oportunidad.",
       "cancelDo": "Cancelar mi participación"
     },
@@ -1079,7 +1079,7 @@
     "verifyPhone": "Verificar mi teléfono",
     "applyFailed": "No pudimos enviar tu solicitud. Inténtalo de nuevo.",
     "leaveFailed": "No pudimos cancelarlo. Inténtalo de nuevo.",
-    "saveFailed": "No pudimos guardar el cambio. Inténtalo de nuevo.",
+    "saveFailed": "Algo salió mal. Inténtalo de nuevo.",
     "wrongSome": "Hay campos que debes revisar.",
     "locked": "Ya hay solicitudes, así que solo puedes cambiar el número de personas y el plazo.",
     "lockLater": "Cuando alguien se presente, solo podrás cambiar el número de personas y el plazo.",
@@ -1123,7 +1123,7 @@
       "heldOn": "Elige una fecha dentro de un año a partir de hoy",
       "time": "La hora de fin debe ser posterior a la de inicio",
       "capacity": "Escribe un número del 1 al 100",
-      "applyBy": "Elige una fecha entre hoy y el día de la actividad",
+      "applyBy": "Elige una fecha entre hoy y el día de la actividad o su fecha límite",
       "regionCode": "Elige una prefectura",
       "place": "Escribe entre 1 y 200 caracteres",
       "payment": "Indica si hay pago y, si lo hay, qué se paga y cuánto",
@@ -1165,7 +1165,7 @@
       "LEFT": "Cancelaste tu participación",
       "REMOVED": "La organización canceló tu participación",
       "STOPPED": "La oportunidad se canceló",
-      "ENDED": "Tu solicitud se canceló porque durante un tiempo no podías apoyar en la app"
+      "ENDED": "Tu solicitud se canceló porque durante un tiempo no podías apoyar en la app (por ejemplo, por una suspensión o porque dejaste de apoyar)"
     },
     "team": {
       "none": "No has publicado ninguna oportunidad.",
