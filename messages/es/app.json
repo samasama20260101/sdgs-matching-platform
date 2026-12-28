@@ -30,7 +30,7 @@
     "points": {
       "whoSees": {
         "title": "Quién lee una consulta",
-        "summary": "Nuestro equipo, organizaciones de apoyo, y gobiernos locales y otros con contrato",
+        "summary": "Nuestro equipo, organizaciones de apoyo, y gobiernos locales y otros con contrato. Las consultas de empresas y comunidades, también quienes apoyan a título individual",
         "body": "El equipo de esta aplicación, el personal de las organizaciones de apoyo que hemos aprobado y el de los coordinadores con contrato (por ejemplo, gobiernos locales). Las consultas hechas como empresa o comunidad también las leen personas registradas para apoyar a título individual. Las consultas sobre peligro de vida o violencia, y las de menores de 18 años, solo las lee el personal que ha configurado la verificación en dos pasos y se verifica cada vez que inicia sesión."
       },
       "sensitive": {
@@ -45,7 +45,7 @@
       },
       "records": {
         "title": "Si te das de baja",
-        "summary": "Los mensajes se borran. Las consultas se conservan (puedes elegir borrarlas)",
+        "summary": "Consultas a título personal: los mensajes se borran y el contenido se conserva (puedes elegir borrarlo)",
         "body": "Se borra: tu apodo, edad, zona y datos de acceso, y los mensajes entre tú y quienes te apoyaron en las consultas que hiciste a título personal.\nTú eliges: el título, el contenido y la zona de tus consultas. Se borran si eliges «Borrar también lo que escribí» al darte de baja. Si no lo eliges, se conservan separados de tu apodo y solo puede leerlos nuestro equipo. También se quedan los nombres y otros datos que escribiste en el texto.\nSe conserva: tus registros de contribución, los resúmenes de consultas resueltas (sin mostrar de quién eran), los mensajes que enviaste como apoyo y las consultas de una empresa o comunidad con otros miembros."
       }
     },
@@ -53,9 +53,10 @@
     "privacy": "Política de privacidad",
     "abroad": {
       "title": "Lo que reciben empresas de Estados Unidos y Singapur",
-      "summary": "Tus datos de registro, consultas y mensajes",
+      "summary": "Tus datos de registro, consultas y mensajes (las consultas también van a una empresa de IA)",
       "lead": "Para que la aplicación funcione usamos servicios de empresas de Estados Unidos y Singapur. Lo que enviamos puede incluir datos de salud o familiares escritos en tu consulta. En el texto que enviamos a la empresa de IA solo ocultamos los datos de contacto.",
       "details": "Qué hace y qué recibe cada empresa",
+      "registered": "Los datos de registro son tu apodo, edad, zona e idioma, y tu correo o datos similares para el acceso. A quien pide ayuda no le preguntamos su nombre real, teléfono ni dirección.",
       "supabase": {
         "name": "Supabase (Singapur)",
         "body": "Almacenamiento de datos e inicio de sesión. Guarda toda la información. Los datos están en Tokio."
@@ -76,14 +77,14 @@
         "name": "Discord (Estados Unidos)",
         "body": "Avisos a nuestro equipo. Enviamos el número de la consulta, su tema y datos parecidos. No enviamos tu texto ni tu apodo."
       },
-      "law": "Leyes de protección de datos de Estados Unidos y Singapur",
+      "law": "Leyes de Estados Unidos y Singapur (Comisión de Protección de Datos de Japón)",
       "measures": "Medidas de seguridad de cada empresa (Política de privacidad, artículo 6)"
     },
     "agree": "Acepto los Términos de uso y la Política de privacidad",
     "translate": {
       "title": "Sobre la traducción de mensajes",
       "body": "Si tú y la otra persona usáis idiomas distintos, al pulsar «Ver traducción» enviamos los mensajes a una empresa de IA (Anthropic, Estados Unidos) para traducirlos. Antes ocultamos los datos de contacto. Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción».",
-      "agree": "(Opcional) También acepto que los mensajes se envíen a una empresa de IA (Estados Unidos) para traducirlos",
+      "agree": "(Opcional) También acepto que, cuando yo o la otra persona pulsemos «Ver traducción», los mensajes se envíen a una empresa de IA (Estados Unidos) para traducirlos",
       "note": "Si no aceptas, tus mensajes no se envían y no puedes ver traducciones. Puedes cambiarlo cuando quieras en la página «Yo» (ajustes)."
     },
     "error": "No se pudo guardar. Inténtalo de nuevo.",
@@ -318,7 +319,7 @@
     "withdrawNoLineBody": "Si no puedes entrar en LINE, puedes borrar tu cuenta dejando la conexión con LINE. Puedes quitar la conexión en la app de LINE, en Ajustes > Cuenta > Apps autorizadas.",
     "withdrawNoLineYes": "Borrar mi cuenta y dejar la conexión con LINE",
     "translate": "Traducción de mensajes",
-    "translateNote": "Si está activado, al ver una traducción se envían los mensajes a una empresa de IA (Estados Unidos)",
+    "translateNote": "Cuando tú o la otra persona pulsáis «Ver traducción», los mensajes se envían a una empresa de IA (Estados Unidos)",
     "translateTipLabel": "Sobre la traducción de mensajes",
     "translateTip": "Al pulsar «Ver traducción» enviamos los mensajes, sin datos de contacto, a una empresa de IA (Anthropic, Estados Unidos). Lo que tú escribes también se envía cuando la otra persona pulsa «Ver traducción». Si está desactivado, tus mensajes no se envían y no puedes ver traducciones.",
     "translateFailed": "No se pudo cambiar. Inténtalo de nuevo.",

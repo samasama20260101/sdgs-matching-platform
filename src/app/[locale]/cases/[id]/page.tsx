@@ -14,7 +14,7 @@ import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { SupporterConsentPanel } from '@/components/support/SupporterConsent'
-import { Button, Chip, chipOff, chipOn, cx, Disclosure, ErrorNote, Facts, Frame, Heading, Lamps, Lead, MoreMenu, SectionLabel, spacingOf, Spinner, TextArea, Tip } from '@/components/app/ui'
+import { Button, Chip, chipOff, chipOn, cx, Disclosure, ErrorNote, Facts, Frame, Heading, Lamps, Lead, MoreMenu, Opened, SectionLabel, spacingOf, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Thread } from '@/components/thread/Thread'
 import { Referrals } from '@/components/consult/Referrals'
@@ -73,8 +73,8 @@ function OfferCard({ offer, canChoose, full, onAct }: { offer: ConsulteeOffer; c
       {canChoose && (
         <div className="flex flex-col">
           <Button disabled={busy || full} aria-label={offer.invitedByName ? t('agreeInviteLabel', { name: who }) : t('chooseLabel', { name: who })} onClick={() => void act('accept')}>{offer.invitedByName ? t('agreeInvite') : t('choose')}</Button>
-          {/* 招かれた団体は相談者が呼んだ相手ではないので、断る道をいつも見せる */}
-          {(opened || offer.invitedByName) && <Button variant="quiet" disabled={busy} onClick={() => void act('decline')} className="self-center">{t('pass')}</Button>}
+          {/* 招かれた団体は相談者が呼んだ相手ではないので、断る道をいつも見せる。もう選べないときも、できるのはこれだけなので見せる */}
+          {(opened || full || offer.invitedByName) && <Button variant="quiet" disabled={busy} onClick={() => void act('decline')} className="self-center">{t('pass')}</Button>}
         </div>
       )}
     </article>
@@ -251,7 +251,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
 
   const choosing = waiting.length > 0 && open
   // 選べる残りの数。まだ選んでいなければ上限、もう選べなければそのことを書く(ボタンが押せないわけ)
-  const room = full ? tOffers('full') : c.acceptedCount > 0 ? tOffers('left', { count: c.maxSupporters - c.acceptedCount }) : tOffers('upTo', { max: c.maxSupporters })
+  const room = full ? tOffers('chosenAll', { max: c.maxSupporters }) : c.acceptedCount > 0 ? tOffers('left', { count: c.maxSupporters - c.acceptedCount }) : tOffers('upTo', { max: c.maxSupporters })
   // 申し出を選んでいるあいだは、ほかの操作を「…」にまとめる。申し出を待っているあいだは、知らせの設定が次にすることなので下に出す
   const notifyInMenu = c.status === 'OPEN' && choosing
   // 選ぶ申し出があるあいだは、提案をたたむ。緊急の相談は、いますぐかけられる電話の窓口が入ることがあるので、いつも開いて出す
@@ -281,15 +281,17 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
       </div>
 
       {canEnd && cancelOpen && (
-        <CancelPanel
-          caseId={c.id}
-          title={endLabel}
-          onBack={() => setCancelOpen(false)}
-          onDone={async () => {
-            setCancelOpen(false)
-            await reload()
-          }}
-        />
+        <Opened label={endLabel}>
+          <CancelPanel
+            caseId={c.id}
+            title={endLabel}
+            onBack={() => setCancelOpen(false)}
+            onDone={async () => {
+              setCancelOpen(false)
+              await reload()
+            }}
+          />
+        </Opened>
       )}
 
       {justSent && c.status === 'OPEN' && (
@@ -347,7 +349,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
         </Disclosure>
       </div>
 
-      {c.status === 'OPEN' && !choosing && <ButtonLink href="/me" variant="quiet" className="self-start text-left">{t('notifyMe')}</ButtonLink>}
+      {c.status === 'OPEN' && !choosing && <ButtonLink href="/me" variant="quiet" className="justify-self-start text-left">{t('notifyMe')}</ButtonLink>}
       <ErrorNote>{error ?? loadMessage}</ErrorNote>
     </>
   )

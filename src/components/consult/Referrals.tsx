@@ -12,7 +12,7 @@ import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useSubmission } from '@/lib/client/submission'
 import { useLoad } from '@/lib/client/useLoad'
-import { Button, cx, Disclosure, ErrorNote, Facts, Frame, Lead, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
+import { Button, cx, Disclosure, ErrorNote, Facts, Frame, Lead, Opened, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { telHref } from '@/lib/domain/tel'
 import { ButtonAnchor } from '@/components/app/ButtonLink'
@@ -58,6 +58,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum, folded = f
   const [agreed, setAgreed] = useState<Set<string>>(new Set(consented))
   const [busyId, setBusyId] = useState<string | null>(null)
   const [asking, setAsking] = useState<string | null>(null)
+  const [shareError, setShareError] = useState<string | null>(null)
   const [writing, setWriting] = useState(false)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -75,10 +76,13 @@ export function Referrals({ caseId, canDecide, consented, onAddendum, folded = f
 
   const consent = async (entryId: string) => {
     setBusyId(entryId)
+    setShareError(null)
     try {
       await apiFetch(`/api/cases/${caseId}/referrals`, { method: 'POST', json: { entryId } })
       setAgreed((s) => new Set([...s, entryId]))
       setAsking(null)
+    } catch {
+      setShareError(t('share.failed'))
     } finally {
       setBusyId(null)
     }
@@ -118,8 +122,9 @@ export function Referrals({ caseId, canDecide, consented, onAddendum, folded = f
   )
 
   // たたむときは開いて読む行、そうでなければ枠に入れる
-  const place = (content: ReactNode, { count, list = false }: { count?: number; list?: boolean } = {}) => folded ? (
-    <Disclosure title={count ? t('titleCount', { count }) : t('title')}>
+  // たたんだままでも、見つかったかどうかが分かる題にする(state)
+  const place = (content: ReactNode, state: string, list = false) => folded ? (
+    <Disclosure title={state}>
       <Lead>{t('tip')}</Lead>
       {content}
     </Disclosure>
@@ -129,7 +134,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum, folded = f
 
   if (data.pending) {
     if (polls >= POLL_MAX) return null
-    return place(<p className="m-0 text-body text-mist">{t('pending')}</p>)
+    return place(<p className="m-0 text-body text-mist">{t('pending')}</p>, t('pending'))
   }
 
   // 1 件は名前・理由・相談の手段と、できること(電話する・サイトを見る・運営から伝えてもらう)だけにする
@@ -153,17 +158,18 @@ export function Referrals({ caseId, canDecide, consented, onAddendum, folded = f
           {canDecide && e.canShare && (
             agreed.has(e.id)
               ? <span className="inline-flex min-h-[44px] items-center gap-1 text-body text-leaf-ink"><LineIcon name="check" size={16} />{t('agreed')}</span>
-              : asking !== e.id && <Button variant="quiet" onClick={() => setAsking(e.id)}>{t('okToShare')}</Button>
+              : asking !== e.id && <Button variant="quiet" onClick={() => { setShareError(null); setAsking(e.id) }}>{t('okToShare')}</Button>
           )}
         </span>
         {asking === e.id && (
-          <div role="group" aria-label={t('okToShare')} className="mb-2 flex flex-col gap-2 rounded-tool bg-kinari p-4">
+          <Opened label={`${e.name} ${t('okToShare')}`} className="mb-2 flex flex-col gap-2 rounded-tool bg-kinari p-4">
             <Lead>{t('share.lead')}</Lead>
+            <ErrorNote>{shareError}</ErrorNote>
             <div className="flex flex-wrap gap-2">
               <Button disabled={busyId === e.id} className="flex-auto" onClick={() => void consent(e.id)}>{t('share.yes')}</Button>
               <Button variant="outline" disabled={busyId === e.id} className="flex-auto" onClick={() => setAsking(null)}>{t('share.no')}</Button>
             </div>
-          </div>
+          </Opened>
         )}
       </li>
     )
@@ -211,6 +217,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum, folded = f
           </>
         )}
       </>,
+      t('none.title'),
     )
   }
 
@@ -219,6 +226,7 @@ export function Referrals({ caseId, canDecide, consented, onAddendum, folded = f
       <ul className={cx('m-0 flex list-none flex-col divide-y divide-line p-0', folded && 'border-y border-line')}>{data.suggestions.map((e) => render(e, e.reason))}</ul>
       <div className={folded ? undefined : 'py-4'}>{sourceLine(data.suggestions)}</div>
     </>,
-    { count: data.suggestions.length, list: true },
+    t('titleCount', { count: data.suggestions.length }),
+    true,
   )
 }

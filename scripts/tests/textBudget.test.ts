@@ -2,10 +2,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { analyze, analyzeRepo, BUDGET_PATH, canLower, exceeds, fitsNewFile, NEW_FILE, readBudget, sentencesOf, total, type Budget, type Found } from '../textBudget'
+import { analyze, analyzeRepo, BUDGET_PATH, canLower, exceeds, fitsNewFile, NEW_FILE, readBudget, sentencesOf, total, UNREAD_MAX, type Budget, type Found } from '../textBudget'
 
 const root = join(__dirname, '../..')
 const show = (b: Budget) => `${b.sentences} 文・${b.ja} 字(en ${b.en}・es ${b.es})`
+const KEEP = '取り消せないこと・だれでも見られるようになること・危機の連絡先・同意の要点は、短くするために消さないでください。'
 const listed = (found: readonly Found[]) => found.map((f) => `    ${f.sentences} 文 ${f.ja} 字  ${f.key}`).join('\n')
 
 test('いつも出ている説明の文が、ファイルごとの上限を超えない', () => {
@@ -27,10 +28,12 @@ ${over.join('\n')}
   1. 今ある文を置き換える・消す(題やボタンの名前で分かること、2 回目の説明)
   2. くわしい説明を、Tip・Disclosure の中か、規約へのリンクに移す
   3. 起きたあとに言えばよいことは、そのときに出す
-取り消せないこと・だれでも見られるようになること・危機の連絡先・同意の要点は、短くするために消さないでください。
+${KEEP}
 それらや、新しい状態の表示で増えるのが正しいときは、理由を残して上限を上げます:
   npm run text:budget -- --raise "<ファイル>" "理由"`)
-  assert.equal(lower.length, 0, `説明が減りました。上限を下げて、いっしょにコミットしてください: npm run text:budget\n  ${lower.join('\n  ')}`)
+  assert.equal(lower.length, 0, `説明が減りました。${KEEP}消していなければ、上限を下げて、いっしょにコミットしてください: npm run text:budget\n  ${lower.join('\n  ')}`)
+  const unread = [...now].flatMap(([file, a]) => a.unread.map((u) => `${file}: ${u}`))
+  assert.equal(unread.length, UNREAD_MAX, `どの文か読み切れない t(変数) の数が変わりました。増えたなら、鍵の形がソースから読める書き方(テンプレートの文字列か、条件の式)にしてください。減ったなら UNREAD_MAX を下げてください:\n  ${unread.join('\n  ')}`)
   const gone = Object.keys(budget).filter((f) => !now.has(f))
   assert.equal(gone.length, 0, `${BUDGET_PATH} に、もうないファイルがあります。npm run text:budget で外してください: ${gone.join(', ')}`)
 })
@@ -51,6 +54,9 @@ test('開かないと見えない文・起きたあとに出す文・ボタン�
   // 押したあとに出る文(初めは出ていない状態で出し分ける)は数えない。出ていないあいだの文は数える
   const asked = (body: string) => analyze(`function A(){ const t = useTranslations('app.x'); const [asking, setAsking] = useState<string | null>(null); return <div>${body}</div> }`, 'a.tsx', { ja, en: new Map(), es: new Map() }).found.map((f) => f.key.replace('app.x.', ''))
   assert.deepEqual(asked(`{asking === e.id && <Lead>{t('shown')}</Lead>}{asking ? <p>{t('tip')}</p> : <p>{t('off')}</p>}{!asking && <p>{t('fail')}</p>}`), ['off', 'fail'])
+  // 同意の欄と、開いて読む行の要点は、文の形でなくても数える(字数だけ増えるのを見落とさない)
+  const points = analyze(code(`<Disclosure title="x" summary={t('fact')} /><CheckRow checked={a}>{t('fact')}</CheckRow><p>{t('fact')}</p>`), 'a.tsx', { ja: new Map([['app.x.fact', '運営・支援団体など']]), en: new Map(), es: new Map() }).found
+  assert.deepEqual(points.map((f) => [f.key, f.sentences, f.ja]), [['app.x.fact', 0, 9]])
   // 開いて読む部品は、閉じていても見える要点だけ。最初から開いていれば中も数える
   assert.deepEqual(keys(`<Disclosure title={t('tip')} summary={t('shown')}>{t('off')}</Disclosure>`), ['shown'])
   assert.deepEqual(keys(`<Disclosure title="x" defaultOpen={OPEN}><p>{t('off')}</p></Disclosure>`), ['off'])

@@ -72,10 +72,17 @@ test('同意の画面は、規約とポリシーが「画面に示す」と約�
   // 開かなくても見える所(ConsentFields の、Disclosure の外)に、制度のページへのリンクと、2 つの同意の欄がある
   const fields = src.slice(src.indexOf('export function ConsentFields'), src.indexOf('export function ConsentPanel')).replace(/<Disclosure[^]*?<\/Disclosure>/g, '')
   for (const shown of ['FOREIGN_LAW_URL', "t('agree')", "t('translate.agree')", 'href="/terms"', 'href="/privacy"']) assert.ok(fields.includes(shown), shown)
+  // 要点の 1 行(summary)を、どの行も出している
+  const points = src.slice(src.indexOf('function ConsentPoints'), src.indexOf('function CompaniesAbroad'))
+  for (const shown of ["title={t('abroad.title')} summary={t('abroad.summary')}", 'title={t(`points.${key}.title`)} summary={t(`points.${key}.summary`)}']) assert.ok(points.includes(shown), shown)
+  // 会社・地域の相談は個人の支え手も読むこと、相談を AI の会社に送ること、自分の文も相手が押すと送られることは、開かなくても分かる
+  const words = { ja: ['個人の支え手', 'AI', '自分か相手'], en: ['individual supporters', 'AI', 'I or the other person'], es: ['título individual', 'IA', 'yo o la otra persona'] }
   const countries = { ja: ['米国', 'シンガポール'], en: ['United States', 'Singapore'], es: ['Estados Unidos', 'Singapur'] }
   for (const [locale, names] of Object.entries(countries)) {
     const { consent } = JSON.parse(readFileSync(join(root, 'messages', locale, 'app.json'), 'utf8'))
     for (const name of names) assert.ok(consent.abroad.title.includes(name), `${locale}: 外国の会社の行の名前に ${name} がない`)
+    const [who, ai, both] = words[locale as keyof typeof words]
+    assert.ok(consent.points.whoSees.summary.includes(who) && consent.abroad.summary.includes(ai) && consent.translate.agree.includes(both), locale)
     // 読む人と、含まれうる情報は、要点の 1 行で見える
     for (const key of ['whoSees', 'sensitive', 'thread', 'records']) assert.ok(consent.points[key].summary && consent.points[key].body, `${locale}: ${key}`)
   }

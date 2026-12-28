@@ -304,7 +304,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 1. `src/content/legal/` の文を直す。項を足す・消すときは番号を振り直し、3 冊の中でその項を指している所(「第6条4項」など)も直す。施行日が変わるときは、3 つのファイルの `dates`・`closing` と、次の版の日付も直す
 2. `src/lib/validation/person.ts` の `CURRENT_*_VERSION` を 3 つとも施行日にする(`-draft` を外す)。Staging で案に同意した人にも、もう一度同意の画面が出る
 3. 確定した Word(変更履歴をすべて反映した形)の本文と、データの文を、空白を除いて突き合わせ、差が 0 になるのを確かめる
-4. 文に合わせて、同意の画面の要点(`messages/<言語>/app.json` の `consent`・`support.json` の `terms`)と、Google アナリティクスを使う画面の一覧(`src/lib/domain/analytics.ts`。ポリシー第8条の表と同じにする)を確かめる
+4. 文に合わせて、同意の画面の要点(`messages/<言語>/app.json` の `consent`・`support.json` の `terms`)と「変更」の印(`src/components/app/ConsentPanel.tsx` の `CHANGED_POINTS`。前の版と比べる)と、Google アナリティクスを使う画面の一覧(`src/lib/domain/analytics.ts`。ポリシー第8条の表と同じにする)を確かめる
 5. `npm run test:units` を通す(番号の続き・リンク先の条・作業用の書き込みの残り・版と施行日の一致は `scripts/tests/legalText.test.ts` が見る)
 6. Staging で 3 つの画面を目で見て、今までのアカウントで入ると同意の画面が出て、同意すると先へ進めるのを確かめる
 

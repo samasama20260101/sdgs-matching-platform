@@ -143,8 +143,9 @@
     "unavailable": "This supporter cannot start new support at the moment. Please choose another offer or wait for a new one.",
     "individualShort": "{name}",
     "left": "You can choose {count} more",
+    "chosenAll": "You chose {max} (the maximum)",
     "chooseLabel": "Start messaging with {name}",
-    "agreeInviteLabel": "Let {name} join this request too"
+    "agreeInviteLabel": "Let them join: {name}"
   },
   "resolve": {
     "title": "A supporter says it is solved",
@@ -212,7 +213,8 @@
     "share": {
       "lead": "Our team will give your nickname and what you wrote to the organization’s reception (phone or form). We do not share your contact details.",
       "yes": "Pass it on",
-      "no": "Cancel"
+      "no": "Cancel",
+      "failed": "Could not send this. Please try again."
     }
   },
   "talk": {

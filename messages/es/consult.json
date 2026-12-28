@@ -143,8 +143,9 @@
     "unavailable": "Esta persona u organización no puede empezar un nuevo apoyo en este momento. Elige otro ofrecimiento o espera a que llegue uno nuevo.",
     "individualShort": "{name}",
     "left": "Puedes elegir {count} más",
+    "chosenAll": "Elegiste {max} (el máximo)",
     "chooseLabel": "Empezar a escribirte con {name}",
-    "agreeInviteLabel": "Que {name} también se una a esta consulta"
+    "agreeInviteLabel": "Aceptar que se una: {name}"
   },
   "resolve": {
     "title": "Quien te apoya dice que está resuelto",
@@ -212,7 +213,8 @@
     "share": {
       "lead": "Nuestro equipo dará tu apodo y lo que escribiste a la recepción de la organización (teléfono o formulario). No compartimos tus datos de contacto.",
       "yes": "Transmitirlo",
-      "no": "Cancelar"
+      "no": "Cancelar",
+      "failed": "No se pudo enviar. Inténtalo de nuevo."
     }
   },
   "talk": {

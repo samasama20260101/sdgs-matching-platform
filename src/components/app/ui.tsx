@@ -326,6 +326,13 @@ export function Disclosure({ title, summary, mark, defaultOpen = false, children
   )
 }
 
+// 押したあとに出る枠。出たときに中へフォーカスを移す(押したボタンが消えても、読み上げとキーボードが迷わないように)
+export function Opened({ label, className, children }: { label?: string; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { ref.current?.focus() }, [])
+  return <div ref={ref} role="group" aria-label={label} tabIndex={-1} className={cx('outline-none', className)}>{children}</div>
+}
+
 // ふだん使わない操作をまとめる「…」。画面の題の右に置く。中には Button か ButtonLink の quiet を入れる
 export function MoreMenu({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)

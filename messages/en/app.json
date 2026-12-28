@@ -30,7 +30,7 @@
     "points": {
       "whoSees": {
         "title": "Who reads a request",
-        "summary": "Our team, support organizations, and local governments and others under contract",
+        "summary": "Our team, support organizations, and local governments and others under contract. For requests from companies and communities, individual supporters too",
         "body": "The team running this app, staff of support organizations we have approved, and staff of coordinators under contract with us (such as local governments). Requests made as a company or community are also read by registered individual supporters. Requests about life-threatening situations or violence, and requests from people under 18, are read only by staff who have set up two-step verification and verify each time they sign in."
       },
       "sensitive": {
@@ -45,7 +45,7 @@
       },
       "records": {
         "title": "When you leave",
-        "summary": "Messages are deleted. Requests stay (you can choose to delete them)",
+        "summary": "Requests made as an individual: messages are deleted, the content stays (you can choose to delete it)",
         "body": "Deleted: your nickname, age, area and login information, and the messages between you and supporters on requests you made as an individual.\nYou choose: the title, details and area of your requests. They are deleted if you choose “Also delete what I wrote” when you leave. If you do not, they stay, separated from your nickname, and only our team can read them. Names and other details you wrote in the text also stay.\nKept: your contribution records, summaries of resolved requests (without showing whose they were), messages you sent to others as a supporter, and requests of a company or community that has other members."
       }
     },
@@ -53,9 +53,10 @@
     "privacy": "Privacy Policy",
     "abroad": {
       "title": "Sent to companies in the United States and Singapore",
-      "summary": "Your registration, requests and messages",
+      "summary": "Your registration, requests and messages (requests also go to an AI company)",
       "lead": "To run this app we use services from companies in the United States and Singapore. The information we send may include health or family matters written in your request. In text sent to the AI company, we hide only contact details.",
       "details": "What each company does and receives",
+      "registered": "Registration information is your nickname, age, area and language, and your email address or similar information for login. We do not ask people seeking help for their real name, phone number or address.",
       "supabase": {
         "name": "Supabase (Singapore)",
         "body": "Data storage and login. It holds all information. The data is stored in Tokyo."
@@ -76,14 +77,14 @@
         "name": "Discord (United States)",
         "body": "Notices to our team. We send the request number, its topic and similar items. We do not send your text or nickname."
       },
-      "law": "Data protection laws in the United States and Singapore",
+      "law": "Laws in the United States and Singapore (Japan’s Personal Information Protection Commission)",
       "measures": "Safety measures of each company (Privacy Policy, Article 6)"
     },
     "agree": "I agree to the Terms of Use and the Privacy Policy",
     "translate": {
       "title": "About message translation",
       "body": "When you and the other person use different languages, pressing “See translation” sends the messages to an AI company (Anthropic, United States) to translate them. Contact details are hidden first. Messages you write are also sent when the other person presses “See translation”.",
-      "agree": "(Optional) I also agree to sending messages to an AI company (United States) to translate them",
+      "agree": "(Optional) I also agree that when I or the other person presses “See translation”, our messages are sent to an AI company (United States) to translate them",
       "note": "If you do not agree, your messages are not sent and you cannot see translations. You can change this any time on the “Me” page (settings)."
     },
     "error": "We could not save this. Please try again.",
@@ -318,7 +319,7 @@
     "withdrawNoLineBody": "If you can't sign in to LINE, you can delete your account and leave the LINE connection as it is. You can remove the connection in the LINE app under Settings > Account > Authorized apps.",
     "withdrawNoLineYes": "Delete my account and keep the LINE connection",
     "translate": "Message translation",
-    "translateNote": "When on, viewing a translation sends the messages to an AI company (United States)",
+    "translateNote": "When you or the other person presses “See translation”, messages are sent to an AI company (United States)",
     "translateTipLabel": "About message translation",
     "translateTip": "Pressing “See translation” sends messages, with contact details hidden, to an AI company (Anthropic, United States). Messages you write are also sent when the other person presses “See translation”. When this is off, your messages are not sent and you cannot see translations.",
     "translateFailed": "We could not change this. Please try again.",

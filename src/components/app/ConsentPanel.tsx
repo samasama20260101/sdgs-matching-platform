@@ -21,8 +21,9 @@ import { ButtonAnchor, ButtonLink } from '@/components/app/ButtonLink'
 
 // 画面に出す要点(5 つまで)。abroad だけは中身の形が違う
 const CONSENT_POINTS = ['whoSees', 'abroad', 'sensitive', 'thread', 'records'] as const
-// 規約が変わったあとの画面で「変更」の印を付ける要点(2027-01-04 の版。やりとりの訳にも付ける)
-const CHANGED_POINTS: readonly string[] = ['abroad', 'records']
+// 規約が変わったあとの画面で「変更」の印を付ける要点(2027-01-04 の版。やりとりの訳にも付ける)。
+// 印のない行は変わっていないと読めるので、版を上げるときは、前の版と比べて直す(docs/operations.md §4.1)
+const CHANGED_POINTS: readonly string[] = ['whoSees', 'abroad', 'records']
 // 日本の外にある会社(ポリシー 第6条の表)
 const COMPANIES_ABROAD = ['supabase', 'anthropic', 'cloudflare', 'google', 'discord'] as const
 export const FOREIGN_LAW_URL = 'https://www.ppc.go.jp/personalinfo/legal/kaiseihogohou/#gaikoku'
@@ -48,14 +49,17 @@ function ConsentPoints({ changed }: { changed: boolean }) {
 function CompaniesAbroad() {
   const t = useTranslations('app.consent.abroad')
   const companies = (
-    <dl className="m-0 flex flex-col gap-4">
-      {COMPANIES_ABROAD.map((key) => (
-        <div key={key} className="flex flex-col gap-1">
-          <dt className="text-body font-bold">{t(`${key}.name`)}</dt>
-          <dd className="m-0 text-body leading-[1.7] text-ink-soft">{t(`${key}.body`)}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <Lead className="mb-4">{t('registered')}</Lead>
+      <dl className="m-0 flex flex-col gap-4">
+        {COMPANIES_ABROAD.map((key) => (
+          <div key={key} className="flex flex-col gap-1">
+            <dt className="text-body font-bold">{t(`${key}.name`)}</dt>
+            <dd className="m-0 text-body leading-[1.7] text-ink-soft">{t(`${key}.body`)}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   )
   return (
     <>

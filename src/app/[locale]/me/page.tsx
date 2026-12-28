@@ -333,10 +333,8 @@ function TranslateRow({ on, onChanged }: { on: boolean; onChanged: () => Promise
   }
   return (
     <li className="flex flex-col gap-2 py-4">
-      <div className="flex items-center gap-4">
-        <Toggle label={t('translate')} description={t('translateNote')} checked={on} disabled={busy} onChange={(v) => void change(v)} />
-        <Tip label={t('translateTipLabel')}>{t('translateTip')}</Tip>
-      </div>
+      <Toggle label={t('translate')} checked={on} disabled={busy} onChange={(v) => void change(v)} />
+      <p className="m-0 text-note leading-[1.7] text-mist">{t('translateNote')} <span className="ml-1 inline-flex align-middle"><Tip label={t('translateTipLabel')}>{t('translateTip')}</Tip></span></p>
       <ErrorNote>{error}</ErrorNote>
     </li>
   )

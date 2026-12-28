@@ -3,6 +3,7 @@
 //   npm run text:budget -- --raise <ファイル> "理由"  … 正当に増えたとき、理由を残して上限を上げる
 //   npm run text:budget -- --list [ファイル]      … いま数えている文を見る
 // 数え方: messages/ja の文のうち、画面の部品(tsx)が開かなくても見える所に出すもの。同じ鍵の en・es の字数も持つ。
+// 数え切れないもの: tsx に直接書いた文(運営の画面)と、props で受け取った t の文。変数に入れてから details の中に出す文は、見えるものとして数える
 // 数えないもの: i の中(Tip)・開いた先(details)・押したあとに出るもの・誤りの知らせ・読み上げだけの文字・題とボタンの名前・人が書いた文・規約の本文
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -13,6 +14,9 @@ type Locale = (typeof LOCALES)[number]
 export type Budget = { sentences: number } & Record<Locale, number>
 export type BudgetEntry = Budget & { why?: string }
 export type Found = { key: string; sentences: number } & Record<Locale, number>
+
+// 鍵を変数で渡していて、どの文か読み切れない呼び出しの数。検査の抜け道になるので増やさない(減ったら下げる)
+export const UNREAD_MAX = 16
 
 export const BUDGET_PATH = 'scripts/text-budget.json'
 // 上限の記録がないファイル(新しい画面・部品)の上限。1 文・40 字。en・es は、今の文言の長さの比(約 2.4 倍・2.6 倍)から
@@ -25,7 +29,7 @@ const LATER = new Set(['Tip', 'MoreMenu', 'ErrorNote'])
 // 開いて読む部品。最初から開いているもの(open・defaultOpen)は、いつも出ている文に数える
 const FOLDS = new Set(['details', 'Disclosure'])
 // 題・ボタン・選択肢など、文でも説明ではないもの
-const NAMES = new Set(['Heading', 'SectionLabel', 'FieldName', 'Button', 'ButtonLink', 'ButtonAnchor', 'CheckRow', 'summary', 'button', 'option', 'title', 'h1', 'h2', 'h3'])
+const NAMES = new Set(['Heading', 'SectionLabel', 'FieldName', 'Button', 'ButtonLink', 'ButtonAnchor', 'summary', 'button', 'option', 'title', 'h1', 'h2', 'h3'])
 const NAME_ATTRIBUTES = /^(aria-.*|placeholder|alt|label|title|action|legend)$/
 
 const unquoted = (message: string) => message.replace(/[「『][^」』]*[」』]/g, '')
@@ -65,7 +69,7 @@ function patterns(arg: ts.Expression): string[] | null {
   return null
 }
 
-const tagOf = (node: ts.JsxElement | ts.JsxSelfClosingElement, source: ts.SourceFile) => (ts.isJsxElement(node) ? node.openingElement : node).tagName.getText(source)
+const tagOf = (node: ts.JsxElement | ts.JsxOpeningElement | ts.JsxSelfClosingElement, source: ts.SourceFile) => (ts.isJsxElement(node) ? node.openingElement : node).tagName.getText(source)
 
 // 初めは出ていない状態の名前(useState(null)・useState(false))。これで出し分ける文は、押したあとに出る
 function offStates(source: ts.SourceFile): Set<string> {
@@ -81,7 +85,16 @@ function offStates(source: ts.SourceFile): Set<string> {
   return names
 }
 function needsAction(condition: string, off: ReadonlySet<string>): boolean {
+  if (condition.includes('||')) return false
   return [...off].some((name) => new RegExp(`(^|[^!\\w.])${name}\\b(?!\\s*(===|==)\\s*(null|false))`).test(condition))
+}
+
+// 同意の欄(CheckRow)と、開いて読む行の要点(Disclosure の summary)。文の形でなくても、字数を数える
+function isPoint(call: ts.Node, source: ts.SourceFile): boolean {
+  const holder = ts.findAncestor(call.parent, (n) => ts.isJsxAttribute(n) || ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n))
+  if (!holder) return false
+  if (ts.isJsxAttribute(holder)) return holder.name.getText(source) === 'summary' && tagOf(holder.parent.parent as ts.JsxOpeningElement | ts.JsxSelfClosingElement, source) === 'Disclosure'
+  return tagOf(holder as ts.JsxElement | ts.JsxSelfClosingElement, source) === 'CheckRow'
 }
 
 // 開かなくても見える所にある説明か
@@ -143,12 +156,14 @@ export function analyze(code: string, fileName: string, messages: Record<Locale,
       const space = target ? spaceOf(node, target) : undefined
       if (space !== undefined && isAlwaysShown(node, source, off)) {
         const forms = patterns(node.arguments[0])
+        const point = isPoint(node, source)
         if (!forms) unread.push(node.getText(source))
         for (const form of forms ?? []) {
           const re = new RegExp(`^${escapeRe(space)}\\.${form}$`)
           for (const [key, text] of messages.ja) {
-            const sentences = re.test(key) ? sentencesOf(text) : 0
-            if (sentences > 0) found.set(key, { key, sentences, ja: length(text), en: length(messages.en.get(key) ?? ''), es: length(messages.es.get(key) ?? '') })
+            if (!re.test(key)) continue
+            const sentences = sentencesOf(text)
+            if (sentences > 0 || point) found.set(key, { key, sentences, ja: length(text), en: length(messages.en.get(key) ?? ''), es: length(messages.es.get(key) ?? '') })
           }
         }
       }
@@ -188,6 +203,7 @@ function main(args: string[]) {
     }
     return
   }
+  if (args[0] === '--raise' && !now.has(args[1] ?? '')) throw new Error(`ファイルが見つかりません: ${args[1]}(リポの一番上からの道で書いてください)`)
   const budget = args[0] === '--init' ? {} : readBudget(root)
   const next: Record<string, BudgetEntry> = {}
   for (const [file, { found }] of now) {
