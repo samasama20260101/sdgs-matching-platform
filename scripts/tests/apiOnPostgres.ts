@@ -57,6 +57,7 @@ export function supabaseOn(db: Db, onInsert: (table: string) => void = () => und
       return this
     }
     update(values: Row) { this.write = `UPDATE ${this.table} SET ${Object.entries(values).map(([k, v]) => `${k} = ${lit(v)}`).join(', ')}`; return this }
+    delete() { this.write = `DELETE FROM ${this.table}`; return this }
     private async result(): Promise<Result> {
       if (this.write.startsWith('INSERT')) onInsert(this.table)
       const where = this.where.length ? ` WHERE ${this.where.join(' AND ')}` : ''

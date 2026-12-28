@@ -13,6 +13,7 @@ import { RequireMe } from '@/components/app/RequireMe'
 import { useReadyMe } from '@/components/app/SessionProvider'
 import { LineIcon } from '@/components/app/LineIcon'
 import { LinkRow } from '@/components/support/formParts'
+import { PublicationContents, PublicationRow } from '@/components/support/RecordPublication'
 import { cx, ErrorNote, Facts, Lead, NightBand, RowArrow, Rows, SectionLabel, Tip } from '@/components/app/ui'
 import { formatNewsDate } from '@/lib/news/format'
 
@@ -26,7 +27,8 @@ function Contributions() {
   // 2段階認証を「わたし」でできるのは、支援団体のメンバーだけ
   const canVerify = useReadyMe()?.faces.organizations.some((o) => o.supporter) === true
   const label = (code: string) => { const key = recordLabelKey(code); return key ? tSdgs(key) : code }
-  if (!data) return error ? <ErrorNote>{t('loadFailed')}</ErrorNote> : null
+  // 記録を読めなかったときも、公開は止められるようにする
+  if (!data) return error ? <><ErrorNote>{t('loadFailed')}</ErrorNote><Rows><PublicationRow /></Rows></> : null
   const s = data.summary
   const words = Object.entries(data.thanksWords).sort((a, b) => b[1] - a[1])
   return (
@@ -91,7 +93,9 @@ function Contributions() {
       <section className="flex flex-col gap-4">
         <SectionLabel>{t('share.title')}</SectionLabel>
         {!data.certificate && <Lead>{t('share.empty')}</Lead>}
+        <PublicationContents />
         <Rows>
+          <PublicationRow />
           {data.certificate ? <LinkRow href="/support/contributions/certificate" note={t('share.certificateNote')}>{t('share.certificate')}</LinkRow> : (
             <li className="flex min-h-[56px] flex-col justify-center py-2 text-mist">
               <span className="text-body">{t('share.certificate')}</span>

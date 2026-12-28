@@ -5,7 +5,7 @@
 // 名前は、この画面の中だけで使う(サーバーに送らず、端末にも残さない)。支援団体のメンバーの本名は、運営も持っていないため本人が入れる
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { fetchContributions } from '@/lib/client/contributions'
+import { fetchContributions, fetchRecordState } from '@/lib/client/contributions'
 import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
@@ -19,6 +19,9 @@ function Certificate() {
   const t = useTranslations('support.certificate')
   const tContrib = useTranslations('support.contrib')
   const { data, error } = useLoad(fetchContributions)
+  // 公開中なら、確かめられるページの URL を載せる。読めなかったときは載せない
+  const publication = useLoad(fetchRecordState)
+  const token = publication.data?.token ?? null
   const [name, setName] = useState('')
   const [showOrganizations, setShowOrganizations] = useState(false)
   const [issuedAt] = useState(() => new Date().toISOString())
@@ -30,7 +33,7 @@ function Certificate() {
         <Heading>{t('title')}</Heading>
         <Lead>{t('lead')}</Lead>
       </div>
-      {!data ? (error ? <ErrorNote>{tContrib('loadFailed')}</ErrorNote> : <Spinner />) : !record ? <Lead>{t('noRecord')}</Lead> : (
+      {!data || (!publication.data && !publication.error) ? (error ? <ErrorNote>{tContrib('loadFailed')}</ErrorNote> : <Spinner />) : !record ? <Lead>{t('noRecord')}</Lead> : (
         <>
           <div className="flex flex-col gap-2">
             <TextField label={t('name')} value={name} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => setName(e.target.value)} />
@@ -40,7 +43,7 @@ function Certificate() {
           {record.organizations.length > 0 && <CheckRow checked={showOrganizations} onChange={setShowOrganizations}>{t('showOrganizations')}</CheckRow>}
           <section className="flex flex-col gap-2">
             <SectionLabel>{t('preview')}</SectionLabel>
-            <CertificateSheet record={record} name={name.trim()} showOrganizations={showOrganizations} issuedAt={issuedAt} />
+            <CertificateSheet record={record} name={name.trim()} showOrganizations={showOrganizations} issuedAt={issuedAt} token={token} />
           </section>
           <div className="flex flex-col gap-2">
             <Button tone="support" variant="night" disabled={!name.trim()} onClick={() => window.print()}>{t('print')}</Button>
@@ -50,7 +53,7 @@ function Certificate() {
                 <ul className="m-0 list-disc pl-5"><li>{t('pdfDesktop')}</li><li>{t('pdfIphone')}</li></ul>
               </div>
               <p className="m-0">{t('printBlocked')}</p>
-              <p className="m-0">{t('afterHandingOver')}</p>
+              <p className="m-0">{t(token ? 'afterHandingOverPublished' : 'afterHandingOver')}</p>
             </div>
           </div>
         </>

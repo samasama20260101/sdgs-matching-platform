@@ -5,12 +5,13 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Mark } from '@/components/app/Mark'
+import { recordUrl } from '@/lib/client/contributions'
 import { recordIssuer, recordLabelKey, type CertificateRecord } from '@/lib/domain/contributionRecord'
 import { formatNewsDate } from '@/lib/news/format'
 
 const SHEET_WIDTH = 794
 
-export function CertificateSheet({ record, name, showOrganizations, issuedAt }: { record: CertificateRecord; name: string; showOrganizations: boolean; issuedAt: string }) {
+export function CertificateSheet({ record, name, showOrganizations, issuedAt, token }: { record: CertificateRecord; name: string; showOrganizations: boolean; issuedAt: string; token: string | null }) {
   const t = useTranslations('support.record')
   const tCertificate = useTranslations('support.certificate')
   const tContrib = useTranslations('support.contrib')
@@ -86,6 +87,7 @@ export function CertificateSheet({ record, name, showOrganizations, issuedAt }: 
               <li>{t('howCounted')}</li>
               <li>{t('indicatorNote')}</li>
               <li>{t('ownMethod', { issuer })}</li>
+              {token && <li>{tCertificate('checkOnline')} {recordUrl(token, locale)}</li>}
             </ul>
           </section>
           <div className="certificate-issuer"><span>{tCertificate('issuer')}</span><strong>{issuer}</strong></div>

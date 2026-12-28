@@ -13,6 +13,7 @@ import { GuardianConsentNote } from './GuardianConsentNote'
 import { LineIcon } from './LineIcon'
 import { useReadyMe, useSession } from './SessionProvider'
 import { Button, CheckRow, ErrorNote, FieldName, Frame, Heading, Lead, Screen } from './ui'
+import { StopPublication } from '@/components/support/RecordPublication'
 import { ButtonAnchor, ButtonLink } from '@/components/app/ButtonLink'
 
 const CONSENT_POINTS = ['asks', 'whoSees', 'sensitive', 'thread', 'onlyChosen', 'records'] as const
@@ -122,6 +123,7 @@ export function ConsentPanel() {
           <Button variant="quiet" onClick={() => void signOut()}>{t('signOut')}</Button>
           <ButtonLink href="/me/withdraw" variant="quiet" className="text-left">{t('withdraw')}</ButtonLink>
         </div>
+        <StopPublication />
       </div>
     </Screen>
   )

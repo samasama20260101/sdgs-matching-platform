@@ -20,12 +20,17 @@ export const recordIssuer = (locale: string): string => RECORD_ISSUER[locale] ??
 const NOT_SHARED: readonly string[] = [
   '8.7.1', // 15歳未満の労働
   '11.7.2', // 望まない性的な言動
+  '3.3.2', '3.d.2', // 感染症(HIV・B型肝炎は機微の一覧にある)
 ]
 
 // 指標の文言のキー(messages の sdgs)。記録は番号だけを持ち、どの種類の相談のものか分からないので、個人・会社・地域の順に探す
 export function recordLabelKey(code: string): string | null {
   return indicatorLabelKey('PERSON', code) ?? indicatorLabelKey('COMPANY', code) ?? indicatorLabelKey('COMMUNITY', code)
 }
+
+// 公開ページの URL に使う番号(128 ビットの乱数を base64url にした 22 文字。DB の CHECK と同じ)
+export const isRecordToken = (value: string): boolean => /^[A-Za-z0-9_-]{22}$/.test(value)
+export const recordPath = (token: string): string => `/records/${token}`
 
 export type OwnRow = ContributionRow & { organization_id: string | null }
 

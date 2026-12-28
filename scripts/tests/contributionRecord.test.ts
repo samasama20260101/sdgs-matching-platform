@@ -16,7 +16,7 @@ const now = new Date().toISOString()
 // 1. 載せるもの
 // ---------------------------------------------------------------------------
 test('命や暴力などに関わる指標は、どれも載せない。件数には入れる', () => {
-  const sensitive = [...INTAKE_INDICATORS.filter((i) => i.urgent).map((i) => i.id), ...EXTRA_SENSITIVE_INDICATORS, '11.7.2', '8.7.1']
+  const sensitive = [...INTAKE_INDICATORS.filter((i) => i.urgent).map((i) => i.id), ...EXTRA_SENSITIVE_INDICATORS, '11.7.2', '8.7.1', '3.3.2', '3.d.2']
   assert.ok(sensitive.length > 20)
   for (const code of sensitive) {
     assert.deepEqual(publicRecord([row({ indicator_codes: [code, '4.4.1'] })], new Set(['c1'])), { resolvedCases: 1, thanks: 0, indicators: [{ code: '4.4.1', count: 1 }] }, code)
@@ -89,7 +89,7 @@ stubModules({
   '@/lib/supabase/server': { supabaseAdmin: { from: (t: string) => new Query(t) } },
   '@/lib/api/auth': { requireActiveAppUser: async () => auth },
   '@/lib/faces': { loadFaces: async () => faces, canSupportNow: async () => oldEnough },
-  '@/lib/server/caseAccess': {}, '@/lib/server/supportCases': {},
+  '@/lib/server/caseAccess': {}, '@/lib/server/supportCases': {}, '@/lib/server/recordPublications': { publicationToken: async () => null },
 })
 delete process.env.REQUIRE_MFA_FOR_SENSITIVE
 const as = (aal: 'aal1' | 'aal2', supporter = true) => ({ appUser: { id: 'me' }, aal, consents: { terms: true, supporter } })
@@ -176,9 +176,9 @@ test('支える側の立場がある人には規約への同意を求め、立�
   faces = { organizations: [ORG_FACE], individual: null }
   oldEnough = false
   assert.deepEqual(await paths(), [200, 200])
-  assert.deepEqual(await get('me/record'), { hasRecord: true })
+  assert.deepEqual(await get('me/record'), { hasRecord: true, token: null })
   db.contributions = [contribution(1, { kind: 'THANKS' })]
-  assert.deepEqual(await get('me/record'), { hasRecord: false })
+  assert.deepEqual(await get('me/record'), { hasRecord: false, token: null })
 })
 
 // ---------------------------------------------------------------------------
