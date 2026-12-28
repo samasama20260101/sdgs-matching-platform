@@ -9,7 +9,7 @@ import { mapInBatches } from '@/lib/concurrency'
 import { newsMailProgress, type NewsMailAudience, type NewsMailProgress, type NewsMailState } from '@/lib/domain/newsMail'
 import { buildNewsEmail } from './buttonEmail'
 import { allRows } from './readAll'
-import { mayReceiveBulkMail, openMailer } from './notifyUser'
+import { mayBeNotified, mayReceiveBulkMail, openMailer } from './notifyUser'
 
 const PAGE = 1000
 const CLAIM_SIZE = 20
@@ -30,10 +30,10 @@ async function authIdsWithEmail(): Promise<Set<string>> {
 export async function newsMailRecipients(): Promise<Record<NewsMailAudience, string[]>> {
   const [withEmail, users, prefs] = await Promise.all([
     authIdsWithEmail(),
-    allRows<{ id: string; auth_user_id: string }>((from, to) => supabaseAdmin.from('users').select('id, auth_user_id').is('withdrawn_at', null).order('id').range(from, to)),
+    allRows<{ id: string; auth_user_id: string; withdrawn_at: string | null; is_suspended: boolean | null }>((from, to) => supabaseAdmin.from('users').select('id, auth_user_id, withdrawn_at, is_suspended').is('withdrawn_at', null).order('id').range(from, to)),
     allRows<{ user_id: string }>((from, to) => supabaseAdmin.from('notification_prefs').select('user_id').eq('email_enabled', true).order('user_id').range(from, to)),
   ])
-  const all = users.filter((u) => withEmail.has(u.auth_user_id)).map((u) => u.id)
+  const all = users.filter((u) => mayBeNotified(u) && withEmail.has(u.auth_user_id)).map((u) => u.id)
   const optedIn = new Set(prefs.map((p) => p.user_id))
   return { ALL: all, OPTED_IN: all.filter((id) => optedIn.has(id)) }
 }
@@ -85,7 +85,7 @@ export async function deliverNewsMail(postId: string, budgetMs: number): Promise
     const ids = ((claimed ?? []) as { user_id: string }[]).map((r) => r.user_id)
     if (ids.length === 0) return
     const [{ data: users, error: uError }, { data: prefs, error: pError }] = await Promise.all([
-      supabaseAdmin.from('users').select('id, auth_user_id, locale, withdrawn_at').in('id', ids),
+      supabaseAdmin.from('users').select('id, auth_user_id, locale, withdrawn_at, is_suspended').in('id', ids),
       supabaseAdmin.from('notification_prefs').select('user_id').in('user_id', ids).eq('email_enabled', true),
     ])
     if (uError ?? pError) {
@@ -96,8 +96,8 @@ export async function deliverNewsMail(postId: string, budgetMs: number): Promise
     const optedIn = new Set((prefs ?? []).map((p) => p.user_id as string))
     const states = await mapInBatches(ids, SEND_CONCURRENCY, async (id): Promise<NewsMailState> => {
       const user = (users ?? []).find((u) => u.id === id)
-      // 宛先を作ったあとに、退会した・受け取りをやめた・アドレスがなくなった人には送らない
-      if (!user || user.withdrawn_at || (audience === 'OPTED_IN' && !optedIn.has(id))) {
+      // 宛先を作ったあとに、退会した・止められた・受け取りをやめた・アドレスがなくなった人には送らない
+      if (!user || !mayBeNotified(user) || (audience === 'OPTED_IN' && !optedIn.has(id))) {
         await setState(postId, id, 'SKIPPED')
         return 'SKIPPED'
       }

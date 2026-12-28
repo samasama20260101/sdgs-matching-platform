@@ -10,7 +10,7 @@ import { MAX_SUPPORTERS_PER_CASE } from '@/lib/domain/offers'
 import { postSystemMessage } from '@/lib/server/systemMessages'
 import { notifyWithContact } from '@/lib/server/organizationContact'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
-import { organizationsAbleToSupport } from '@/lib/server/offerStanding'
+import { choosableOffers } from '@/lib/server/offerStanding'
 import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const schema = z.object({ action: z.enum(['accept', 'decline']) })
@@ -28,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!access || access.role !== 'CONSULTEE') return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!access.canDecide) return NextResponse.json({ error: '担当の人だけが選べます', code: 'NOT_ASSIGNEE' }, { status: 403 })
 
-  const { data: offer, error } = await supabaseAdmin.from('offers').select('id, case_id, status, supporter_kind, supporter_organization_id').eq('id', offerId).maybeSingle()
+  const { data: offer, error } = await supabaseAdmin.from('offers').select('id, case_id, status, supporter_kind, supporter_user_id, supporter_organization_id').eq('id', offerId).maybeSingle()
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   if (!offer || offer.case_id !== id) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   // 招かれた団体がまだ受けていない招待(INVITED)は、相談する側からは選べない
@@ -46,13 +46,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: true })
   }
 
-  // 申し出たあとに契約が終わった・停止された団体は、新しく支え始められない(#212)
-  if (offer.supporter_kind === 'ORGANIZATION') {
-    const organizationId = offer.supporter_organization_id as string
-    const able = await organizationsAbleToSupport([organizationId]).catch((e: unknown) => { console.error('[api/cases/offers] standing:', e); return null })
-    if (!able) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
-    if (!able.has(organizationId)) return NextResponse.json({ error: 'この団体は、いま支援を始められません', code: 'SUPPORTER_UNAVAILABLE' }, { status: 409 })
-  }
+  // 申し出たあとに契約が終わった・停止された団体と、止められた個人の支え手は、新しく支え始められない(#212)
+  const choosable = await choosableOffers([offer]).catch((e: unknown) => { console.error('[api/cases/offers] standing:', e); return null })
+  if (!choosable) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  if (choosable.length === 0) return NextResponse.json({ error: 'この支え手は、いま支援を始められません', code: 'SUPPORTER_UNAVAILABLE' }, { status: 409 })
 
   // 本人の相談では持ち主、会社・地域・代理の相談では担当者として選ぶ(DB の関数が確かめる)
   const actor = access.caseRow.subject_type === 'PERSON' && access.caseRow.owner_user_id ? access.caseRow.owner_user_id : auth.appUser.id

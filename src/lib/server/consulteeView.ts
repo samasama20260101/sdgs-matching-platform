@@ -6,6 +6,7 @@ import { MAX_SUPPORTERS_PER_CASE } from '@/lib/domain/offers'
 import type { CaseRow, OfferRow } from './caseAccess'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
 import { loadAddenda, type CaseAddendum } from './caseAddenda'
+import { choosableOffers } from './offerStanding'
 
 export type ConsulteeOffer = {
   id: string
@@ -95,7 +96,9 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
       : (profileById.get(o.supporter_user_id)?.real_name as string | undefined) ?? '—'
   const byId = new Map(offers.map((o) => [o.id, o]))
 
-  const view: ConsulteeOffer[] = offers.map((o) => {
+  // 選べない申し出(止めた支え手など)は出さない。選んだあとの支え手は、やりとりが残っているので出す
+  const choosable = new Set((await choosableOffers(offers.filter((o) => o.status === 'PENDING'))).map((o) => o.id))
+  const view: ConsulteeOffer[] = offers.filter((o) => o.status !== 'PENDING' || choosable.has(o.id)).map((o) => {
     const org = o.supporter_organization_id ? orgById.get(o.supporter_organization_id) : undefined
     const profile = o.supporter_kind === 'INDIVIDUAL' ? profileById.get(o.supporter_user_id) : undefined
     const inviter = o.invited_by_offer_id ? byId.get(o.invited_by_offer_id) : undefined

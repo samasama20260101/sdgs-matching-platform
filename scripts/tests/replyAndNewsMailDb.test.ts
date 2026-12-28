@@ -127,7 +127,7 @@ let sentTo: string[] = []
 let failWith: { to: string; code: string } | null = null
 const EMAIL = { send: async (m: { to: string; subject: string; text: string }) => {
   if (failWith && failWith.to === m.to) throw Object.assign(new Error('x'), { code: failWith.code })
-  assert.equal(m.subject, '明日もsamasama からのお知らせ')
+  assert.match(m.subject, /明日もsamasama/)
   sentTo.push(m.to)
   return { messageId: 'x' }
 } }
@@ -274,6 +274,33 @@ test('お知らせ: 途中で失敗しても、送った人には 2 通目が届
   assert.deepEqual(sentTo.sort(), TO(20, 22, 23, 24))
   const mailing = await loadNewsMailing(POST)
   assert.deepEqual([mailing?.sent, mailing?.pending, mailing?.uncertain], [4, 0, 1])
+})
+
+test('運営が止めた人には、知らせ・朝のメール・お知らせを送らない。戻すと、また届く。アドレスが変わった知らせは送る', { skip }, async () => {
+  const { notifyUsers, notifyNudged, sendCoordinatorMorning } = await server<typeof import('../../src/lib/server/notifyUser')>('notifyUser.ts')
+  const { queueNewsMail, deliverNewsMail, newsMailRecipients } = await server<News>('newsMail.ts')
+  const { notifyEmailChanged } = await server<typeof import('../../src/lib/server/emailChangedNotice')>('emailChangedNotice.ts')
+  readers()
+  ok(`UPDATE notification_prefs SET email_enabled = true; UPDATE users SET is_suspended = true WHERE id = '${id(20)}'`)
+  const people = [id(20), id(21)]
+  const section = [{ organizationId: ORG, label: '担当', breakdown: false, fresh: { total: 1, region: 1, area: 0, both: 0 }, waiting: 1, locked: 0 }]
+  const notices = async () => [
+    (await notifyUsers(people, 'NEW_OFFER')).sort(), (await notifyNudged(people, { caseId: CASE, displayId: 'CASE-1', coordinatorName: '団体', organizationId: ORG })).sort(),
+    await sendCoordinatorMorning(new Map(people.map((p) => [p, section]))),
+  ]
+  assert.deepEqual(await notices(), [TO(21), TO(21), 1])
+  assert.deepEqual([(await newsMailRecipients()).ALL.includes(id(20)), (await newsMailRecipients()).OPTED_IN], [false, [id(21)]])
+  ok(`UPDATE users SET is_suspended = false`)
+  assert.deepEqual(await notices(), [TO(20, 21), TO(20, 21), 2])
+  // 宛先を作ったあとに止めた
+  await queueNewsMail(POST, 'OPTED_IN', id(21))
+  ok(`UPDATE users SET is_suspended = true WHERE id = '${id(20)}'`)
+  sentTo = []
+  await deliverNewsMail(POST, 5000)
+  assert.deepEqual(sentTo, TO(21))
+  assert.equal(ok(`SELECT state FROM news_mail_recipients WHERE user_id = '${id(20)}'`), 'SKIPPED')
+  // 本人を守るための知らせは、止めた人にも届く(ログインのコードは Supabase の Auth が送るので、ここは通らない)
+  assert.equal(await notifyEmailChanged(emailOf(id(20)), 'ja'), true)
 })
 
 test('お知らせ: 同時に取り出しても、同じ人は 1 回だけ', { skip }, () => {

@@ -10,6 +10,7 @@ import { canSupportNow, loadFaces } from '@/lib/faces'
 import { consulteeWithdrew, proxyCaseAccess, type ProxyCaseAccess } from '@/lib/domain/visibility'
 import { organizationSupporterFace, type CaseViewer } from './caseAccess'
 import { requireMfaForSensitive } from './mfaPolicy'
+import { waitingOfferCounts } from './offerStanding'
 
 type Row = {
   id: string
@@ -79,19 +80,14 @@ export async function listMyCases(viewer: CaseViewer): Promise<MyCaseItem[]> {
   // まだ読めない代理の相談は、申し出の数も最後のメッセージも読まない
   const ids = rows.filter((r) => lockOf(r) === null).map((r) => r.id)
   const subjectOrgIds = [...new Set(rows.map((r) => r.subject_organization_id ?? (r.owner_user_id ? null : r.proxy_organization_id)).filter((v): v is string => Boolean(v)))]
-  const [{ data: offers, error: oErr }, { data: orgs, error: gErr }, last] = await Promise.all([
-    ids.length > 0
-      ? supabaseAdmin.from('offers').select('case_id, status').in('case_id', ids).in('status', ['PENDING', 'INVITED'])
-      : Promise.resolve({ data: [] as { case_id: string; status: string }[], error: null }),
+  const [pending, { data: orgs, error: gErr }, last] = await Promise.all([
+    waitingOfferCounts(ids),
     subjectOrgIds.length > 0
       ? supabaseAdmin.from('organizations').select('id, name').in('id', subjectOrgIds)
       : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
     lastMessagesFor(ids),
   ])
-  if (oErr) throw oErr
   if (gErr) throw gErr
-  const pending = new Map<string, number>()
-  for (const o of offers ?? []) pending.set(o.case_id as string, (pending.get(o.case_id as string) ?? 0) + 1)
   const orgName = new Map((orgs ?? []).map((o) => [o.id, o.name]))
 
   return rows.map((r) => {

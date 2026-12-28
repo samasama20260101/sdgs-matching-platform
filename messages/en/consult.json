@@ -139,7 +139,7 @@
     "pass": "Not this time",
     "full": "You can choose up to 3",
     "failed": "Could not send your reply. Please try again.",
-    "unavailable": "This organization cannot start new support at the moment. Please choose another offer or wait for a new one.",
+    "unavailable": "This supporter cannot start new support at the moment. Please choose another offer or wait for a new one.",
     "individualShort": "{name}"
   },
   "resolve": {

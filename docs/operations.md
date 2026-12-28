@@ -612,11 +612,11 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 | だれ・何 | どうなるか |
 |---|---|
 | 本人 | 次の操作から、すべて断られる。画面を開き直すと「このアカウントは、いま使えなくなっています。お問い合わせから運営にご連絡ください」と出る。開いたままの画面には、読み込み済みの内容が残る。退会も自分ではできないので、求められたら問い合わせで受ける |
-| 相手(相談者・支え手) | 止めたことは知らされない。やりとりと名前は残り、返事が来なくなる。5 と 8 で取り下げた申し出は相手の画面から消え、8 では「支え手が申し出を取り下げました」とやりとりに出る |
+| 相手(相談者・支え手) | 止めたことは知らされない。やりとりと名前は残り、返事が来なくなる。個人の支え手の、まだ選ばれていない申し出は、相談者の画面から消える(戻すと、また出る)。7 で支援中の相談から外すと「支え手が申し出を取り下げました」とやりとりに出る |
 | 支援中の相談の中心 | 止めた個人の支え手か、動ける人がいなくなった団体が中心なら、ほかの動ける支え手のうち、いちばん早く選ばれた人に移る。いなければ、そのまま |
 | 社会貢献の記録 | 公開が止まり、公開ページは開けなくなる。記録そのものは残る |
 | 本人が相談した支援中の相談 | そのまま続き、支え手は書き込める。動きが 30 日なければ自動で終わる |
-| メール | 合う相談のメールと返事のリマインドは止まる。**そのほかの知らせ(件数や、届いたことだけを書いたもの)は届くことがある** |
+| メール | 本人への知らせは止まる。ログインのコードと、アドレスの変更のメールは届く。団体の連絡先のメールへの知らせは止まらない |
 
 #### 止める
 
@@ -637,14 +637,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
    ```
 
    `reason` には条番号だけを書く
-5. 本人が個人の支え手として出し、まだ選ばれていない申し出を取り下げる。なければ 0 行
-
-   ```sql
-   SELECT o.case_id, withdraw_offer(o.id, o.supporter_user_id, '運営が利用を止めたため') FROM offers o JOIN cases c ON c.id = o.case_id
-   WHERE o.supporter_kind = 'INDIVIDUAL' AND o.supporter_user_id = '<利用者の id>' AND o.status = 'PENDING' AND c.status IN ('OPEN', 'MATCHED');
-   ```
-
-6. 本人が個人として出した受付中の相談を、支え手の一覧から外す。相談していなければ 0 行
+5. 本人が個人として出した受付中の相談を、支え手の一覧から外す。相談していなければ 0 行
 
    ```sql
    WITH hidden AS (
@@ -655,12 +648,11 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
    SELECT 'case.unlist', 'cases', id, jsonb_build_object('user_id', '<利用者の id>') FROM hidden RETURNING target_id;
    ```
 
-7. 確かめる。`is_suspended` が `true`、`public_records` と `waiting_offers` が 0。`stuck_cases` は、動ける支え手がいなくなった支援中の相談の数
+6. 確かめる。`is_suspended` が `true`、`public_records` が 0。`stuck_cases` は、動ける支え手がいなくなった支援中の相談の数
 
    ```sql
    SELECT u.is_suspended,
      (SELECT count(*) FROM record_publications r WHERE r.user_id = u.id) AS public_records,
-     (SELECT count(*) FROM offers o WHERE o.supporter_kind = 'INDIVIDUAL' AND o.supporter_user_id = u.id AND o.status = 'PENDING') AS waiting_offers,
      (SELECT count(DISTINCT o.case_id) FROM offers o JOIN cases c ON c.id = o.case_id AND c.status = 'MATCHED' AND c.consultee_withdrawn_at IS NULL
        WHERE o.status = 'ACCEPTED' AND (o.supporter_user_id = u.id OR o.supporter_organization_id IN (SELECT organization_id FROM organization_memberships WHERE user_id = u.id AND status = 'ACTIVE'))
          AND NOT EXISTS (SELECT 1 FROM offers x WHERE x.case_id = o.case_id AND x.status = 'ACCEPTED' AND offer_is_active(x))) AS stuck_cases
@@ -671,8 +663,15 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 
 止めただけでは、本人は支援中の相談から外れず、団体での受け持ちも移らない。次の 2 つを流すと、**利用を戻しても受け持ちは元に戻らない**ので、調べているあいだは流さない。`stuck_cases` があるときは、相談者を待たせないよう早めに決める。
 
-8. 個人の支え手として支援中の相談から外す。ほかに支え手がいなければ、相談は受付中に戻る。5 の SQL の `'PENDING'` を `'ACCEPTED'` に替えて流す。`REPORT_PENDING` が返った相談は、解決の報告への相談者の返事を待っているので、そのままでよい
-9. 団体で受け持っていた相談と申し出を、いちばん前からいる動ける管理者に移す(団体ごとに流す)
+7. 個人の支え手としての申し出を取り下げ、支援中の相談から外す。ほかに支え手がいなければ、相談は受付中に戻る。`REPORT_PENDING` が返った相談は、解決の報告への相談者の返事を待っているので、そのままでよい
+
+   ```sql
+   SELECT o.case_id, withdraw_offer(o.id, o.supporter_user_id, '運営が利用を止めたため') FROM offers o JOIN cases c ON c.id = o.case_id
+   WHERE o.supporter_kind = 'INDIVIDUAL' AND o.supporter_user_id = '<利用者の id>' AND o.status IN ('PENDING', 'ACCEPTED') AND c.status IN ('OPEN', 'MATCHED');
+   ```
+
+   待っている申し出だけでも流す。残っているあいだは「申し出あり」と数えるので、申し出のない相談としてコーディネーターに回らない
+8. 団体で受け持っていた相談と申し出を、いちばん前からいる動ける管理者に移す(団体ごとに流す)
 
    ```sql
    SELECT hand_over_member_work('<団体の id>', '<利用者の id>');
@@ -680,7 +679,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 
 #### 戻す
 
-10. 戻して、記録を残す。`id` は 1 の SQL で調べる。1 行返れば戻っている。退会した人は戻せず、0 行になる
+9. 戻して、記録を残す。`id` は 1 の SQL で調べる。1 行返れば戻っている。退会した人は戻せず、0 行になる
 
     ```sql
     WITH restored AS (
@@ -700,9 +699,9 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 
 - 社会貢献の記録の公開: 本人が公開し直す。URL は変わる
 - 中心の支え手: 移った先のまま(`audit_logs` の `case.lead_handover`)
-- 取り下げた申し出: 本人がもう一度申し出る
+- 7 で取り下げた申し出: 本人がもう一度申し出る
 - 取り消した団体への招待: 出し直す
-- 9 で移した受け持ち: 前に受け持っていた人と、相談・申し出の id は `audit_logs` の `organization.work_handover` にある
+- 8 で移した受け持ち: 前に受け持っていた人と、相談・申し出の id は `audit_logs` の `organization.work_handover` にある
 - 2 で管理者にした人: 元の役割に戻すなら、団体の管理者が団体の画面で変える
 - 2 で止めた団体: `/admin/vetting` で停止を解く
 
