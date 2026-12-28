@@ -61,6 +61,7 @@
     "reply": "Escribir una respuesta",
     "overdue": "Lleva esperando más de 3 días hábiles, el plazo orientativo",
     "messageFrom": "Mensaje de {name} · {time}",
+    "newLead": "Ahora diriges el apoyo",
     "messageOnly": "Mensaje de quien consulta · {time}",
     "replyGuideTitle": "Cuándo responder",
     "replyGuide": "Procura responder a los mensajes de quien consulta en un plazo de 3 días hábiles. Si no puedes responder enseguida, basta con decir cuándo crees que podrás hacerlo."
@@ -130,6 +131,8 @@
     "back": "Seguir apoyando",
     "youLead": "Diriges el apoyo",
     "youTogether": "Apoyas junto con otros",
+    "youLeadSince": "Diriges el apoyo desde el {date}",
+    "youLeadNew": "Has relevado a quien dirigía el apoyo: ahora puedes informar de que está resuelto e invitar a otra organización.",
     "report": "Informar de que está resuelto",
     "reported": "Informado. Esperando la respuesta de quien consulta (se marcará como resuelta automáticamente a los 14 días)",
     "invite": "Invitar a otra organización de apoyo a apoyar",

@@ -7,6 +7,7 @@ import { requireFace } from '@/lib/server/supportAuth'
 import { loadSupportCase } from '@/lib/server/supportCases'
 import { OFFER_MESSAGE_MAX } from '@/lib/domain/offers'
 import { notifyConsultees } from '@/lib/server/organizationContact'
+import { sendLeadNoticesSoon } from '@/lib/server/leadNotices'
 import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const postSchema = z.object({
@@ -80,7 +81,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   }
   const result = data as { ok?: boolean; error?: string }
   if (result.ok) {
-    after(() => escalateSoon([id]))
+    after(() => Promise.all([escalateSoon([id]), sendLeadNoticesSoon()]))
     return NextResponse.json({ ok: true })
   }
   if (result.error === 'REASON_REQUIRED') return NextResponse.json({ error: '理由を書いてください', code: 'REASON_REQUIRED' }, { status: 400 })

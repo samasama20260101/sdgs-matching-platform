@@ -27,7 +27,7 @@ import { requireMfaForSensitive } from './mfaPolicy'
 import { effectiveServiceAreas, type ServiceAreaRow } from '@/lib/domain/serviceAreas'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { supportStanding } from '@/lib/domain/coordinator'
-import { declinedOwnInvitation } from '@/lib/domain/offers'
+import { declinedOwnInvitation, isNewLead, leadHandedAt } from '@/lib/domain/offers'
 import { todayInTokyo } from '@/lib/domain/age'
 import { loadContractPeriods } from './coordinatorContracts'
 import { withoutUnchoosable } from './offerStanding'
@@ -137,6 +137,8 @@ export type SupportCaseItem = {
   myOfferStatus: OfferRow['status'] | null
   // DECLINED のうち、相談者の見送りでなく、自分の団体が共同支援の招待を断ったもの
   invitationDeclined: boolean
+  // この 7 日のうちに、前の主担当から引き継いだ(支援中だけ)
+  newLead: boolean
   // 関わっている相談の一覧(やりとり・ホーム)でだけ入れる
   lastMessage?: LastMessage | null
   // こちらの返事を待っている相談(#241)。since = 待っている最初のメッセージの時刻 / overdue = 返事の目安の 3 営業日を過ぎた
@@ -171,7 +173,7 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
   // 地域は外部キーの JOIN を使わず、2 回に分けて取る(AGENTS.md)
   const regionCodes = [...new Set(rows.map((r) => r.region_code).filter((v): v is string => Boolean(v)))]
   const [{ data: offers }, { data: indicators }, { data: orgs }, { data: regions }] = await Promise.all([
-    supabaseAdmin.from('offers').select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, message, invited_by_offer_id, declined_by_user_id, created_at').in('case_id', ids),
+    supabaseAdmin.from('offers').select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, accepted_at, lead_handed_at, message, invited_by_offer_id, declined_by_user_id, created_at').in('case_id', ids),
     supabaseAdmin.from('case_indicators').select('case_id, indicator_code, source, status').in('case_id', ids).in('source', ['SELF', 'AI']).neq('status', 'REJECTED'),
     orgIds.length ? supabaseAdmin.from('organizations').select('id, name').in('id', orgIds) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     regionCodes.length ? supabaseAdmin.from('regions').select('code, name_local, name_en').in('code', regionCodes) : Promise.resolve({ data: [] as { code: string; name_local: string; name_en: string | null }[] }),
@@ -223,6 +225,7 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
       offersCount: hidden ? 0 : caseOffers.filter((o) => counted.has(o.id)).length,
       myOfferStatus: mine?.status ?? null,
       invitationDeclined: mine !== undefined && selfDeclined.has(mine.id),
+      newLead: !hidden && c.status === 'MATCHED' && mine !== undefined && isNewLead(leadHandedAt(mine), nowMs),
       canOffer: block === null,
       offerBlock: block,
     }]
@@ -391,7 +394,7 @@ export async function loadSupportCase(rf: ResolvedFace, caseId: string) {
   if (!item || item.locked || item.consulteeWithdrawn) return item ? { item, caseRow: null, mine: null } : null
   const { data: offers } = await supabaseAdmin
     .from('offers')
-    .select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, message, invited_by_offer_id, created_at')
+    .select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, accepted_at, lead_handed_at, message, invited_by_offer_id, created_at')
     .eq('case_id', caseId)
   const mine = myOffer((offers ?? []) as OfferRow[], rf) ?? null
   return { item, caseRow: data, mine }

@@ -94,4 +94,8 @@ test('毎時の処理の式は、wrangler.jsonc の 2 つの環境と worker/ind
   const crons = [...read('wrangler.jsonc').matchAll(/"triggers": \{ "crons": (\[[^\]]*\]) \}/g)].map((m) => JSON.parse(m[1]) as string[])
   assert.equal(crons.length, 2)
   for (const list of crons) assert.deepEqual(list, routes)
+  // 呼ぶ先の API がすべてある
+  const paths = [...read('worker/index.ts').matchAll(/'(\/api\/cron\/[\w-]+)'/g)].map((m) => m[1])
+  assert.ok(paths.includes('/api/cron/lead-notices'))
+  for (const path of paths) assert.match(read(`src/app${path}/route.ts`), /isValidCronAuthorization/)
 })

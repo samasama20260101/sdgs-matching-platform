@@ -61,6 +61,7 @@
     "reply": "Write a reply",
     "overdue": "Waiting longer than our 3-business-day guideline",
     "messageFrom": "Message from {name} · {time}",
+    "newLead": "You are now leading",
     "messageOnly": "Message from the requester · {time}",
     "replyGuideTitle": "When to reply",
     "replyGuide": "Please try to reply to messages from requesters within 3 business days. If you cannot answer right away, it is fine to just say when you expect to reply."
@@ -130,6 +131,8 @@
     "back": "Keep supporting",
     "youLead": "You are leading",
     "youTogether": "You're supporting together",
+    "youLeadSince": "You have been leading since {date}",
+    "youLeadNew": "You took over as lead, so you can now report that it’s solved and invite another support organization to help.",
     "report": "Report that it's solved",
     "reported": "Reported. Waiting for the requester's reply (it will be marked solved automatically after 14 days)",
     "invite": "Invite another support organization to help",

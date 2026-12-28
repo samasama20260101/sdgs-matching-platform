@@ -10,6 +10,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { mapInBatches } from '@/lib/concurrency'
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { organizationsToSettle, type OrganizationToLeave, type Successors, type WithdrawErasure, type WithdrawOrganization } from '@/lib/domain/withdraw'
+import { sendLeadNotices } from '@/lib/server/leadNotices'
 import { notifyNewOwner } from '@/lib/server/notifyUser'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { removePendingFiles } from '@/lib/server/pendingFiles'
@@ -101,6 +102,7 @@ export async function finishWithdraw(appUserId: string, authUserId: string, meta
       tellNewOwners(followUp.newOwners),
       escalateLeftCases(appUserId),
       sendRecruitmentNotices(),
+      sendLeadNotices(),
       followUp.orphanedCases.length > 0 ? notifyOps({ kind: 'PROXY_ORG_CLOSED', cases: followUp.orphanedCases }) : undefined,
     ])
     for (const r of results) if (r.status === 'rejected') console.error('[withdraw] follow-up:', r.reason)

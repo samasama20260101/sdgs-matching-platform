@@ -14,6 +14,7 @@ import { LineIcon } from '@/components/app/LineIcon'
 import { Button, Card, ErrorNote, Facts, Heading, Lead, NightBand, SectionLabel, SelectField, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { Thread } from '@/components/thread/Thread'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
+import { addendumDate } from '@/lib/domain/caseAddenda'
 import { waitingLabel } from '@/lib/domain/schedule'
 import { CaseGoals, regionText, useSupportCaseTitle, useWaitingText } from '@/components/support/caseText'
 import { CaseWords } from '@/components/support/CaseWords'
@@ -23,6 +24,8 @@ type Detail = {
   case: SupportCaseItem & { description: string; addenda: { id: string; body: string; createdAt: string }[]; since: string | null; wish: string | null; supporterResolvedAt: string | null; createdAt: string }
   myOffer: { id: string; status: string; message: string; acceptedOrder: number | null; invited: boolean } | null
   isLead: boolean
+  // 前の主担当から引き継いだ時刻
+  leadSince: string | null
   member: CaseMember | null
   locked: boolean
 }
@@ -269,7 +272,10 @@ function Inner({ id }: { id: string }) {
 
       {accepted && (
         <section className="flex flex-col gap-4">
-          <SectionLabel>{c.status === 'RESOLVED' ? t(data.isLead ? 'youLeadDone' : 'youTogetherDone') : t(data.isLead ? 'youLead' : 'youTogether')}</SectionLabel>
+          <div className="flex flex-col gap-1">
+            <SectionLabel>{c.status === 'RESOLVED' ? t(data.isLead ? 'youLeadDone' : 'youTogetherDone') : data.leadSince ? t('youLeadSince', { date: addendumDate(data.leadSince, locale) }) : t(data.isLead ? 'youLead' : 'youTogether')}</SectionLabel>
+            {c.newLead && !c.supporterResolvedAt && <Lead>{t('youLeadNew')}</Lead>}
+          </div>
           <Thread key={c.status} caseId={c.id} tone="support" />
           {data.isLead && c.status === 'MATCHED' && (
             c.supporterResolvedAt

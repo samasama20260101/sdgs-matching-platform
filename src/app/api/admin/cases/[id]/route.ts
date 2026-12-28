@@ -14,6 +14,7 @@ import { withoutUnchoosable } from '@/lib/server/offerStanding'
 import { entryNotes, mayTell } from '@/lib/domain/tellReferral'
 import { loadAddenda } from '@/lib/server/caseAddenda'
 import { logAdminCaseView } from '@/lib/server/caseViewLog'
+import { sendLeadNoticesSoon } from '@/lib/server/leadNotices'
 import { escalateSoon } from '@/lib/server/unmatchedCases'
 
 const patchSchema = z.object({ sensitive: z.literal(true) }).strict()
@@ -168,7 +169,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     target_id: id,
     metadata: { display_id: c.display_id, before: { is_sensitive: c.is_sensitive, reasons: before }, after: next },
   })
-  // 個人の支え手の申し出が選べなくなり、申し出のない相談になることがある
-  after(() => escalateSoon([id]))
+  // 個人の支え手の申し出が選べなくなり、申し出のない相談になることがある。個人の支え手が主担当なら、ほかの支え手に移る
+  after(() => Promise.all([escalateSoon([id]), sendLeadNoticesSoon()]))
   return NextResponse.json({ isSensitive: next.isSensitive, sensitiveReasons: next.reasons })
 }

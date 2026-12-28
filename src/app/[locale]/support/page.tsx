@@ -104,7 +104,7 @@ function Home() {
     const time = messageTime(c.replyWait?.since ?? c.lastMessage.at, locale)
     return {
       key: c.id, href, headline: titleOf(c), details: who ? t('messageFrom', { name: who, time }) : t('messageOnly', { time }),
-      action: who ? t('replyTo', { name: who }) : t('reply'), notice: c.replyWait?.overdue ? t('overdue') : undefined,
+      action: who ? t('replyTo', { name: who }) : t('reply'), notice: c.replyWait?.overdue ? t('overdue') : c.newLead ? t('newLead') : undefined,
     }
   })
   const candidates = fresh.filter((c) => !nudgedIds.has(c.id))
@@ -181,7 +181,7 @@ function Home() {
           <SectionLabel>{t('involved')}</SectionLabel>
           <Rows>
             {others.map((c) => (
-              <TalkRow key={c.id} href={supportCaseHref(c, face)} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="SUPPORTER" resolved={c.status === 'RESOLVED'} titleOnly={c.consulteeWithdrawn} />
+              <TalkRow key={c.id} href={supportCaseHref(c, face)} title={titleOf(c)} sub={c.subjectName} last={c.lastMessage} viewer="SUPPORTER" resolved={c.status === 'RESOLVED'} news={c.newLead ? t('newLead') : undefined} titleOnly={c.consulteeWithdrawn} />
             ))}
           </Rows>
         </section>

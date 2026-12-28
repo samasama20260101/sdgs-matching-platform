@@ -14,7 +14,7 @@
   "src/app/[locale]/start/page.tsx": {"sentences":12,"ja":420,"en":750,"es":750,"why":"メールで登録した人が LINE で新しく入ったときに、消えるアカウントと、残っている相談の場所を取り違えないように書いた (#270、2026-12-29)"},
   "src/app/[locale]/support/applications/[id]/page.tsx": {"sentences":15,"ja":300,"en":750,"es":750,"why":"応募の状態の名前 (出るのは 1 つ。手伝いのあとの 3 つを足した) と、取り消す前の確認 1 行。90 日の片付けのあとだけ、消えたことを 1 文出す (#242、2026-12-29)"},
   "src/app/[locale]/support/applications/page.tsx": {"sentences":12,"ja":220,"en":550,"es":500,"why":"応募の状態の名前 (1 件に 1 つ。手伝いのあとの 3 つを足した) と、0 件のときの文 (#242、2026-12-29)"},
-  "src/app/[locale]/support/cases/[id]/page.tsx": {"sentences":14,"ja":360,"en":800,"es":900,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
+  "src/app/[locale]/support/cases/[id]/page.tsx": {"sentences":15,"ja":400,"en":950,"es":1000,"why":"主担当を引き継いだときの日付の題と、7 日間だけの 1 文。同時には出ない文も数えている (2026-12-29)"},
   "src/app/[locale]/support/contributions/[code]/page.tsx": {"sentences":3,"ja":100,"en":250,"es":250},
   "src/app/[locale]/support/contributions/certificate/page.tsx": {"sentences":15,"ja":420,"en":950,"es":1050,"why":"記録がない人への案内は 2 つのうち 1 つだけ出る (手伝いの募集を開けている環境では、手伝いでも記録が残ることを書く。#242、2026-12-29)"},
   "src/app/[locale]/support/contributions/page.tsx": {"sentences":11,"ja":360,"en":900,"es":1000,"why":"手伝いの記録の行の名前と、記録がない人への案内 (2 つのうち 1 つだけ出る。手伝いの募集を開けている環境では、手伝いでも記録が残ることを書く)。#242、2026-12-29"},
