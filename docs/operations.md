@@ -197,12 +197,14 @@ Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今ま�
 
 1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33` → `v2_34` → `v2_35` → `v2_36` → `v2_37` → `v2_38` → `v2_39`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できず(`v2_31`)、支える側のホームとやりとりの一覧が開かず(`v2_34`)、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できず(`v2_35`)、申し出を取り下げも見送りもできず(`v2_36`)、団体への招待を受けられず(`v2_37`)、運営が指標を仕分けられない(`v2_39`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)。`v2_38` はアプリとの前後が決まっていない(どちらが先でも動く)。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す
 2. アプリを出す。新しい画面は、Auth の設定が古いままでもメールアドレスを変えられる(そのあいだは今までどおり、新しいアドレスのコードだけで確定する)
-3. Auth の設定を入れる。`ops/supabase-auth/<環境>` で先に `config diff` を見て、変わるのが `auth.email.double_confirm_changes`・`auth.email.enable_confirmations`・`auth.rate_limit.email_sent`・`auth.email.template.email_change` だけなのを確かめてから push する。**文面の中身は diff に出ない**ので、`login-code.html` と `email-changed-notification.html` が変わっていないことを git で見る
+3. Auth の設定を入れる。`ops/supabase-auth/<環境>` で先に `config diff` を見て、変わるのが `auth.email.double_confirm_changes`・`auth.email.enable_confirmations`・`auth.rate_limit.email_sent`・`auth.email.template.email_change` だけなのを確かめてから push する(これは Staging の場合。本番は切り替えの日が初めての push なので、ほかの項目も変わる。§5.6 の「当日の 4 で渡す値と、変わる項目」と照らす)。**文面の中身は diff に出ない**ので、`login-code.html` と `email-changed-notification.html` が変わっていないことを git で見る
    - 本番の `config.toml` には送信(smtp)を書いていないので、`email_sent` は CLI では流れない。**push の前に** Supabase の画面(Authentication → Rate Limits)で、1 時間のメールの数を 300 以上にする
-4. 設定が入ったかを確かめる。`false` と出ればよい(`true` なら、両方のコードを求める設定が働いていない。すぐ 3 を見直す)。反映は数十秒遅れる
+4. 設定が入ったかを確かめる。反映は数十秒遅れる
+   - どちらの環境でも: もう一度 `config diff` をして、`auth.email.double_confirm_changes` の差が消えている
+   - Staging では、下のコマンドで `false` と出るのも見る(`true` なら、両方のコードを求める設定が働いていない。すぐ 3 を見直す)。**本番は push の前から `false` なので、これでは入ったかを判定できない**
 
    ```bash
-   curl -s -H "apikey: $(gh variable get NEXT_PUBLIC_SUPABASE_ANON_KEY --env <staging か production>)" https://<ref>.supabase.co/auth/v1/settings | jq .mailer_autoconfirm
+   curl -s -H "apikey: $(gh variable get NEXT_PUBLIC_SUPABASE_ANON_KEY --env staging)" https://fzawgdmqewmwdqjsqjwt.supabase.co/auth/v1/settings | jq .mailer_autoconfirm
    ```
 5. 画面で確かめる: 初めてのアドレスでログインのコードが届き、入れる。確認用のアカウントで変える。今のアドレスと新しいアドレスに、違う文面で別のコードが届く。今のアドレスのコードだけ・新しいアドレスのコードだけでは変わらない。変わったあと、今までのアドレスに知らせが届く。LINE でログインし直した人は、新しいアドレスのコードだけで変えられ、今までのアドレスに知らせが届く。LINE をつないで外せる。Google で入る人がアドレスを変えたあと、同じ Google で同じアカウントに入れる
 
@@ -311,7 +313,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 1. `migrations/<内容>.sql` を書く(先頭のコメントに: 目的・実行場所・影響・戻し方)。何度流しても同じ結果になる書き方(`IF NOT EXISTS` など)にする。
 2. Staging に流す。Staging は Supabase の SQL Editor か、CLI v3 の `npx supabase db query --remote=fzawgdmqewmwdqjsqjwt -f migrations/<内容>.sql`(書き込むときは確認が出る。`--yes` で飛ばせる)。読むだけなら `--read-only`。
 3. Staging で動作を確かめる。
-4. 本番は代表者が SQL Editor で流す。その前に project ref・SQL 全文・影響・戻し方を確かめる。大きな変更ではメンテナンスモードとバックアップを使う。
+4. 本番の移行は、代表の了承と、当日の岡本さんの OK をもらってから、Claude が Supabase の CLI で流す(`npx supabase db query --remote=vxcoivgulfkpblqrawif -f migrations/<内容>.sql`。2026-12-28 岡本さん)。その前に project ref・SQL 全文・影響・戻し方を確かめる。大きな変更ではメンテナンスモードとバックアップを使う。
 5. 流したあと、読み取りだけの確認 SQL で結果を確かめる(テーブル・制約・RLS など)。
 
 関数には `SET search_path = public` を付ける(Supabase の Security Advisor の警告対策)。
@@ -382,7 +384,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 ### 5.5 本番の DB を v1 から v2 に移す(#191。切り替えの日に 1 回だけ)
 
 **切り替えの日より前に流さない。** `v2_01` が `users.role` の `SOS`・`SUPPORTER` を `PERSON` に書き換えるので、v1 の画面(main)はログインのあとの行き先を決められなくなる。v1 を止めてから流し、v2 を出す。
-流す人・時刻・この節の内容を見せて、直前に明示の OK をもらう(代表の了承が要る操作。`AGENTS.md`)。
+流すのは Claude(Supabase の CLI。§5.1 の 4)。前もって代表の了承をもらい、当日は時刻とこの節の内容を見せて、直前に岡本さんの明示の OK をもらう(`AGENTS.md`)。
 
 確かめてあること(2026-12-15):
 - 本番の表の形は `000_baseline_schema_20261105.sql` と同じ(違いは `users.member_approved_at`・`users.parent_supporter_id` の 2 列が本番に無いことだけ。移行の SQL も v2 のコードも使わない)
@@ -391,9 +393,10 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 - 2026-12-25 に、`v2_29` までの 29 本を同じやり方で 2 回通して流した。エラーなし、件数と表・関数・トリガーの形は 2 回とも同じ。退会(`v2_29`)は、同意していない人・「相談の内容も消す」を選んだ人・選ばない人の 3 通りで、消えるもの・残るものを確かめた
 - 2026-12-25 に、`v2_32` までの 32 本を同じやり方で 2 回通して流した。エラーなし、表・関数・トリガーの形は 2 回とも同じ。取り消した理由(`v2_30`)は、理由のない取り消し(前の版のアプリ)が通ること、退会で題・本文と同じに残る・消えることを確かめた。`v2_32` の通すもの・断るものは `scripts/tests/loginIdentity.test.ts` が毎回確かめる
 - 2026-12-27 に、`v2_34` までの 34 本を同じやり方で 2 回通して流した。エラーなし、件数と表・関数・トリガーの形は 2 回とも同じ。`v2_34` の数え方と、2 通送らないことは `scripts/tests/replyAndNewsMailDb.test.ts` が毎回確かめる
-- 2026-12-28 に、`v2_37` までの 37 本を空の DB に同じやり方で 2 回通して流した。エラーなし。`v2_35`〜`v2_37` の働きは `scripts/tests/submissionOnce.test.ts`・`offersAndMembersDb.test.ts` が毎回確かめる。`v2_36` と `v2_37` は、すでにずれている行を直すので、流す前にファイルの冒頭の SQL で件数を見る
+- 2026-12-28 に、`v2_37` までの 37 本を空の DB に同じやり方で 2 回通して流した。エラーなし。`v2_35`〜`v2_37` の働きは `scripts/tests/submissionOnce.test.ts`・`offersAndMembersDb.test.ts` が毎回確かめる。`v2_36` と `v2_37` は、すでにずれている行を直すので、流す前にファイルの冒頭の SQL で件数を見る(見る時点は手順 4)
 - `v2_38` は、Supabase と同じ形・同じ権限の auth の表を作り、2 回流して同じ結果になることと、そろえるもの・断るもの・妨げないものを `scripts/tests/identityEmail.test.ts` が毎回確かめる
-- 掲載台帳の取り込み(17,872 行)と埋め込み(1,788 行)は Staging で流してあり、合わせて数分。DB は 80 MB ほど増える
+- 2026-12-28 に、本番と同じ形の作り物のデータへ `v2_39` までの 39 本を 2 回通して流した。1 回 10 秒かからず、エラーなし。件数は移行の前後で合い、表・関数・トリガーの形と中身は 2 回とも同じ。今回は pgvector も本物を入れ、`v2_18` と `v2_23` もそのまま流した
+- 掲載台帳の取り込み(36,818 行)と埋め込み(1,790 行ほど)は、合わせて数分の見込み。DB は 70〜100 MB ほど増える(2026-12-28。手元の予行で 67 MB、何度も取り込み直した Staging の表は索引と合わせて 98 MB)
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
 リポジトリが公開なので、本番の件数はここに書かない(手順 1 で数え、手元に控える)。
@@ -419,7 +422,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_39` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない。`v2_35` の前に出すと、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できない。`v2_36` の前に出すと、申し出を取り下げも見送りもできない。`v2_37` の前に出すと、団体への招待を受けられない。`v2_39` の前に出すと、運営が指標を仕分けられない。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す
+4. `migrations/v2_01`〜`v2_39` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない。`v2_35` の前に出すと、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できない。`v2_36` の前に出すと、申し出を取り下げも見送りもできない。`v2_37` の前に出すと、団体への招待を受けられない。`v2_39` の前に出すと、運営が指標を仕分けられない。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す。**`v2_36`・`v2_37` の冒頭の件数の SQL は、v1 の形の DB では列がなくてエラーになる。`v2_35` まで流したところで見る**(2026-12-28 に手元で確かめた)
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
@@ -445,6 +448,9 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.3。ここは、それらを当日にどの順でつなぐかを書く。
 **本番に触る手順(前日までの 6 と、当日の全部)は、内容と時刻を見せて、直前に明示の OK をもらってから始める。**
 
+- **DB の移行を流す人**: 代表の了承と、当日の岡本さんの OK をもらってから、Claude が Supabase の CLI で流す(§5.1 の 4)
+- **時刻の目安**(2027-01-04、JST): 9:30 に当日の 1 を始め、12:00 ごろに 11 の公開。**14:00 までに公開できなければ、v1 に戻すかを岡本さんが決める**(戻し方は「うまくいかないとき」)
+
 考え方:
 - 本番の Worker は、秘密の値 `MAINTENANCE_MODE=true` を入れたまま先に出しておく。Worker の Secret は入れる・消すとすぐに変わるので、公開はこの値を消すだけになる(デプロイし直さない)
 - `CRON_SECRET` を入れるまで、毎日の処理は動かない(`worker/index.ts`)。DB を移す前に毎日の処理が古い DB に触るのを、これで止める
@@ -454,26 +460,44 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 
 1. GitHub の Environment `production` の変数: `NEXT_PUBLIC_SUPABASE_URL`・`NEXT_PUBLIC_SUPABASE_ANON_KEY`(本番の公開キー)・`NEXT_PUBLIC_TURNSTILE_SITE_KEY`(本番用の部品)。`NEXT_PUBLIC_LINE_LOGIN_ENABLED` は本番の LINE のチャネルができたら `true`。`NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED`(`true`)と `NEXT_PUBLIC_GOOGLE_CLIENT_ID`(`ops/supabase-auth/production` の `client_id` と同じ値)は、ポリシーを直したら入れる(§2.4。本番用のクライアントは 2026-12-28 に作った。ブランドの確認は待たなくてよい)。どちらも、間に合わなければ入れない(ボタンが出ないだけで、メールのコードで入れる)
 2. Worker の Secret(`npx wrangler secret put <名前> --env production`): `SUPABASE_SERVICE_ROLE_KEY`・`ANTHROPIC_API_KEY`・`DISCORD_OPS_WEBHOOK_URL`・`DISCORD_OPS_APPLICATION_WEBHOOK_URL`・`MAINTENANCE_MODE`(`true`)・`MAINTENANCE_BYPASS_TOKEN`(長い乱数)。LINE を使うなら `LINE_LOGIN_CHANNEL_SECRET`(ID は `wrangler.jsonc` の production の vars)。**`CRON_SECRET` と `TURNSTILE_SECRET_KEY` はまだ入れない。`DEV_PASSWORD` は入れない**
-3. Vercel の Production の環境変数に `MAINTENANCE_BYPASS_TOKEN` があるかを見る(`MAINTENANCE_MODE` は当日に入れる)
+3. Vercel の Production の環境変数に `MAINTENANCE_BYPASS_TOKEN` があるかを見る(`MAINTENANCE_MODE` はもう入っている。当日に `true` に書き換える)
 4. `migrations/` の `v2_01` から最後の番号までを、本番と同じ形の作り物のデータに手元で通しで流す(§5.5)
 5. 規約 3 冊を確定させる(§4.1)
-6. 試しに本番の Worker を出す: リポジトリの変数 `CF_PRODUCTION_DEPLOY` を `true` にし、Actions の「Cloudflare デプロイ」を `production` で手で動かす。`https://samasama-app-production.samasama.workers.dev/api/health` が `maintenance: true` を返し、ほかの画面がメンテナンスの案内になるのを見る。見たら `CF_PRODUCTION_DEPLOY` を `false` に戻す(当日より前に main を動かしても出ないように)。ルートの作成で権限のエラーが出たら、`CLOUDFLARE_API_TOKEN` に samasama.site の Workers Routes の Edit を足す
+6. 試しに本番の Worker を出す: リポジトリの変数 `CF_PRODUCTION_DEPLOY` を `true` にし、`gh workflow run deploy-cloudflare.yml --ref dev -f target=production -R samasama20260101/sdgs-matching-platform` で動かす(**`--ref dev` を必ず付ける。** 付けないと main を見に行くが、切り替えの前の main にはこのワークフローがない)。`https://samasama-app-production.samasama.workers.dev/api/health` が `maintenance: true` を返し、ほかの画面がメンテナンスの案内になるのを見る。見たら `CF_PRODUCTION_DEPLOY` を `false` に戻す(当日より前に main を動かしても出ないように)。ルートの作成で権限のエラーが出たら、`CLOUDFLARE_API_TOKEN` に samasama.site の Workers Routes の Edit を足す
 
 #### 当日の順番
 
 | | すること | 済んだと言える状態 |
 |---|---|---|
-| 1 | v1 を止める: Vercel の Production に `MAINTENANCE_MODE=true` を入れて再デプロイ | `https://app.samasama.site/api/health` が `maintenance: true` |
+| 1 | v1 を止める: Vercel の Production の `MAINTENANCE_MODE`(もう入っている)を `true` に書き換えて再デプロイ | `https://app.samasama.site/api/health` が `maintenance: true` |
 | 2 | DB を移す: §5.5 の手順 1〜7(件数 → 写し → `v2_01` から最後まで → 確かめ → 掲載台帳 → 埋め込み) | §5.5 の確かめの件数が合う |
-| 3 | コーディネーターの本契約の年額を DB に入れる(§5.3.1) | `coordinator_plans` の `ANNUAL` に値がある |
-| 4 | Auth を v2 にする: `config diff` で変わる項目を見てから `config push --workdir ops/supabase-auth/production`(captcha は `false` のまま)。先に Supabase の画面で 1 時間のメールの数を 300 以上にする(§2.5)。LINE を使うなら `line-provider.mjs` を本番の値で流す | もう一度 `config diff` をして、書いた項目の差がない。`/auth/v1/settings` の `mailer_autoconfirm` が `false`(§2.5)。**文面の中身は diff に出ない**ので、6 で届いたメールを目で見る |
+| 3 | DB に 2 つ入れる: コーディネーターの本契約の年額(§5.3.1)と、岡本さんの運営アカウント(先に代表の了承をもらう。管理 API の `auth.admin.createUser()` で作り、`users` に `role = 'ADMIN'` の行を足す。SQL だけで作らない。認証アプリの登録は、6 で初めて入ったとき) | `coordinator_plans` の `ANNUAL` に値がある。`users` の `ADMIN` が 1 つ増えている |
+| 4 | Auth を v2 にする: `config diff` で変わる項目を見てから `config push --workdir ops/supabase-auth/production`(captcha は `false` のまま。渡す値と変わる項目は下)。先に Supabase の画面で 1 時間のメールの数を 300 以上にする(§2.5)。LINE を使うなら `line-provider.mjs` を本番の値で流す | もう一度 `config diff` をして、書いた項目の差がない(`double_confirm_changes` も。`mailer_autoconfirm` は push の前から `false` なので、判定に使わない。§2.5)。**文面の中身は diff に出ない**ので、6 で届いたメールを目で見る |
 | 5 | `CF_PRODUCTION_DEPLOY` を `true` にし、dev → main の PR をマージする(代表か岡本さんが GitHub の画面で) | Actions の production のデプロイが成功。Vercel も main を拾って出し直すが、`MAINTENANCE_MODE` のままなので表には出ない |
-| 6 | DNS を替える前に確かめる: `https://samasama-app-production.samasama.workers.dev/api/maintenance-bypass?token=<値>&redirect=/` を開き、下の「確かめること」の 1〜5 を見る | 全部通る |
+| 6 | DNS を替える前に確かめる: `https://samasama-app-production.samasama.workers.dev/api/maintenance-bypass?token=<値>&redirect=/` を開き、下の「確かめること」の 1〜5 を見る | 1〜5 が通る。**Google のボタンとボットよけの部品は、ここでは動かなくて正しい**(どちらも `app.samasama.site` だけを登録しているため。コードは印なしで届く)。この 2 つは 8 と 9 で見る |
 | 7 | DNS を替える: Cloudflare の samasama.site の `app` を、同じレコードのまま `AAAA` `100::`(プロキシ済み)に書き換える(消して作り直さない。消すと、その間に引いた人が 30 分ほど開けなくなる)。前の値(CNAME の向き先・TTL)は控えておく | `curl -sI https://app.samasama.site/` の `server` が `cloudflare` |
-| 8 | `app.samasama.site` で「確かめること」を全部見る(通り抜けの Cookie はアドレスごとなので、開き直す) | 全部通る |
-| 9 | ボットよけ: ログインの送信に `captcha_token` が入っているのを見てから、`TURNSTILE_SECRET_KEY` を Worker に入れ、`config.toml` の `[auth.captcha]` を `true` にして push する(§2.3) | メールのコードがふつうに届く。印のない送信は断られる |
-| 10 | 毎日の処理を動かす: `CRON_SECRET` を Worker に入れる | 翌朝、Workers Logs に `[cron] … status=200` |
+| 8 | `app.samasama.site` で「確かめること」を全部見る(通り抜けの Cookie はアドレスごとなので、開き直す)。Google でも入る | 全部通る。Google で入れて、Google の画面に `supabase.co` が出ない |
+| 9 | ボットよけ: ログインの送信に `captcha_token` が入っているのを見てから、`TURNSTILE_SECRET_KEY` を Worker に入れ、`config.toml` の `[auth.captcha]` を `true` にして push する(§2.3。環境変数は 4 と同じ 5 つ)。**同じ変更を、その日のうちに PR で dev に入れる**(忘れると、次にだれかが push したときにボットよけが切れる) | メールのコードがふつうに届く。印のない送信は断られる。dev の `config.toml` も `true` |
+| 10 | 毎日の処理を動かす: `CRON_SECRET` を Worker に入れ、**間を空けずに 11 へ進む**(止めているあいだは `/api/cron/*` も 503 を返すので、処理は動かない) | `npx wrangler secret list --env production` に `CRON_SECRET` がある。動いたかは公開のあとに見る |
 | 11 | 公開する: `npx wrangler secret delete MAINTENANCE_MODE --env production` | Cookie のないブラウザで入口が開き、`/api/health` が `maintenance: false` |
+
+**当日の 4 で渡す値と、変わる項目**
+
+`config.toml` の `env()` は 5 つ。captcha が `false` のままでも、**5 つとも環境変数で渡す**。シークレット 3 つ(`TURNSTILE_SECRET_KEY`・`GOOGLE_OAUTH_CLIENT_SECRET`・`TWILIO_AUTH_TOKEN`)は、欠けていても違っていても `config diff` に出ないので、push の前に自分で確かめる。
+
+| 変数 | 値 |
+|---|---|
+| `TURNSTILE_SECRET_KEY` | 本番用の部品のもの |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | 本番用のクライアントのもの(§2.4 の 8) |
+| `TWILIO_ACCOUNT_SID`・`TWILIO_VERIFY_SERVICE_SID`・`TWILIO_AUTH_TOKEN` | Staging と同じ |
+
+**`.env.workers-staging.local` を丸ごと読み込まない。** `TURNSTILE_SECRET_KEY` と `GOOGLE_OAUTH_CLIENT_SECRET` は同じ名前で Staging の値が入っているので、本番のボットよけと Google のログインが動かなくなる。
+
+初めての push で変わるのは次の 18 項目(2026-12-28 の `config diff` で `declared: true` のもの)。ほかの項目が出たら、push せずに理由を調べる。`declared: false` の差は、`config.toml` に書いていない項目なので書き換わらない。
+- `auth` の `site_url`・`additional_redirect_urls`・`enable_manual_linking`
+- `auth.email` の `otp_length`・`otp_expiry`・`double_confirm_changes`、`notification.email_changed` の `enabled`・`subject`、`template` の `confirmation`・`magic_link`・`email_change` の `subject`
+- `auth.external.google` の `enabled`・`client_id`・`skip_nonce_check`
+- `auth.sms` の `enable_signup`、`twilio_verify` の `enabled`・`account_sid`・`message_service_sid`
 
 **確かめること**
 1. 入口・規約 3 冊・お知らせ・体験ページが、3 言語で開く。セキュリティヘッダー 4 つがある
@@ -487,11 +511,13 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 
 | いつ | 戻し方 |
 |---|---|
-| 1〜4 の途中 | §5.5 の「戻し方」(その日のバックアップに戻す)→ Auth を v1 の値に戻す(4 の前の `config diff` の結果を控えておく)→ Vercel の `MAINTENANCE_MODE` を外す |
-| 5〜8 | メンテナンスのまま直す。DNS だけ戻しても、DB が v2 なので v1 の画面は動かない。その日のうちに直らなければ、上の行と同じに全部戻し、main は `git revert` の PR で v1 に戻す(DNS は控えた CNAME に書き戻す) |
+| 1〜4 の途中 | §5.5 の「戻し方」(その日のバックアップに戻す)→ Auth を v1 の値に戻す(4 の前の `config diff` の結果を控えておく)→ Vercel の `MAINTENANCE_MODE` を `false` に戻して再デプロイ |
+| 5〜8 | メンテナンスのまま直す。DNS だけ戻しても、DB が v2 なので v1 の画面は動かない。14:00 までに公開できず、岡本さんが戻すと決めたら、上の行と同じに全部戻し、main は `git revert` の PR で v1 に戻す(DNS は控えた CNAME に書き戻す) |
 | 11 のあと | 戻すと v2 で入った相談が消えるので、戻さずに直す。急ぐときは `MAINTENANCE_MODE` を入れ直して止める |
 
 #### 公開のあと
+- 次の毎時(JST 8:00〜20:00): Workers Logs に `/api/cron/reply-reminders` と `/api/cron/news-mail` の `[cron] … status=200` が出る。翌朝を待たずに、毎日の処理が動くことを確かめられる
+- **2027-02-03 まで: v1 で取得した氏名・電話番号・住所・性別・生年月日を消す。** プライバシーポリシー第1条で、施行日(2027-01-04)から 30 日以内に削除すると約束している。消す移行 `v2_90_drop_pii.sql` はまだない。作って Staging で確かめてから、本番に流す(§5.1)
 - 翌朝: 毎日の処理のログ(JST 2:00 と 8:00)、運営への知らせ、Workers Logs のエラーを見る
 - 1 週間: Vercel はメンテナンスのまま残し、問題がなければ止める。`workers_dev` を `false` にし、`additional_redirect_urls` から workers.dev を外す
 - この文書の §2(環境の表)・§6(メンテナンスのかけ方)・§9 を、Workers だけの形に直す
@@ -510,7 +536,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
    ```
 
 3. 聞いたことがどれも合い、1 件に決まったら消す。食い違う・決めきれないときは消さず、もう少し聞く。会社・地域の相談では、所属していたことも聞く
-4. SQL Editor で流す(消すと戻せない。本番は §5.1 の 4 と同じく、代表者が内容を確かめて流す)
+4. SQL Editor で流す(消すと戻せない。本番は代表者が内容を確かめて流す)
 
    ```sql
    SELECT erase_withdrawn_case('<相談の id>');
@@ -589,6 +615,6 @@ Supabase Realtime の直接購読は使わない(機微な情報が多く、設�
 - 違うブランチで作業している → `git branch --show-current`。普段は `dev` から分けたブランチ
 - Staging と本番の URL・キーを混ぜる → `.env.local` の URL と秘密キーは同じ環境のものにする
 - `invalid input syntax for type uuid: ""` → 空文字の ID が DB に渡っている。§7 の ID 確認を入れる
-- 本番で `supabase db push` をいきなり使う → 使わない。SQL Editor で、§5.1 の手順で
+- 本番で `supabase db push` をいきなり使う → 使わない。§5.1 の手順で 1 本ずつ流す
 - `/ja` を開くと 307 → 日本語は URL に `/ja` を付けない設定なので正常
 - Staging を curl で開くと `/dev-login` に飛ぶ → cookie `dev-auth=<DEV_PASSWORD>` を付ける(API も同じ)
