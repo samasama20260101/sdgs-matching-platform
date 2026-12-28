@@ -7,13 +7,14 @@ import { useTranslations } from 'next-intl'
 import { useRouter } from '@/i18n/navigation'
 import { apiFetch } from '@/lib/client/api'
 import { useSession } from '@/components/app/SessionProvider'
-import { CheckRow, Button, ErrorNote, Heading, Lead, Screen } from '@/components/app/ui'
+import { CheckRow, Button, Disclosure, ErrorNote, Heading, Lead, Screen } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { FormSection } from './formParts'
 import { StopPublication } from './RecordPublication'
 
+// 要点のうち、相談の内容を漏らさないこと(purpose)は開かなくても見せ、ほかは開いた先に置く。
 // 年齢の決まりは、下の申告の欄と同じことなので要点に入れない
-const SUPPORTER_POINTS = ['purpose', 'sensitive', 'realName', 'records', 'stop'] as const
+const MORE_POINTS = ['sensitive', 'realName', 'records', 'stop'] as const
 
 export type SupporterConsentChoice = { agreed: boolean; adult: boolean }
 export const NO_SUPPORTER_CONSENT: SupporterConsentChoice = { agreed: false, adult: false }
@@ -33,13 +34,16 @@ export function SupporterConsentChecks({ value, onChange }: FieldsProps) {
   )
 }
 
-export function SupporterConsentFields({ value, onChange, line }: FieldsProps & { line?: boolean }) {
+// open: 規約が変わったあとの画面。要点を最初から開いて出す
+export function SupporterConsentFields({ value, onChange, open = false }: FieldsProps & { open?: boolean }) {
   const t = useTranslations('support.terms')
   return (
-    <FormSection label={t('title')} line={line}>
-      <ul className="m-0 flex list-disc flex-col gap-2 pl-5 text-body leading-[1.7] text-ink-soft">
-        {SUPPORTER_POINTS.map((k) => <li key={k}>{t(`points.${k}`)}</li>)}
-      </ul>
+    <FormSection className="gap-2 pt-4">
+      <Disclosure title={t('title')} summary={t('points.purpose')} defaultOpen={open}>
+        <ul className="m-0 flex list-disc flex-col gap-2 pl-5 text-body leading-[1.7] text-ink-soft">
+          {MORE_POINTS.map((k) => <li key={k}>{t(`points.${k}`)}</li>)}
+        </ul>
+      </Disclosure>
       <ButtonLink href="/supporter-terms" target="_blank" variant="quiet" className="self-start">{t('link')}</ButtonLink>
       <SupporterConsentChecks value={value} onChange={onChange} />
     </FormSection>
@@ -73,7 +77,7 @@ export function SupporterConsentPanel() {
           <Heading className="text-balance [word-break:auto-phrase]">{t('updatedTitle')}</Heading>
           <Lead>{t('updatedLead')}</Lead>
         </div>
-        <SupporterConsentFields value={choice} onChange={setChoice} />
+        <SupporterConsentFields value={choice} onChange={setChoice} open />
         <ErrorNote>{error}</ErrorNote>
         <Button tone="support" variant="night" disabled={!supporterConsentDone(choice) || busy} onClick={() => void submit()}>{t('continue')}</Button>
         <div className="flex flex-col items-start">

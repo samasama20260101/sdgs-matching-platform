@@ -171,6 +171,7 @@
       "organization": "Como organización de apoyo"
     },
     "realName": "Tu nombre (real)",
+    "realNameHint": "(quien consulta lo ve cuando ofreces apoyo)",
     "realNameTipLabel": "Dónde se usa tu nombre real",
     "realNameTip": "Cuando ofreces apoyo en una consulta de una empresa o comunidad, sus miembros ven tu nombre real. Si te eligen, también lo ven las demás personas y organizaciones que apoyan contigo. Cuando tú consultas, se usa tu apodo, no tu nombre real.",
     "skills": "En qué puedes ayudar (elige las que quieras)",
@@ -178,7 +179,9 @@
     "remoteNote": "Si lo activas, quien consulta verá «Puedes hablar a distancia» en tu ofrecimiento. Las consultas que aparecen en tu pantalla no cambian",
     "languages": "Idiomas que hablas",
     "intro": "Unas palabras (opcional)",
-    "individualLimit": "A título individual solo ves consultas de empresas y comunidades. Las consultas de personas, sobre la vida o la violencia y las de menores de 18 años las atienden organizaciones que hemos verificado con una entrevista o un contrato.",
+    "individualLimit": "Solo puedes leer consultas de empresas y comunidades",
+    "individualLimitTipLabel": "Consultas que no puedes leer",
+    "individualLimitTip": "Las consultas de personas, sobre la vida o la violencia y las de menores de 18 años las atienden organizaciones que hemos verificado con una entrevista o un contrato.",
     "registerIndividual": "Registrarme para apoyar",
     "individualRegistered": "Estás registrado/a para apoyar a título individual.",
     "realNameRequired": "Escribe tu nombre",

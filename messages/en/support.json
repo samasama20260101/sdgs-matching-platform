@@ -171,6 +171,7 @@
       "organization": "As a support organization"
     },
     "realName": "Your name (real name)",
+    "realNameHint": "(shown to the requester when you make an offer)",
     "realNameTipLabel": "Where your real name is used",
     "realNameTip": "When you offer to help with a request from a company or community, its members can see your real name. If you are chosen, the other supporters working with you can see it too. When you ask for help yourself, your nickname is used, not your real name.",
     "skills": "What you're good at (choose any)",
@@ -178,7 +179,9 @@
     "remoteNote": "When on, requesters see “You can talk remotely” with your offer. The requests listed on your screen stay the same",
     "languages": "Languages you speak",
     "intro": "A few words (optional)",
-    "individualLimit": "Individual supporters see only company and community requests. Requests from individuals, about life or violence, and from people under 18 are handled by organizations we have checked through an interview or a contract.",
+    "individualLimit": "Individual supporters can read only company and community requests",
+    "individualLimitTipLabel": "Requests you cannot read",
+    "individualLimitTip": "Requests from individuals, about life or violence, and from people under 18 are handled by organizations we have checked through an interview or a contract.",
     "registerIndividual": "Register as a supporter",
     "individualRegistered": "You're registered as an individual supporter.",
     "realNameRequired": "Please enter your name",

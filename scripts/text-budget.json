@@ -23,7 +23,7 @@
   "src/app/[locale]/support/coordinator/stats/page.tsx": {"sentences":6,"ja":180,"en":450,"es":500},
   "src/app/[locale]/support/find/page.tsx": {"sentences":3,"ja":80,"en":250,"es":300},
   "src/app/[locale]/support/join/coordinator/page.tsx": {"sentences":22,"ja":480,"en":950,"es":1000,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
-  "src/app/[locale]/support/join/page.tsx": {"sentences":19,"ja":600,"en":1550,"es":1600,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
+  "src/app/[locale]/support/join/page.tsx": {"sentences":16,"ja":480,"en":1300,"es":1300,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
   "src/app/[locale]/support/org/[id]/page.tsx": {"sentences":26,"ja":620,"en":1400,"es":1550,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
   "src/app/[locale]/support/page.tsx": {"sentences":22,"ja":560,"en":1400,"es":1550,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
   "src/app/[locale]/support/proxy/page.tsx": {"sentences":5,"ja":160,"en":500,"es":550},

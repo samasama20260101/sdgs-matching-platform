@@ -136,13 +136,18 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-6">
-        <TextField label={<span className="inline-flex items-center gap-2">{t('realName')} <Tip label={t('realNameTipLabel')}>{t('realNameTip')}</Tip></span>} value={realName} maxLength={100} autoComplete="name" onChange={(e) => setRealName(e.target.value)} />
+        {/* 読める相談の範囲は、個人で登録するかを決める材料なので 1 行で見せ、残りを i に置く */}
+        <p className="m-0 text-pretty text-body leading-[1.7] text-ink-soft">{t('individualLimit')} <span className="ml-1 inline-flex align-middle"><Tip label={t('individualLimitTipLabel')}>{t('individualLimitTip')}</Tip></span></p>
+        <TextField label={<span className="inline-flex items-center gap-2">{t('realName')} <Tip label={t('realNameTipLabel')}>{t('realNameTip')}</Tip></span>} hint={t('realNameHint')} value={realName} maxLength={100} autoComplete="name" onChange={(e) => setRealName(e.target.value)} />
         {/* 得意なことは相談した人の種類ごとに選ぶ(大項目の名前が種類で違う。個人の支え手は会社と地域の相談だけ) */}
         <div className="flex flex-col gap-2">
           <span className="inline-flex items-center gap-2"><FieldName>{t('skills')}</FieldName><Tip label={t('skills')}>{t('skillsNote')}</Tip></span>
           <AreaPicker subjects={areaSubjectsForFace('INDIVIDUAL')} value={skills} onChange={setSkills} />
         </div>
-        <Toggle checked={remote} onChange={setRemote} label={t('remote')} description={t('remoteNote')} />
+        <div className="flex items-center gap-4">
+          <div className="min-w-0 flex-1"><Toggle checked={remote} onChange={setRemote} label={t('remote')} /></div>
+          <Tip label={t('remote')}>{t('remoteNote')}</Tip>
+        </div>
         <div className="flex flex-col gap-2">
           <FieldName>{t('languages')}</FieldName>
           <div className="flex flex-wrap gap-4">
@@ -154,8 +159,7 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
             ))}
           </div>
         </div>
-        <TextArea label={t('intro')} value={intro} maxLength={500} onChange={(e) => setIntro(e.target.value)} />
-        <p className="m-0 rounded-tool bg-kinari p-4 text-body leading-[1.8] text-ink-soft">{t('individualLimit')}</p>
+        <TextArea compact label={t('intro')} value={intro} maxLength={500} onChange={(e) => setIntro(e.target.value)} />
       </div>
       <SupporterConsentFields value={consent} onChange={setConsent} />
       <ErrorNote>{error}</ErrorNote>

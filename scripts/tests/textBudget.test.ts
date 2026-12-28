@@ -77,6 +77,8 @@ test('短くするために消してはいけない文が、開かなくても�
     'src/app/[locale]/me/withdraw/page.tsx': ['app.withdraw.lead', 'app.withdraw.choiceLead', 'app.withdraw.choiceNote', 'app.withdraw.openCases', 'app.me.withdrawLineNote'],
     // 名前や連絡先を書かないこと
     'src/components/consult/WriteFlow.tsx': ['consult.write.noPersonalInfo', 'consult.write.noPersonalInfoOrg'],
+    // 相談の内容を漏らさないこと・年齢の申告・同意(支え手向け利用規約 前文・第1条7項)
+    'src/components/support/SupporterConsent.tsx': ['support.terms.points.purpose', 'support.terms.adult', 'support.terms.agree'],
   }
   for (const [file, keys] of Object.entries(kept)) {
     const shown = new Set(now.get(file)?.found.map((f) => f.key))
