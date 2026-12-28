@@ -213,72 +213,107 @@ export async function decorate(rows: CaseRow[], rf: ResolvedFace, nowMs: number)
 // offset: 何件目から。1 回に FIND_PAGE_SIZE 件
 export type FindFilters = { subject: AreaSubject | null; category: number | null; localOnly: boolean; involvement: 'all' | 'notOffered' | 'mine'; offset?: number }
 export const FIND_PAGE_SIZE = 50
-// 合う順に並べるために一度に読む相談の上限(軽い列だけ)。受付中の相談がこれを超えたら、古い順にここまでを並べる
+// 合う順に並べる相談の上限(軽い列だけを読む)。絞り込んだあとの、中身を見せてよい相談がこれを超えたら、待っている時間が長い順にここまでを並べる。
+// 超えた分は、続き(もっと見る)にも出ない。種類・大項目・地域で絞ると出てくる。伏せている相談の数(lockedCount)には上限がない
 export const FIND_RANK_LIMIT = 2000
+// DB が 1 回に返す行の上限。これより多く読むときは、分けて読む
+const DB_PAGE = 1000
+// 相談の id で絞るときに、1 回に渡す数(問い合わせの URL が長くなりすぎないように)
+const ID_CHUNK = 200
 
 type RankRow = CaseForVisibility & { id: string; region_code: string | null; created_at: string; indicators: unknown }
 const RANK_COLUMNS = 'id, status, visibility, subject_type, subject_organization_id, owner_user_id, assignee_user_id, is_sensitive, is_minor, consultee_withdrawn_at, region_code, created_at, indicators:intake_qna->indicators'
 
+// その顔が出した・招かれた申し出のすべて
+async function offersOf(face: SupporterFace): Promise<Pick<OfferRow, 'case_id' | 'status'>[]> {
+  const found: Pick<OfferRow, 'case_id' | 'status'>[] = []
+  for (let from = 0; ; from += DB_PAGE) {
+    let q = supabaseAdmin.from('offers').select('case_id, status')
+    q = face.kind === 'INDIVIDUAL' ? q.eq('supporter_kind', 'INDIVIDUAL').eq('supporter_user_id', face.userId) : q.eq('supporter_organization_id', face.organizationId)
+    const { data, error } = await q.order('id', { ascending: true }).range(from, from + DB_PAGE - 1)
+    if (error) throw error
+    found.push(...((data ?? []) as Pick<OfferRow, 'case_id' | 'status'>[]))
+    if ((data ?? []).length < DB_PAGE) return found
+  }
+}
+
+const inChunks = (ids: readonly string[]) => Array.from({ length: Math.ceil(ids.length / ID_CHUNK) }, (_, i) => ids.slice(i * ID_CHUNK, (i + 1) * ID_CHUNK))
+
 // 絞り込みは DB の中で行い、件数で切る前に絞る(性能のレビュー 11/5: 古い順の 200 件で切ってから JS で絞っていたので、
 // 受付中の相談が 200 件を超えると新しい相談が出なくなり、大項目で絞ると 0 件に見えることもあった)。
 // 並べ方は src/lib/domain/caseRanking.ts(社会課題と地域が合う相談を上に、同じなら待っている時間が長い順。#211)。
-// 並べるのは絞り込んだあとの全件で、軽い列だけを読んで並べ、その頁の分だけ中身を読む。
+// 並べるのは絞り込んだあとの全件(FIND_RANK_LIMIT まで)で、軽い列だけを読んで並べ、その頁の分だけ中身を読む。
 // 種類・大項目・地域で絞って並べるのは、中身を見せてよい相談だけ。伏せている相談は、絞り込みによらない数(lockedCount)だけを返す。
 // 見えない相談は、並べる前に除く(続きがあるか・続きの位置にも数えない)
 export async function findCases(rf: ResolvedFace, filters: FindFilters): Promise<{ items: SupportCaseItem[]; lockedCount: number; hasMore: boolean; nextOffset: number }> {
   const offset = Math.max(0, Math.floor(filters.offset ?? 0))
   const requireMfa = requireMfaForSensitive()
 
-  let oq = supabaseAdmin.from('offers').select('case_id, status')
-  oq = rf.face.kind === 'INDIVIDUAL' ? oq.eq('supporter_kind', 'INDIVIDUAL').eq('supporter_user_id', rf.face.userId) : oq.eq('supporter_organization_id', rf.face.organizationId)
-  const { data: offers, error: oErr } = await oq.limit(1000)
-  if (oErr) throw oErr
-  const mine = (offers ?? []) as Pick<OfferRow, 'case_id' | 'status'>[]
+  const mine = await offersOf(rf.face)
   const involved = new Set(mine.filter((o) => ['PENDING', 'INVITED', 'ACCEPTED'].includes(o.status)).map((o) => o.case_id))
   const supporting = new Set(mine.filter((o) => o.status === 'ACCEPTED').map((o) => o.case_id))
-  const split = (rows: unknown) => visibleCases((rows ?? []) as RankRow[], rf.face, {
+  const split = (rows: RankRow[]) => visibleCases(rows, rf.face, {
     requireMfaForSensitive: requireMfa,
     offerOf: (c) => ({ involved: involved.has(c.id), supporting: supporting.has(c.id) }),
   })
-  // 関わり: 自分の顔の申し出で絞る(伏せている相談の中身とは関係がないので、伏せた数にもかける)
-  const listed = () => {
-    const q = supabaseAdmin.from('cases').select(RANK_COLUMNS).in('status', ['OPEN', 'MATCHED']).eq('visibility', 'LISTED')
-    if (filters.involvement === 'mine') return q.in('id', [...involved])
-    // まだ申し出ていない: 取り下げたものは、もう一度申し出られるので残す
-    const done = filters.involvement === 'notOffered' ? mine.filter((o) => o.status !== 'WITHDRAWN').map((o) => o.case_id) : []
-    return done.length > 0 ? q.not('id', 'in', `(${done.join(',')})`) : q
+  // 関わり: 自分の顔の申し出で絞る(伏せている相談の中身とは関係がないので、伏せた数にもかける)。
+  // まだ申し出ていない: 取り下げたものは、もう一度申し出られるので残す
+  const done = new Set(filters.involvement === 'notOffered' ? mine.filter((o) => o.status !== 'WITHDRAWN').map((o) => o.case_id) : [])
+  const listed = () => supabaseAdmin.from('cases').select(RANK_COLUMNS).in('status', ['OPEN', 'MATCHED']).eq('visibility', 'LISTED')
+  // 当てはまる相談を、待っている時間が長い順にすべて読み、1 回分ずつ take に渡す。take が false を返したら、そこでやめる
+  const readListed = async (narrow: (q: ReturnType<typeof listed>) => ReturnType<typeof listed>, take: (rows: RankRow[]) => boolean) => {
+    // 関わっている相談は id を分けて渡すので、回ごとに順番が入り混じる。すべて読んでから並べ直す
+    const chunks = filters.involvement === 'mine' ? inChunks([...involved]) : [null]
+    const gathered: RankRow[] = []
+    for (const ids of chunks) {
+      for (let from = 0; ; from += DB_PAGE) {
+        const q = ids ? narrow(listed()).in('id', ids) : narrow(listed())
+        const { data, error } = await q.order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, from + DB_PAGE - 1)
+        if (error) throw error
+        const rows = (data ?? []) as unknown as RankRow[]
+        if (ids) gathered.push(...rows)
+        else if (!take(rows.filter((r) => !done.has(r.id)))) return
+        if (rows.length < DB_PAGE) break
+      }
+    }
+    if (gathered.length > 0) take(gathered.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)))
   }
   if (filters.involvement === 'mine' && involved.size === 0) return { items: [], lockedCount: 0, hasMore: false, nextOffset: 0 }
 
   let lockedCount = 0
   const seesSensitive = opensSensitive(rf.face, requireMfa)
   if (rf.face.kind === 'ORGANIZATION' && !seesSensitive) {
-    const { data, error } = await listed().or('is_sensitive.eq.true,is_minor.eq.true').limit(FIND_RANK_LIMIT)
-    if (error) throw error
-    lockedCount = split(data).lockedCount
+    await readListed((q) => q.or('is_sensitive.eq.true,is_minor.eq.true'), (rows) => {
+      lockedCount += split(rows).lockedCount
+      return true
+    })
   }
   const none = { items: [], lockedCount, hasMore: false, nextOffset: 0 }
 
-  let q = listed()
-  if (!seesSensitive) q = q.eq('is_sensitive', false).eq('is_minor', false)
-  // 地域: 選んだときだけ活動地域の相談に絞る(全国の団体・活動地域のない顔は絞らない)
-  if (filters.localOnly && !rf.nationwide && rf.regionCodes.length > 0) q = q.in('region_code', rf.regionCodes)
-  if (rf.face.kind === 'INDIVIDUAL') q = q.in('subject_type', ['COMPANY', 'COMMUNITY'])
-  if (filters.subject) {
-    if (rf.face.kind === 'INDIVIDUAL' && filters.subject === 'PERSON') return none
-    q = q.eq('subject_type', filters.subject)
-  }
+  if (rf.face.kind === 'INDIVIDUAL' && filters.subject === 'PERSON') return none
   // 大項目: その種類の、その大項目の選択肢のどれかが分類に使う指標(intake_qna.indicators。届けるときに AI が選んだもの)に入っている
+  let anyIndicator: string | null = null
   if (filters.category !== null) {
     const subjects: AreaSubject[] = filters.subject ? [filters.subject] : ['PERSON', 'COMPANY', 'COMMUNITY']
     const codes = [...new Set(subjects.flatMap((sub) => optionsFor(sub).filter((o) => o.category === filters.category).map((o) => o.id)))]
     if (codes.length === 0) return none
-    q = q.or(codes.map((code) => `intake_qna->indicators.cs.["${code}"]`).join(','))
+    anyIndicator = codes.map((code) => `intake_qna->indicators.cs.["${code}"]`).join(',')
   }
-  const { data: light, error } = await q.order('created_at', { ascending: true }).order('id', { ascending: true }).limit(FIND_RANK_LIMIT)
-  if (error) throw error
+  const open: RankRow[] = []
+  await readListed((all) => {
+    let q = all
+    if (!seesSensitive) q = q.eq('is_sensitive', false).eq('is_minor', false)
+    // 地域: 選んだときだけ活動地域の相談に絞る(全国の団体・活動地域のない顔は絞らない)
+    if (filters.localOnly && !rf.nationwide && rf.regionCodes.length > 0) q = q.in('region_code', rf.regionCodes)
+    if (rf.face.kind === 'INDIVIDUAL') q = q.in('subject_type', ['COMPANY', 'COMMUNITY'])
+    if (filters.subject) q = q.eq('subject_type', filters.subject)
+    return anyIndicator ? q.or(anyIndicator) : q
+  }, (rows) => {
+    open.push(...split(rows).open)
+    return open.length < FIND_RANK_LIMIT
+  })
   const face = { areas: rf.areas, regionCodes: rf.regionCodes, nationwide: rf.nationwide }
-  const ranked = rankCases(split(light).open.map((r) => ({
+  const ranked = rankCases(open.slice(0, FIND_RANK_LIMIT).map((r) => ({
     id: r.id,
     subjectType: r.subject_type,
     indicatorCodes: Array.isArray(r.indicators) ? r.indicators.filter((x): x is string => typeof x === 'string') : [],

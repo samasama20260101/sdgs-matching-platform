@@ -26,7 +26,8 @@ const getUserById = async (authId: string) => {
   return factors === 'ERROR' ? { data: { user: null }, error: new Error('読めない') } : { data: { user: { factors } }, error: null }
 }
 
-// PostgREST の代わり。使う条件だけを効かせ、知らない条件が来たら落とす
+// PostgREST の代わり。使う条件だけを効かせ、知らない条件が来たら落とす。1 回に返すのは、本物と同じく 1,000 行まで。1 回に渡せる id は 200 まで
+const MAX_ROWS = 1000
 class Query {
   private filters: ((r: Row) => boolean)[] = []
   private one = false
@@ -39,7 +40,10 @@ class Query {
   gt(k: string, v: string) { return this.where((r) => String(r[k]) > v) }
   gte(k: string, v: string) { return this.where((r) => String(r[k]) >= v) }
   lte(k: string, v: string) { return this.where((r) => String(r[k]) <= v) }
-  in(k: string, v: unknown[]) { return this.where((r) => v.includes(r[k])) }
+  in(k: string, v: unknown[]) {
+    assert.ok(v.length <= 200, `${k} に ${v.length} 件`)
+    return this.where((r) => v.includes(r[k]))
+  }
   not(k: string, op: string, v: string | null) {
     if (op === 'is' && v === null) return this.where((r) => r[k] !== null)
     assert.equal(op, 'in')
@@ -57,7 +61,7 @@ class Query {
   single() { this.one = true; return this }
   maybeSingle() { this.one = true; return this }
   then(resolve: (v: { data: unknown; error: null }) => unknown) {
-    const rows = (db[this.table] ?? []).filter((r) => this.filters.every((f) => f(r))).slice(...this.cut)
+    const rows = (db[this.table] ?? []).filter((r) => this.filters.every((f) => f(r))).slice(...this.cut).slice(0, MAX_ROWS)
     return Promise.resolve({ data: this.one ? rows[0] ?? null : rows, error: null }).then(resolve)
   }
 }
@@ -164,6 +168,38 @@ test('見えない団体には、続きがあるか・続きの位置からも�
   face = org()
   const page = await get('support/cases', 'local=1')
   assert.deepEqual([page.cases.length, page.hasMore, page.nextOffset, page.lockedCount], [50, true, 50, 2])
+})
+
+test('相談と申し出が DB の 1 回の上限(1,000 行)を超えても、並び・件数・関わりの絞り込みが欠けない', async () => {
+  // 古い順に、当てはまらない相談 1,200 件。いちばん新しい 1 件だけが、社会課題も地域も合う
+  const far = Array.from({ length: 1200 }, (_, i): Row => ({ ...addCase(i + 1), created_at: new Date(now - (5000 - i) * 3_600_000).toISOString() }))
+  const best = addCase(1500, { title: 'いちばん合う', region_code: 'JP-43', indicators: ['1.2.1'], created_at: new Date(now).toISOString() })
+  const hidden = Array.from({ length: 2100 }, (_, i) => addCase(i + 2000, { is_sensitive: true }))
+  buildDb(WORLDS[0], [...far, best, ...hidden])
+  db.cases = [...far, best, ...hidden]
+  face = org()
+  const all = await get('support/cases')
+  assert.deepEqual([all.cases[0].title, all.lockedCount, all.hasMore], ['いちばん合う', 2100, true])
+  const last = await get('support/cases', 'offset=1200')
+  assert.deepEqual([last.cases.map((c: Row) => c.title), last.hasMore, last.nextOffset], [['題1200'], false, 1201])
+
+  // 申し出 1,150 件: まだ申し出ていない相談は 51 件、関わっている相談は 1,150 件
+  db.offers = far.slice(0, 1150).map((c, i) => ({ id: id(5000 + i), case_id: c.id, supporter_kind: 'ORGANIZATION', supporter_organization_id: ORG, status: 'PENDING' }))
+  const rest = await get('support/cases', 'involvement=notOffered&offset=50')
+  assert.deepEqual([rest.cases.map((c: Row) => c.title), rest.hasMore], [['題1200'], false])
+  const mine = await get('support/cases', 'involvement=mine&offset=1100')
+  assert.deepEqual([mine.cases.length, mine.cases[0].title, mine.cases[49].title, mine.hasMore, mine.lockedCount], [50, '題1101', '題1150', false, 0])
+})
+
+test('並べる上限(2,000 件)を超えたら、待っている時間が長い順に 2,000 件まで。絞ると、超えた分も出る', async () => {
+  const many = Array.from({ length: 2300 }, (_, i): Row => ({ ...addCase(i + 1), created_at: new Date(now - (5000 - i) * 3_600_000).toISOString() }))
+  many[2299] = { ...many[2299], subject_type: 'COMPANY', indicators: ['8.5.1'] }
+  buildDb(WORLDS[0], many)
+  db.cases = many
+  face = org()
+  const last = await get('support/cases', 'offset=1950')
+  assert.deepEqual([last.cases.length, last.cases[49].title, last.hasMore], [50, '題2000', false])
+  assert.deepEqual((await get('support/cases', 'subject=COMPANY')).cases.map((c: Row) => c.title), ['題2300'])
 })
 
 test('個人の支え手には、伏せた相談があることも返さない', async () => {
