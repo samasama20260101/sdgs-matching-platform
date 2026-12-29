@@ -19,5 +19,18 @@
     "noteTitle": "If you are in the middle of a consultation",
     "noteBody": "Your saved consultations and account information will not be deleted by this maintenance. Please try again after a while.",
     "brand": "明日もsamasama | SDGs MATCH"
+  },
+  "trouble": {
+    "notFound": {
+      "metaTitle": "Página no encontrada | 明日もsamasama",
+      "title": "No encontramos esta página",
+      "lead": "La URL puede ser incorrecta o la página ya no existe."
+    },
+    "error": {
+      "title": "No pudimos mostrar esta página",
+      "lead": "Espera un momento y vuelve a intentarlo.",
+      "retry": "Intentar de nuevo"
+    },
+    "toTop": "Ir a la página principal de Ashita mo samasama"
   }
 }

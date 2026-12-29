@@ -70,6 +70,9 @@ jobs:
             echo "Environment「$TARGET」の NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY が未設定です" >&2
             exit 1
           fi
+          # 作り置きするページに入る住所(src/lib/appOrigin.ts)。値は Worker と同じ wrangler.jsonc の vars から読む
+          APP_ORIGIN=$(node -p 'require("wrangler").unstable_readConfig({ config: "wrangler.jsonc", env: process.env.TARGET }).vars.APP_ORIGIN')
+          export APP_ORIGIN
           npx opennextjs-cloudflare build
           npx opennextjs-cloudflare deploy --env "$TARGET" | tee deploy.log
           url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)

@@ -11,6 +11,7 @@ assert.equal(safeNext('https://evil.example'), '/home')
 assert.equal(safeNext('//evil.example'), '/home')
 assert.equal(safeNext('/\\evil.example'), '/home') // ?next=/%5Cevil.example を URLSearchParams が戻した形
 assert.equal(safeNext('/\tevil.example'), '/home')
+assert.equal(safeNext('/.//evil.example'), '/home') // 解くと //evil.example になる形
 assert.equal(safeNext('/%2F%2Fevil.example'), '/%2F%2Fevil.example') // 符号のままならパスとして扱う(同じサイトの中)
 // ログインの画面へは戻さない(行ったり来たり)
 assert.equal(safeNext('/start?next=/home'), '/home')

@@ -7,6 +7,7 @@ import { isAppLocale, locales, type SupportedLocale } from "@/i18n/routing";
 import "../globals.css";
 import { Analytics } from "@/components/app/Analytics";
 import { SessionProvider } from "@/components/app/SessionProvider";
+import { appOrigin } from "@/lib/appOrigin";
 import { dropUrlTokensScript } from "@/lib/domain/authReturn";
 import { textSizeBootScript } from "@/lib/domain/textSize";
 
@@ -41,6 +42,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const resolvedLocale = isAppLocale(locale) ? locale : "ja";
   const t = await getTranslations({ locale: resolvedLocale, namespace: "landing.meta" });
   return {
+    // どの画面の og:image なども、ここの住所から絶対 URL になる(下の画面は相対のまま書く)
+    metadataBase: new URL(appOrigin()),
     title: t("title"),
     description: t("description"),
     keywords: ["SDGs", "NPO", "支援", "相談", "社会課題"],

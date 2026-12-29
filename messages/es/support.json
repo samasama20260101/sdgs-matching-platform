@@ -602,7 +602,7 @@
     "contactEmailHint": "Los avisos, como ofrecimientos e invitaciones, también se envían por correo a esta dirección. Para dejar de recibir estos correos, bórrala",
     "contactEmailHintConsult": "Lo usa el equipo de samasama para contactar contigo. No enviamos avisos a este correo",
     "contactEmailTipLabel": "Para qué se usa el correo de contacto",
-    "contactEmailTip": "Enviamos un correo a esta dirección cuando quien consulta elige a tu organización, cuando invitan a tu organización a apoyar una consulta junto con otras y cuando un coordinador pide a tu organización que vea una consulta. También cuando una consulta hecha por tu organización, o registrada en nombre de otra persona, recibe un ofrecimiento o un aviso de que está resuelta. No enviamos un correo por cada mensaje nuevo, y los correos nunca incluyen el contenido de la consulta. Los envíos empiezan cuando se aprueba tu organización. Si tu organización es coordinadora, solo se envían mientras dure el contrato. Esta dirección no se usa para entrar.",
+    "contactEmailTip": "Enviamos un correo a esta dirección {coordinator, select, yes {cuando quien consulta elige a tu organización, cuando invitan a tu organización a apoyar una consulta junto con otras y cuando un coordinador pide a tu organización que vea una consulta} other {cuando quien consulta elige a tu organización y cuando invitan a tu organización a apoyar una consulta junto con otras}}. También cuando una consulta hecha por tu organización, o registrada en nombre de otra persona, recibe un ofrecimiento o un aviso de que está resuelta. No enviamos un correo por cada mensaje nuevo, y los correos nunca incluyen el contenido de la consulta. Los envíos empiezan cuando se aprueba tu organización.{coordinator, select, yes { Si tu organización es coordinadora, solo se envían mientras dure el contrato.} other {}} Esta dirección no se usa para entrar.",
     "population": "Personas atendidas",
     "populationHint": "El equipo de samasama lo usa para conocer el tamaño de tu organización, empresa o comunidad. No aparece en las páginas públicas",
     "save": "Guardar",
@@ -1369,6 +1369,10 @@
       "sendFailed": "No se pudo enviar. Inténtalo de nuevo.",
       "tooMany": "Has llegado al límite de mensajes por hora. Inténtalo más tarde.",
       "paused": "Ahora no se pueden enviar mensajes."
+    },
+    "notOpen": {
+      "title": "Las oportunidades para ayudar aún no están abiertas",
+      "back": "Volver al inicio"
     }
   }
 }

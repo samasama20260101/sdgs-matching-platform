@@ -602,7 +602,7 @@
     "contactEmailHint": "Notices such as offers and invitations are also emailed here. To stop these emails, delete this address",
     "contactEmailHintConsult": "Used when the team running samasama needs to contact you. Notices are not emailed here",
     "contactEmailTipLabel": "How the contact email is used",
-    "contactEmailTip": "We email this address when a requester chooses your organization, when your organization is invited to support a request together with others, and when a coordinator asks your organization to look at a request. We also email it when a request your organization made, or registered on someone's behalf, gets an offer or is reported as resolved. We do not send an email for each new message, and the emails never include what a request says. Emails start once your organization is approved. If your organization is a coordinator, they are sent only while its contract is active. This address is not used to sign in.",
+    "contactEmailTip": "We email this address {coordinator, select, yes {when a requester chooses your organization, when your organization is invited to support a request together with others, and when a coordinator asks your organization to look at a request} other {when a requester chooses your organization and when your organization is invited to support a request together with others}}. We also email it when a request your organization made, or registered on someone's behalf, gets an offer or is reported as resolved. We do not send an email for each new message, and the emails never include what a request says. Emails start once your organization is approved.{coordinator, select, yes { If your organization is a coordinator, they are sent only while its contract is active.} other {}} This address is not used to sign in.",
     "population": "People served",
     "populationHint": "The samasama team uses it to understand the size of your organization, company or community. It is not shown on public pages",
     "save": "Save",
@@ -1369,6 +1369,10 @@
       "sendFailed": "Couldn't send. Please try again.",
       "tooMany": "You've reached the hourly limit for messages. Please try again later.",
       "paused": "Messages can't be sent right now."
+    },
+    "notOpen": {
+      "title": "Volunteer opportunities are not open yet",
+      "back": "Back to Home"
     }
   }
 }

@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ApiError } from '@/lib/client/api'
 import { AppFrame } from '@/components/app/AppShell'
+import { ButtonLink } from '@/components/app/ButtonLink'
 import { RequireMe } from '@/components/app/RequireMe'
 import { Button, ErrorNote, Heading, SelectField, TextArea, TextField } from '@/components/app/ui'
 import { BackLink, Check, Choices } from '@/components/support/formParts'
@@ -16,8 +17,27 @@ import { addDays, parseRecruitment, RECRUITMENT_BODY_MAX, RECRUITMENT_DAYS_AHEAD
 export const teamApi = (organizationId: string, rest = '') => `/api/support/orgs/${organizationId}/recruitments${rest}`
 export const teamPage = (organizationId: string, rest = '') => `/support/org/${organizationId}/recruitments${rest}`
 
+// 手伝いの募集の画面の枠。入口を閉じているあいだ(recruitmentsOpen.ts)は、URL を直接開いても、中身を読みにいかずに「準備中」と出す
+export function RecruitmentGate({ children }: { children: ReactNode }) {
+  const t = useTranslations('support.recruit.notOpen')
+  return (
+    <RequireMe>
+      {(me) => (
+        <AppFrame tone="support">
+          {me.recruitmentsOpen ? children : (
+            <div className="flex flex-col items-start gap-6">
+              <Heading className="text-balance [word-break:auto-phrase]">{t('title')}</Heading>
+              <ButtonLink href="/support" variant="outline">{t('back')}</ButtonLink>
+            </div>
+          )}
+        </AppFrame>
+      )}
+    </RequireMe>
+  )
+}
+
 export function TeamPage({ back, title, children }: { back: { href: string; text: string }; title?: string; children: ReactNode }) {
-  return <RequireMe>{() => <AppFrame tone="support"><div className="flex flex-col gap-2"><BackLink href={back.href}>{back.text}</BackLink>{title && <Heading>{title}</Heading>}</div>{children}</AppFrame>}</RequireMe>
+  return <RecruitmentGate><div className="flex flex-col gap-2"><BackLink href={back.href}>{back.text}</BackLink>{title && <Heading>{title}</Heading>}</div>{children}</RecruitmentGate>
 }
 
 const CODES = ['HAS_APPLICANTS', 'BELOW_CONFIRMED', 'FINISHED', 'NOT_LISTED', 'POST_LIMIT', 'CHANGED', 'TEAM_FULL', 'OWN_MEMBER', 'OWN_APPLICATION'] as const

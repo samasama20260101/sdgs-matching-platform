@@ -92,7 +92,7 @@
 | `DISCORD_OPS_APPLICATION_WEBHOOK_URL` | 団体の申し込みの知らせ(団体名・種類・地域と、審査の画面のその団体へのリンク `/admin/vetting#ORG-…`)。Discord の「サポーター申請」の Webhook。未設定なら `DISCORD_OPS_WEBHOOK_URL` に流す |
 | `NOTIFY_FROM_EMAIL` と バインディング `EMAIL` | 利用者への知らせのメール(本人がオンにしたときだけ。件名と本文に中身を書かない)。支援団体への知らせは、団体の連絡先のメール(`organizations.contact_email`)にも送る(#229。支えられる団体だけ・やりとりの 1 通ごとは送らない。`src/lib/server/organizationContact.ts`)。Cloudflare Email Sending の `send_email` バインディングで送るので鍵は要らない(2026-11-26 に Resend から移した、#166)。差出人は `wrangler.jsonc` の vars(`明日もsamasama <no-reply@samasama.site>`)で、バインディングも同じアドレスに限定している。どちらかがなければ送らない。送れるのは取引のメールだけ(Cloudflare の規約でお知らせの一斉配信は不可)。Workers Paid に月 3,000 通まで込み(アカウント単位、超えると 1,000 通 0.35 USD) |
 | `BULK_MAIL_TEST_TO`(本番のほか) | まとめて送るメール(返事のリマインド・お知らせのメール・合う相談のメール、#241)を、本番でない環境で送ってよい宛先。カンマ区切りで、`+` の別名は同じ人とみなす。**入れなければ、本番のほかではだれにも送らない**(Staging の DB に実在の人のアドレスがあっても届かない)。本番(`APP_ENV=production`)では見ない。Secret で入れ、値をリポジトリに書かない |
-| `APP_ORIGIN` | 知らせのメールに書くアプリの URL(既定 https://app.samasama.site) |
+| `APP_ORIGIN` | アプリの URL(既定 https://app.samasama.site)。知らせのメールのリンクと、共有したときの画像(`og:image`)などの住所に使う。後者は `src/lib/appOrigin.ts` を通し、https でない値は使わない |
 | `COORDINATOR_APPLICATIONS_OPEN` | `true` のときだけ、コーディネーターの新しい申し込みを受け付ける(#212。既定は閉じている)。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.3.1) |
 | `COORDINATOR_TERMS_VERSION`・`COORDINATOR_TERMS_URL` | コーディネーターのサービス利用約款の版と、約款を読めるページ(https のみ)。両方そろわないと、新しい申し込みも本契約の申し込みも受けない。Staging は `wrangler.jsonc` の vars に試しの値(アプリ自身のページ)、本番は約款が確定したら Secret で入れる(§5.3.1) |
 | `RECRUITMENTS_OPEN` | `true` のときだけ、手伝いの募集と応募(#242)の画面と API を開ける。無ければ閉じている。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.9) |
@@ -741,6 +741,7 @@ WHERE target_id = '<利用者の id>' AND action IN ('person.suspend', 'person.u
 
 - Staging: `wrangler.jsonc` の vars に `true` を書いてあり、デプロイすると開く。閉じるときは、その行を消してデプロイする
 - 本番を開ける: `npx wrangler secret put RECRUITMENTS_OPEN --env production`(値は `true`)。デプロイし直さなくてよい。支える側の「探す」に「手伝いの募集」が出れば開いている(開いたままの画面は読み込み直す)
+- 閉じているあいだに募集の画面の URL を直接開くと、「手伝いの募集は準備中です」と出る(`RecruitmentGate`・`/admin/recruitments`)
 - 本番を閉じる: `npx wrangler secret delete RECRUITMENTS_OPEN --env production`。募集・応募は消えずに残る。応募した本人だけは、自分の応募とやりとりを見て、取り下げと参加の取り消しができる(支え手向け利用規約 第5条4項)。やりとりを書くこと・応募・確定はできず、団体と運営には何も見えない。参加が決まっている人がいるときは、先に団体と本人に知らせる
 - Staging に同じ名前の Secret を入れない。本番の vars に書かない(vars と Secret の両方にあるとぶつかり、デプロイか Secret の登録が失敗する)
 - 閉じているあいだも、退会・利用停止・団体の停止で応募と募集を片付ける DB の trigger と、90 日の片付けは動く。社会貢献の記録に入った手伝いも、「わたしの社会貢献」・証明書・公開した記録に出たまま
@@ -839,6 +840,11 @@ console.log(JSON.stringify({ WEB_PUSH_VAPID_PUBLIC_KEY: Buffer.concat([Buffer.fr
 - 種類を足す・変えるときは、`src/lib/domain/companyServices.ts` を直して出してから、一覧を取り込む(知らない種類のある一覧は、取り込みが断る)
 
 ---
+
+### 5.13 v1 の URL の転送
+
+v1 にだけあった画面の URL は、`src/proxy.ts` が v2 のいちばん近い画面へ送る(表は `src/lib/domain/v1Paths.ts`)。戻せるように一時的な転送(307)にしてある。落ち着いたら 308 に替えるか、消すかを決める。
+どの画面にも当たらない URL は、3 言語の「ページが見つかりません」(404)になる。
 
 ## 6. メンテナンスモード
 
