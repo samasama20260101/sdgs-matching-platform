@@ -13,8 +13,9 @@ import { LineIcon } from '@/components/app/LineIcon'
 import { MfaGate } from '@/components/app/MfaGate'
 import { useSession } from '@/components/app/SessionProvider'
 import { Button, cx, ErrorNote, Heading, Lead, Segmented, SelectField, Spinner, Tip } from '@/components/app/ui'
-import { CoordinatorBar, CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
-import { dayText } from '@/components/coordinator/parts'
+import { ButtonLink } from '@/components/app/ButtonLink'
+import { CoordinatorBar, CoordinatorPage, coordinatorHref } from '@/components/coordinator/CoordinatorPage'
+import { columnLabel, dayText } from '@/components/coordinator/parts'
 import { Goal } from '@/components/support/caseText'
 import { useRegions } from '@/components/support/ServiceAreaPicker'
 import type { FaceOption } from '@/components/support/useFace'
@@ -157,7 +158,7 @@ function Stats({ face }: { face: FaceOption }) {
   }
   if (!data) return <><CoordinatorBar tab="data" face={face} />{error ? <div className="p-6 desk:p-8"><ErrorNote>{t('loadFailed')}</ErrorNote></div> : <Spinner />}</>
 
-  const labelOf = (c: StatsColumnLabel) => c.kind === 'nation' ? t('data.nation') : c.kind === 'block' ? t(`data.block.${c.key}`) : c.name ? (locale === 'ja' ? c.name.local : c.name.en ?? c.name.local) : c.key
+  const labelOf = (c: StatsColumnLabel) => columnLabel(c, t, locale)
   const open = (key: string | null) => { setBlock(key); setPicked(null) }
   const columns: Column[] = data.columns.map((c, i) => ({
     key: c.key, label: labelOf(c), total: data.totals.cells[i], cell: (r) => r.cells[i],
@@ -205,7 +206,12 @@ function Stats({ face }: { face: FaceOption }) {
   const rows = showFew ? data.rows : data.rows.filter((r) => !allFew(r))
   return (
     <>
-      <CoordinatorBar tab="data" face={face} tools={<Button variant="outline" disabled={downloading} onClick={() => void download()}>{t('data.csv', { from: dayText(data.period.from, locale), to: dayText(data.period.to, locale) })}</Button>} />
+      <CoordinatorBar tab="data" face={face} tools={(
+        <>
+          <ButtonLink variant="outline" href={`${coordinatorHref('/report', face.key)}&${new URLSearchParams({ period, range, ...(data.block && { block: data.block }) })}`}>{t('data.report.open')}</ButtonLink>
+          <Button variant="outline" disabled={downloading} onClick={() => void download()}>{t('data.csv', { from: dayText(data.period.from, locale), to: dayText(data.period.to, locale) })}</Button>
+        </>
+      )} />
       <Summary
         summary={data.summary}
         place={data.block && blockName(data.block)}

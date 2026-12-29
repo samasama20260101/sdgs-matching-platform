@@ -370,7 +370,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 - お試し契約の月数は `coordinator_plans.months`(TRIAL)。運営が契約を確認するときの終了日の初期値になり、日付は 1 件ずつ変えられる。お試しは 1 つの団体に 1 回・6 か月まで(`trialBlocker` と、DB の索引・制約 `v2_51`)
 - 契約を終えるときは理由を選ぶ。**満了・都合**なら、支援中の相談と、代理で登録して本人がまだ引き継いでいない相談は続けて開ける。**違反**なら利用も停止し、支援中だった相談者に「支援を続けられなくなりました」と知らせる(理由は書かない)。引き継ぎ前の代理の相談の本人には知らせが届かないので、問い合わせがあったら、本人だと確かめてから `/admin/cases/[id]` で引き継ぎコードを発行する
 - 終わりの 90 日前から、契約の窓口のメールに 1 通だけ知らせる(毎日 JST 8:00 の `/api/cron/contract-notices`。次の契約が決まっている団体には送らない。終了日を変えると印が外れ、もう一度送る)。終わって 90 日を過ぎても引き継がれていない代理の相談がある団体は、`/admin/coordinators` に印が付く
-- 申し込みと更新の知らせは「サポーター申請」、未登録の団体への連絡の頼まれごとは「新着sos」に出る。契約の確認・請求と入金の記録・更新・終了は `/admin/coordinators` で行い、`audit_logs` に残る。請求書そのものは会計のソフトで出す
+- 申し込みと更新の知らせは「サポーター申請」、未登録の団体への連絡の頼まれごとは「新着sos」に出る。契約の確認・請求と入金の記録・更新・終了は `/admin/coordinators` で行い、`audit_logs` に残る。集計のレポート(`/support/coordinator/report`)と CSV は、作った人・期間・範囲だけを `audit_logs` に残し(`coordinator.report`・`coordinator.stats_csv`)、件数も紙そのものも残さない。請求書そのものは会計のソフトで出す
 
 ### 5.4 掲載台帳の埋め込み(#148・#198 の 5)
 支援団体の提案の候補は、指標の重なりと、相談文と団体の要約の意味の近さ(埋め込み)で引く。団体の側の埋め込みは `scripts/embed-directory-entries.mts` で作り、`directory_entries.consult_embedding`(`vector(1024)`)・`consult_embedding_model`・`consult_embedding_hash` に持つ。

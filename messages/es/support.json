@@ -868,7 +868,42 @@
       },
       "allFew": "{count, plural, one {# tema social más tiene} other {# temas sociales más tienen}} menos de 5 consultas en todas las zonas",
       "showAll": "Mostrar todos",
-      "showLess": "Ocultar los temas con menos de 5 en todas las zonas"
+      "showLess": "Ocultar los temas con menos de 5 en todas las zonas",
+      "report": {
+        "open": "Crear un informe",
+        "title": "Crear un informe",
+        "lead": "Reúne en un informe A4 el número de consultas del periodo y la zona elegidos. Puedes imprimirlo o guardarlo en PDF.",
+        "tooFew": "Para que nadie pueda ser identificado, no se puede crear el informe con menos de 5 consultas recibidas. Elige un periodo más largo o una zona más amplia.",
+        "preview": "Vista previa del informe",
+        "print": "Abrir la pantalla de impresión",
+        "createdOn": "Creado el {date}",
+        "sheetTitle": "Informe de consultas",
+        "intro": "Número de consultas recibidas en Ashita mo samasama, un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas.",
+        "organization": "Elaborado por",
+        "period": "Periodo",
+        "periodValue": "{from} – {to}",
+        "range": "Zona",
+        "states": "Por estado",
+        "regions": "Por tipo de consultante y zona",
+        "region": "Zona del consultante",
+        "whole": "Toda la zona",
+        "issues": "Por problema social",
+        "others": "Los demás problemas: «—»",
+        "notes": "Cómo leer las cifras",
+        "hiddenNote": "«—» indica una cifra inferior a 5 (incluido el 0), o una que permitiría calcular otra inferior a 5. No se muestran para que nadie pueda ser identificado.",
+        "stateNote": "Los estados corresponden a la fecha de creación. No se cuentan las consultas canceladas.",
+        "issueNote": "La suma por problema no coincide con el total, porque una consulta puede tener dos o más problemas y las cifras «—» no se pueden sumar.",
+        "regionNote": "La suma por zona puede no coincidir con el total, porque no se pueden sumar las cifras «—» ni las consultas de zona desconocida.",
+        "total": "Total",
+        "waiting": "Esperando un ofrecimiento de apoyo",
+        "offered": "Con ofrecimiento de apoyo",
+        "from": {
+          "PERSON": "De personas",
+          "COMPANY": "De empresas",
+          "COMMUNITY": "De comunidades"
+        },
+        "including": "{place} (incluye {inside})"
+      }
     },
     "settings": {
       "teams": "Equipos y asignaciones",

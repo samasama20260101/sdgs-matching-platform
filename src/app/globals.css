@@ -232,6 +232,25 @@
 .print-sheet .certificate-foot { flex: 1; display: flex; flex-direction: column; gap: 16px; break-inside: avoid; }
 .print-sheet .certificate-issuer { margin-top: auto; align-self: flex-end; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--color-ink-soft); }
 .print-sheet .certificate-issuer strong { font-size: 18px; font-weight: 600; color: var(--color-ink); }
+/* コーディネーターのレポート(src/components/coordinator/ReportSheet.tsx)の表 */
+/* 表が多いので、証明書より上下を詰めて 1 枚に収める */
+.print-sheet:has(.report-counts) { gap: 12px; padding-block: 44px; }
+.print-sheet .report-intro { text-wrap: pretty; }
+.print-sheet .report-facts { font-size: 14px; }
+.print-sheet .report-facts :is(th, td) { padding: 4px 0; }
+.print-sheet .report-facts th { width: 160px; padding-right: 16px; color: var(--color-ink-soft); }
+.print-sheet .report-facts td:last-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.print-sheet .report-counts { table-layout: fixed; font-size: 14px; font-variant-numeric: tabular-nums; }
+.print-sheet .report-counts :is(th, td) { padding: 4px; text-align: right; }
+.print-sheet .report-counts thead th { font-size: 12px; line-height: 1.4; vertical-align: bottom; text-wrap: balance; color: var(--color-ink-soft); }
+.print-sheet .report-named :is(th, td):first-child { width: 34%; padding-left: 0; text-align: left; }
+.print-sheet .report-counts .report-total { font-weight: 600; }
+.print-sheet .report-issues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 24px; font-size: 13px; }
+.print-sheet .report-issues :is(th, td) { padding: 3px 0; }
+.print-sheet .report-issues thead th { font-weight: 600; }
+.print-sheet .report-issues td { padding-left: 8px; font-variant-numeric: tabular-nums; }
+.print-sheet .report-issues .report-others { padding-left: 0; text-align: left; white-space: normal; color: var(--color-ink-soft); }
+.print-sheet .report-notes { break-inside: avoid; }
 @media print {
   body:has(.print-sheet) *:has(.print-sheet) {
     display: block !important;

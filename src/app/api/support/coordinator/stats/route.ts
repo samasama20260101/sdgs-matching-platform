@@ -1,5 +1,5 @@
-// コーディネーターの画面「集計」(#212)。?face&team&period=month|quarter|year&range=all|mine&block=<地方>&subject=PERSON|COMPANY|COMMUNITY&format=csv
-// 機微・18歳未満の相談も数に入るので、2段階認証がまだの人には返さない(CSV も)。出すのは、5 件未満を伏せた件数だけ。相談ごとの行は出さない。CSV を出したことは監査ログに残す
+// コーディネーターの画面「集計」(#212)。?face&team&period=month|quarter|year&range=all|mine&block=<地方>&subject=PERSON|COMPANY|COMMUNITY&format=csv|report
+// 機微・18歳未満の相談も数に入るので、2段階認証がまだの人には返さない(CSV も)。出すのは、5 件未満を伏せた件数だけ。相談ごとの行は出さない。CSV とレポートを出したことは監査ログに残す(件数は残さない)
 import { NextResponse } from 'next/server'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
@@ -7,7 +7,7 @@ import { todayInTokyo } from '@/lib/domain/age'
 import { opensSensitive } from '@/lib/domain/visibility'
 import { AREA_SUBJECTS, isAreaSubject } from '@/lib/domain/supportAreas'
 import { SUPPORT_AREA_LABELS_JA } from '@/lib/constants/supportAreas.generated'
-import { columnTotals, csvRows, heatmap, periodStart, STATS_PERIODS, summarize, toCsv, type SafeCount, type StatsPeriod } from '@/lib/domain/coordinatorStats'
+import { columnTotals, csvRows, heatmap, periodStart, reportData, STATS_PERIODS, summarize, toCsv, type SafeCount, type StatsPeriod } from '@/lib/domain/coordinatorStats'
 import { loadTeams, requireCoordinator, teamFor } from '@/lib/server/coordinator'
 import { loadStatsCases, statsLayout, type StatsColumnLabel, type StatsRange } from '@/lib/server/coordinatorStats'
 import { requireMfaForSensitive } from '@/lib/server/mfaPolicy'
@@ -47,6 +47,21 @@ export async function GET(request: Request) {
       return new Response(toCsv(['開始日', '終了日', '地域', '相談者の種類', '社会課題', '届いた相談', '割合(%)', '申し出があった相談', '解決した相談'], rows), {
         headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="samasama-${start.day}-${today}.csv"`, 'cache-control': 'no-store' },
       })
+    }
+    if (params.get('format') === 'report') {
+      // 紙に載せる列。市区町村の団体は、自分の市 ⊂ 同じ都道府県(全国は範囲の全体と同じ)。範囲が自分の市だけなら、列は要らない
+      const nested = team.municipalityCode !== null
+      const shown = labels.flatMap((label, i) => (nested && (range === 'mine' || label.kind === 'nation') ? [] : [{ label, column: columns[i] }]))
+      const report = reportData(cases.filter(within), shown.map((x) => x.column), nested)
+      await supabaseAdmin.from('audit_logs').insert({ actor_user_id: ctx.userId, organization_id: ctx.organizationId, action: 'coordinator.report', target_table: 'cases', metadata: { period, range, block, team_id: team.id } })
+      return NextResponse.json({
+        organizationName: ctx.rf.label,
+        period: { from: start.day, to: today },
+        // 範囲の名前: 自分の市だけなら市の名前(own)、地方なら地方の名前(block)、ほかは全国か担当地域
+        range, block, own: nested && range === 'mine' ? labels[0] : null,
+        columns: shown.map((x) => x.label),
+        report,
+      }, { headers: { 'cache-control': 'no-store' } })
     }
     return NextResponse.json({
       organizationName: ctx.rf.label,

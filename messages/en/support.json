@@ -868,7 +868,42 @@
       },
       "allFew": "{count, plural, one {# other social issue has} other {# other social issues have}} under 5 requests in every area",
       "showAll": "Show all",
-      "showLess": "Hide social issues under 5 everywhere"
+      "showLess": "Hide social issues under 5 everywhere",
+      "report": {
+        "open": "Create a report",
+        "title": "Create a report",
+        "lead": "Puts the number of requests for the selected period and area into an A4 report. You can print it or save it as a PDF.",
+        "tooFew": "To keep people from being identified, a report cannot be created when fewer than 5 requests were received. Please choose a longer period or a wider area.",
+        "preview": "Report preview",
+        "print": "Open the print screen",
+        "createdOn": "Created on {date}",
+        "sheetTitle": "Consultation Report",
+        "intro": "Number of requests received by Ashita mo samasama, a service that connects people who ask for help with support organizations and others.",
+        "organization": "Created by",
+        "period": "Period",
+        "periodValue": "{from} – {to}",
+        "range": "Area",
+        "states": "By status",
+        "regions": "By type of requester and area",
+        "region": "Requester’s area",
+        "whole": "Whole area",
+        "issues": "By social issue",
+        "others": "All other issues are “—”",
+        "notes": "How to read the figures",
+        "hiddenNote": "“—” means a figure below 5 (including 0), or one that would let you work out another figure below 5. These are left out so that no one can be identified.",
+        "stateNote": "Statuses are as of the creation date. Cancelled requests are not counted.",
+        "issueNote": "The figures by issue do not add up to the total, because a request can have two or more issues and “—” figures cannot be added.",
+        "regionNote": "The figures by area may not add up to the whole area, because “—” figures and requests with an unknown area cannot be added.",
+        "total": "Total",
+        "waiting": "Waiting for an offer of support",
+        "offered": "Has an offer of support",
+        "from": {
+          "PERSON": "From people",
+          "COMPANY": "From companies",
+          "COMMUNITY": "From communities"
+        },
+        "including": "{place} (including {inside})"
+      }
     },
     "settings": {
       "teams": "Teams and assignments",

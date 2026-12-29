@@ -81,7 +81,7 @@
       "joined": "Se unió alguien más a apoyar",
       "autoResolved": "Se marcó como resuelta automáticamente 14 días después del informe",
       "autoClosed": "Esta consulta se cerró tras 30 días sin actividad",
-      "supporterStopped": "{name} ya no puede seguir apoyando esta consulta. La consulta no se cancela y sigue abierta. Si tienes dudas, escribe al equipo de samasama."
+      "supporterStopped": "{name} ya no puede seguir apoyando esta consulta. La consulta no se ha cancelado. Para saber cómo seguir, escribe al equipo de samasama."
     },
     "systemSelf": {
       "resolvedConfirmed": "Respondiste «Está resuelto»",

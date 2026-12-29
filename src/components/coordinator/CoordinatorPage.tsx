@@ -52,7 +52,10 @@ export function CoordinatorBar({ tab, face, tools }: { tab: CoordinatorTab; face
   )
 }
 
-function Inner({ tab, back, title, full = false, children }: { tab?: CoordinatorTab; back?: 'cases' | 'settings'; title?: string; full?: boolean; children: (face: FaceOption) => ReactNode }) {
+type Back = 'cases' | 'data' | 'settings'
+const BACK_PATH: Record<Back, string> = { cases: '', data: '/stats', settings: '/settings' }
+
+function Inner({ tab, back, title, full = false, children }: { tab?: CoordinatorTab; back?: Back; title?: string; full?: boolean; children: (face: FaceOption) => ReactNode }) {
   const t = useTranslations('support.coordinator')
   const asked = useSearchParams().get('face')
   const { options, current } = useFace()
@@ -68,8 +71,8 @@ function Inner({ tab, back, title, full = false, children }: { tab?: Coordinator
     )
   }
   const backLink = back && (
-    <Link href={coordinatorHref(back === 'settings' ? '/settings' : '', face.key)} className="-ml-1 inline-flex min-h-[44px] items-center gap-1 justify-self-start text-body text-mist no-underline hover:text-ink">
-      <LineIcon name="back" size={20} />{back === 'settings' ? t('contract.back') : t('case.back')}
+    <Link href={coordinatorHref(BACK_PATH[back], face.key)} className="-ml-1 inline-flex min-h-[44px] items-center gap-1 justify-self-start text-body text-mist no-underline hover:text-ink">
+      <LineIcon name="back" size={20} />{back === 'settings' ? t('contract.back') : back === 'data' ? t('tab.data') : t('case.back')}
     </Link>
   )
   // 団体を切り替えたら、前の団体の入力や選択を残さない(key)
@@ -92,7 +95,7 @@ function Inner({ tab, back, title, full = false, children }: { tab?: Coordinator
 }
 
 // tab: 題の帯を出す画面 / back: 前の画面へ戻るリンクを出す画面 / full: 画面の端まで使い、題の帯も自分で出す画面(相談・集計・相談の中身)
-export function CoordinatorPage(props: { tab?: CoordinatorTab; back?: 'cases' | 'settings'; title?: string; full?: boolean; children: (face: FaceOption) => ReactNode }) {
+export function CoordinatorPage(props: { tab?: CoordinatorTab; back?: Back; title?: string; full?: boolean; children: (face: FaceOption) => ReactNode }) {
   return (
     <RequireMe>
       {() => (
