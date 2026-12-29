@@ -12,6 +12,7 @@ import {
 import type { MeResponse } from '@/lib/client/meTypes'
 import { coordinatorApplicationsOpen } from '@/lib/coordinatorApplications'
 import { recruitmentsOpen } from '@/lib/recruitmentsOpen'
+import { webPushKeys } from '@/lib/webPushKeys'
 import { consentStatus } from '@/lib/domain/consents'
 import { recordConsents, setTranslateConsent } from '@/lib/server/consents'
 import { sendRecruitmentNoticesSoon } from '@/lib/server/recruitmentNotices'
@@ -92,6 +93,7 @@ export async function GET(request: Request) {
       translateConsent: row.translate_consent_at !== null,
       coordinatorApplicationsOpen: coordinatorApplicationsOpen(),
       recruitmentsOpen: recruitmentsOpen(),
+      ...(webPushKeys() ? { webPush: true } : {}),
       faces: {
         organizations: faces.organizations.map(({ organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, keepsOngoing, contractRequested, contractStartsOn, supporter, canApplySupporter, publicName }) => ({
           organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, contractEnded: keepsOngoing && !isCoordinator, contractRequested, contractStartsOn, supporter, canApplySupporter, publicName,

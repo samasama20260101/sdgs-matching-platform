@@ -22,6 +22,7 @@ import { draftToPayload, profileDraftErrors, ProfileFields, type ProfileDraft } 
 import type { MeOrganizationFace, MePerson } from '@/lib/client/meTypes'
 import { Invitations } from '@/components/support/Invitations'
 import { MfaGate } from '@/components/app/MfaGate'
+import { PushToggle } from '@/components/app/PushToggle'
 import { LineLoginButton } from '@/components/app/LineLoginButton'
 import { EmailChange, LINE_ROW_ID } from '@/components/app/EmailChange'
 import { supabase } from '@/lib/supabase/client'
@@ -143,9 +144,10 @@ function ProfileRow({ person, onSaved }: { person: MePerson; onSaved: () => Prom
   )
 }
 
-type Prefs = { email: boolean; push: boolean; match: boolean }
+type Prefs = { email: boolean; match: boolean }
 
-function NotificationsSection({ hasEmail, supporter }: { hasEmail: boolean; supporter: boolean }) {
+// webPush: スマホへの通知を使える環境か(/api/me)。使えないあいだは、行も説明も出さない
+function NotificationsSection({ hasEmail, supporter, webPush }: { hasEmail: boolean; supporter: boolean; webPush: boolean }) {
   const t = useTranslations('app.me')
   const [prefs, setPrefs] = useState<Prefs | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -164,13 +166,13 @@ function NotificationsSection({ hasEmail, supporter }: { hasEmail: boolean; supp
     }
   }
   return (
-    <SettingSection title={t('notifications')} tip={<Tip kind="warn" label={t('notificationsTipLabel')}>{t('notificationsTip')}</Tip>}>
+    <SettingSection title={t('notifications')} tip={<Tip kind="warn" label={t('notificationsTipLabel')}>{t('notificationsTip')}{webPush && <><br />{t('notificationsTipPush')}</>}</Tip>}>
       <Rows>
         <SettingRow label={t('inApp')}><RowValue>{t('alwaysOn')}</RowValue></SettingRow>
         <li className="py-2"><Toggle checked={prefs?.email ?? false} disabled={!prefs} onChange={(v) => void update({ email: v })} label={t('email')} description={hasEmail ? undefined : t('emailNeedsAddress')} /></li>
         {/* 合う相談の朝のメール。メールがオフのあいだは届かないので、オフに見せて押せなくする */}
         {supporter && <li className="py-2"><Toggle checked={prefs !== null && prefs.email && prefs.match} disabled={!prefs?.email} onChange={(v) => void update({ match: v })} label={t('matchEmail')} description={t('matchEmailNote')} /></li>}
-        {/* スマホへの通知は、使えるようになったら出す(準備中の行は出さない) */}
+        {webPush && <PushToggle onError={setError} />}
       </Rows>
       <ErrorNote>{error}</ErrorNote>
     </SettingSection>
@@ -371,7 +373,7 @@ export default function MePage() {
             <TextSizeRow />
             <TranslateRow on={me.translateConsent} onChanged={refresh} />
           </Rows>
-          <NotificationsSection hasEmail={Boolean(me.email)} supporter={canSupport && getsMatchMail(me.faces)} />
+          <NotificationsSection hasEmail={Boolean(me.email)} supporter={canSupport && getsMatchMail(me.faces)} webPush={me.webPush === true} />
           <LoginMethodsSection
             email={me.email}
             supporterMember={isSupporterMember(me.faces.organizations)}

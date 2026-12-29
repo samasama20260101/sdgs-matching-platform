@@ -42,6 +42,7 @@
   "src/components/app/GuardianConsentNote.tsx": {"sentences":2,"ja":80,"en":250,"es":200},
   "src/components/app/MfaGate.tsx": {"sentences":2,"ja":60,"en":100,"es":150},
   "src/components/app/ProfileFields.tsx": {"sentences":4,"ja":80,"en":200,"es":200,"why":"市区町村が契約した自治体などの担当者に分かることの説明 (#269)。任意の欄に入力する前に読めるようにする (2026-12-29)"},
+  "src/components/app/PushToggle.tsx": {"sentences":2,"ja":60,"en":150,"es":150,"why":"スマホへの通知を使えない理由。iPhone・iPad のブラウザの中と、端末の設定で断っているときの 2 通りで、出るのはどちらか 1 文だけ。理由がないと、押せないスイッチだけが残る"},
   "src/components/app/RequireMe.tsx": {"sentences":5,"ja":100,"en":200,"es":200},
   "src/components/app/Turnstile.tsx": {"sentences":20,"ja":740,"en":1300,"es":1400},
   "src/components/consult/EmptyStates.tsx": {"sentences":4,"ja":120,"en":350,"es":400,"why":"個人の相談を読めるのがだれかを、運営と自治体も含めて書いた (#269・#270、2026-12-29)"},

@@ -5,7 +5,8 @@ import 'server-only'
 // 印は、取り出すときに DB が「知らせた」にする。途中で止まった分は届かない(2 通届くより、1 通届かないほうを選ぶ。bulkMail と同じ)
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
-import { mayBeNotified, notifyUsers } from './notifyUser'
+import { mayBeNotified } from '@/lib/domain/notifiable'
+import { notifyUsers } from './notifyUser'
 import { notifyWithContact } from './organizationContact'
 import { byIds } from './readAll'
 

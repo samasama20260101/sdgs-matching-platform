@@ -6,10 +6,11 @@ import 'server-only'
 // 送り始めてから結果が分からなくなった人には、送り直さない。アドレスは DB に書かず、送るときに Auth から読む
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { mapInBatches } from '@/lib/concurrency'
+import { mayBeNotified } from '@/lib/domain/notifiable'
 import { newsMailProgress, type NewsMailAudience, type NewsMailProgress, type NewsMailState } from '@/lib/domain/newsMail'
 import { buildNewsEmail } from './buttonEmail'
 import { allRows } from './readAll'
-import { mayBeNotified, mayReceiveBulkMail, openMailer } from './notifyUser'
+import { mayReceiveBulkMail, openMailer } from './notifyUser'
 
 const PAGE = 1000
 const CLAIM_SIZE = 20
