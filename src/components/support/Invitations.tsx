@@ -6,13 +6,15 @@ import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useReadyMe, useSession } from '@/components/app/SessionProvider'
-import { Button, Heading, Lead } from '@/components/app/ui'
+import { Button, DoneNote, Heading, Lead } from '@/components/app/ui'
 import { canSupportAtAge } from '@/lib/domain/age'
 import { NO_SUPPORTER_CONSENT, SUPPORTER_CONSENT_JSON, SupporterConsentFields, supporterConsentDone } from './SupporterConsent'
 
 type Invitation = { id: string; role: string; organizationName: string; expiresAt: string }
 
-export function Invitations() {
+// answered: 参加した・断ったことの知らせ。済むと招待の枠が消えるので、代わりに出す。
+// 参加すると画面の中身ごと入れ替わることがある(支える側のホーム)ので、画面が持つ
+export function Invitations({ answered, setAnswered }: { answered: string | null; setAnswered: (text: string | null) => void }) {
   const t = useTranslations('support.invitations')
   const { refresh } = useSession()
   const me = useReadyMe()
@@ -23,14 +25,17 @@ export function Invitations() {
   const [items, setItems] = useState<Invitation[]>([])
   const load = () => apiFetch<{ invitations: Invitation[] }>('/api/me/invitations').then((d) => setItems(d.invitations)).catch(() => setItems([]))
   useEffect(() => { void load() }, [])
-  const act = async (id: string, action: 'accept' | 'decline') => {
-    await apiFetch(`/api/me/invitations/${id}`, { method: 'POST', json: { action, ...(action === 'accept' && needsConsent ? SUPPORTER_CONSENT_JSON : {}) } }).catch(() => undefined)
+  const act = async ({ id, organizationName: name }: Invitation, action: 'accept' | 'decline') => {
+    setAnswered(null)
+    const ok = await apiFetch(`/api/me/invitations/${id}`, { method: 'POST', json: { action, ...(action === 'accept' && needsConsent ? SUPPORTER_CONSENT_JSON : {}) } }).then(() => true, () => false)
+    if (ok) setAnswered(action === 'accept' ? t('accepted', { name }) : t('declined', { name }))
     await load()
     if (action === 'accept') await refresh()
   }
-  if (items.length === 0) return null
+  if (items.length === 0 && !answered) return null
   return (
     <section className="flex flex-col gap-4">
+      <DoneNote>{answered}</DoneNote>
       {items.map((i) => (
         <div key={i.id} className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
           <div className="flex flex-col gap-1">
@@ -45,9 +50,9 @@ export function Invitations() {
           )}
           <div className="flex gap-4">
             {allowed && (accepting === i.id
-              ? <Button tone="support" variant="night" className="flex-1" disabled={!supporterConsentDone(consent)} onClick={() => void act(i.id, 'accept')}>{t('agreeAndAccept')}</Button>
-              : <Button tone="support" variant="night" className="flex-1" onClick={() => { if (needsConsent) setAccepting(i.id); else void act(i.id, 'accept') }}>{t('accept')}</Button>)}
-            <Button tone="support" variant="outline" onClick={() => void act(i.id, 'decline')}>{t('decline')}</Button>
+              ? <Button tone="support" variant="night" className="flex-1" disabled={!supporterConsentDone(consent)} onClick={() => void act(i, 'accept')}>{t('agreeAndAccept')}</Button>
+              : <Button tone="support" variant="night" className="flex-1" onClick={() => { if (needsConsent) setAccepting(i.id); else void act(i, 'accept') }}>{t('accept')}</Button>)}
+            <Button tone="support" variant="outline" onClick={() => void act(i, 'decline')}>{t('decline')}</Button>
           </div>
         </div>
       ))}

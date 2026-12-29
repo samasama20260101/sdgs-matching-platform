@@ -98,6 +98,8 @@
     "noTranslation": "We cannot show a translation of this message"
   },
   "case": {
+    "cancelled": "This request has been cancelled",
+    "ended": "This request has ended",
     "stepsLabel": "Progress",
     "steps": {
       "written": "Written",
@@ -129,6 +131,7 @@
     "reissue": "Reissue the handover code"
   },
   "offers": {
+    "passed": "You declined the offer from {name}",
     "arrived": "{count, plural, one {# offer} other {# offers}}",
     "tipLabel": "How to choose",
     "tip": "The first one you start messaging leads the support. If you pass, they are not told why.",

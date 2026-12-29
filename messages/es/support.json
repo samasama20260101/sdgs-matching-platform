@@ -101,6 +101,9 @@
     "lockedTipLabel": "Sobre la verificación"
   },
   "case": {
+    "withdrawn": "Has retirado tu ofrecimiento",
+    "stopped": "Has dejado de apoyar esta consulta",
+    "invitationDeclined": "Has rechazado la invitación",
     "person": "Consulta de una persona",
     "words": "La consulta",
     "since": "Desde cuándo",
@@ -559,6 +562,8 @@
     "noRecordRecruit": "Todavía no tienes registros. Tendrás uno cuando se resuelva una consulta en la que ayudaste o cuando una organización de apoyo confirme tu participación. Entonces podrás guardar un certificado."
   },
   "invitations": {
+    "accepted": "Ahora eres miembro de {name}",
+    "declined": "Has rechazado la invitación de {name}",
     "title": "{name} te ha invitado",
     "lead": "Si aceptas, podrás atender consultas de personas que necesitan ayuda como miembro de esta organización de apoyo.",
     "underAge": "Puedes aceptarlo para apoyar a partir de los 18 años. También puedes rechazarlo.",

@@ -50,6 +50,8 @@ function Home() {
   const me = useReadyMe()
   const applicationsOpen = me?.coordinatorApplicationsOpen === true
   const recruitmentsOpen = me?.recruitmentsOpen === true
+  // 団体の招待に参加した・断ったことの知らせ。参加すると、この画面の中身が入れ替わる
+  const [answered, setAnswered] = useState<string | null>(null)
   const [involved, setInvolved] = useState<SupportCaseItem[] | null>(null)
   const [fresh, setFresh] = useState<SupportCaseItem[] | null>(null)
   // どの立場の声かけかと一緒に持つ(立場を切り替えたら、前の団体の分を出さない)
@@ -89,7 +91,7 @@ function Home() {
   if (options.length === 0) {
     return (
       <>
-        <Invitations />
+        <Invitations answered={answered} setAnswered={setAnswered} />
         <Lead>{t('noFace')}</Lead>
         <ButtonLink href="/support/join" variant="night">{t('join')}</ButtonLink>
       </>
@@ -133,7 +135,7 @@ function Home() {
       )}
       {hero && <CaseHero item={hero} face={face} />}
       {lockedInvolved && <Rows><EntryRow href="/me">{t('lockedInvolved')}</EntryRow></Rows>}
-      <Invitations />
+      <Invitations answered={answered} setAnswered={setAnswered} />
       <FacePicker options={options} current={current} onChoose={choose} />
       {turnItems.length === 0 && (
         <div className="flex flex-col gap-1">

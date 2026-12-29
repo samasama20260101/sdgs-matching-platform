@@ -178,6 +178,7 @@
     "toContact": "Contacto"
   },
   "entry": {
+    "withdrawn": "Te has dado de baja",
     "fromShop": "Has abierto esta página con el código QR de un punto de ayuda",
     "title": "Cuéntanos<br></br>lo que te preocupa",
     "lead": "No te pediremos tu nombre real ni tu teléfono. Te pondremos en contacto con personas que apoyan y con organizaciones de apoyo.",

@@ -10,13 +10,14 @@ import { Link, useRouter } from '@/i18n/navigation'
 import { apiFetch } from '@/lib/client/api'
 import { startLineReauth } from '@/lib/client/lineLogin'
 import { useLoad } from '@/lib/client/useLoad'
+import { markWithdrawn } from '@/lib/client/withdrawnNotice'
 import { LINE_PROVIDER } from '@/lib/domain/lineLogin'
 import { withoutSuccessor, type Successors, type WithdrawOrganization } from '@/lib/domain/withdraw'
 import { AppFrame } from '@/components/app/AppShell'
 import { LineIcon } from '@/components/app/LineIcon'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
-import { Button, choiceOff, choiceOn, cx, Disclosure, ErrorNote, Frame, Heading, Lead, Spinner, Tip } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, Disclosure, ErrorNote, Frame, Heading, Lead, Screen, Spinner, Tip } from '@/components/app/ui'
 
 // eraseAll = 今の規約に同意していない人。相談の内容も社会貢献の記録もすべて消えるので、選んでもらわない
 type Preview = { openCases: number; consultations: number; organizations: WithdrawOrganization[]; eraseAll: boolean }
@@ -57,11 +58,9 @@ function Organization({ org, eraseContents, chosen, onChoose }: { org: WithdrawO
   )
 }
 
-function Withdraw({ lineLinked }: { lineLinked: boolean }) {
+function Withdraw({ lineLinked, onWithdrawn }: { lineLinked: boolean; onWithdrawn: () => Promise<void> }) {
   const t = useTranslations('app.withdraw')
   const tMe = useTranslations('app.me')
-  const { signOut } = useSession()
-  const router = useRouter()
   const fetcher = useCallback(() => apiFetch<Preview>('/api/me/withdraw'), [])
   const { data, error: loadError } = useLoad(fetcher)
   const [successors, setSuccessors] = useState<Successors>({})
@@ -91,8 +90,7 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
   }
   const withdraw = (skipLine: boolean) => run(async () => {
     await apiFetch('/api/me/withdraw', { method: 'POST', json: { confirm: true, eraseContents, skipLine, successors } })
-    await signOut()
-    router.replace('/')
+    await onWithdrawn()
   })
   // 残るもの。題だけを並べ、だれが読めるかなどの細かいことは、行ごとに開いて読む
   const stays = [
@@ -150,9 +148,20 @@ function Withdraw({ lineLinked }: { lineLinked: boolean }) {
 }
 
 export default function WithdrawPage() {
+  const { signOut } = useSession()
+  const router = useRouter()
+  // 退会が済んだ。このあとログアウトするので、RequireMe(ログインの画面へ送る)の外に出てから、トップへ移って知らせる
+  const [withdrawn, setWithdrawn] = useState(false)
+  const leave = async () => {
+    setWithdrawn(true)
+    await signOut()
+    markWithdrawn()
+    router.replace('/')
+  }
+  if (withdrawn) return <Screen><Spinner /></Screen>
   return (
     <RequireMe>
-      {(me) => <AppFrame><Withdraw lineLinked={me.loginMethods.includes(LINE_PROVIDER)} /></AppFrame>}
+      {(me) => <AppFrame><Withdraw lineLinked={me.loginMethods.includes(LINE_PROVIDER)} onWithdrawn={leave} /></AppFrame>}
     </RequireMe>
   )
 }

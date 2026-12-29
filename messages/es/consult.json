@@ -98,6 +98,8 @@
     "noTranslation": "No podemos mostrar la traducción de este mensaje"
   },
   "case": {
+    "cancelled": "Esta consulta se ha cancelado",
+    "ended": "Esta consulta ha terminado",
     "stepsLabel": "Avance",
     "steps": {
       "written": "Escrita",
@@ -129,6 +131,7 @@
     "reissue": "Volver a emitir el código de traspaso"
   },
   "offers": {
+    "passed": "Has rechazado el ofrecimiento de {name}",
     "arrived": "{count, plural, one {# ofrecimiento} other {# ofrecimientos}}",
     "tipLabel": "Cómo elegir",
     "tip": "La primera persona u organización con la que empieces a conversar dirigirá el apoyo. Si no eliges a alguien, no se le dice el motivo.",

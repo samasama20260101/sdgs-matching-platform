@@ -11,7 +11,7 @@ import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { LineIcon } from '@/components/app/LineIcon'
-import { Button, Card, ErrorNote, Facts, Heading, Lead, NightBand, SectionLabel, SelectField, Spinner, TextArea, Tip } from '@/components/app/ui'
+import { Button, Card, DoneNote, ErrorNote, Facts, Heading, Lead, NightBand, SectionLabel, SelectField, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { Thread } from '@/components/thread/Thread'
 import type { SupportCaseItem } from '@/lib/server/supportCases'
 import { addendumDate } from '@/lib/domain/caseAddenda'
@@ -179,15 +179,19 @@ function Inner({ id }: { id: string }) {
   const fetchDetail = useCallback(() => apiFetch<Detail>(`/api/support/cases/${id}?face=${encodeURIComponent(face)}`), [id, face])
   const { data, error: loadError, reload } = useLoad(fetchDetail)
   const [error, setError] = useState<string | null>(null)
+  // 取り下げた・支援をやめた・招待を断った(済むと、その欄が消えて、申し出る欄に替わる)
+  const [finished, setFinished] = useState<string | null>(null)
   const [withdrawing, setWithdrawing] = useState(false)
   const [reason, setReason] = useState('')
 
   const loadMessage = loadError ? t('notFound') : null
 
-  const act = async (fn: () => Promise<unknown>, failKey: string) => {
+  const act = async (fn: () => Promise<unknown>, failKey: string, doneText: string | null = null) => {
     setError(null)
+    setFinished(null)
     try {
       await fn()
+      setFinished(doneText)
       await reload()
     } catch (e) {
       // 解決の報告への返事を待っているあいだは、支援をやめられない(DB の withdraw_offer)
@@ -264,18 +268,19 @@ function Inner({ id }: { id: string }) {
           <p className="m-0 whitespace-pre-wrap text-body leading-[1.8]">{mine.message}</p>
           <div className="flex gap-4">
             <Button className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'accept' } }), 'acceptFailed')}>{t('acceptInvitation')}</Button>
-            <Button variant="outline" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'decline' } }), 'declineFailed')}>{t('declineInvitation')}</Button>
+            <Button variant="outline" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'decline' } }), 'declineFailed', t('invitationDeclined'))}>{t('declineInvitation')}</Button>
           </div>
         </section>
       )}
 
+      <DoneNote>{finished}</DoneNote>
       {!mine || ['WITHDRAWN', 'DECLINED'].includes(mine.status) ? (
-        c.canOffer ? <OfferForm caseId={c.id} face={face} onDone={reload} /> : <CannotOffer block={c.offerBlock} />
+        c.canOffer ? <OfferForm caseId={c.id} face={face} onDone={async () => { setFinished(null); await reload() }} /> : <CannotOffer block={c.offerBlock} />
       ) : mine.status === 'PENDING' ? (
         <section className="flex flex-col items-start gap-2">
           <SectionLabel>{mine.invited ? t('waitingConsentInvite') : t('pending')}</SectionLabel>
           <p className="m-0 whitespace-pre-wrap text-body leading-[1.8] text-ink-soft">{mine.message}</p>
-          <Button variant="quiet" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face } }), 'withdrawFailed')}>{t('withdraw')}</Button>
+          <Button variant="quiet" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face } }), 'withdrawFailed', t('withdrawn'))}>{t('withdraw')}</Button>
         </section>
       ) : null}
 
@@ -298,7 +303,7 @@ function Inner({ id }: { id: string }) {
                 <Card className="flex w-full flex-col gap-4 p-4">
                   <TextArea label={t('withdrawReason')} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
                   <div className="flex gap-4">
-                    <Button variant="danger" disabled={!reason.trim()} className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face, reason } }), 'withdrawMatchedFailed')}>{t('withdrawMatched')}</Button>
+                    <Button variant="danger" disabled={!reason.trim()} className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/cases/${c.id}/offer`, { method: 'DELETE', json: { face, reason } }), 'withdrawMatchedFailed', t('stopped'))}>{t('withdrawMatched')}</Button>
                     <Button variant="outline" onClick={() => setWithdrawing(false)}>{t('back')}</Button>
                   </div>
                 </Card>

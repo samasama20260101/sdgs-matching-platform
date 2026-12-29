@@ -18,7 +18,7 @@ import { localeLabels, locales, type AppLocale } from '@/i18n/routing'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useReadyMe, useSession } from '@/components/app/SessionProvider'
-import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, Rows, SectionLabel, Segmented, SelectField, Spinner, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, DoneNote, ErrorNote, FieldName, Heading, Lead, Rows, SectionLabel, Segmented, SelectField, Spinner, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
 import type { MeOrganizationFace, MePerson, MeResponse } from '@/lib/client/meTypes'
 import { areaSubjectsForFace } from '@/lib/domain/supportAreas'
 import { canSupportAtAge } from '@/lib/domain/age'
@@ -36,13 +36,14 @@ import { ORG_KINDS, ORG_TYPE_OF, type OrgKind } from '@/lib/domain/orgKind'
 // 活動地域は文章で聞かず、全国か地域を選んでもらう(#140。前は areas の欄に書いてもらっていた)
 const APPLICATION_ITEMS = ['staff', 'safeguarding', 'website', 'howFound'] as const
 
-function PhoneVerify() {
+// onVerified: 確認が済んだ。この欄を閉じて、同じ場所に「電話番号を確認しました」を出す
+function PhoneVerify({ onVerified }: { onVerified: () => void }) {
   const t = useTranslations('support.join')
   const { refresh } = useSession()
   const [phone, setPhone] = useState('+81')
   const [sent, setSent] = useState(false)
   const [code, setCode] = useState('')
-  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
+  const [state, setState] = useState<'idle' | 'busy'>('idle')
   const [error, setError] = useState<string | null>(null)
   // 090-1234-5678 のように 0 から書いても、国番号から書いても同じ形(E.164)にする。
   // ここで確かめた番号は、メールが使えなくなったときに SMS で入る番号にもなる(#155)
@@ -77,14 +78,14 @@ function PhoneVerify() {
     }
     try {
       await apiFetch('/api/support/profile/phone', { method: 'POST' })
-      await refresh()
-      setState('done')
     } catch {
       setState('idle')
       setError(t('saveFailed'))
+      return
     }
+    onVerified()
+    await refresh()
   }
-  if (state === 'done') return <span className="text-body text-leaf-ink">{t('phoneDone')}</span>
   return (
     <FormSection label={t('phoneTitle')} tip={{ kind: 'warn', label: t('phoneTipLabel'), text: t('phoneTip') }}>
       {!sent ? (
@@ -379,6 +380,9 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
   // 最初の 1 回だけ決める(申し込んで読み直すと申し込める団体がなくなり、受け付けた表示ごと個人に切り替わってしまう)
   const [tab, setTab] = useState<'individual' | 'organization'>(() => (candidates.length > 0 || inviteToken ? 'organization' : 'individual'))
   const [registered, setRegistered] = useState(false)
+  // 今ここで確認した(読み直しが失敗しても、済んだ表示にする)
+  const [phoneDone, setPhoneDone] = useState(false)
+  const phoneVerified = phoneDone || me.faces.individual?.phoneVerified === true
   const { refresh } = useSession()
   return (
     <AppFrame tone="support">
@@ -396,10 +400,14 @@ function JoinBody({ me }: { me: Extract<MeResponse, { onboarded: true }> }) {
           me.faces.individual || registered ? (
             <div className="flex flex-col gap-6">
               <Lead>{t('individualRegistered')}</Lead>
-              {!me.faces.individual?.phoneVerified && <PhoneVerify />}
+              {/* 確認が済んだら、欄のあった場所に、済んだことを出したままにする */}
+              <div>
+                <DoneNote>{phoneVerified && t('phoneDone')}</DoneNote>
+                {!phoneVerified && <PhoneVerify onVerified={() => setPhoneDone(true)} />}
+              </div>
               <Rows><LinkRow href="/support/profile">{tProfile('title')}</LinkRow></Rows>
               {/* 番号を確かめるまでは、確かめるほうを主な操作にする */}
-              <Button tone="support" variant={me.faces.individual?.phoneVerified ? 'night' : 'outline'} onClick={() => router.push('/support')}>{t('toSupportHome')}</Button>
+              <Button tone="support" variant={phoneVerified ? 'night' : 'outline'} onClick={() => router.push('/support')}>{t('toSupportHome')}</Button>
             </div>
           ) : (
             <IndividualForm person={me.person} onDone={() => { setRegistered(true); void refresh() }} />
