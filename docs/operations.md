@@ -780,9 +780,9 @@ SELECT correct_absence('<application_id>', '<運営の users.id>', '<理由>');
 
 決めるのは、鍵の 3 つ(`WEB_PUSH_VAPID_*`)があるかだけ(`src/lib/webPushKeys.ts`)。DB の移行はない(`push_subscriptions` と `notification_prefs.push_enabled` は `v2_01` からある)。
 
-**ホーム画面に追加したときの開き方**。iOS 26 からは、鍵がなく manifest の `display` が `browser` でも、ホーム画面に追加したサイトは既定でアプリとして開く(「Web アプリとして開く」が初めからオン)。iOS 25 までの iPhone と Android では、鍵を入れて `display` が `standalone` になった環境でだけ、アプリとして開く。どちらも、通知を使わない人を含む。
+**ホーム画面に追加したときの開き方**。iOS 26 からは、鍵がなく manifest の `display` が `browser` でも、ホーム画面に追加したサイトは既定でアプリとして開く(「Web アプリとして開く」が初めからオン)。iOS 18 までの iPhone と Android では、鍵を入れて `display` が `standalone` になった環境でだけ、アプリとして開く。どちらも、通知を使わない人を含む。
 
-アプリとして開くと、端末の中の保存が Safari と分かれるので、ログインは同じ窓の中で終える必要がある。LINE には、LINE のアプリに切り替えない指定(`disable_auto_login=true`)を付ける(`src/lib/client/homeScreen.ts`・`src/lib/domain/lineLogin.ts`)。**ログインの作りを変えたら、鍵の有無と関係なく、iPhone の実機で、ホーム画面から開いて LINE・Google・メールのコードのログインを確かめる。**
+iPhone・iPad では、アプリとして開くと、端末の中の保存が Safari と分かれるので(Android では分かれない)、ログインは同じ窓の中で終える必要がある。LINE には、LINE のアプリに切り替えない指定(`disable_auto_login=true`)を、iPhone・iPad のアプリでだけ付ける。LINE のメールアドレスとパスワードを登録していない人は、Google かメールでログインする(`src/lib/client/homeScreen.ts`・`src/lib/domain/lineLogin.ts`)。**ログインの作りを変えたら、鍵の有無と関係なく、iPhone の実機で、ホーム画面から開いて LINE・Google・メールのコードのログインを確かめる。**
 
 **開ける**。鍵は環境ごとに別の 1 組を作る。値を画面に出さず、3 つを 1 回で Secret に入れる(`<アプリの URL>` は、その環境の `APP_ORIGIN`)。デプロイし直さなくてよい。
 

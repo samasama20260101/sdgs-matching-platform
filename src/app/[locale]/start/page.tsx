@@ -25,6 +25,7 @@ import { isLineOnly, LINE_PROVIDER } from '@/lib/domain/lineLogin'
 import { lineLoginParams, useOfferLineLogin } from '@/lib/client/lineLogin'
 import { clearPendingCode, readPendingCode, savePendingCode } from '@/lib/client/pendingCode'
 import { resendWait } from '@/lib/domain/pendingCode'
+import { isIosHomeScreenApp } from '@/lib/client/homeScreen'
 import { startOAuthLogin } from '@/lib/client/oauthLogin'
 import { offersGoogle } from '@/lib/domain/googleLogin'
 import { setGoogleTried, useGoogleLoginMode } from '@/lib/client/googleLogin'
@@ -61,6 +62,13 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
     const timer = window.setTimeout(() => setCooldown((c) => c - 1), 1000)
     return () => window.clearTimeout(timer)
   }, [cooldown])
+
+  // アプリの中のほかの画面へ移ったら、コード待ちを残さない(読み直し・LINE や Google の画面への移動では動かないので残る)。
+  // 開発中の二重の実行で消えないように、読めたものは置き直す
+  useEffect(() => {
+    if (pending) savePendingCode(pending)
+    return clearPendingCode
+  }, [pending])
 
   // Google とメールのリンクは別のページ(/auth/callback)に戻るので、戻り先をクエリで持たせる
   // (持たせないと、会社として相談する → ログイン のあと、相談の画面でなくホームに着く)
@@ -138,6 +146,8 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
       {social && (
         <>
           {offerLine && <LineLoginButton onClick={() => void line()}>{t('line')}</LineLoginButton>}
+          {/* LINE のアプリに切り替えないので(lineLoginParams)、LINE のメールアドレスとパスワードを入力する。登録していない人もいる */}
+          {offerLine && isIosHomeScreenApp() && <p className="m-0 text-note leading-[1.7] text-ink-soft">{t('lineInAppNote', { google: String(offerGoogle) })}</p>}
           {/* LINE をつなぐために入り直した人は、メールのコードで入ったときと同じ「マイページ」の LINE の欄に着く */}
           {googleMode === 'gis' && <GoogleLogin next={linkLineAfter ? LINK_LINE_PATH : next} onRedirect={() => void google()} />}
           {googleMode === 'oauth' && <Button variant="outline" onClick={() => void google()}>{t('google')}</Button>}

@@ -140,27 +140,35 @@ test('LINE で取りやめた・code が使えなかったときは、別のブ�
   assert.equal(await expired.finishOAuthLogin(), 'failed')
 })
 
-test('ホーム画面から開いたアプリでは、LINE のアプリに切り替えない指定を付ける。ふつうのブラウザでは付けない', async () => {
-  const display = { standalone: false }
-  Object.assign(window, { matchMedia: (q: string) => ({ matches: q === '(display-mode: standalone)' && display.standalone }) })
-  const params = async (app: boolean) => {
-    display.standalone = app
+test('iPhone・iPad のホーム画面から開いたアプリでだけ、LINE のアプリに切り替えない指定を付ける。ほかの URL は 1 文字も変えない', async () => {
+  // Android・PC のアプリも standalone で開く。iPhone・iPad だけに navigator.standalone がある
+  Object.assign(window, { matchMedia: () => ({ matches: true }) })
+  const REAUTH = 'https://access.line.me/oauth2/v2.1/authorize?response_type=code&client_id=1&redirect_uri=https%3A%2F%2Fapp.example%2Fauth%2Fline&state=s&scope=openid'
+  const params = async (standalone: boolean | undefined) => {
+    Object.defineProperty(navigator, 'standalone', { value: standalone, configurable: true })
     const [{ lineLoginParams, startLineReauth }, { startOAuthLogin }] = [await open<Line>('/start', 'client/lineLogin'), await open<OAuth>('/start', 'client/oauthLogin')]
     await startOAuthLogin({ provider: 'custom:line', redirectTo: `${ORIGIN}/auth/callback`, queryParams: lineLoginParams() })
     const login = new URL(movedTo!).searchParams.get('disable_auto_login')
     // 退会・「LINE との連携を解除する」の前の入り直し
-    respond = () => json({ url: 'https://access.line.me/oauth2/v2.1/authorize?client_id=1&state=s&bot_prompt=x' })
+    respond = () => json({ url: REAUTH })
     await startLineReauth({ action: 'unlink' })
-    const reauth = new URL(movedTo!)
-    assert.deepEqual([reauth.origin, reauth.searchParams.get('state'), reauth.searchParams.get('bot_prompt')], ['https://access.line.me', 's', 'x'])
-    return [login, reauth.searchParams.get('disable_auto_login')]
+    return [login, movedTo]
   }
-  assert.deepEqual([await params(false), await params(true)], [[null, null], ['true', 'true']])
+  assert.deepEqual([await params(undefined), await params(false)], [[null, REAUTH], [null, REAUTH]])
+  assert.deepEqual(await params(true), ['true', `${REAUTH}&disable_auto_login=true`])
+  delete (navigator as { standalone?: boolean }).standalone
 })
 
 test('LINE の画面へ移る 3 つの入口は、どれも同じ指定を通る', () => {
   assert.match(readFileSync('src/app/[locale]/start/page.tsx', 'utf8'), /provider: LINE_PROVIDER, redirectTo: callbackUrl\('line'\), queryParams: lineLoginParams\(\)/)
   assert.match(readFileSync('src/app/[locale]/me/page.tsx', 'utf8'), /linkIdentity\(\{\s+provider: LINE_PROVIDER,\s+options: \{[^\n]+queryParams: lineLoginParams\(\)/)
+})
+
+test('LINE から戻ってログインしていないときは、使わなかった code と state を URL から消し、あとでログインしたら「マイページ」へ送る', () => {
+  const page = readFileSync('src/app/[locale]/auth/line/page.tsx', 'utf8')
+  assert.match(page, /if \(state\.status === 'anonymous'\) \{\s+signedOutRef\.current = true\s+window\.history\.replaceState\(window\.history\.state, '', window\.location\.pathname\)/)
+  // 「1 回だけ」の判定より先に見ないと、読み込み中の印のまま止まる
+  assert.ok(page.indexOf('if (signedOutRef.current &&') > 0 && page.indexOf('if (signedOutRef.current &&') < page.indexOf('if (startedRef.current) return'))
 })
 
 test('LINE に入り直す画面の code は、ログインの受け取りに使わない', async () => {

@@ -10,7 +10,7 @@ export const LINE_PROVIDER = 'custom:line'
 export const LINE_REAUTH_CALLBACK_PATH = '/auth/line'
 
 // LINE のアプリに切り替えて行う自動ログインを止め、同じ窓の中の LINE の画面でログインしてもらう指定(認可の URL に付ける)。
-// LINE のアプリからは、始めた窓でなく、いつものブラウザに戻る。ホーム画面から開いたアプリで始めると、ログインの控えが別の所にあって続けられない。
+// LINE のアプリからは、始めた窓でなく、いつものブラウザに戻る。iPhone・iPad のホーム画面から開いたアプリで始めると、ログインの控えが別の所にあって続けられない。
 // iOS だけの disable_ios_auto_login もあるが、LINE は後からできたこちらを勧めている
 // https://developers.line.biz/ja/docs/line-login/integrate-line-login/
 export const LINE_IN_WINDOW = { disable_auto_login: 'true' }

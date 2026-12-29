@@ -1,4 +1,4 @@
-// web app manifest の中身。スマホへの通知を使える環境(webPushKeys)でだけ、display を standalone にする。iOS 25 までの iPhone は、standalone のアプリにだけ通知を許す。
+// web app manifest の中身。スマホへの通知を使える環境(webPushKeys)でだけ、display を standalone にする。iOS 18 までの iPhone は、standalone のアプリにだけ通知を許す。
 // 鍵のない環境では今までの中身(display: browser)のまま返す。ただし iOS 26 からは、browser でも、ホーム画面に追加したサイトが既定でアプリとして開く
 // (「Web アプリとして開く」が初めからオン)。アプリの中でのログインは、鍵と関係なく通る必要がある(src/lib/client/homeScreen.ts)
 const BROWSER = `{

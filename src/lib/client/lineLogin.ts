@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
-import { isHomeScreenApp } from '@/lib/client/homeScreen'
+import { isIosHomeScreenApp } from '@/lib/client/homeScreen'
 import { useStoredValue } from '@/lib/client/storedValue'
 import type { Successors } from '@/lib/domain/withdraw'
 import { LAST_LOGIN_KEY, LINE_IN_WINDOW, shouldOfferLineLogin } from '@/lib/domain/lineLogin'
@@ -31,9 +31,9 @@ export function useOfferLineLogin(residenceCountry?: string | null): boolean {
   return offeredWithoutGeo || (LINE_ENABLED && !known && shouldOfferLineLogin({ country: geoCountry, locale, usedLineBefore: false }))
 }
 
-// LINE の画面へ移るときに足す指定。ホーム画面から開いたアプリでは、LINE のアプリに切り替えず、同じ窓の中で終える。
-// ふつうのブラウザでは付けない(LINE のアプリの自動ログインのほうが、メールアドレスとパスワードを入力しなくて済む)
-export const lineLoginParams = (): Record<string, string> => (isHomeScreenApp() ? LINE_IN_WINDOW : {})
+// LINE の画面へ移るときに足す指定。iPhone・iPad のホーム画面から開いたアプリでは、LINE のアプリに切り替えず、同じ窓の中で終える。
+// ほか(ふつうのブラウザ・Android と PC のアプリ)では何も付けない(LINE のアプリの自動ログインのほうが、メールアドレスとパスワードを入力しなくて済む)
+export const lineLoginParams = (): Record<string, string> | undefined => (isIosHomeScreenApp() ? LINE_IN_WINDOW : undefined)
 
 // 退会・「LINE を外す」の前に LINE に入り直す。戻り先は /auth/line
 const SUCCESSORS_KEY = 'samasama.withdrawSuccessors'
@@ -41,9 +41,8 @@ export async function startLineReauth(request: { action: 'unlink' } | { action: 
   const { url } = await apiFetch<{ url: string }>('/api/me/line/reauth', { method: 'POST', json: request.action === 'withdraw' ? { action: request.action, eraseContents: request.eraseContents } : request })
   // 次の管理者に選んだ人は、LINE から同じタブに戻ったときに使う(URL には載せない)
   if (request.action === 'withdraw') window.sessionStorage.setItem(SUCCESSORS_KEY, JSON.stringify(request.successors))
-  const target = new URL(url)
-  for (const [k, v] of Object.entries(lineLoginParams())) target.searchParams.set(k, v)
-  window.location.assign(target.href)
+  const params = lineLoginParams()
+  window.location.assign(params ? `${url}&${new URLSearchParams(params)}` : url)
 }
 
 // 退会の画面で選んだ次の管理者を取り出して消す。なければ空(サーバーが、選ばれていない団体があれば断る)

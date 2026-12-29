@@ -149,6 +149,8 @@
     "useAnotherAccount": "Use a different account",
     "callbackFailed": "We couldn't complete the sign-in. Please try again.",
     "callbackOtherBrowser": "After you signed in with LINE, a different browser opened from the one you started in, so we couldn't continue. If you use the icon on your Home Screen, close this page, open the app from that icon, and try again. Otherwise, use the button below to start over.",
+    "lineSignedOut": "We couldn't finish deleting your account or disconnecting LINE. Either you were signed out of this app, or a different browser opened after you confirmed with LINE. If you use the icon on your Home Screen, close this page and open the app from that icon. Otherwise, sign in with the button below. Then try again.",
+    "lineInAppNote": "You need the email and password you registered with LINE. If you don't have them, use {google, select, true {Google or email} other {email}} below.",
     "backToStart": "Back to sign-in",
     "lostEmail": "Can't use your email?",
     "phoneTitle": "Sign in with your phone number",
