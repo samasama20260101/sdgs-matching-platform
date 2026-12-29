@@ -24,21 +24,26 @@ export const CONTRACT_PLANS = ['TRIAL', 'ANNUAL'] as const
 export type ContractPlan = (typeof CONTRACT_PLANS)[number]
 export type ContractStatus = 'REQUESTED' | 'ACTIVE' | 'ENDED' | 'DECLINED'
 // 日付は日本時間の暦の日(YYYY-MM-DD)
-export type ContractPeriod = { status: string; startsOn: string | null; endsOn: string | null }
+export type ContractSpan = { status: string; startsOn: string | null; endsOn: string | null }
+// 運営が契約を終えた理由(満了・都合・違反)。違反で解除した団体だけは、続きも認めない(支え手向け利用規約 第7条6項・約款の案 第13条)
+export const END_REASONS = ['EXPIRED', 'CONVENIENCE', 'VIOLATION'] as const
+export type EndReason = (typeof END_REASONS)[number]
+// endReason を読み忘れると、違反で解除した団体に続きを認めてしまうので、省けない型にする
+export type ContractPeriod = ContractSpan & { endReason: string | null }
 
 // 今日使える契約か。終了日の当日までは使える
-export function isContractActive(c: ContractPeriod, today: string): boolean {
+export function isContractActive(c: ContractSpan, today: string): boolean {
   return c.status === 'ACTIVE' && c.startsOn !== null && c.endsOn !== null && c.startsOn <= today && today <= c.endsOn
 }
 
 // 前に使えた契約が終わっているか(期間が過ぎた・途中で終えた)。始まる前の契約は入らない
-export function isContractOver(c: ContractPeriod, today: string): boolean {
+export function isContractOver(c: ContractSpan, today: string): boolean {
   if (c.startsOn === null || c.endsOn === null || c.startsOn > today) return false
   return c.status === 'ENDED' || (c.status === 'ACTIVE' && c.endsOn < today)
 }
 
 // 運営が確認した、まだ始まっていない契約の開始日(いちばん早いもの)
-export function upcomingStart(contracts: readonly ContractPeriod[], today: string): string | null {
+export function upcomingStart(contracts: readonly ContractSpan[], today: string): string | null {
   return contracts.flatMap((c) => (c.status === 'ACTIVE' && c.startsOn !== null && c.startsOn > today ? [c.startsOn] : [])).sort()[0] ?? null
 }
 
@@ -47,8 +52,16 @@ export type SupportStanding = {
   canSupport: boolean
   // コーディネーターの画面を使える(有効な契約がある)
   isCoordinator: boolean
-  // 契約が終わった団体。支援中の相談だけは最後まで開ける
+  // 契約が終わった団体。支援中の相談と、引き継ぎ前の代理の相談だけは、最後まで開ける(違反で解除した団体は入らない)
   keepsOngoing: boolean
+}
+
+// 終わった契約の続きを認めるか。いちばん新しい契約で決める(違反のあとに結び直した契約が満了したときは、続けられる)。
+// 違反で解除した契約は、始まる前に終えたものも数える。DB の offer_is_active(migrations/v2_51)も同じ決まりで、単体テストが突き合わせる
+function continuesAfterEnd(contracts: readonly ContractPeriod[], today: string): boolean {
+  const violated = (c: ContractPeriod) => c.status === 'ENDED' && c.endReason === 'VIOLATION'
+  const [latest] = contracts.filter((c) => isContractOver(c, today) || violated(c)).sort((a, b) => (b.startsOn ?? '').localeCompare(a.startsOn ?? '') || Number(violated(b)) - Number(violated(a)))
+  return latest !== undefined && !violated(latest)
 }
 
 export function supportStanding(vettingStatus: string, contracts: readonly ContractPeriod[], today: string): SupportStanding {
@@ -57,7 +70,7 @@ export function supportStanding(vettingStatus: string, contracts: readonly Contr
   return {
     canSupport: vettingStatus === 'APPROVED' || active,
     isCoordinator: active,
-    keepsOngoing: contracts.some((c) => isContractOver(c, today)),
+    keepsOngoing: continuesAfterEnd(contracts, today),
   }
 }
 
@@ -76,6 +89,20 @@ export function contractEndsOn(startsOn: string, months: number): string {
   const end = d > lastDay ? new Date(Date.UTC(y, monthIndex, lastDay)) : new Date(Date.UTC(y, monthIndex, d - 1))
   return end.toISOString().slice(0, 10)
 }
+
+// お試しは 1 団体に 1 回・6 か月まで。途中で終えたお試しも 1 回と数え、見送った申し込みは数えない。
+// startsOn・endsOn は、期間がまだ決まっていない申し込みでは null。exceptId はいま直している契約
+export const TRIAL_MONTHS = 6
+export type TrialBlocker = 'USED' | 'TOO_LONG'
+export function trialBlocker(contracts: readonly { id: string; plan: string; status: string }[], next: { startsOn: string | null; endsOn: string | null; exceptId?: string }): TrialBlocker | null {
+  if (contracts.some((c) => c.plan === 'TRIAL' && c.status !== 'DECLINED' && c.id !== next.exceptId)) return 'USED'
+  return next.startsOn && next.endsOn && next.endsOn > contractEndsOn(next.startsOn, TRIAL_MONTHS) ? 'TOO_LONG' : null
+}
+
+// 契約の終わりが近いことを、窓口のメールに知らせるのは、終了日の 90 日前から(約款の案 第13条)
+export const END_NOTICE_DAYS = 90
+// 引き継ぎ前の代理の相談を、運営の画面で確かめてもらうのは、契約の終了から 90 日
+export const PROXY_LEFTOVER_DAYS = 90
 
 // ---------------------------------------------------------------------------
 // 担当

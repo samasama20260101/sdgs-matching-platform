@@ -97,7 +97,7 @@ function buildDb(hidden: Hidden, visible: Row[] = [addCase(1), addCase(2, { regi
     regions: [{ code: 'JP-43', name_local: '熊本県', name_en: 'Kumamoto' }, { code: 'JP-27', name_local: '大阪府', name_en: 'Osaka' }],
     organizations: [{ id: ORG, name: '団体', org_type: 'INTERMEDIARY', status: 'ACTIVE', vetting_status: 'APPROVED' }],
     organization_memberships: [{ user_id: ME, organization_id: ORG, status: 'ACTIVE', role: 'OWNER', coordinator_mail_enabled: true, users: { age_years: 40, age_base_date: '2026-01-01' } }],
-    coordinator_contracts: [{ organization_id: ORG, status: 'ACTIVE', starts_on: '2020-01-01', ends_on: '2099-12-31' }],
+    coordinator_contracts: [{ organization_id: ORG, status: 'ACTIVE', starts_on: '2020-01-01', ends_on: '2099-12-31', end_reason: null }],
     coordinator_teams: [
       { id: id(41), organization_id: ORG, name: null, nationwide: false, region_codes: ['JP-43'], municipality_code: null, issue_areas: ['PERSON:1'] },
       { id: id(42), organization_id: ORG, name: 'チーム', nationwide: false, region_codes: ['JP-13'], municipality_code: null, issue_areas: ['COMPANY:8'] },

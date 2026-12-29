@@ -41,6 +41,10 @@
         // コーディネーターの新しい申し込みを受け付ける(#212)。Staging だけ、動きを確かめられるように開けておく。
         // 本番は既定で閉じていて、開くときは Secret で入れる(docs/operations.md §5.3.1)。production の vars には書かない
         "COORDINATOR_APPLICATIONS_OPEN": "true",
+        // 申し込みのときに同意してもらう約款。2 つともそろわないと、申し込みは開かない。約款はまだないので、Staging は試しの値で、
+        // 開く先はこのアプリの別の規約のページ。本番は、約款が決まってから Secret で入れる(production の vars には書かない)
+        "COORDINATOR_TERMS_URL": "https://samasama-app-staging.samasama.workers.dev/supporter-terms",
+        "COORDINATOR_TERMS_VERSION": "staging-test",
         // 手伝いの募集と応募(#242)。Staging だけ開けておく。本番は既定で閉じていて、開くときは Secret で入れる(docs/operations.md §5.9)。
         // production の vars には書かない(同じ名前の Secret とぶつかる)
         "RECRUITMENTS_OPEN": "true"

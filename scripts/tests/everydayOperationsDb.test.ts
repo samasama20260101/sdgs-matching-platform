@@ -1,12 +1,12 @@
 // 移行(migrations/)をすべて流した DB で、アプリと同じ service_role として、いつもの操作を動かす。実行: npm run test:units
 // 一部の移行だけの DB や、持ち主(root)で動かすテストでは、あとの移行が権限を外したことに気づけない(#275 で見逃した)。
-// v2_45〜v2_49 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
+// v2_45〜v2_51 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { recruitmentDb, id, today, JOB, ORG, OTHER_ORG, P } from './recruitmentFixture'
-import { undoLeadNotices, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
+import { recruitmentDb, id, today, COORDINATOR, JOB, ORG, OTHER_ORG, P } from './recruitmentFixture'
+import { undoContractEnd, undoLeadNotices, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
 
 const db = recruitmentDb('everydayOperationsDb', 55452)
 const { skip, ok } = db
@@ -107,6 +107,15 @@ const OUTCOME_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
   '別の経過を知らせるのは 1 回だけ': [`${RESOLVE}; ${outcome()}; UPDATE case_addenda SET other_text_told_at = '2026-01-01' WHERE kind = 'OUTCOME' AND other_text_told_at IS NULL; UPDATE case_addenda SET other_text_told_at = '2026-02-02' WHERE kind = 'OUTCOME' AND other_text_told_at IS NULL`, () => ok('SELECT other_text_told_at::date FROM case_addenda'), '2026-01-01'],
   '退会した相談には、あとから経過が入らない': [`${RESOLVE_PERSONAL}; SELECT withdraw_person('${P.相談者}', '{}', false, false); ${outcome()}`, () => ok('SELECT count(*) FROM case_addenda'), '0'],
 }
+// 契約の終わりと申し込み・引き継ぎコードの再発行(v2_51)。終える処理がある DB でだけ動かす
+const contractOf = "(SELECT id FROM coordinator_contracts)"
+const CONTRACT_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
+  契約を都合で終える: [`SELECT end_coordinator_contract(${contractOf}, 'CONVENIENCE')`, () => ok(`SELECT c.status || ' ' || c.end_reason || ' ' || g.vetting_status FROM coordinator_contracts c JOIN organizations g ON g.id = c.organization_id`), 'ENDED CONVENIENCE NOT_APPLIED'],
+  '違反で解除する(利用の停止も)': [`SELECT end_coordinator_contract(${contractOf}, 'VIOLATION')`, () => ok(`SELECT c.status || ' ' || c.end_reason || ' ' || g.vetting_status FROM coordinator_contracts c JOIN organizations g ON g.id = c.organization_id`), 'ENDED VIOLATION SUSPENDED'],
+  約款に同意して本契約を申し込む: [`INSERT INTO coordinator_contracts (organization_id, plan, contact_department, contact_name, contact_email, requested_by_user_id, terms_version, terms_url, terms_agreed_at) VALUES ('${COORDINATOR}', 'ANNUAL', '福祉課', '見本', 'a@example.com', '${P.契約だけの団体の人}', '1', 'https://example.com/', now())`, () => ok("SELECT count(*) FROM coordinator_contracts WHERE status = 'REQUESTED'"), '1'],
+  契約の終わりを知らせた印: [`UPDATE coordinator_contracts SET end_notice_sent_at = now() WHERE end_notice_sent_at IS NULL`, () => ok('SELECT count(end_notice_sent_at) FROM coordinator_contracts'), '1'],
+  引き継ぎコードを再発行する: [`INSERT INTO case_handover_codes (case_id, code_hash, expires_at, created_by_user_id) VALUES ('${OPEN}', 'a', now(), '${P.管理者}'); UPDATE case_handover_codes SET code_hash = 'b', failed_attempts = 0 WHERE case_id = '${OPEN}' AND used_at IS NULL`, () => ok('SELECT code_hash FROM case_handover_codes'), 'b'],
+}
 function runAll(when: string) {
   for (const [name, [operation, state, expected]] of Object.entries(OPERATIONS)) {
     reset()
@@ -115,6 +124,12 @@ function runAll(when: string) {
     assert.deepEqual(state(), expected, `${when}: ${name}`)
   }
   if (ok("SELECT to_regprocedure('take_lead_notices(integer)') IS NOT NULL") === 't') for (const [name, [operation, state, expected]] of Object.entries(LEAD_OPERATIONS)) {
+    reset()
+    const answer = db.sql(operation, 'service_role')
+    assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
+    assert.deepEqual(state(), expected, `${when}: ${name}`)
+  }
+  if (ok("SELECT to_regprocedure('end_coordinator_contract(uuid, text)') IS NOT NULL") === 't') for (const [name, [operation, state, expected]] of Object.entries(CONTRACT_OPERATIONS)) {
     reset()
     const answer = db.sql(operation, 'service_role')
     assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
@@ -175,9 +190,20 @@ test('v2_47・v2_48 の戻し方を書いてあるとおりに流しても、選
   assert.equal(status(CHOSEN_ORG), 'ACCEPTED 1')
   runAll('v2_47 を戻したあと')
   for (const from of [['v2_47_lead_notices.sql'], ['v2_41_lead_handover.sql', 'v2_47_lead_notices.sql']]) {
-    for (const file of [...from, 'v2_48_referral_told_notice.sql', 'v2_50_notices_once.sql']) db.migrate(file)
+    for (const file of [...from, 'v2_48_referral_told_notice.sql', 'v2_50_notices_once.sql', 'v2_51_contract_end.sql']) db.migrate(file)
     runAll(`${from[0]} から流し直したあと`)
   }
+})
+
+test('v2_51 の戻し方を書いてあるとおりに流しても、いつもの操作が通る。違反で解除した契約があっても戻せ、流し直せる', { skip }, () => {
+  reset()
+  ok(CONTRACT_OPERATIONS['違反で解除する(利用の停止も)'][0], 'service_role')
+  ok(undoContractEnd())
+  assert.equal(ok("SELECT count(*) FROM information_schema.columns WHERE table_name = 'coordinator_contracts' AND column_name IN ('end_reason', 'terms_version', 'end_notice_sent_at')"), '0')
+  assert.equal(ok("SELECT count(*) FROM pg_indexes WHERE indexname = 'idx_coordinator_contracts_one_trial'"), '0')
+  runAll('v2_51 を戻したあと')
+  db.migrate('v2_51_contract_end.sql')
+  runAll('v2_51 を流し直したあと')
 })
 
 test('v2_49 の戻し方を書いてあるとおりに流すと、経過だけが消え、追記は 3 回までのまま残る。流し直しても、いつもの操作が通る', { skip }, () => {

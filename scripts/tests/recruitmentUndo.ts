@@ -28,9 +28,10 @@ function undoBlock(file: string): string {
   if (!steps) throw new Error(`${file} の戻し方が読めない`)
   return steps.replace(/^--(?: {5})?/gm, '')
 }
-// v2_47(主担当の引き継ぎの知らせ)・v2_50(知らせが重ならないようにする)の戻し方
+// v2_47(主担当の引き継ぎの知らせ)・v2_50(知らせが重ならないようにする)・v2_51(契約の終わりと申し込み)の戻し方
 export const undoLeadNotices = () => undoBlock('v2_47_lead_notices.sql')
 export const undoNoticesOnce = () => undoBlock('v2_50_notices_once.sql')
+export const undoContractEnd = () => undoBlock('v2_51_contract_end.sql')
 
 // v2_48(運営が団体に伝えたことの知らせ)の戻し方
 export function undoReferralNotice(): string {

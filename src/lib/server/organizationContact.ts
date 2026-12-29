@@ -2,26 +2,27 @@ import 'server-only'
 
 // メンバーへの知らせを、支援団体の連絡先のメール(organizations.contact_email)にも送る(#229)。
 //   - 送るのは、いま支えられる団体だけ(運営が承認した団体と契約中のコーディネーター。止めた・閉じた団体と、相談のためだけの団体には送らない)
+//     引き継ぎ前の代理の相談の知らせだけは、契約が終わった団体にも送る(その相談は続けて開けるため)
 //   - 止め方は、団体のページで連絡先のメールを消すこと(個人の「メール」の設定は見ない)
 //   - やりとりの 1 通ごとの知らせ(NEW_MESSAGE・RECRUIT_MESSAGE)は送らない。まとめて送る仕組みがなく、部署のアドレスに何通も届いてしまう
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { consulteeOrganizationId, contactAddress } from '@/lib/domain/organizationContact'
+import { consulteeOrganizationId, contactAddress, isUnhandedProxy } from '@/lib/domain/organizationContact'
 import type { ReplyCounts } from '@/lib/domain/replyReminder'
 import { buildReplyReminderEmail } from './buttonEmail'
 import { buildNoticeEmail, buildNudgeEmail, type ContactOf } from './noticeEmail'
 import { consulteeUserIds, notifyNudged, notifyUsers, openMailer, type Mail, type NoticeKind, type SendGate } from './notifyUser'
-import { organizationsAbleToSupport } from './offerStanding'
+import { organizationsAbleToSupport, organizationsHoldingProxies } from './offerStanding'
 
 type ContactNoticeKind = Exclude<NoticeKind, 'NEW_MESSAGE' | 'RECRUIT_MESSAGE'>
 
-async function sendToContact(organizationId: string | null, alreadySent: readonly string[], build: (locale: string, origin: string, contactOf: ContactOf) => Mail, gate?: SendGate): Promise<void> {
+async function sendToContact(organizationId: string | null, alreadySent: readonly string[], build: (locale: string, origin: string, contactOf: ContactOf) => Mail, { gate, able = organizationsAbleToSupport }: { gate?: SendGate; able?: typeof organizationsAbleToSupport } = {}): Promise<void> {
   if (!organizationId) return
   const mailer = await openMailer()
   if (!mailer) return
   const { data: org, error } = await supabaseAdmin.from('organizations').select('name, contact_email').eq('id', organizationId).maybeSingle()
   if (error) throw error
   const to = contactAddress((org?.contact_email as string | null | undefined) ?? null, alreadySent)
-  if (!to || !(await organizationsAbleToSupport([organizationId])).has(organizationId)) return
+  if (!to || !(await able([organizationId])).has(organizationId)) return
   // 団体は言語の設定を持たないので、管理の人(いちばん前からいる人)の言語で書く
   const { data: owner } = await supabaseAdmin
     .from('organization_memberships')
@@ -34,13 +35,13 @@ async function sendToContact(organizationId: string | null, alreadySent: readonl
 }
 
 // メンバーへの知らせが失敗しても、連絡先には送る
-async function withContact(members: Promise<string[]>, organizationId: string | null, build: (locale: string, origin: string, contactOf: ContactOf) => Mail): Promise<void> {
+async function withContact(members: Promise<string[]>, organizationId: string | null, build: (locale: string, origin: string, contactOf: ContactOf) => Mail, able?: typeof organizationsAbleToSupport): Promise<void> {
   const sent = await members.catch((e) => { console.error('[notify] members', e); return [] as string[] })
-  await sendToContact(organizationId, sent, build)
+  await sendToContact(organizationId, sent, build, { able })
 }
 
-export function notifyWithContact(userIds: string[], organizationId: string | null, kind: ContactNoticeKind, path?: string): Promise<void> {
-  return withContact(notifyUsers(userIds, kind, path), organizationId, (locale, origin, org) => buildNoticeEmail(locale, kind, origin, org, path))
+export function notifyWithContact(userIds: string[], organizationId: string | null, kind: ContactNoticeKind, path?: string, able?: typeof organizationsAbleToSupport): Promise<void> {
+  return withContact(notifyUsers(userIds, kind, path), organizationId, (locale, origin, org) => buildNoticeEmail(locale, kind, origin, org, path), able)
 }
 
 // 相談する側への知らせ(申し出・解決の報告・運営が団体に伝えたこと)。団体の相談と、引き継ぐ前の代理の相談では、その団体の連絡先にも送る
@@ -50,7 +51,7 @@ export async function notifyConsultees(caseId: string, kind: ContactNoticeKind):
     supabaseAdmin.from('cases').select('owner_user_id, subject_organization_id, proxy_organization_id').eq('id', caseId).maybeSingle(),
   ])
   if (error) console.error('[notify] case', error)
-  await notifyWithContact(userIds, c ? consulteeOrganizationId(c) : null, kind)
+  await notifyWithContact(userIds, c ? consulteeOrganizationId(c) : null, kind, undefined, c && isUnhandedProxy(c) ? organizationsHoldingProxies : undefined)
 }
 
 export function notifyNudgedWithContact(userIds: string[], nudge: Parameters<typeof notifyNudged>[1]): Promise<void> {
@@ -59,5 +60,5 @@ export function notifyNudgedWithContact(userIds: string[], nudge: Parameters<typ
 
 // 返事のリマインド(#241)。その団体が受け持つ相談の件数を送る。メンバーと同じアドレスに 2 通送らないことは gate(1 つの宛先に 1 日 1 通)が守る
 export function notifyReplyWaitingToContact(organizationId: string, counts: ReplyCounts, gate: SendGate): Promise<void> {
-  return sendToContact(organizationId, [], (locale, origin, org) => buildReplyReminderEmail(locale, counts, origin, org), gate)
+  return sendToContact(organizationId, [], (locale, origin, org) => buildReplyReminderEmail(locale, counts, origin, org), { gate })
 }

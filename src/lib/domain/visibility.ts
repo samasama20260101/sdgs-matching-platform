@@ -2,7 +2,8 @@
 //   - 個人の相談は団体を通して支える。個人の支え手には、会社・地域の相談のうち機微でも18歳未満でもないものだけを出す
 //   - 団体は、運営が承認した団体か、コーディネーターの契約が有効な団体(#212)の、今いるメンバーだけ。
 //     機微な相談の中身は2段階認証(AAL2)を通った人だけ
-//   - コーディネーターの契約が終わった団体は、支援中(選ばれていて、まだ解決・終了していない)の相談だけを開ける。終わった相談は開けない
+//   - コーディネーターの契約が終わった団体は、支援中(選ばれていて、まだ解決・終了していない)の相談だけを開ける。終わった相談は開けない。
+//     代理で登録した相談は、支援が始まっていなくても、本人が引き継ぐか相談が終わるまで開ける(proxyCaseAccess)
 //   - 自分が持ち主・担当の相談と、自分の団体が相談した相談は、支える側には出さない(1アカウントでも相談の秘密を守る)
 //   - 関わっている(申し出中・選ばれた)相談は、受付が終わっていても見える
 //   - 相談者が退会した相談(consultee_withdrawn_at)は、中身が DB に残っていても、だれにも中身を出さない(#224)。
@@ -114,6 +115,8 @@ function needsSecondCheck(c: Pick<CaseForVisibility, 'is_sensitive' | 'is_minor'
 }
 
 // 代理登録の相談を、登録した団体のメンバーが開けるか(#229)。相談する側として扱うが、読むのは支える側の人なので、
+// 契約が終わった団体(keepsOngoing。違反で解除した団体は入らない)も、相談が終わるまでは開ける: 本人は自分で申し出を選べず、
+// 団体が開けなくなると、申し出が来ても受け取る人がいなくなる(支え手向け利用規約 第4条3・4項、第7条6項)。
 // 支える側と同じ関門(団体の状態・18歳以上・支え手向け利用規約への同意・機微と18歳未満の相談の2段階認証)を通す。
 //   NONE = 開けない / CONSENT = 支え手向け利用規約への同意がまだ / LOCKED = 2段階認証がまだ
 export type ProxyCaseAccess = 'NONE' | 'CONSENT' | 'LOCKED' | 'FULL'
@@ -126,7 +129,8 @@ export function proxyCaseAccess(
   options: { canSupportNow: boolean; supporterConsent: boolean; requireMfaForSensitive: boolean },
 ): ProxyCaseAccess {
   if (consulteeWithdrew(c)) return 'NONE'
-  if (!face || !options.canSupportNow || !organizationMayOpen(c, face, true)) return 'NONE'
+  if (!face?.membershipActive || !options.canSupportNow) return 'NONE'
+  if (!face.organizationApproved && !(face.keepsOngoing === true && ACTIVE_STATUSES.has(c.status))) return 'NONE'
   if (!options.supporterConsent) return 'CONSENT'
   return needsSecondCheck(c, face, options.requireMfaForSensitive) ? 'LOCKED' : 'FULL'
 }

@@ -8,8 +8,9 @@ import { ButtonAnchor, ButtonLink } from '@/components/app/ButtonLink'
 import { FOREIGN_LAW_URL } from '@/components/app/ConsentPanel'
 import { cx, FieldName, Frame, Lead } from '@/components/app/ui'
 import { HANDOVER_TTL_DAYS } from '@/lib/domain/handover'
+import { CONTACT_ADDRESS } from './HandoverSlip'
 
-const POINTS = ['optional', 'under16', 'whoSees', 'untilHandover', 'handover', 'ai', 'abroad'] as const
+const POINTS = ['optional', 'under16', 'whoSees', 'untilHandover', 'handover', 'ai', 'abroad', 'contact'] as const
 // 紙で渡したときにも開けるように、アドレスを文字でも出す
 const PRIVACY_ADDRESS = 'https://app.samasama.site/privacy'
 
@@ -39,6 +40,7 @@ export function ProxyExplanation() {
                   <span className={BODY}>{t('whoSees.limited')}</span>
                 </>
               )}
+              {key === 'contact' && <Address>{CONTACT_ADDRESS}</Address>}
               {key === 'abroad' && (
                 // 書いている途中の画面を離れないように、別のタブで開く
                 <span className="flex flex-col items-start">

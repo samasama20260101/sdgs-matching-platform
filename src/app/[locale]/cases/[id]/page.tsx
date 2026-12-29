@@ -14,6 +14,7 @@ import { THANKS_WORDS, type ThanksWord } from '@/lib/domain/offers'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { ButtonLink } from '@/components/app/ButtonLink'
+import { ReissueHandover } from '@/components/support/ReissueHandover'
 import { SupporterConsentPanel } from '@/components/support/SupporterConsent'
 import { Button, Chip, chipOff, chipOn, cx, Disclosure, ErrorNote, Facts, Frame, Heading, Lamps, Lead, MoreMenu, Opened, SectionLabel, spacingOf, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
@@ -27,7 +28,8 @@ import { ADDENDUM_MAX_CHARS, addendumDate, isBlankText, outcomeNeedsCheck } from
 import { CANCEL_NOTE_MAX_CHARS, CANCEL_REASONS, type CancelReason } from '@/lib/domain/cancelReason'
 import { useIndicatorLabel } from '@/lib/client/indicatorLabel'
 
-type Payload = { case: ConsulteeCaseView; canDecide: boolean }
+// viaProxy: 代理で登録した団体のメンバーとして開いた(本人がまだ引き継いでいない)
+type Payload = { case: ConsulteeCaseView; canDecide: boolean; viaProxy: boolean }
 
 function Steps({ c }: { c: ConsulteeCaseView }) {
   const t = useTranslations('consult.case')
@@ -283,7 +285,8 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
   const label = useIndicatorLabel()
   const params = useSearchParams()
   const [error, setError] = useState<string | null>(null)
-  const [cancelOpen, setCancelOpen] = useState(false)
+  // 「その他の操作」で開いた枠
+  const [opened, setOpened] = useState<'cancel' | 'reissue' | null>(null)
   const [outcomeDraft, setOutcomeDraft] = useState<OutcomeDraft | null>(null)
   // 相手の書いた言葉で終わっている(こちらが返す番)。やりとりの枠を黄色にする
   const [replyDue, setReplyDue] = useState(false)
@@ -333,7 +336,8 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
           {(notifyInMenu || canEnd) && (
             <MoreMenu label={t('more')}>
               {notifyInMenu && <ButtonLink href="/me" variant="quiet">{t('notifyMe')}</ButtonLink>}
-              {canEnd && <Button variant="quiet" onClick={() => setCancelOpen(true)}>{endLabel}</Button>}
+              {canEnd && data.viaProxy && <Button variant="quiet" onClick={() => setOpened('reissue')}>{t('reissue')}</Button>}
+              {canEnd && <Button variant="quiet" onClick={() => setOpened('cancel')}>{endLabel}</Button>}
             </MoreMenu>
           )}
         </div>
@@ -344,15 +348,21 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
         <Steps c={c} />
       </div>
 
-      {canEnd && cancelOpen && (
+      {canEnd && data.viaProxy && opened === 'reissue' && (
+        <Opened label={t('reissue')}>
+          <Frame kind="alert" title={t('reissue')}><ReissueHandover path={`/api/cases/${c.id}/handover-code`} onClose={() => setOpened(null)} /></Frame>
+        </Opened>
+      )}
+
+      {canEnd && opened === 'cancel' && (
         <Opened label={endLabel}>
           <CancelPanel
             caseId={c.id}
             matched={c.status === 'MATCHED'}
             title={endLabel}
-            onBack={() => setCancelOpen(false)}
+            onBack={() => setOpened(null)}
             onDone={async () => {
-              setCancelOpen(false)
+              setOpened(null)
               await reload()
             }}
           />

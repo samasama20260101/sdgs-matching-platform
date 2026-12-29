@@ -9,12 +9,12 @@ import { apiFetch, ApiError } from '@/lib/client/api'
 import { useSubmission } from '@/lib/client/submission'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, CheckRow, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, SectionLabel, TextArea, TextField, Tip } from '@/components/app/ui'
+import { Button, CheckRow, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, TextArea, TextField, Tip } from '@/components/app/ui'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { RegionFields, regionPayload, type RegionDraft } from '@/components/app/ProfileFields'
 import { FormSection } from '@/components/support/formParts'
+import { HandoverSlip } from '@/components/support/HandoverSlip'
 import { ProxyExplanation } from '@/components/support/ProxyExplanation'
-import { formatNewsDate } from '@/lib/news/format'
 
 // 本人の地域。登録する人の地域は初めに入れない(違う地域の相談として届いてしまう)
 const NO_REGION: RegionDraft = { country: 'JP', regionCode: '', municipalityCode: '' }
@@ -64,21 +64,10 @@ function Inner() {
                 <ButtonLink href="/support" variant="quiet" className="justify-self-start">{t('backHome')}</ButtonLink>
               </>
             ) : done ? (
-              // この画面は印刷して本人に渡す。紺の面は印刷で地の色が消えて白い文字が読めなくなるので、コードは白い面に大きく出す
               <>
                 <Heading size={2}>{t('doneTitle', { name })}</Heading>
-                <section className="flex flex-col gap-4 border-y border-line py-6">
-                  <div className="flex items-center gap-2">
-                    <SectionLabel>{t('code')}</SectionLabel>
-                    <Tip label={t('codeTipLabel')}>{t('codeTip')}</Tip>
-                  </div>
-                  <span className="font-mono text-title tracking-[0.2em]">{done.code}</span>
-                  <Lead>{t('handOnPaper', { date: formatNewsDate(done.expiresAt, locale) })}</Lead>
-                </section>
-                <div className="flex flex-col items-start gap-4">
-                  <Button tone="support" variant="night" onClick={() => window.print()}>{t('print')}</Button>
-                  <ButtonLink href={`/cases/${done.id}`} variant="quiet">{t('openCase')}</ButtonLink>
-                </div>
+                <HandoverSlip issued={done} />
+                <ButtonLink href={`/cases/${done.id}`} variant="quiet" className="justify-self-start">{t('openCase')}</ButtonLink>
               </>
             ) : (
               <>

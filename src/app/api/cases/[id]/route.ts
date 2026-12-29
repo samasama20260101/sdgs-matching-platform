@@ -15,7 +15,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const access = await resolveCaseAccess(auth, id)
     if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
     if (!access || access.role !== 'CONSULTEE') return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    return NextResponse.json({ case: await buildConsulteeView(access.caseRow), canDecide: access.canDecide })
+    return NextResponse.json({ case: await buildConsulteeView(access.caseRow), canDecide: access.canDecide, viaProxy: access.viaProxy })
   } catch (e) {
     console.error('[api/cases/:id]', e)
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })

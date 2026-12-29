@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   feeWithTax,
   assignmentMatch, contractEndsOn, coordinatorKind, inScope, isAssigned, isContractActive, isContractOver, mailCounts, normalizeAssignment, rankAssigned, scopeCounts, supportStanding, upcomingStart,
+  trialBlocker,
   type AssignableCase, type Assignment,
 } from '../../src/lib/domain/coordinator'
 
@@ -12,7 +13,7 @@ assert.deepEqual(['INTERMEDIARY', 'NPO', 'NGO', 'OTHER_PUBLIC', 'OTHER'].map(coo
 assert.deepEqual(['COMPANY', 'PRO_BONO_LAWYER', 'COMMUNITY', 'SCHOOL', null].map(coordinatorKind), Array(5).fill(null))
 
 // 契約: 開始日と終了日の当日は使え、前の日と次の日は使えない
-const active = { status: 'ACTIVE', startsOn: '2027-01-08', endsOn: '2027-07-07' }
+const active = { status: 'ACTIVE', startsOn: '2027-01-08', endsOn: '2027-07-07', endReason: null }
 assert.equal(isContractActive(active, '2027-01-07'), false)
 assert.equal(isContractActive(active, '2027-01-08'), true)
 assert.equal(isContractActive(active, '2027-07-07'), true)
@@ -34,8 +35,35 @@ assert.deepEqual(supportStanding('APPROVED', [], '2027-02-01'), { canSupport: tr
 assert.deepEqual(supportStanding('APPROVED', [active], '2027-08-01'), { canSupport: true, isCoordinator: false, keepsOngoing: true })
 assert.deepEqual(supportStanding('SUSPENDED', [active], '2027-02-01'), { canSupport: false, isCoordinator: false, keepsOngoing: false })
 // お試しのあとに本契約が続くときは、切れ目なく使える
-const next = { status: 'ACTIVE', startsOn: '2027-07-08', endsOn: '2028-07-07' }
+const next = { status: 'ACTIVE', startsOn: '2027-07-08', endsOn: '2028-07-07', endReason: null }
 assert.equal(supportStanding('NOT_APPLIED', [active, next], '2027-07-08').isCoordinator, true)
+
+// 終わった契約の続き: 満了・都合による終了は認め、違反による解除は認めない。いちばん新しい契約で決める
+const over = (startsOn: string, endsOn: string, endReason: string | null) => ({ status: 'ENDED', startsOn, endsOn, endReason })
+const continues = (...contracts: Parameters<typeof supportStanding>[1]) => supportStanding('NOT_APPLIED', contracts, '2028-01-01').keepsOngoing
+for (const reason of [null, 'EXPIRED', 'CONVENIENCE']) assert.equal(continues(over('2027-01-08', '2027-02-01', reason)), true, String(reason))
+const violated = over('2027-01-08', '2027-02-01', 'VIOLATION')
+assert.equal(continues(violated), false)
+assert.equal(continues(active, over('2027-07-08', '2027-09-01', 'VIOLATION')), false)
+// 始まる前に、違反で解除した契約も数える。同じ日に始まる契約が並んでいれば、違反のほうを見る
+assert.equal(continues(active, over('2028-07-08', '2028-07-08', 'VIOLATION')), false)
+assert.equal(continues(over('2027-01-08', '2027-03-01', null), violated), false)
+// 違反のあとに結び直した契約が満了したときと、使っている契約があるとき
+assert.equal(continues(violated, over('2027-07-08', '2027-09-01', 'CONVENIENCE')), true)
+assert.deepEqual(supportStanding('NOT_APPLIED', [violated, next], '2028-01-01'), { canSupport: true, isCoordinator: true, keepsOngoing: false })
+assert.deepEqual(supportStanding('APPROVED', [violated], '2028-01-01'), { canSupport: true, isCoordinator: false, keepsOngoing: false })
+
+// お試しは 1 団体 1 回・6 か月まで。途中で終えたお試しも数え、見送った申し込みは数えない
+const trial = (id: string, status: string, plan = 'TRIAL') => ({ id, plan, status })
+const none6 = { startsOn: null, endsOn: null }
+for (const status of ['REQUESTED', 'ACTIVE', 'ENDED']) assert.equal(trialBlocker([trial('a', status)], none6), 'USED', status)
+assert.equal(trialBlocker([trial('a', 'DECLINED'), trial('b', 'ENDED', 'ANNUAL')], none6), null)
+assert.equal(trialBlocker([trial('a', 'REQUESTED')], { ...none6, exceptId: 'a' }), null)
+assert.equal(trialBlocker([trial('a', 'REQUESTED'), trial('b', 'ENDED')], { ...none6, exceptId: 'a' }), 'USED')
+for (const [startsOn, last, tooLong] of [['2027-01-08', '2027-07-07', '2027-07-08'], ['2027-08-31', '2028-02-29', '2028-03-01'], ['2026-08-31', '2027-02-28', '2027-03-01']]) {
+  assert.equal(trialBlocker([], { startsOn, endsOn: last }), null, last)
+  assert.equal(trialBlocker([], { startsOn, endsOn: tooLong }), 'TOO_LONG', tooLong)
+}
 
 // 確認が済み、まだ始まっていない契約の開始日
 assert.equal(upcomingStart([next, active], '2027-01-01'), '2027-01-08')

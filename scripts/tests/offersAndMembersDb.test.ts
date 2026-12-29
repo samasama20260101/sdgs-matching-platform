@@ -52,7 +52,9 @@ const PEOPLE = `
   INSERT INTO organization_memberships (id, organization_id, user_id, role, joined_at) VALUES
     ('${id(41)}', '${ORG}', '${OWNER}', 'OWNER', '2026-01-01'), ('${id(42)}', '${ORG}', '${SECOND}', 'OWNER', '2026-02-01'), ('${id(43)}', '${ORG}', '${STAFF}', 'MEMBER', '2025-12-01');`
 
-const migrate = () => { for (const f of ['v2_36_offer_withdrawal.sql', 'v2_37_member_handover.sql', 'v2_41_lead_handover.sql', 'v2_47_lead_notices.sql', 'v2_50_notices_once.sql']) db.migrate(f) }
+const migrate = () => { for (const f of ['v2_36_offer_withdrawal.sql', 'v2_37_member_handover.sql', 'v2_41_lead_handover.sql', 'v2_47_lead_notices.sql', 'v2_50_notices_once.sql']) db.migrate(f); ok(contractEndStanding) }
+// v2_51 のうち、動ける団体の決まりだけ(ほかは契約の列がそろった DB で contractEndDb.test.ts が見る)
+const contractEndStanding = readFileSync(join(process.cwd(), 'migrations/v2_51_contract_end.sql'), 'utf8').match(/^CREATE OR REPLACE FUNCTION offer_is_active[\s\S]*?\n\$\$;/m)![0]
 before(() => {
   if (skip) return
   db.start()
@@ -69,7 +71,7 @@ before(() => {
     CREATE UNIQUE INDEX ON organization_memberships (organization_id, user_id) WHERE status IN ('INVITED', 'ACTIVE', 'SUSPENDED');
     CREATE UNIQUE INDEX ON organization_invitations (organization_id, lower(email)) WHERE status = 'PENDING';
     CREATE TABLE supporter_service_areas (organization_id uuid, region_code text, is_nationwide boolean);
-    CREATE TABLE coordinator_contracts (organization_id uuid, status text, starts_on date, ends_on date);
+    CREATE TABLE coordinator_contracts (organization_id uuid, status text, starts_on date, ends_on date, end_reason text);
     CREATE TABLE cases (id uuid PRIMARY KEY, display_id text DEFAULT 'C', status text DEFAULT 'OPEN', subject_type text DEFAULT 'COMPANY', subject_organization_id uuid, proxy_organization_id uuid, owner_user_id uuid, assignee_user_id uuid, consultee_withdrawn_at timestamptz, is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false, sensitive_reasons text[] DEFAULT '{}', visibility text DEFAULT 'LISTED',
       supporter_resolved_at timestamptz, escalated_at timestamptz, started_at timestamptz, resolved_at timestamptz, created_at timestamptz DEFAULT now() - interval '5 days', updated_at timestamptz DEFAULT now(),
       ai_sdg_suggestion jsonb, suggestions_generated_at timestamptz);
@@ -432,7 +434,7 @@ test('毎日の処理は、止めた・閉じた・契約が終わった団体�
   ]
   for (const [n, [org, state, contract]] of orgs.entries()) {
     ok(`INSERT INTO organizations (id, status, vetting_status) VALUES ('${org}', ${state})`)
-    if (contract) ok(`INSERT INTO coordinator_contracts VALUES ('${org}', ${contract})`)
+    if (contract) ok(`INSERT INTO coordinator_contracts (organization_id, status, starts_on, ends_on) VALUES ('${org}', ${contract})`)
     addCase(id(70 + n))
     addOffer(id(80 + n), id(70 + n), 'PENDING', { org })
   }
@@ -758,7 +760,7 @@ test('停止を解いた人は、次に中心が抜けたとき、選ばれた�
 
 test('契約だけで支える団体は、契約の期間を変えると中心を渡し、契約が確認されると受け取る。動ける人が入ったときも受け取る', { skip }, () => {
   threeOffers(2)
-  ok(`UPDATE organizations SET vetting_status = 'NOT_APPLIED'; INSERT INTO coordinator_contracts VALUES ('${ORG}', 'ACTIVE', '2020-01-01', '2099-12-31'), ('${OTHER}', 'REQUESTED', NULL, NULL)`)
+  ok(`UPDATE organizations SET vetting_status = 'NOT_APPLIED'; INSERT INTO coordinator_contracts (organization_id, status, starts_on, ends_on) VALUES ('${ORG}', 'ACTIVE', '2020-01-01', '2099-12-31'), ('${OTHER}', 'REQUESTED', NULL, NULL)`)
   assert.equal(lead(), OFFER)
   ok(`UPDATE coordinator_contracts SET starts_on = '2099-01-01' WHERE organization_id = '${ORG}'`)
   assert.equal(lead(), OFFER)
@@ -805,13 +807,15 @@ test('動ける団体の決まりは、画面と API の決まり(supportStandin
   const { VETTING_STATUSES } = (await import(join(process.cwd(), 'src/lib/domain/orgVetting.ts'))) as typeof import('../../src/lib/domain/orgVetting')
   const { todayInTokyo } = (await import(join(process.cwd(), 'src/lib/domain/age.ts'))) as typeof import('../../src/lib/domain/age')
   threeOffers(1)
-  const contracts = [null, ['REQUESTED', null, null], ['DECLINED', null, null], ['ACTIVE', '2020-01-01', '2099-12-31'], ['ACTIVE', '2020-01-01', '2020-12-31'], ['ACTIVE', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31'], ['ENDED', '2099-01-01', '2099-12-31']] as const
+  const contracts = [['REQUESTED', null, null], ['DECLINED', null, null], ['ACTIVE', '2020-01-01', '2099-12-31'], ['ACTIVE', '2020-01-01', '2020-12-31'], ['ACTIVE', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31'], ['ENDED', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31', 'CONVENIENCE'], ['ENDED', '2021-01-01', '2021-12-31', 'VIOLATION'], ['ENDED', '2098-01-01', '2098-01-01', 'VIOLATION']] as const
+  // 1 件ずつと、2 件の組み合わせ
+  const sets = [[], ...contracts.map((c) => [c]), ...contracts.flatMap((a, i) => contracts.slice(i + 1).map((b) => [a, b]))]
   for (const vetting of VETTING_STATUSES) {
-    for (const contract of contracts) {
+    for (const set of sets) {
       ok(`TRUNCATE coordinator_contracts; UPDATE organizations SET vetting_status = '${vetting}' WHERE id = '${ORG}'`)
-      if (contract) ok(`INSERT INTO coordinator_contracts VALUES ('${ORG}', ${contract.map((v) => (v === null ? 'NULL' : `'${v}'`)).join(', ')})`)
-      const s = supportStanding(vetting, contract ? [{ status: contract[0], startsOn: contract[1], endsOn: contract[2] }] : [], todayInTokyo())
-      assert.equal(ok(`SELECT offer_is_active(o) FROM offers o WHERE id = '${OFFER}'`), s.canSupport || s.keepsOngoing ? 't' : 'f', `${vetting} ${contract}`)
+      if (set.length > 0) ok(`INSERT INTO coordinator_contracts (organization_id, status, starts_on, ends_on, end_reason) VALUES ${set.map((c) => `('${ORG}', ${[...c, null].slice(0, 4).map((v) => (v === null ? 'NULL' : `'${v}'`)).join(', ')})`).join(', ')}`)
+      const s = supportStanding(vetting, set.map(([status, startsOn, endsOn, endReason = null]) => ({ status, startsOn, endsOn, endReason })), todayInTokyo())
+      assert.equal(ok(`SELECT offer_is_active(o) FROM offers o WHERE id = '${OFFER}'`), s.canSupport || s.keepsOngoing ? 't' : 'f', `${vetting} ${set.join(' + ')}`)
     }
   }
 })

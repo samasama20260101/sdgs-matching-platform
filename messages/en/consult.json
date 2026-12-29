@@ -80,7 +80,8 @@
       "cancelled": "The request was cancelled",
       "joined": "A supporter joined",
       "autoResolved": "It was marked solved automatically 14 days after the report",
-      "autoClosed": "This request was closed after 30 days without activity"
+      "autoClosed": "This request was closed after 30 days without activity",
+      "supporterStopped": "{name} can no longer continue supporting this request. The request is not cancelled and stays open. If you have questions, please contact the team running samasama."
     },
     "systemSelf": {
       "resolvedConfirmed": "You answered “It's solved”",
@@ -122,7 +123,8 @@
     "thanksSent": "You sent your thanks.",
     "addedOn": "Added on {date}",
     "home": "Home",
-    "more": "More actions"
+    "more": "More actions",
+    "reissue": "Reissue the handover code"
   },
   "offers": {
     "arrived": "{count, plural, one {# offer} other {# offers}}",

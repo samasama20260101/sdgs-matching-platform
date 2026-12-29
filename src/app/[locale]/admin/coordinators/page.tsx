@@ -6,17 +6,24 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
+import { Link } from '@/i18n/navigation'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminItem, AdminList, AdminTabs, Details, Inset } from '@/components/admin/parts'
 import { jstDay } from '@/lib/domain/jstDate'
 import { Button, Chip, cx, ErrorNote, Lead, SectionLabel, SelectField, TextField } from '@/components/app/ui'
-import { CONTRACT_PLANS, contractEndsOn, COORDINATOR_KIND_JA, type ContractPlan, type CoordinatorOrgType } from '@/lib/domain/coordinator'
+import { CONTRACT_PLANS, contractEndsOn, COORDINATOR_KIND_JA, END_REASONS, type ContractPlan, type CoordinatorOrgType, type EndReason } from '@/lib/domain/coordinator'
 import { parseAreaKey } from '@/lib/domain/supportAreas'
 import type { ContractView } from '@/lib/server/coordinatorSettings'
 
 type State = 'REQUESTED' | 'ACTIVE' | 'UPCOMING' | 'OVER'
 type Contract = ContractView & {
   requestedAt: string | null
+  endReason: EndReason | null
+  terms: { version: string; agreedAt: string } | null
+  // 同じ申込者のほかの団体に、お試しがある
+  otherTrial: boolean
+  ongoing: { supporting: number; proxies: { id: string; displayId: string }[] }
+  leftover: boolean
   state: State
   renewal: { startsOn: string; endsOn: string } | null
   organization: { id: string; displayId: string; name: string; orgType: CoordinatorOrgType; suspended: boolean }
@@ -28,6 +35,8 @@ type Payload = { today: string; plans: { plan: ContractPlan; feeYen: number | nu
 const TABS = [['REQUESTED', '契約の確認待ち'], ['ACTIVE', '契約中'], ['OVER', '終了'], ['RECRUIT', '団体への連絡']] as const
 type Tab = (typeof TABS)[number][0]
 const PLAN_JA: Record<string, string> = { TRIAL: 'お試し契約', ANNUAL: '本契約' }
+const END_REASON_JA: Record<EndReason, string> = { EXPIRED: '満了による終了', CONVENIENCE: '都合による終了', VIOLATION: '違反による解除' }
+const KEEPS_ON = '支援中の相談と、引き継ぎ前の代理の相談には、終了後も続けて対応できます。'
 const SUBJECT_JA = { PERSON: '個人', COMPANY: '会社', COMMUNITY: '地域' } as const
 const day = (v: string | null) => (v ? v.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$1/$2/$3') : '—')
 const yen = (n: number) => `${n.toLocaleString('ja-JP')}円`
@@ -68,6 +77,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
   const [period, setPeriod] = useState({ startsOn: nextStart ?? today, endsOn: endsFor(c.plan, nextStart ?? today) })
   const [signed, setSigned] = useState(false)
   const [form, setForm] = useState<'period' | 'renew' | 'invoice' | 'end' | 'decline' | null>(null)
+  const [reason, setReason] = useState<EndReason | null>(null)
   const [invoice, setInvoice] = useState({ amount: '', billedOn: today, dueOn: '' })
   const [paying, setPaying] = useState<{ id: string; on: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -123,8 +133,17 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
       {form === 'renew' && c.renewal && <PeriodForm initial={c.renewal} label="本契約で更新する" busy={busy} onCancel={() => setForm(null)} onSubmit={(p) => act({ action: 'RENEW', ...p })} />}
       {form === 'end' && (
         <Inset title="契約を終了する">
-          <Lead>終了日が今日になり、コーディネーターの画面はすぐに使えなくなります。まだ選ばれていない申し出は取り下げられます。支援中の相談は、支える側の画面で最後まで続けられます。終了した契約は元に戻せません。もう一度利用するときは、新しく申し込んでもらいます。</Lead>
-          <FormButtons onCancel={() => setForm(null)}><Button variant="danger" disabled={busy} onClick={() => void act({ action: 'END' })}>契約を終了する</Button></FormButtons>
+          <Details rows={[['支援中の相談', `${c.ongoing.supporting}件`], ['引き継ぎ前の代理の相談', `${c.ongoing.proxies.length}件`]]} />
+          <SelectField label="終了の理由" value={reason ?? ''} onChange={(e) => setReason((e.target.value || null) as EndReason | null)}>
+            <option value="">選んでください</option>
+            {END_REASONS.map((r) => <option key={r} value={r}>{END_REASON_JA[r]}</option>)}
+          </SelectField>
+          <Lead>コーディネーターの画面はすぐに使えなくなり、この団体の申し出のうち、まだ選ばれていないものは取り下げられます。終了した契約は元に戻せません。</Lead>
+          {reason && <Lead>{reason === 'VIOLATION'
+            ? '団体の利用も停止するため、支援中の相談も、代理の相談も開けなくなります。この団体が支援している相談者には、団体が支援を続けられなくなったことをお知らせします。'
+            : KEEPS_ON}</Lead>}
+          {reason === 'VIOLATION' && c.ongoing.proxies.length > 0 && <Lead>引き継ぎ前の代理の相談の本人には、お知らせが届きません。本人から問い合わせがあったら、本人であることを確認してから、相談の画面で引き継ぎコードを発行してください。</Lead>}
+          <FormButtons onCancel={() => setForm(null)}><Button variant="danger" disabled={busy || !reason} onClick={() => void act({ action: 'END', reason })}>{reason === 'VIOLATION' ? '契約を解除して利用を停止する' : '契約を終了する'}</Button></FormButtons>
         </Inset>
       )}
       {form === null && !paying && (
@@ -145,6 +164,8 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
           <Chip color={c.state === 'REQUESTED' ? 'tomoshibi' : c.state === 'ACTIVE' ? 'leaf' : 'steel'}>
             {c.state === 'REQUESTED' ? `${PLAN_JA[c.plan]}を希望` : c.state === 'UPCOMING' ? `${PLAN_JA[c.plan]} ${day(c.startsOn)} から` : `${PLAN_JA[c.plan]} ${day(c.endsOn)} まで`}
           </Chip>
+          {c.leftover && <Chip color="coral">終了から90日超・引き継ぎ前の相談あり</Chip>}
+          {c.otherTrial && <Chip color="coral">同じ申込者の別の団体にお試しあり</Chip>}
           {c.organization.suspended && <Chip color="coral">団体が停止中(使えません)</Chip>}
           <span>{COORDINATOR_KIND_JA[c.organization.orgType]}</span>
           <span>{c.organization.displayId}</span>
@@ -157,7 +178,12 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
         ['担当', `${place}${a && !a.municipality ? ` / ${issues.length > 0 ? issues.join('・') : 'すべての社会課題'}` : ''}`],
         ['契約の窓口', [c.contact.department, c.contact.name, c.contact.email].filter(Boolean).join('\n')],
         ['申し込み', c.requestedAt && jstDay(c.requestedAt)],
+        ['約款への同意', c.terms && `版 ${c.terms.version}(${jstDay(c.terms.agreedAt)})`],
         ['期間', c.startsOn && `${day(c.startsOn)} 〜 ${day(c.endsOn)}`],
+        ['終了の理由', c.endReason && END_REASON_JA[c.endReason]],
+        ['引き継ぎ前の代理の相談', c.state !== 'REQUESTED' && c.ongoing.proxies.length > 0 && (
+          <span className="flex flex-wrap gap-x-4">{c.ongoing.proxies.map((x) => <Link key={x.id} href={`/admin/cases/${x.id}`} className="inline-flex min-h-[44px] items-center text-night underline underline-offset-4">{x.displayId}</Link>)}</span>
+        )],
       ]} />
       {c.state !== 'REQUESTED' && c.invoices.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -221,11 +247,13 @@ export default function AdminCoordinatorsPage() {
   const contracts = (data?.contracts ?? []).filter((c) => inTab(c, tab))
   const recruits = [...(data?.recruits ?? [])].sort((a, b) => Number(a.handledAt !== null) - Number(b.handledAt !== null))
   const empty = tab === 'RECRUIT' ? recruits.length === 0 : contracts.length === 0
+  const leftover = [...new Set((data?.contracts ?? []).filter((c) => c.leftover).map((c) => c.organization.name))]
   const missingFee = data?.plans.find((p) => p.plan === 'ANNUAL')?.feeYen === null
   return (
     <AdminShell title="コーディネーター" fresh={data}>
       <AdminTabs label="契約の状態" options={TABS.map(([key, text]) => ({ key, text, count: data ? count(key) : undefined }))} value={tab} onChange={setTab} />
       {error !== null && <ErrorNote>読み込めませんでした</ErrorNote>}
+      {leftover.length > 0 && <Lead>契約の終了から90日を過ぎても、本人が引き継いでいない代理の相談があります。「終了」の一覧で相談を開き、状況を団体に確認してください: {leftover.join('、')}</Lead>}
       {missingFee && tab !== 'RECRUIT' && <Lead>本契約の年額がまだ設定されていません。申し込みの画面には「金額は運営からご案内します」と表示されています。</Lead>}
       {tab === 'RECRUIT' && <Lead>コーディネーターから依頼された、未登録の団体への連絡です。団体に伝えてよいのは、相談の社会課題と都道府県だけです。</Lead>}
       {data && empty && <Lead>ありません。</Lead>}

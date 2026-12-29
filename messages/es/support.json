@@ -333,7 +333,7 @@
     "code": "Código de traspaso",
     "codeTipLabel": "Qué es el código de traspaso",
     "codeTip": "Cuando la persona se registre en samasama e introduzca este código, podrá continuar la consulta por su cuenta. Hasta entonces, los ofrecimientos y mensajes llegan a las consultas en nombre de otros de tu organización de apoyo.",
-    "handOnPaper": "Escribe este código en un papel y dáselo a la persona (válido hasta {date}). Si cierras esta pantalla, no se podrá volver a mostrar.",
+    "handOnPaper": "Escribe o imprime este código y dáselo a la persona. Si cierras esta pantalla, no se podrá volver a mostrar (puedes emitir otro).",
     "print": "Imprimir una hoja para la persona",
     "openCase": "Abrir la consulta",
     "needsConsent": "Para ver las consultas registradas en nombre de otra persona, tienes que aceptar las Condiciones para personas de apoyo",
@@ -381,7 +381,24 @@
       "under16": {
         "title": "Si tienes menos de 16 años",
         "body": "Habla con tu madre, padre o tutor y pide su consentimiento. Si es difícil, por ejemplo porque sería peligroso para ti que se enteraran, díselo a la persona que te ayuda. En algunos casos, la consulta se puede registrar solo con tu consentimiento."
+      },
+      "contact": {
+        "title": "A quién escribir si tienes problemas",
+        "body": "Si no puedes contactar con la organización de apoyo que registró tu consulta, o tu código de traspaso no funciona, escribe al equipo de samasama desde esta página."
       }
+    },
+    "slip": {
+      "use": "Puedes continuar tú la consulta que una organización de apoyo registró en samasama por ti. Abre la página siguiente e introduce el código de arriba.",
+      "contact": "Si el código no funciona o no puedes contactar con la organización de apoyo que registró tu consulta, escribe al equipo de samasama desde esta página.",
+      "until": "Este código es válido hasta el {date}."
+    },
+    "reissue": {
+      "lead": "Al emitir un código nuevo, el anterior deja de funcionar.",
+      "submit": "Emitir",
+      "close": "Cerrar",
+      "failed": "No se pudo emitir el código. Inténtalo de nuevo.",
+      "used": "La persona ya continúa esta consulta por su cuenta.",
+      "limited": "Puedes emitir hasta 5 códigos al día. Inténtalo mañana."
     }
   },
   "contrib": {
@@ -670,7 +687,7 @@
       "nudgedFrom": "De {name}",
       "underContract": "Contrato de coordinación vigente",
       "requested": "Esperando a que nuestro equipo confirme el contrato. Escribiremos al contacto del contrato de tu organización con los siguientes pasos. Cuando lo confirmemos, podrás usar la página de coordinación.",
-      "ended": "Tu contrato de coordinación ha terminado, así que la página de coordinación no está disponible. Puedes continuar hasta el final los apoyos ya iniciados.",
+      "ended": "Tu contrato de coordinación ha terminado, así que la página de coordinación no está disponible. Puedes seguir con los apoyos en curso y con las consultas en nombre de otra persona hasta que ella las continúe.",
       "endedChip": "Contrato de coordinación terminado",
       "proxyUnderContract": "Disponible solo mientras el contrato de coordinación está vigente",
       "upcoming": "Nuestro equipo confirmó el contrato. Podrás usar la página de coordinación desde el {date}, cuando empieza el contrato."
@@ -894,7 +911,7 @@
       "yen": "{amount} yenes (impuesto incluido)",
       "method": "Forma de pago",
       "methodInvoice": "Transferencia bancaria con factura",
-      "endNote": "Al terminar el periodo, la página de coordinación deja de funcionar. Puedes continuar hasta el final los apoyos ya iniciados.",
+      "endNote": "Al terminar el periodo, la página de coordinación deja de funcionar. Puedes seguir con los apoyos en curso y con las consultas en nombre de otra persona hasta que ella las continúe.",
       "trialNext": "Para seguir usándola, solicita el contrato anual.",
       "annualNext": "Para seguir usándola, escríbenos desde \"Preguntar por el contrato\".",
       "applyAnnual": "Solicitar el contrato anual",
@@ -962,7 +979,14 @@
       "toHome": "Ir a la página de apoyo",
       "closedTitle": "Las solicitudes para participar en la coordinación aún no están abiertas",
       "closedBody": "Todavía no aceptamos solicitudes de municipios ni de organizaciones intermediarias que apoyan a entidades sin ánimo de lucro. Si tienes alguna pregunta, escríbenos.",
-      "closedContact": "Contactar con el equipo"
+      "closedContact": "Contactar con el equipo",
+      "trialUsed": "Ya usaste el periodo de prueba"
+    },
+    "terms": {
+      "agree": "Aceptamos las Condiciones del contrato de servicio",
+      "link": "Leer las Condiciones del contrato de servicio (en japonés)",
+      "required": "Debes aceptar las Condiciones del contrato de servicio para continuar",
+      "changed": "Las Condiciones del contrato de servicio se han actualizado. Léelas de nuevo y acéptalas."
     }
   },
   "terms": {

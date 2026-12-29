@@ -25,7 +25,7 @@ before(() => {
     CREATE TABLE supporter_profiles (user_id uuid PRIMARY KEY, status text DEFAULT 'ACTIVE');
     CREATE TABLE organizations (id uuid PRIMARY KEY, name text, status text DEFAULT 'ACTIVE', vetting_status text DEFAULT 'APPROVED', contact_email text);
     CREATE TABLE organization_memberships (organization_id uuid, user_id uuid, status text DEFAULT 'ACTIVE', role text DEFAULT 'OWNER', joined_at timestamptz DEFAULT now());
-    CREATE TABLE coordinator_contracts (organization_id uuid, status text, starts_on date, ends_on date);
+    CREATE TABLE coordinator_contracts (organization_id uuid, status text, starts_on date, ends_on date, end_reason text);
     CREATE TABLE cases (id uuid PRIMARY KEY, status text DEFAULT 'MATCHED', visibility text DEFAULT 'LISTED', subject_type text DEFAULT 'COMPANY', subject_organization_id uuid, owner_user_id uuid, assignee_user_id uuid,
       is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false, consultee_withdrawn_at timestamptz, supporter_resolved_at timestamptz);
     CREATE TABLE offers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), status text DEFAULT 'ACCEPTED', accepted_at timestamptz, supporter_kind text DEFAULT 'ORGANIZATION',

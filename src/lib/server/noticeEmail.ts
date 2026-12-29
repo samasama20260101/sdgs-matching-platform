@@ -51,7 +51,7 @@ function footerFor(l: string, origin: string, contactOf?: ContactOf): string {
 }
 
 // 種類ごとの、開く画面。募集の応募は、応募した人の画面(notifyWithContact に path で渡す)
-const NOTICE_PATH: Partial<Record<NoticeKind, string>> = { NEW_OFFER: '/home', RESOLVE_REPORTED: '/home', REFERRAL_TOLD: '/home', NEW_MESSAGE: '/talk', RECRUIT_DECIDED: '/support/applications' }
+const NOTICE_PATH: Partial<Record<NoticeKind, string>> = { NEW_OFFER: '/home', RESOLVE_REPORTED: '/home', REFERRAL_TOLD: '/home', SUPPORTER_STOPPED: '/home', NEW_MESSAGE: '/talk', RECRUIT_DECIDED: '/support/applications' }
 
 export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: string, contactOf?: ContactOf, path: string = NOTICE_PATH[kind] ?? '/support'): { subject: string; text: string } {
   const l = locale in SUBJECT ? locale : 'ja'
@@ -99,6 +99,27 @@ export function buildNudgeEmail(locale: string, nudge: { caseId: string; display
   const l = locale in NUDGE ? locale : 'ja'
   const url = `${origin}${localePath(l, `/support/cases/${nudge.caseId}?face=org:${nudge.organizationId}`)}`
   return { subject: SUBJECT[l], text: `${NUDGE[l](nudge.coordinatorName, nudge.displayId)}\n\n${url}\n\n${footerFor(l, origin, contactOf)}\n` }
+}
+
+// ---------------------------------------------------------------------------
+// 契約の終わりが近いことを、契約の窓口へ(contractNotices.ts)。契約は日本の市区町村と団体だけなので、日本語だけ。
+// 件名は、ほかの知らせと同じ 1 つ。金額・相談の番号や件数は書かない
+// ---------------------------------------------------------------------------
+export function buildContractEndEmail(contract: { id: string; name: string; endsOn: string }, origin: string): { subject: string; text: string } {
+  const [y, m, d] = contract.endsOn.split('-').map(Number)
+  const page = `${origin}/support/coordinator/contract?face=org:${contract.id}`
+  return {
+    subject: SUBJECT.ja,
+    text: `「明日もsamasama」です。「${contract.name}」のコーディネーターの契約は、${y}年${m}月${d}日に終了します。
+
+続けて利用するときは、その日までに、「${contract.name}」の管理者の方が次のページにログインして手続きをしてください。
+${page}
+
+「${contract.name}」が代理で登録した相談のうち、本人がまだ引き継いでいないものがあるときは、契約が終了する前に、相談を引き継ぐかどうかを本人に確認してください。本人が引き継がない相談には、契約が終了したあとも、相談が終わるまで続けて対応できます。
+
+このメールは、契約の窓口として登録されたアドレスに送信しています。窓口は、上のページで管理者が変更できます。
+`,
+  }
 }
 
 // ---------------------------------------------------------------------------
