@@ -98,6 +98,7 @@
 | `v2_47_lead_notices.sql` | 主担当(中心)を引き継いだ支え手への知らせ。`offers` に引き継いだ時刻 `lead_handed_at` と知らせた時刻 `lead_notified_at` を足し、`settle_case_leads` を `v2_41` の定義から、中心にする UPDATE の 1 文だけを変えて作り直す。`take_lead_notices` が、いま相談を開ける主担当だけを、印を付けながら取り出す。相談者に選ばれて主担当になった人には付けない。**アプリより先に流す**(2026-12-29) |
 | `v2_48_referral_told_notice.sql` | 運営が団体に伝えたことを相談者に知らせた時刻 `case_referrals.told_notified_at`。同じ依頼で 2 度知らせないための印。**アプリより先に流す**(2026-12-29) |
 | `v2_49_case_outcomes.sql` | 解決のときか解決のあとに、相談者が書く「講じた対策とその後の経過」(利用規約 第4条3項)。`case_addenda` に種類 `kind` を足し、追記(`ADDENDUM`、`seq` 1〜3)と経過(`OUTCOME`、`seq` 4)を 1 つの CHECK で分ける。`case_summaries.includes_outcome` は、経過を使った要約か。**アプリより先に流す**(2026-12-29) |
+| `v2_50_notices_once.sql` | 同じ知らせが重ならないようにする。`take_lead_notices` の初めに鍵を取り、同時に 2 つ動いても、同じ団体への引き継ぎが 2 通に分かれない。`case_addenda.other_text_told_at` は、経過がもうある相談に命・暴力の言葉がある別の文が送られたことを、運営に知らせた時刻(相談ごとに 1 回だけ)。**アプリより先に流す。`v2_47` を流し直したら、これも流す**(2026-12-29) |
 | `v2_90_drop_pii.sql`(未作成) | 規約とポリシーの施行のあとで、相談者の氏名・電話・住所・性別・生年月日の列を消す |
 
 Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を取り込んだ(`scripts/import-directory-entries.mts`、データは directory-data の出力)。

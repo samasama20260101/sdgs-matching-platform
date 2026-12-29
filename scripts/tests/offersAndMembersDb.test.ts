@@ -52,7 +52,7 @@ const PEOPLE = `
   INSERT INTO organization_memberships (id, organization_id, user_id, role, joined_at) VALUES
     ('${id(41)}', '${ORG}', '${OWNER}', 'OWNER', '2026-01-01'), ('${id(42)}', '${ORG}', '${SECOND}', 'OWNER', '2026-02-01'), ('${id(43)}', '${ORG}', '${STAFF}', 'MEMBER', '2025-12-01');`
 
-const migrate = () => { for (const f of ['v2_36_offer_withdrawal.sql', 'v2_37_member_handover.sql', 'v2_41_lead_handover.sql', 'v2_47_lead_notices.sql']) db.migrate(f) }
+const migrate = () => { for (const f of ['v2_36_offer_withdrawal.sql', 'v2_37_member_handover.sql', 'v2_41_lead_handover.sql', 'v2_47_lead_notices.sql', 'v2_50_notices_once.sql']) db.migrate(f) }
 before(() => {
   if (skip) return
   db.start()

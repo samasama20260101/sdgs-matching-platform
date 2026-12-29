@@ -103,6 +103,8 @@ const OUTCOME_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
   運営が見直した要約は作り直さない: [`${RESOLVE}; ${summary('AI', 'now()')}; ${outcome()}; ${redo}`, () => ok('SELECT content FROM case_summaries'), '前の要約'],
   '経過を書いた人の退会(相談の内容は残す)': [`${RESOLVE_PERSONAL}; ${outcome()}; SELECT withdraw_person('${P.相談者}', '{}', false, false)`, () => ok('SELECT count(*) FROM case_addenda'), '1'],
   '経過を書いた人の退会(相談の内容も消す)': [`${RESOLVE_PERSONAL}; ${outcome()}; SELECT withdraw_person('${P.相談者}', '{}', true, false)`, () => ok('SELECT count(*) FROM case_addenda'), '0'],
+  // 別の文が送られたことを知らせる印。続けて付けても 1 回だけ(src/app/api/cases/[id]/actions/route.ts の firstOtherText)
+  '別の経過を知らせるのは 1 回だけ': [`${RESOLVE}; ${outcome()}; UPDATE case_addenda SET other_text_told_at = '2026-01-01' WHERE kind = 'OUTCOME' AND other_text_told_at IS NULL; UPDATE case_addenda SET other_text_told_at = '2026-02-02' WHERE kind = 'OUTCOME' AND other_text_told_at IS NULL`, () => ok('SELECT other_text_told_at::date FROM case_addenda'), '2026-01-01'],
   '退会した相談には、あとから経過が入らない': [`${RESOLVE_PERSONAL}; SELECT withdraw_person('${P.相談者}', '{}', false, false); ${outcome()}`, () => ok('SELECT count(*) FROM case_addenda'), '0'],
 }
 function runAll(when: string) {
@@ -173,7 +175,7 @@ test('v2_47・v2_48 の戻し方を書いてあるとおりに流しても、選
   assert.equal(status(CHOSEN_ORG), 'ACCEPTED 1')
   runAll('v2_47 を戻したあと')
   for (const from of [['v2_47_lead_notices.sql'], ['v2_41_lead_handover.sql', 'v2_47_lead_notices.sql']]) {
-    for (const file of [...from, 'v2_48_referral_told_notice.sql']) db.migrate(file)
+    for (const file of [...from, 'v2_48_referral_told_notice.sql', 'v2_50_notices_once.sql']) db.migrate(file)
     runAll(`${from[0]} から流し直したあと`)
   }
 })

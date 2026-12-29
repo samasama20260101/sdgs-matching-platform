@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { recruitmentDb, id, JOB, LIFE, NAME, ORG, P } from './recruitmentFixture'
-import { undoLeadNotices, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
+import { undoLeadNotices, undoNoticesOnce, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
 
 const FIRST = 'v2_45_recruitments.sql'
 // 移行のファイル名: 変えた物の名前。足した物は「足した 」、行の中身や数が変わった表は「行 」で始まる
@@ -30,6 +30,8 @@ const INTENDED: Record<string, string[]> = {
   'v2_48_referral_told_notice.sql': ['足した column case_referrals.told_notified_at'],
   // 解決のあとの経過を、追記と同じ表に種類を分けて入れる。追記の回数(1〜3)の CHECK は、種類ごとの CHECK に替える
   'v2_49_case_outcomes.sql': ['constraint case_addenda.case_addenda_seq_check', '足した column case_addenda.kind', '足した constraint case_addenda.case_addenda_kind_seq', '足した column case_summaries.includes_outcome'],
+  // 主担当の知らせの取り出しに鍵をかける(v2_47 の定義に 1 文を足す。下のテスト)。別の経過が送られたことを知らせた印
+  'v2_50_notices_once.sql': ['function take_lead_notices(integer)', '足した column case_addenda.other_text_told_at'],
 }
 
 const db = recruitmentDb('migrationsKeepExisting', 55451, FIRST)
@@ -102,7 +104,7 @@ test('新しい移行は、前からある物の定義・権限・行を変え�
   seed()
   const files = readdirSync(join(process.cwd(), 'migrations')).filter((f) => f.startsWith('v2_') && f >= FIRST).sort()
   assert.equal(files[0], FIRST)
-  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords, 'v2_47_lead_notices.sql': undoLeadNotices, 'v2_48_referral_told_notice.sql': undoReferralNotice, 'v2_49_case_outcomes.sql': undoOutcomes }
+  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords, 'v2_47_lead_notices.sql': undoLeadNotices, 'v2_48_referral_told_notice.sql': undoReferralNotice, 'v2_49_case_outcomes.sql': undoOutcomes, 'v2_50_notices_once.sql': undoNoticesOnce }
   for (const file of files) {
     const then = shoot()
     assert.ok(Object.keys(then.state).length > 900, '比べる物が読めていない')
@@ -131,6 +133,11 @@ test('v2_47 の settle_case_leads は、v2_41 の定義と、主担当にする 
   assert.match(before, handOver)
   assert.notEqual(after, before)
   assert.equal(after.replace(handOver, ''), before.replace(handOver, ''))
+})
+
+test('v2_50 の take_lead_notices は、v2_47 の定義に、鍵を取る 1 文を足しただけ', () => {
+  const body = (file: string) => readFileSync(join(process.cwd(), 'migrations', file), 'utf8').match(/^CREATE OR REPLACE FUNCTION take_lead_notices[\s\S]*?\n\$\$;/m)![0]
+  assert.equal(body('v2_50_notices_once.sql').replace(/  -- 同時に.*\n  PERFORM pg_advisory_xact_lock\(.*\);\n/, ''), body('v2_47_lead_notices.sql'))
 })
 
 test('権限だけ・定義だけの変化も、前からある表に足した物・行の書き換えも見つける', { skip }, () => {
