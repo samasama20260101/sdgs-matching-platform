@@ -81,7 +81,8 @@
       "joined": "Se unió alguien más a apoyar",
       "autoResolved": "Se marcó como resuelta automáticamente 14 días después del informe",
       "autoClosed": "Esta consulta se cerró tras 30 días sin actividad",
-      "supporterStopped": "{name} ya no puede seguir apoyando esta consulta. La consulta no se ha cancelado. Para saber cómo seguir, escribe al equipo de samasama."
+      "supporterStopped": "{name} ya no puede seguir apoyando esta consulta. La consulta sigue aquí. Las demás personas u organizaciones que apoyan seguirán haciéndolo.",
+      "supporterStoppedAlone": "{name} ya no puede seguir apoyando esta consulta. La consulta sigue aquí y vuelve a estar abierta, así que otras personas u organizaciones pueden ofrecer su apoyo."
     },
     "systemSelf": {
       "resolvedConfirmed": "Respondiste «Está resuelto»",
@@ -256,7 +257,8 @@
     "code": "Código de traspaso",
     "submit": "Continuar la consulta",
     "wrong": "El código no es correcto o ha caducado",
-    "rateLimit": "Demasiados códigos incorrectos. Espera un poco"
+    "rateLimit": "Demasiados códigos incorrectos. Espera un poco",
+    "ownOrganization": "Quienes forman parte de la organización de apoyo que registró esta consulta no pueden continuarla. Entrega el código a la persona que consulta."
   },
   "trial": {
     "title": "Prueba a escribir una consulta",

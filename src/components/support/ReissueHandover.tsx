@@ -21,7 +21,7 @@ export function ReissueHandover({ path, onClose }: { path: string; onClose?: () 
       setIssued(await submitOnce((submissionId) => apiFetch<IssuedCode>(path, { method: 'POST', submissionId })))
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined
-      setError(t(code === 'USED' ? 'used' : code === 'RATE_LIMIT' ? 'limited' : 'failed'))
+      setError(t(code === 'USED' ? 'used' : code === 'RATE_LIMIT' ? 'limited' : code === 'TEAM_ISSUED' ? 'teamIssued' : 'failed'))
     } finally {
       setBusy(false)
     }

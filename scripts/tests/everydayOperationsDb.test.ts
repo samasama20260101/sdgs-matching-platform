@@ -110,8 +110,8 @@ const OUTCOME_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
 // 契約の終わりと申し込み・引き継ぎコードの再発行(v2_51)。終える処理がある DB でだけ動かす
 const contractOf = "(SELECT id FROM coordinator_contracts)"
 const CONTRACT_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
-  契約を都合で終える: [`SELECT end_coordinator_contract(${contractOf}, 'CONVENIENCE')`, () => ok(`SELECT c.status || ' ' || c.end_reason || ' ' || g.vetting_status FROM coordinator_contracts c JOIN organizations g ON g.id = c.organization_id`), 'ENDED CONVENIENCE NOT_APPLIED'],
-  '違反で解除する(利用の停止も)': [`SELECT end_coordinator_contract(${contractOf}, 'VIOLATION')`, () => ok(`SELECT c.status || ' ' || c.end_reason || ' ' || g.vetting_status FROM coordinator_contracts c JOIN organizations g ON g.id = c.organization_id`), 'ENDED VIOLATION SUSPENDED'],
+  契約を都合で終える: [`SELECT end_coordinator_contract(${contractOf}, 'CONVENIENCE', NULL)`, () => ok(`SELECT c.status || ' ' || c.end_reason || ' ' || g.vetting_status FROM coordinator_contracts c JOIN organizations g ON g.id = c.organization_id`), 'ENDED CONVENIENCE NOT_APPLIED'],
+  '違反で解除する(利用の停止も)': [`SELECT end_coordinator_contract(${contractOf}, 'VIOLATION', NULL)`, () => ok(`SELECT c.status || ' ' || c.end_reason || ' ' || g.vetting_status FROM coordinator_contracts c JOIN organizations g ON g.id = c.organization_id`), 'ENDED VIOLATION SUSPENDED'],
   約款に同意して本契約を申し込む: [`INSERT INTO coordinator_contracts (organization_id, plan, contact_department, contact_name, contact_email, requested_by_user_id, terms_version, terms_url, terms_agreed_at) VALUES ('${COORDINATOR}', 'ANNUAL', '福祉課', '見本', 'a@example.com', '${P.契約だけの団体の人}', '1', 'https://example.com/', now())`, () => ok("SELECT count(*) FROM coordinator_contracts WHERE status = 'REQUESTED'"), '1'],
   契約の終わりを知らせた印: [`UPDATE coordinator_contracts SET end_notice_sent_at = now() WHERE end_notice_sent_at IS NULL`, () => ok('SELECT count(end_notice_sent_at) FROM coordinator_contracts'), '1'],
   引き継ぎコードを再発行する: [`INSERT INTO case_handover_codes (case_id, code_hash, expires_at, created_by_user_id) VALUES ('${OPEN}', 'a', now(), '${P.管理者}'); UPDATE case_handover_codes SET code_hash = 'b', failed_attempts = 0 WHERE case_id = '${OPEN}' AND used_at IS NULL`, () => ok('SELECT code_hash FROM case_handover_codes'), 'b'],
@@ -129,7 +129,7 @@ function runAll(when: string) {
     assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
     assert.deepEqual(state(), expected, `${when}: ${name}`)
   }
-  if (ok("SELECT to_regprocedure('end_coordinator_contract(uuid, text)') IS NOT NULL") === 't') for (const [name, [operation, state, expected]] of Object.entries(CONTRACT_OPERATIONS)) {
+  if (ok("SELECT to_regprocedure('end_coordinator_contract(uuid, text, uuid)') IS NOT NULL") === 't') for (const [name, [operation, state, expected]] of Object.entries(CONTRACT_OPERATIONS)) {
     reset()
     const answer = db.sql(operation, 'service_role')
     assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)

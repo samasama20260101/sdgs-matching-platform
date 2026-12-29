@@ -6,9 +6,9 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { isUnhandedProxy } from '@/lib/domain/organizationContact'
 import { consulteeWithdrew } from '@/lib/domain/visibility'
 import { mapInBatches } from '@/lib/concurrency'
+import { notifyOps } from './opsNotify'
 import { notifyConsultees } from './organizationContact'
 import { allRows, byIds } from './readAll'
-import { postSystemMessage } from './systemMessages'
 
 type CaseRow = { id: string; display_id: string; status: string; owner_user_id: string | null; subject_organization_id: string | null; proxy_organization_id: string | null; consultee_withdrawn_at: string | null }
 const COLUMNS = 'id, display_id, status, owner_user_id, subject_organization_id, proxy_organization_id, consultee_withdrawn_at'
@@ -30,14 +30,24 @@ export async function loadOngoing(organizationIds: readonly string[]): Promise<M
   }]))
 }
 
-// 違反で解除した団体が支援していた相談の相談者に、支援を続けられなくなったことを知らせる(やりとりの 1 行と、メール)。理由は書かない。
-// その団体自身が相談する側の相談(引き継ぎ前の代理の相談など)は、知らせても読める人がいないので除く
-export async function tellConsulteesOfStopped(organization: { id: string; name: string }, actorUserId: string): Promise<void> {
-  const supporting = (await loadOngoing([organization.id])).get(organization.id)?.supporting ?? []
-  const own = new Set((await byIds<CaseRow>(supporting.map((c) => c.id), (ids) => supabaseAdmin.from('cases').select(COLUMNS).in('id', ids)))
-    .filter((c) => c.subject_organization_id === organization.id || (isUnhandedProxy(c) && c.proxy_organization_id === organization.id)).map((c) => c.id))
-  await mapInBatches(supporting.filter((c) => !own.has(c.id)), TELL_CONCURRENCY, async (c) => {
-    await postSystemMessage(c.id, actorUserId, 'supporterStopped', { name: organization.name })
-    await notifyConsultees(c.id, 'SUPPORTER_STOPPED').catch((e: unknown) => console.error('[contractEnd] notify', e))
-  })
+// 違反で解除した団体の支援が終わった相談の相談者に、メールで知らせる。やりとりの知らせは、支援を終えるのと一緒に DB が書いている(migrations/v2_51)。
+// stopped は end_coordinator_contract が返した相談。その団体自身が相談する側の相談(引き継ぎ前の代理の相談など)は、送っても読める人がいないので除く。
+// 送れなかった相談は、番号を運営に知らせる
+export async function mailConsulteesOfStopped(organizationId: string, stopped: readonly { id: string; display_id: string }[]): Promise<void> {
+  const failed = new Set<string>()
+  try {
+    const own = new Set((await byIds<CaseRow>(stopped.map((c) => c.id), (ids) => supabaseAdmin.from('cases').select(COLUMNS).in('id', ids)))
+      .filter((c) => c.subject_organization_id === organizationId || (isUnhandedProxy(c) && c.proxy_organization_id === organizationId)).map((c) => c.id))
+    await mapInBatches(stopped.filter((c) => !own.has(c.id)), TELL_CONCURRENCY, async (c) => {
+      await notifyConsultees(c.id, 'SUPPORTER_STOPPED', () => { failed.add(c.id) }).catch((e: unknown) => {
+        console.error('[contractEnd] notify', e)
+        failed.add(c.id)
+      })
+    })
+  } catch (e) {
+    console.error('[contractEnd] cases', e)
+    for (const c of stopped) failed.add(c.id)
+  }
+  const cases = stopped.filter((c) => failed.has(c.id)).map((c) => ({ displayId: c.display_id, caseId: c.id }))
+  if (cases.length > 0) await notifyOps({ kind: 'STOP_MAIL_FAILED', cases })
 }

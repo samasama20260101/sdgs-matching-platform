@@ -21,8 +21,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!isUnhandedProxy(c) || consulteeWithdrew(c) || (c.status !== 'OPEN' && c.status !== 'MATCHED')) {
       return NextResponse.json({ error: '引き継ぎ前の代理の相談ではないため、発行できません', code: 'WRONG_STATE' }, { status: 409 })
     }
-    const issued = await reissueHandoverCode(id, auth.appUser.id, await submissionKeyOf(request, 'handover', auth.appUser.id, id))
-    if (issued === 'USED') return NextResponse.json({ error: '本人がすでに引き継いでいます', code: 'USED' }, { status: 409 })
+    const issued = await reissueHandoverCode(id, auth.appUser.id, await submissionKeyOf(request, 'handover', auth.appUser.id, id), 'TEAM')
+    if (issued === 'USED' || issued === 'TEAM_ISSUED') return NextResponse.json({ error: '本人がすでに引き継いでいます', code: 'USED' }, { status: 409 })
     if (issued === 'LIMITED') return NextResponse.json({ error: '1 つの相談に発行できるのは、1 日 5 回までです', code: 'RATE_LIMIT' }, { status: 429 })
     // 記録を残せなければ、コードを渡さない(押し直すと、同じコードが返る)
     const { error: logError } = await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.appUser.id, organization_id: c.proxy_organization_id, action: 'admin.handover_reissue', target_table: 'cases', target_id: id, metadata: { display_id: c.display_id } })

@@ -53,6 +53,8 @@ export type OpsEvent =
   | { kind: 'UNMATCHED'; cases: OpsCaseRef[] }
   // 代理で登録した支援団体が閉じ、申し出を選べる人がいなくなった相談(#224)。本人にはまだ引き継がれていない
   | { kind: 'PROXY_ORG_CLOSED'; cases: OpsCaseRef[] }
+  // 違反で契約を解除した団体が支援していた相談のうち、相談者にメールを送れなかったもの(v2_51)
+  | { kind: 'STOP_MAIL_FAILED'; cases: OpsCaseRef[] }
   // コーディネーターの契約の申し込み(#212)。契約の種類・窓口の名前とメールは載せない(運営の画面で見る)
   | { kind: 'COORDINATOR_APPLICATION'; organizationDisplayId: string; name: string; orgType: CoordinatorOrgType; regionName: string | null }
   // コーディネーターが、登録していない団体への連絡を運営に頼んだ(#212)。団体に伝えてよいのは分野と都道府県だけ
@@ -178,6 +180,8 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
       return [`24時間申し出のない相談が ${event.cases.length} 件あります`, ...caseLines(event.cases, origin)].join('\n')
     case 'PROXY_ORG_CLOSED':
       return [`申し出を選べる人がいない相談が ${event.cases.length} 件あります。代理で登録した支援団体が閉じたためです。相談の画面で内容を見て、どう進めるかを決めてください`, ...caseLines(event.cases, origin)].join('\n')
+    case 'STOP_MAIL_FAILED':
+      return [`契約を解除した団体が支援していた相談のうち、相談者にメールを送れなかったものが ${event.cases.length} 件あります。相談者が画面を開くまで、支援が終わったことは伝わりません。急ぐ相談がないか、相談の画面で確かめてください`, ...caseLines(event.cases, origin)].join('\n')
     case 'COORDINATOR_APPLICATION':
       return [
         `コーディネーターの申し込みが届きました ${event.organizationDisplayId}`,

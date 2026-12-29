@@ -1,6 +1,6 @@
 {
   "src/app/[locale]/admin/vetting/page.tsx": {"sentences":2,"ja":100,"en":300,"es":300},
-  "src/app/[locale]/cases/[id]/page.tsx": {"sentences":29,"ja":600,"en":1250,"es":1350,"why":"経過に命や暴力にかかわる言葉が書かれたときだけ、まだ困っている人への案内を 1 文出す (解決の前と後で 1 つずつ。同時には出ない)。解決のあとの経過を書く前に、だれが読むか・AI の要約に使うこと・1 回だけで直せないことを見える所に出す。確定するときと解決のあとの 2 か所で使うが、同時には出ない。ほかは、支援中に相談を終えるときの説明 (取り消すときと分けた。#270) と、離れた場所からも相談できるか (2026-12-29)"},
+  "src/app/[locale]/cases/[id]/page.tsx": {"sentences":32,"ja":660,"en":1400,"es":1500,"why":"支えていた団体が続けられなくなり、受付中に戻った相談に、そのことと、また申し出を受けられることを出すため(そのときだけ出る)"},
   "src/app/[locale]/consult/org/page.tsx": {"sentences":6,"ja":140,"en":400,"es":450,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
   "src/app/[locale]/contact/page.tsx": {"sentences":3,"ja":100,"en":250,"es":250},
   "src/app/[locale]/handover/page.tsx": {"sentences":1,"ja":60,"en":150,"es":150},

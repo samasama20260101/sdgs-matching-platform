@@ -398,7 +398,8 @@
       "close": "Close",
       "failed": "Could not reissue the code. Please try again.",
       "used": "The person has already taken over this request.",
-      "limited": "You can reissue a code up to 5 times a day. Please try again tomorrow."
+      "limited": "You can reissue a code up to 5 times a day. Please try again tomorrow.",
+      "teamIssued": "The samasama team has issued a code for this person, and it still works, so you cannot reissue one. If the person does not have it, please ask them to contact the team."
     }
   },
   "contrib": {

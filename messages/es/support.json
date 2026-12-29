@@ -398,7 +398,8 @@
       "close": "Cerrar",
       "failed": "No se pudo emitir el código. Inténtalo de nuevo.",
       "used": "La persona ya continúa esta consulta por su cuenta.",
-      "limited": "Puedes emitir hasta 5 códigos al día. Inténtalo mañana."
+      "limited": "Puedes emitir hasta 5 códigos al día. Inténtalo mañana.",
+      "teamIssued": "El equipo de samasama ya emitió un código para esta persona y todavía sirve, así que no puedes emitir otro. Si la persona no lo tiene, pídele que escriba al equipo."
     }
   },
   "contrib": {

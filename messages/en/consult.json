@@ -81,7 +81,8 @@
       "joined": "A supporter joined",
       "autoResolved": "It was marked solved automatically 14 days after the report",
       "autoClosed": "This request was closed after 30 days without activity",
-      "supporterStopped": "{name} can no longer continue supporting this request. The request has not been cancelled. To talk about what to do next, please contact the team running samasama."
+      "supporterStopped": "{name} can no longer continue supporting this request. Your request is still here. The other supporters will keep supporting it.",
+      "supporterStoppedAlone": "{name} can no longer continue supporting this request. Your request is still here and open again, so other supporters can offer to help."
     },
     "systemSelf": {
       "resolvedConfirmed": "You answered “It's solved”",
@@ -256,7 +257,8 @@
     "code": "Handover code",
     "submit": "Take over the request",
     "wrong": "The code is wrong or has expired",
-    "rateLimit": "Too many wrong codes. Please wait a little"
+    "rateLimit": "Too many wrong codes. Please wait a little",
+    "ownOrganization": "People from the support organization that registered this request cannot take it over. Please give the code to the person the request is for."
   },
   "trial": {
     "title": "Try writing a request",

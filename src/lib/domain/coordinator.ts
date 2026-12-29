@@ -56,11 +56,11 @@ export type SupportStanding = {
   keepsOngoing: boolean
 }
 
-// 終わった契約の続きを認めるか。いちばん新しい契約で決める(違反のあとに結び直した契約が満了したときは、続けられる)。
-// 違反で解除した契約は、始まる前に終えたものも数える。DB の offer_is_active(migrations/v2_51)も同じ決まりで、単体テストが突き合わせる
+// 終わった契約の続きを認めるか。いちばんあとに終わった契約で決める(違反のあとに結び直した契約が満了したときは、続けられる)。
+// 始まる前に終えた契約は、開始日も終了日も終えた日になっている(DB の end_coordinator_contract)。DB の offer_is_active(migrations/v2_51)も同じ決まりで、単体テストが突き合わせる
 function continuesAfterEnd(contracts: readonly ContractPeriod[], today: string): boolean {
   const violated = (c: ContractPeriod) => c.status === 'ENDED' && c.endReason === 'VIOLATION'
-  const [latest] = contracts.filter((c) => isContractOver(c, today) || violated(c)).sort((a, b) => (b.startsOn ?? '').localeCompare(a.startsOn ?? '') || Number(violated(b)) - Number(violated(a)))
+  const [latest] = contracts.filter((c) => isContractOver(c, today)).sort((a, b) => (b.endsOn ?? '').localeCompare(a.endsOn ?? '') || Number(violated(b)) - Number(violated(a)))
   return latest !== undefined && !violated(latest)
 }
 

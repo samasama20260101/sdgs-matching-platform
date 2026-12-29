@@ -3,7 +3,8 @@
 -- 目的:
 --   - coordinator_contracts.end_reason: 契約を終えた理由。EXPIRED = 満了 / CONVENIENCE = 都合 / VIOLATION = 違反。
 --     違反で解除した団体だけは、支援中の相談も、代理で登録した相談も、続けて開けない(支え手向け利用規約 第7条6項・約款の案 第13条)
---   - end_coordinator_contract: 契約を終える。違反のときは、利用の停止(vetting_status = SUSPENDED)と、まだ始まっていない契約の終了も、同じトランザクションで行う
+--   - end_coordinator_contract: 契約を終える。違反のときは、支援中の相談の支援の終わり(団体が自分で「支援をやめる」を押したときと同じ後始末)・
+--     利用の停止(vetting_status = SUSPENDED)・まだ始まっていない契約の終了も、同じトランザクションで行う
 --   - offer_is_active: 違反で解除した団体を、主担当を引き継ぐ支え手に数えない(src/lib/domain/coordinator.ts の supportStanding と同じ決まり)
 --   - terms_version・terms_url・terms_agreed_at: 申し込みのときに同意した約款。だれが同意したかは requested_by_user_id。運営が画面で更新した契約では空
 --   - end_notice_sent_at: 契約の終わりが近いことを、窓口のメールに送った時刻(1 つの契約に 1 通)
@@ -34,7 +35,7 @@
 --           WHERE m.organization_id = o.supporter_organization_id AND m.status = 'ACTIVE' AND person_may_support(u))
 --       END
 --     $$;
---     DROP FUNCTION end_coordinator_contract(uuid, text);
+--     DROP FUNCTION end_coordinator_contract(uuid, text, uuid);
 --     DROP INDEX IF EXISTS idx_coordinator_contracts_one_trial;
 --     ALTER TABLE coordinator_contracts DROP CONSTRAINT IF EXISTS coordinator_contracts_trial_length, DROP COLUMN end_reason, DROP COLUMN terms_version, DROP COLUMN terms_url, DROP COLUMN terms_agreed_at, DROP COLUMN end_notice_sent_at;
 --   戻す SQL はここまで
@@ -88,9 +89,8 @@ AS $$
         OR EXISTS (SELECT 1 FROM coordinator_contracts k WHERE k.organization_id = g.id AND k.status = 'ACTIVE' AND (now() AT TIME ZONE 'Asia/Tokyo')::date BETWEEN k.starts_on AND k.ends_on)
         -- 終わった契約だけの団体: いちばん新しい契約が、違反による解除でなければ続けられる
         OR coalesce((SELECT k.end_reason IS DISTINCT FROM 'VIOLATION' FROM coordinator_contracts k
-          WHERE k.organization_id = g.id AND k.status IN ('ACTIVE', 'ENDED') AND k.ends_on IS NOT NULL
-            AND (k.starts_on <= (now() AT TIME ZONE 'Asia/Tokyo')::date OR k.end_reason = 'VIOLATION')
-          ORDER BY k.starts_on DESC, (k.end_reason IS NOT DISTINCT FROM 'VIOLATION') DESC LIMIT 1), false)))
+          WHERE k.organization_id = g.id AND k.status IN ('ACTIVE', 'ENDED') AND k.ends_on IS NOT NULL AND k.starts_on <= (now() AT TIME ZONE 'Asia/Tokyo')::date
+          ORDER BY k.ends_on DESC, (k.end_reason IS NOT DISTINCT FROM 'VIOLATION') DESC LIMIT 1), false)))
     AND EXISTS (SELECT 1 FROM organization_memberships m JOIN users u ON u.id = m.user_id
       WHERE m.organization_id = o.supporter_organization_id AND m.status = 'ACTIVE' AND person_may_support(u))
   END
@@ -98,34 +98,60 @@ $$;
 REVOKE ALL ON FUNCTION offer_is_active(offers) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION offer_is_active(offers) TO service_role;
 
--- 契約を終える。終えられる契約(ACTIVE)でなければ false。終了日は今日にする(始まる前なら開始日、過ぎていればそのまま)。
--- 違反のときは、団体を止め、まだ終わっていないほかの契約も終える(残すと、停止を解いたあとの開始日に、また使えるようになるため)
-CREATE OR REPLACE FUNCTION end_coordinator_contract(p_contract_id uuid, p_reason text)
-RETURNS boolean
+-- 契約を終える。終えられる契約(ACTIVE)でなければ { ended: false } で、何も変えない。
+-- 終了日は今日にする(過ぎていればそのまま)。始まる前の契約は、開始日も今日にする(先の日付を残すと、その日が来たときに、あとで結んだ契約より新しい契約として数えてしまう)。
+-- 違反のときは、次のことも一緒に行う。途中で失敗したら、すべて元のまま
+--   - 支援中の相談の支援を終える。後始末(主担当の引き継ぎ・だれも残らなければ受付中に戻す)は、団体が自分でやめるとき(withdraw_offer)と同じ settle_unsupported_cases。
+--     主担当だった団体の解決の報告は消す(残すと、相談者の返事がなくても 14 日で解決になる)
+--   - 団体を止め、まだ終わっていないほかの契約も終える(残すと、停止を解いたあとの開始日に、また使えるようになるため)
+--   - 相談者のやりとりに知らせを書く(理由は書かない)。supporterStopped = ほかの支え手が続ける / supporterStoppedAlone = 受付中に戻った
+-- p_user_id は操作した運営。返すもの: { ended, stopped: [{ id, display_id }](支援を終えた相談。メールで知らせる) }
+CREATE OR REPLACE FUNCTION end_coordinator_contract(p_contract_id uuid, p_reason text, p_user_id uuid)
+RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path = public, pg_temp
 AS $$
 DECLARE
   org uuid;
   today date := (now() AT TIME ZONE 'Asia/Tokyo')::date;
+  offered uuid[];
+  stopped uuid[] := '{}';
+  led uuid[];
 BEGIN
   IF p_reason IS NULL OR p_reason NOT IN ('EXPIRED', 'CONVENIENCE', 'VIOLATION') THEN
     RAISE EXCEPTION 'unknown end reason';
   END IF;
   SELECT organization_id INTO org FROM coordinator_contracts WHERE id = p_contract_id AND status = 'ACTIVE' FOR UPDATE;
   IF NOT FOUND THEN
-    RETURN false;
+    RETURN jsonb_build_object('ended', false);
   END IF;
   IF p_reason = 'VIOLATION' THEN
+    -- 待っている申し出の相談にも鍵をかける。相談者が選ぶのと重なったとき、鍵を取ったあとの状態で決める
+    SELECT coalesce(array_agg(DISTINCT case_id), '{}') INTO offered FROM offers
+    WHERE supporter_kind = 'ORGANIZATION' AND supporter_organization_id = org AND status IN ('PENDING', 'INVITED', 'ACCEPTED');
+    PERFORM 1 FROM cases WHERE id = ANY (offered) AND status IN ('OPEN', 'MATCHED') ORDER BY id FOR UPDATE;
+    WITH gone AS (
+      UPDATE offers o SET status = 'WITHDRAWN', withdrawn_at = now(), withdrawn_by_user_id = p_user_id, updated_at = now()
+      FROM cases c
+      WHERE o.case_id = ANY (offered) AND o.supporter_kind = 'ORGANIZATION' AND o.supporter_organization_id = org AND o.status = 'ACCEPTED'
+        AND c.id = o.case_id AND c.status = 'MATCHED' AND c.consultee_withdrawn_at IS NULL
+      RETURNING o.case_id, o.accepted_order
+    )
+    SELECT coalesce(array_agg(case_id), '{}'), coalesce(array_agg(case_id) FILTER (WHERE accepted_order = 1), '{}') INTO stopped, led FROM gone;
+    UPDATE cases SET supporter_resolved_at = NULL, updated_at = now() WHERE id = ANY (led) AND supporter_resolved_at IS NOT NULL;
+    PERFORM settle_unsupported_cases(stopped);
+    INSERT INTO messages (case_id, sender_user_id, message_type, content)
+    SELECT c.id, p_user_id, 'SYSTEM', jsonb_build_object('key', CASE WHEN c.status = 'MATCHED' THEN 'supporterStopped' ELSE 'supporterStoppedAlone' END, 'params', jsonb_build_object('name', g.name))::text
+    FROM cases c, organizations g WHERE c.id = ANY (stopped) AND g.id = org;
     UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = org AND vetting_status <> 'SUSPENDED';
   END IF;
   UPDATE coordinator_contracts
-  SET status = 'ENDED', end_reason = p_reason, closed_at = now(), ends_on = CASE WHEN starts_on > today THEN starts_on ELSE least(ends_on, today) END
+  SET status = 'ENDED', end_reason = p_reason, closed_at = now(), starts_on = least(starts_on, today), ends_on = least(ends_on, today)
   WHERE organization_id = org AND status = 'ACTIVE' AND (id = p_contract_id OR (p_reason = 'VIOLATION' AND ends_on >= today));
-  RETURN true;
+  RETURN jsonb_build_object('ended', true, 'stopped', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'display_id', display_id)), '[]') FROM cases WHERE id = ANY (stopped)));
 END;
 $$;
-REVOKE ALL ON FUNCTION end_coordinator_contract(uuid, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION end_coordinator_contract(uuid, text) TO service_role;
+REVOKE ALL ON FUNCTION end_coordinator_contract(uuid, text, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION end_coordinator_contract(uuid, text, uuid) TO service_role;
 
 COMMIT;

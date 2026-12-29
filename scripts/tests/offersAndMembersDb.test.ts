@@ -807,7 +807,7 @@ test('動ける団体の決まりは、画面と API の決まり(supportStandin
   const { VETTING_STATUSES } = (await import(join(process.cwd(), 'src/lib/domain/orgVetting.ts'))) as typeof import('../../src/lib/domain/orgVetting')
   const { todayInTokyo } = (await import(join(process.cwd(), 'src/lib/domain/age.ts'))) as typeof import('../../src/lib/domain/age')
   threeOffers(1)
-  const contracts = [['REQUESTED', null, null], ['DECLINED', null, null], ['ACTIVE', '2020-01-01', '2099-12-31'], ['ACTIVE', '2020-01-01', '2020-12-31'], ['ACTIVE', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31'], ['ENDED', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31', 'CONVENIENCE'], ['ENDED', '2021-01-01', '2021-12-31', 'VIOLATION'], ['ENDED', '2098-01-01', '2098-01-01', 'VIOLATION']] as const
+  const contracts = [['REQUESTED', null, null], ['DECLINED', null, null], ['ACTIVE', '2020-01-01', '2099-12-31'], ['ACTIVE', '2020-01-01', '2020-12-31'], ['ACTIVE', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31'], ['ENDED', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31', 'CONVENIENCE'], ['ENDED', '2021-01-01', '2021-12-31', 'VIOLATION'], ['ENDED', '2021-12-31', '2021-12-31', 'VIOLATION']] as const
   // 1 件ずつと、2 件の組み合わせ
   const sets = [[], ...contracts.map((c) => [c]), ...contracts.flatMap((a, i) => contracts.slice(i + 1).map((b) => [a, b]))]
   for (const vetting of VETTING_STATUSES) {

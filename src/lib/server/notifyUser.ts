@@ -67,7 +67,8 @@ export const mayBeNotified = (u: { withdrawn_at: string | null; is_suspended: bo
 
 // optIn: 本人が「メール」をオンにしている人だけに送る(利用者への知らせ)。朝のメールは所属ごとの設定で決めるので、呼ぶ側で絞る。
 // 返すのは送れたアドレス(団体の連絡先に同じものを 2 通送らないために使う。organizationContact.ts)
-async function sendMails(userIds: string[], optIn: boolean, build: (locale: string, origin: string, userId: string) => Mail | null, gate?: SendGate): Promise<string[]> {
+// onFail: 送るはずのメールを 1 通でも送れなかったときに呼ぶ(設定でメールを受け取らない人の分は、失敗ではない)
+async function sendMails(userIds: string[], optIn: boolean, build: (locale: string, origin: string, userId: string) => Mail | null, gate?: SendGate, onFail?: () => void): Promise<string[]> {
   const ids = [...new Set(userIds.filter(Boolean))]
   const mailer = ids.length > 0 ? await openMailer() : null
   if (!mailer) return []
@@ -76,15 +77,18 @@ async function sendMails(userIds: string[], optIn: boolean, build: (locale: stri
     optIn ? supabaseAdmin.from('notification_prefs').select('user_id').in('user_id', ids).eq('email_enabled', true) : Promise.resolve({ data: ids.map((id) => ({ user_id: id })), error: null }),
     supabaseAdmin.from('users').select('id, auth_user_id, locale, withdrawn_at, is_suspended').in('id', ids),
   ])
-  if (prefsError || usersError) console.error('[notify] recipients', prefsError ?? usersError)
+  if (prefsError || usersError) {
+    console.error('[notify] recipients', prefsError ?? usersError)
+    onFail?.()
+  }
   const enabled = new Set((prefs ?? []).map((p) => p.user_id as string))
   const targets = (users ?? []).filter((u) => enabled.has(u.id as string) && mayBeNotified(u))
-  return deliverMails(mailer, targets as MailTarget[], build, gate)
+  return deliverMails(mailer, targets as MailTarget[], build, gate, onFail)
 }
 
 export type MailTarget = { id: string; auth_user_id: string; locale: string }
 
-async function deliverMails(mailer: Mailer, targets: readonly MailTarget[], build: (locale: string, origin: string, userId: string) => Mail | null, gate?: SendGate): Promise<string[]> {
+async function deliverMails(mailer: Mailer, targets: readonly MailTarget[], build: (locale: string, origin: string, userId: string) => Mail | null, gate?: SendGate, onFail?: () => void): Promise<string[]> {
   // 1 人ずつ待つと、after() の 30 秒(Workers)に収まらないことがある。数人ずつ並べて送る
   const sent = await mapInBatches(targets, NOTIFY_CONCURRENCY, async (u) => {
     const mail = build(u.locale, mailer.origin, u.id)
@@ -95,18 +99,22 @@ async function deliverMails(mailer: Mailer, targets: readonly MailTarget[], buil
       return data.user?.email
     }).catch((e: unknown) => {
       console.error('[notify] address', e instanceof Error ? e.message : 'unknown')
+      onFail?.()
       return undefined
     })
     if (!to) return null
     const send = gate ? await gate(to, u.id) : (m: Mail) => mailer.send(to, m)
-    return send && (await send(mail)) ? to : null
+    if (!send) return null
+    if (await send(mail)) return to
+    onFail?.()
+    return null
   })
   return sent.filter((to): to is string => to !== null)
 }
 
 // path: 開く先。渡さなければ、種類ごとの決まった画面
-export async function notifyUsers(userIds: string[], kind: NoticeKind, path?: string): Promise<string[]> {
-  return sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin, undefined, path))
+export async function notifyUsers(userIds: string[], kind: NoticeKind, path?: string, onFail?: () => void): Promise<string[]> {
+  return sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin, undefined, path), undefined, onFail)
 }
 
 // 返事のリマインド(#241)。本人が「メール」をオンにしている支え手だけ。送ってよいかと記録は gate(replyReminders.ts)が持つ

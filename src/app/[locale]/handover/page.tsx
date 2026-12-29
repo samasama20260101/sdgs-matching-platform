@@ -24,7 +24,7 @@ export default function HandoverPage() {
       const r = await apiFetch<{ caseId: string }>('/api/handover', { method: 'POST', json: { code } })
       router.replace(`/cases/${r.caseId}`)
     } catch (e) {
-      setError(e instanceof ApiError && e.code === 'RATE_LIMIT' ? t('rateLimit') : t('wrong'))
+      setError(e instanceof ApiError && e.code === 'RATE_LIMIT' ? t('rateLimit') : e instanceof ApiError && e.code === 'OWN_ORGANIZATION' ? t('ownOrganization') : t('wrong'))
       setBusy(false)
     }
   }

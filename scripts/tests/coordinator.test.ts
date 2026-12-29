@@ -38,16 +38,19 @@ assert.deepEqual(supportStanding('SUSPENDED', [active], '2027-02-01'), { canSupp
 const next = { status: 'ACTIVE', startsOn: '2027-07-08', endsOn: '2028-07-07', endReason: null }
 assert.equal(supportStanding('NOT_APPLIED', [active, next], '2027-07-08').isCoordinator, true)
 
-// 終わった契約の続き: 満了・都合による終了は認め、違反による解除は認めない。いちばん新しい契約で決める
+// 終わった契約の続き: 満了・都合による終了は認め、違反による解除は認めない。いちばんあとに終わった契約で決める
 const over = (startsOn: string, endsOn: string, endReason: string | null) => ({ status: 'ENDED', startsOn, endsOn, endReason })
 const continues = (...contracts: Parameters<typeof supportStanding>[1]) => supportStanding('NOT_APPLIED', contracts, '2028-01-01').keepsOngoing
 for (const reason of [null, 'EXPIRED', 'CONVENIENCE']) assert.equal(continues(over('2027-01-08', '2027-02-01', reason)), true, String(reason))
 const violated = over('2027-01-08', '2027-02-01', 'VIOLATION')
 assert.equal(continues(violated), false)
 assert.equal(continues(active, over('2027-07-08', '2027-09-01', 'VIOLATION')), false)
-// 始まる前に、違反で解除した契約も数える。同じ日に始まる契約が並んでいれば、違反のほうを見る
-assert.equal(continues(active, over('2028-07-08', '2028-07-08', 'VIOLATION')), false)
-assert.equal(continues(over('2027-01-08', '2027-03-01', null), violated), false)
+// 違反と一緒に終えた、始まる前だった契約は、開始日も終了日もその日になる。同じ日に終わった契約が並んでいれば、違反のほうを見る
+const beforeStart = over('2027-02-01', '2027-02-01', 'VIOLATION')
+assert.equal(continues(violated, beforeStart), false)
+assert.equal(continues(over('2027-01-08', '2027-02-01', null), beforeStart), false)
+// そのあとに結び直した契約が満了したら、続けられる(始まるはずだった日を過ぎても、満了した契約より新しいとは数えない)
+assert.equal(continues(violated, beforeStart, over('2027-03-01', '2027-12-01', null)), true)
 // 違反のあとに結び直した契約が満了したときと、使っている契約があるとき
 assert.equal(continues(violated, over('2027-07-08', '2027-09-01', 'CONVENIENCE')), true)
 assert.deepEqual(supportStanding('NOT_APPLIED', [violated, next], '2028-01-01'), { canSupport: true, isCoordinator: true, keepsOngoing: false })

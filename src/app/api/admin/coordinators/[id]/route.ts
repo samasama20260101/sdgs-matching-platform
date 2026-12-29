@@ -8,7 +8,7 @@ import { CONTRACT_PLANS, END_REASONS, trialBlocker } from '@/lib/domain/coordina
 import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { withdrawOffersOfUnableOrganizations } from '@/lib/server/offerStanding'
 import { contractConflict } from '@/lib/server/coordinatorContracts'
-import { tellConsulteesOfStopped } from '@/lib/server/contractEnd'
+import { mailConsulteesOfStopped } from '@/lib/server/contractEnd'
 import { sendLeadNoticesSoon } from '@/lib/server/leadNotices'
 import { sendRecruitmentNoticesSoon } from '@/lib/server/recruitmentNotices'
 import { retryDeadlock } from '@/lib/server/retryDeadlock'
@@ -80,19 +80,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (iError) return conflictOf(iError)
     targetId = next.id as string
   } else if (p.action === 'END') {
-    // 終了と(違反のときの)利用の停止は、DB の 1 つの処理で行う(migrations/v2_51)。止めると相談の鍵を待つので、行き詰まって断られたらやり直す
-    const { data: ended, error: eError } = await retryDeadlock(() => supabaseAdmin.rpc('end_coordinator_contract', { p_contract_id: id, p_reason: p.reason }))
+    // 終了と、違反のときの利用の停止・支援中の相談の後始末は、DB の 1 つの処理で行う(migrations/v2_51)。止めると相談の鍵を待つので、行き詰まって断られたらやり直す
+    const { data, error: eError } = await retryDeadlock(() => supabaseAdmin.rpc('end_coordinator_contract', { p_contract_id: id, p_reason: p.reason, p_user_id: auth.appUser.id }))
     if (eError) return failed(eError)
+    const { ended, stopped = [] } = data as { ended: boolean; stopped?: { id: string; display_id: string }[] }
     if (!ended) return wrongState
     if (p.reason === 'VIOLATION') {
       // 止めた団体の後始末は、審査の画面で止めたとき(/api/admin/orgs/[id])と同じ
       after(sendRecruitmentNoticesSoon)
       after(sendLeadNoticesSoon)
-      after(async () => {
-        const { data: org, error: oError } = await supabaseAdmin.from('organizations').select('name').eq('id', contract.organization_id).single()
-        if (oError) throw oError
-        await tellConsulteesOfStopped({ id: contract.organization_id as string, name: org.name as string }, auth.appUser.id)
-      })
+      after(() => mailConsulteesOfStopped(contract.organization_id as string, stopped))
+      // 受付中に戻った相談に申し出がなければ、支援をやめたときと同じように運営に知らせる
+      after(() => escalateSoon(stopped.map((c) => c.id)))
     }
   } else {
     const update = p.action === 'CONFIRM' ? { status: 'ACTIVE', plan: p.plan, starts_on: p.startsOn, ends_on: p.endsOn, confirmed_by_user_id: auth.appUser.id, confirmed_at: now }

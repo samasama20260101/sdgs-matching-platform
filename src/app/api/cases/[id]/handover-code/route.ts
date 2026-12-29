@@ -20,7 +20,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (access?.role !== 'CONSULTEE' || !access.viaProxy) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     if (!access.canDecide) return NextResponse.json({ error: '担当の人だけが発行できます', code: 'NOT_ASSIGNEE' }, { status: 403 })
     if (access.caseRow.status !== 'OPEN' && access.caseRow.status !== 'MATCHED') return NextResponse.json({ error: 'この相談は終わっています', code: 'CLOSED' }, { status: 409 })
-    const issued = await reissueHandoverCode(id, auth.appUser.id, await submissionKeyOf(request, 'handover', auth.appUser.id, id))
+    const issued = await reissueHandoverCode(id, auth.appUser.id, await submissionKeyOf(request, 'handover', auth.appUser.id, id), 'ORGANIZATION')
+    if (issued === 'TEAM_ISSUED') return NextResponse.json({ error: '運営が発行したコードがまだ使えるため、再発行できません', code: 'TEAM_ISSUED' }, { status: 409 })
     if (issued === 'USED') return NextResponse.json({ error: '本人がもう引き継いでいます', code: 'USED' }, { status: 409 })
     if (issued === 'LIMITED') return NextResponse.json({ error: '少し時間をおいてください', code: 'RATE_LIMIT' }, { status: 429 })
     // コードそのものは、記録にもログにも残さない

@@ -140,7 +140,7 @@ function ContractCard({ c, today, nextStart, plans, onChanged }: { c: Contract; 
           </SelectField>
           <Lead>コーディネーターの画面はすぐに使えなくなり、この団体の申し出のうち、まだ選ばれていないものは取り下げられます。終了した契約は元に戻せません。</Lead>
           {reason && <Lead>{reason === 'VIOLATION'
-            ? '団体の利用も停止するため、支援中の相談も、代理の相談も開けなくなります。この団体が支援している相談者には、団体が支援を続けられなくなったことをお知らせします。'
+            ? '団体の利用も停止するため、この団体は、代理で登録した相談を開けなくなります。支援中の相談では、この団体の支援が終わります。ほかに支え手がいる相談は、その支え手が続けます。ほかに支え手がいない相談は受付中に戻り、新しい申し出を待ちます。相談者には、この団体が支援を続けられなくなったことをお知らせします。'
             : KEEPS_ON}</Lead>}
           {reason === 'VIOLATION' && c.ongoing.proxies.length > 0 && <Lead>引き継ぎ前の代理の相談の本人には、お知らせが届きません。本人から問い合わせがあったら、本人であることを確認してから、相談の画面で引き継ぎコードを発行してください。</Lead>}
           <FormButtons onCancel={() => setForm(null)}><Button variant="danger" disabled={busy || !reason} onClick={() => void act({ action: 'END', reason })}>{reason === 'VIOLATION' ? '契約を解除して利用を停止する' : '契約を終了する'}</Button></FormButtons>

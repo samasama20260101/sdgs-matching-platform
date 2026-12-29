@@ -278,6 +278,7 @@ type CaseLoad = { data: Payload | null; loadError: unknown; reload: () => Promis
 
 function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
   const t = useTranslations('consult.case')
+  const tThread = useTranslations('consult.thread')
   const tOffers = useTranslations('consult.offers')
   const tOutcome = useTranslations('consult.outcome')
   const tRow = useTranslations('app.talkRow')
@@ -380,6 +381,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
       )}
 
       {/* いまの段階で次にすること(画面の見直し 所見 6) */}
+      {c.stoppedSupporter && <p className="m-0 rounded-tool border-2 border-line bg-paper p-4 text-body leading-[1.8]">{tThread('system.supporterStoppedAlone', { name: c.stoppedSupporter })}</p>}
       {c.status === 'OPEN' && waiting.length === 0 && !justSent && <Lead>{t('nextOpen')}</Lead>}
       {askingResolved && <ResolvePanel caseId={c.id} onDone={async (unsaved) => { setOutcomeDraft(unsaved); await reload() }} />}
       {c.status === 'RESOLVED' && (

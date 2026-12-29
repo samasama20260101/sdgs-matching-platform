@@ -44,7 +44,7 @@ export function isThreadOpen(status: string) {
   return !READ_ONLY_STATUSES.has(status)
 }
 
-function parseSystem(content: string): { key: string; params: Record<string, string> } | null {
+export function parseSystemMessage(content: string): { key: string; params: Record<string, string> } | null {
   try {
     const v = JSON.parse(content) as { key?: unknown; params?: unknown }
     if (typeof v.key !== 'string') return null
@@ -84,7 +84,7 @@ export async function listThread(access: CaseAccess, userId: string, lang: strin
       id: r.id,
       kind: r.message_type,
       content: r.message_type === 'SYSTEM' ? '' : r.content,
-      system: r.message_type === 'SYSTEM' ? parseSystem(r.content) : null,
+      system: r.message_type === 'SYSTEM' ? parseSystemMessage(r.content) : null,
       mine: r.sender_user_id === userId,
       side,
       senderLabel: label,

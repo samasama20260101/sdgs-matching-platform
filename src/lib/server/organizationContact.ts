@@ -15,7 +15,7 @@ import { organizationsAbleToSupport, organizationsHoldingProxies } from './offer
 
 type ContactNoticeKind = Exclude<NoticeKind, 'NEW_MESSAGE' | 'RECRUIT_MESSAGE'>
 
-async function sendToContact(organizationId: string | null, alreadySent: readonly string[], build: (locale: string, origin: string, contactOf: ContactOf) => Mail, { gate, able = organizationsAbleToSupport }: { gate?: SendGate; able?: typeof organizationsAbleToSupport } = {}): Promise<void> {
+async function sendToContact(organizationId: string | null, alreadySent: readonly string[], build: (locale: string, origin: string, contactOf: ContactOf) => Mail, { gate, able = organizationsAbleToSupport, onFail }: { gate?: SendGate; able?: typeof organizationsAbleToSupport; onFail?: () => void } = {}): Promise<void> {
   if (!organizationId) return
   const mailer = await openMailer()
   if (!mailer) return
@@ -31,27 +31,31 @@ async function sendToContact(organizationId: string | null, alreadySent: readonl
     .order('joined_at', { ascending: true }).limit(1).maybeSingle()
   const locale = (owner?.users as unknown as { locale?: string } | null)?.locale ?? 'ja'
   const send = gate ? await gate(to, null) : (mail: Mail) => mailer.send(to, mail)
-  await send?.(build(locale, mailer.origin, { id: organizationId, name: org?.name as string }))
+  if (send && !(await send(build(locale, mailer.origin, { id: organizationId, name: org?.name as string })))) onFail?.()
 }
 
 // メンバーへの知らせが失敗しても、連絡先には送る
-async function withContact(members: Promise<string[]>, organizationId: string | null, build: (locale: string, origin: string, contactOf: ContactOf) => Mail, able?: typeof organizationsAbleToSupport): Promise<void> {
-  const sent = await members.catch((e) => { console.error('[notify] members', e); return [] as string[] })
-  await sendToContact(organizationId, sent, build, { able })
+async function withContact(members: Promise<string[]>, organizationId: string | null, build: (locale: string, origin: string, contactOf: ContactOf) => Mail, able?: typeof organizationsAbleToSupport, onFail?: () => void): Promise<void> {
+  const sent = await members.catch((e) => { console.error('[notify] members', e); onFail?.(); return [] as string[] })
+  await sendToContact(organizationId, sent, build, { able, onFail })
 }
 
-export function notifyWithContact(userIds: string[], organizationId: string | null, kind: ContactNoticeKind, path?: string, able?: typeof organizationsAbleToSupport): Promise<void> {
-  return withContact(notifyUsers(userIds, kind, path), organizationId, (locale, origin, org) => buildNoticeEmail(locale, kind, origin, org, path), able)
+export function notifyWithContact(userIds: string[], organizationId: string | null, kind: ContactNoticeKind, path?: string, able?: typeof organizationsAbleToSupport, onFail?: () => void): Promise<void> {
+  return withContact(notifyUsers(userIds, kind, path, onFail), organizationId, (locale, origin, org) => buildNoticeEmail(locale, kind, origin, org, path), able, onFail)
 }
 
 // 相談する側への知らせ(申し出・解決の報告・運営が団体に伝えたこと)。団体の相談と、引き継ぐ前の代理の相談では、その団体の連絡先にも送る
-export async function notifyConsultees(caseId: string, kind: ContactNoticeKind): Promise<void> {
+// onFail: 送れなかったメールがあるときに呼ぶ
+export async function notifyConsultees(caseId: string, kind: ContactNoticeKind, onFail?: () => void): Promise<void> {
   const [userIds, { data: c, error }] = await Promise.all([
     consulteeUserIds(caseId),
     supabaseAdmin.from('cases').select('owner_user_id, subject_organization_id, proxy_organization_id').eq('id', caseId).maybeSingle(),
   ])
-  if (error) console.error('[notify] case', error)
-  await notifyWithContact(userIds, c ? consulteeOrganizationId(c) : null, kind, undefined, c && isUnhandedProxy(c) ? organizationsHoldingProxies : undefined)
+  if (error) {
+    console.error('[notify] case', error)
+    onFail?.()
+  }
+  await notifyWithContact(userIds, c ? consulteeOrganizationId(c) : null, kind, undefined, c && isUnhandedProxy(c) ? organizationsHoldingProxies : undefined, onFail)
 }
 
 export function notifyNudgedWithContact(userIds: string[], nudge: Parameters<typeof notifyNudged>[1]): Promise<void> {
