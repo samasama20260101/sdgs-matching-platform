@@ -255,29 +255,45 @@ export function publicWindowType(c: Pick<SuggestCandidate, 'categories'>): strin
 // 都道府県の窓口は相談者の都道府県。地区ごとの窓口は、相談者の地区が分からないので受け持ちとみなさない。
 // 政令市のほかの区にある窓口は出さない(受け持ちが市として載っていても、区役所の窓口は区の人のため。
 // 横浜市港北区の人に旭区のこども家庭支援課が出た。市そのものを選んだ人には、どの区の窓口も出さない)。
-// 市の全体を受け持つ種類の窓口は、ほかの区に建っていても出す(wardOfWindow。#193)
+// 市の全体を受け持つ種類の窓口は、ほかの区に建っていても出す(wardOfWindow。#193)。
+// 市区町村の窓口は、受け持ちの市区町村(service_codes)だけで見て、建物のある市区町村では見ない(2026-12-30。村役場がほかの市にある
+// 村の福祉事務所や、近くの町村だけを受け持つ県の事務所が、建物のある市の人に出ていた)
 export function servesHome(c: Pick<SuggestCandidate, 'serviceScope' | 'serviceCodes' | 'prefectureCode' | 'localGovCode' | 'name'> & Partial<Pick<SuggestCandidate, 'categories'>>, k: Pick<SuggestCase, 'regionCountry' | 'regionCode' | 'municipalityCodes' | 'wards'>): boolean {
   if ((k.regionCountry ?? 'JP') !== 'JP' || !k.regionCode) return false
   if (c.serviceScope === 'PREFECTURE') return c.prefectureCode === k.regionCode || c.serviceCodes.includes(k.regionCode)
   if (c.serviceScope !== 'MUNICIPALITY') return false
   if (wardOfWindow(c, k) === 'OTHER') return false
-  const codes = k.municipalityCodes ?? []
-  return codes.some((code) => c.serviceCodes.includes(code) || c.localGovCode === code)
+  const served = servedMunicipalities(c)
+  return (k.municipalityCodes ?? []).some((code) => served.includes(code))
+}
+
+// 窓口が受け持つ市区町村(政令市の区を含む)の団体コード。受け持ちの調べが無い行だけは、建物のある市区町村を受け持ちとみなす
+function servedMunicipalities(c: Pick<SuggestCandidate, 'serviceCodes' | 'localGovCode'>): string[] {
+  const codes = c.serviceCodes.filter((code) => /^\d{6}$/.test(code))
+  return codes.length > 0 ? codes : c.localGovCode ? [c.localGovCode] : []
 }
 
 // 窓口が政令市のどの区のものか: 相談者の区(OWN)・ほかの区(OTHER)・区を問わない(null)。
-// 団体コードで分かればそれで、空なら名前に入っている区の名前で見る。「港南区」と「南区」のように一方が他方を含むので、
-// 長い名前から先に当てる(正規表現は同じ位置では先に書いた候補を取る)。
+// 受け持ちに区が書いてあればそれで決め(建物がほかの区にあっても、受け持ちの区の窓口)、無ければ名前に入っている区の名前、
+// それも無ければ建物のある区で見る。「港南区」と「南区」のように一方が他方を含むので、長い名前から先に当てる
+// (正規表現は同じ位置では先に書いた候補を取る)。
 // 名前に区の名前が無く、市の全体を受け持つ種類(CITY_WIDE_WINDOW_CATEGORIES)なら、ほかの区に建っていても区を問わない窓口とする。
 // 団体コードは建物のある区で、受け持ちではない(青葉区にある仙台市の社会福祉協議会が、太白区の人に出なかった。#193)
-export function wardOfWindow(c: Pick<SuggestCandidate, 'localGovCode' | 'name'> & Partial<Pick<SuggestCandidate, 'categories'>>, k: Pick<SuggestCase, 'wards'>): 'OWN' | 'OTHER' | null {
+export function wardOfWindow(c: Pick<SuggestCandidate, 'localGovCode' | 'name'> & Partial<Pick<SuggestCandidate, 'categories' | 'serviceCodes'>>, k: Pick<SuggestCase, 'wards'>): 'OWN' | 'OTHER' | null {
   const own = k.wards?.own ?? null
   const others = k.wards?.others ?? []
-  if (own && c.localGovCode === own.code) return 'OWN'
-  const named = wardInName(c, k)
+  const named = servedWard(c, k) ?? wardInName(c, k)
   if (named) return named
+  if (own && c.localGovCode === own.code) return 'OWN'
   if (!c.localGovCode || !others.some((w) => w.code === c.localGovCode)) return null
   return (c.categories ?? []).some((cat) => CITY_WIDE_WINDOW_CATEGORIES.has(cat)) ? null : 'OTHER'
+}
+
+// 窓口の受け持ち(service_codes)に書いてある区だけで見たとき、相談者の区(OWN)・ほかの区だけ(OTHER)・区の書いていない窓口(null)
+function servedWard(c: Partial<Pick<SuggestCandidate, 'serviceCodes'>>, k: Pick<SuggestCase, 'wards'>): 'OWN' | 'OTHER' | null {
+  const served = c.serviceCodes ?? []
+  if (k.wards?.own && served.includes(k.wards.own.code)) return 'OWN'
+  return (k.wards?.others ?? []).some((w) => served.includes(w.code)) ? 'OTHER' : null
 }
 
 // 窓口の名前に入っている区の名前だけで見たとき、相談者の区(OWN)・ほかの区(OTHER)・区の名前が無い(null)
@@ -302,27 +318,60 @@ export function isLocalGovWindow(c: SuggestCandidate, k: SuggestCase): boolean {
 }
 
 // 政令市で、ほかの区に建っているが市に 1 つだけの窓口(#193)。区ごとに置く種類でも、市に 1 つしか無ければ市の全体の窓口とみなす
-// (仙台市児童相談所は青葉区にあり、ほかの 4 区の人に出なかった)。2 つ以上あれば、どれが相談者の区を受け持つか分からないので出さない
+// (仙台市児童相談所は青葉区にあり、ほかの 4 区の人に出なかった)。受け持ちに区が書いてある窓口は、1 つだけでもその区のもの。2 つ以上あれば、どれが相談者の区を受け持つか分からないので出さない
 export function soleCityWindowIds(candidates: readonly SuggestCandidate[], k: SuggestCase): Set<string> {
   const wards = [...(k.wards?.own ? [k.wards.own] : []), ...(k.wards?.others ?? [])].map((w) => w.code)
   if (wards.length === 0 || (k.regionCountry ?? 'JP') !== 'JP') return new Set()
   const codes = new Set([...(k.municipalityCodes ?? []), ...wards])
   const inCity = [...new Map(candidates.map((c) => [c.id, c])).values()].filter((c) => c.kind === 'PUBLIC_WINDOW' && c.serviceScope === 'MUNICIPALITY'
-    && (c.serviceCodes.some((code) => codes.has(code)) || codes.has(c.localGovCode ?? '')))
+    && servedMunicipalities(c).some((code) => codes.has(code)))
   const byType = new Map<string, SuggestCandidate[]>()
   for (const c of inCity) for (const t of localGovWindowTypes(c.categories, k.subject)) byType.set(t, [...(byType.get(t) ?? []), c])
-  return new Set([...byType.values()].filter((list) => list.length === 1 && wardInName(list[0], k) === null).map((list) => list[0].id))
+  return new Set([...byType.values()].filter((list) => list.length === 1 && servedWard(list[0], k) === null && wardInName(list[0], k) === null).map((list) => list[0].id))
 }
 
+// 名前から、市区町村の一部だけを受け持つ窓口らしいもの(支所・出張所・分室など)。地区の窓口と確かめられた行は受け持ちが
+// 地区(DISTRICT)になっていて候補に入らない。ここは、確かめられず市区町村の窓口として残っている行を後ろにするだけに使う
+const BRANCH_NAME = /(支所|出張所|分室|分庁舎|行政センター|サテライト|ブランチ|サブセンター|地区|圏域)/u
+export function looksLikeBranch(name: string): boolean {
+  return BRANCH_NAME.test(name.normalize('NFKC'))
+}
+
+// 児童相談所は、市か都道府県の中の決まった地域だけを受け持つ。台帳には都道府県の児童相談所の受け持ちの市区町村が無く、
+// 県内に 2 つ以上あると、どれが相談者の地域のものか分からない(前は名前の順の 1 つが出て、市区町村の 83% で受け持ち外かもしれなかった)。
+// 相談者の受け持ちと決められる児童相談所の id だけを返す:
+//   - 相談者の区を受け持ちに書いてあるもの。無ければ、相談者の市が置く児童相談所が 1 つだけのときのそれ
+//   - 相談者の市が児童相談所を置いていなければ、都道府県のものが 1 つだけのときのそれ
+//   - 市区町村が分からないとき・2 つ以上あって決められないときは空。代わりに全国の番号を出す(CHILD_GUIDANCE_HOTLINE_CATEGORY)
+export const CHILD_GUIDANCE_CATEGORY = 'CHILD_GUIDANCE_CENTER'
+export function knownChildGuidanceIds(candidates: readonly SuggestCandidate[], k: Pick<SuggestCase, 'regionCode' | 'municipalityCodes' | 'wards'>): Set<string> {
+  const codes = k.municipalityCodes ?? []
+  if (codes.length === 0 || !k.regionCode) return new Set()
+  const region = k.regionCode
+  const centers = [...new Map(candidates.map((c) => [c.id, c])).values()].filter((c) => c.kind === 'PUBLIC_WINDOW' && c.categories.includes(CHILD_GUIDANCE_CATEGORY))
+  const wards = [...(k.wards?.own ? [k.wards.own] : []), ...(k.wards?.others ?? [])].map((w) => w.code)
+  const inCity = centers.filter((c) => c.serviceScope === 'MUNICIPALITY' && servedMunicipalities(c).some((code) => codes.includes(code) || wards.includes(code)))
+  const inWard = inCity.filter((c) => servedWard(c, k) === 'OWN')
+  const found = inWard.length > 0 ? inWard
+    : inCity.length > 0 ? inCity
+      : centers.filter((c) => c.serviceScope === 'PREFECTURE' && (c.prefectureCode === region || c.serviceCodes.includes(region)))
+  return new Set(found.length === 1 && servedWard(found[0], k) !== 'OTHER' ? [found[0].id] : [])
+}
+
+// 児童相談所の全国の番号(児童相談所相談専用ダイヤル)。かけた人の住む地域を聞き、受け持ちの児童相談所につなぐ。
+// 特定の児童相談所を出せない個人の相談で、地域の公的な窓口の 1 つとして AI に見せる。虐待の通告の「189」とは別で、
+// 「189」は今までどおり緊急と判定した相談の全国の電話窓口として見せる(isUrgentHotline)
+export const CHILD_GUIDANCE_HOTLINE_CATEGORY = 'CHILD_GUIDANCE_HOTLINE'
+const CHILD_GUIDANCE_HOTLINE_DESCRIPTION = '児童相談所相談専用ダイヤル。子どもの養育・発達・非行など、子どもの福祉の相談。かけた人の住む地域の児童相談所につながる'
+
 // 地域の公的な窓口を種類ごとに 1 つにし、相談者の近くのものを残す(政令市の区の窓口 > 市区町村の窓口 > 都道府県の窓口)。
+// 近さが同じなら、市区町村の全体を受け持つものを、支所などの一部だけのものより先にする(localWindowOrder)。
 // 種類ごとに 1 つにすれば数は種類の数までなので、すべて AI に見せる(以前は 20 で切っていて、個人の相談で種類が 30 ほどある
 // 福岡市・東京都では都道府県の窓口が名前の順で落ちていた。#193)。
 // 行に種類が 2 つ以上あれば最初の種類で数えるが、ほかの残した窓口のどれにも無い種類を持つ行は落とさない。小さな町村では
 // 1 つの課が防災・地域づくり・交通を兼ね、最初の種類が同じ別の課に隠れて、その町の交通の窓口が無くなる(#193)
 export function pickLocalGovWindows(windows: readonly RankedCandidate[], k: Pick<SuggestCase, 'subject' | 'municipalityCodes' | 'wards'>): RankedCandidate[] {
-  const own = k.municipalityCodes?.[0] ?? null
-  const closeness = (c: SuggestCandidate) => (own && c.localGovCode === own ? 0 : wardOfWindow(c, k) === 'OWN' ? 0 : c.serviceScope === 'MUNICIPALITY' ? 1 : 2)
-  const sorted = [...windows].sort((a, b) => closeness(a.candidate) - closeness(b.candidate) || a.candidate.name.localeCompare(b.candidate.name, 'ja'))
+  const sorted = [...windows].sort((a, b) => localWindowOrder(a.candidate, b.candidate, k))
   const seen = new Set<string>()
   const kept = new Set<RankedCandidate>()
   for (const r of sorted) {
@@ -340,6 +389,19 @@ export function pickLocalGovWindows(windows: readonly RankedCandidate[], k: Pick
   }
   return sorted.filter((r) => kept.has(r))
 }
+
+// 地域の公的な窓口の並び: 自分の区の窓口 > 市区町村の窓口 > 都道府県の窓口 > 全国の番号。同じなら、全体を受け持つもの(支所などでないもの)、
+// 相談者の市区町村だけを受け持つもの(市の窓口を、都道府県の出先や共同設置の窓口より先に)、相談者の市区町村にあるもの、名前の順。建物の場所は、受け持ちの同じ窓口が並んだときの順番にだけ使う
+// (都道府県の窓口が相談者の区に建っていても、市の窓口より先にしない)
+export function localWindowOrder(a: LocalWindowFields, b: LocalWindowFields, k: Pick<SuggestCase, 'municipalityCodes' | 'wards'>): number {
+  const own = k.municipalityCodes?.[0] ?? null
+  const closeness = (c: LocalWindowFields) => (c.serviceScope === 'MUNICIPALITY' ? (wardOfWindow(c, k) === 'OWN' ? 0 : 1) : c.serviceScope === 'PREFECTURE' ? 2 : 3)
+  const branch = (c: LocalWindowFields) => (looksLikeBranch(c.name) ? 1 : 0)
+  const shared = (c: LocalWindowFields) => (c.serviceScope === 'MUNICIPALITY' && c.serviceCodes.length > 1 ? 1 : 0)
+  const near = (c: LocalWindowFields) => (own && c.localGovCode === own ? 0 : 1)
+  return closeness(a) - closeness(b) || branch(a) - branch(b) || shared(a) - shared(b) || near(a) - near(b) || a.name.localeCompare(b.name, 'ja')
+}
+type LocalWindowFields = Pick<SuggestCandidate, 'name' | 'serviceScope' | 'serviceCodes' | 'localGovCode' | 'categories'>
 
 // 自治体でない公的な窓口を種類ごとに 1 つにする。相談者の都道府県の窓口を全国の窓口より先に、同じなら点数の高いもの(#193)。
 // 並びは点数の順(AI が使えないときの決まりの並びに使う)
@@ -361,11 +423,12 @@ export function pickPublicWindows(windows: readonly RankedCandidate[], k: Pick<S
 const EXCLUDED_HOTLINE_CATEGORIES = new Set(['GENERAL_CONSULTATION_HOTLINE'])
 
 // 緊急と判定した個人の相談で、AI に見せる全国の電話窓口か(総合の電話相談と、自治体でない公的な窓口の種類の電話窓口 =
-// 取引かけこみ寺・知財総合支援窓口・外国人在留総合インフォメーションセンターは除く。後者は緊急でない相談の窓口として isPublicFallback で扱う)
+// 取引かけこみ寺・知財総合支援窓口・外国人在留総合インフォメーションセンターは除く。後者は緊急でない相談の窓口として isPublicFallback で扱う。
+// 児童相談所相談専用ダイヤルも、緊急でない相談の番号なので除く)
 export function isUrgentHotline(c: SuggestCandidate, k: SuggestCase): boolean {
   return k.urgent && k.subject === 'PERSON' && c.kind === 'NATIONAL_HOTLINE'
     && !c.categories.some((cat) => EXCLUDED_HOTLINE_CATEGORIES.has(cat))
-    && !hasCategory(c, NON_MUNICIPAL_PUBLIC_CATEGORIES)
+    && !hasCategory(c, [...NON_MUNICIPAL_PUBLIC_CATEGORIES, CHILD_GUIDANCE_HOTLINE_CATEGORY])
     && fitsAudience(c.categories, referralAudience(k.subject)) && servesRegion(c, k)
 }
 
@@ -412,15 +475,24 @@ export function nameKey(name: string): string {
   return name.normalize('NFKC').replace(LEGAL_FORMS, '').replace(/[\s・()（）「」『』]/gu, '').toLowerCase()
 }
 
-// 候補を決まりで絞って並べる。民間の団体を先に、公的な窓口(種類ごとに 1 つ)を後ろに足す。同じ名前の団体は 1 つにする
+// 候補を決まりで絞って並べる。民間の団体を先に、公的な窓口(種類ごとに 1 つ)を後ろに足す。同じ名前の団体・電話窓口は 1 つにする。
+// 公的な窓口は、同じ名前でも種類が違えば残す(番号と出典のページが種類ごとに違うことがあるので、行を分けたまま AI に見せる)。
+// 前は名前の順で先に来た 1 行だけにして、課の持つほかの種類の窓口が無くなっていた。同じ名前が画面に並ばないようにするのは pickSuggestions
 export function rankCandidates(candidates: readonly SuggestCandidate[], k: SuggestCase): RankedCandidate[] {
   const seen = new Set<string>()
   const scored: RankedCandidate[] = []
   const soleInCity = soleCityWindowIds(candidates, k)
-  for (const c of candidates) {
-    if (seen.has(c.id)) continue
-    seen.add(c.id)
-    const tier = isOrganizationCandidate(c, k) ? 'ORGANIZATION' : isPublicFallback(c, k) ? 'PUBLIC' : isLocalGovWindow(c, k) || soleInCity.has(c.id) ? 'LOCAL_GOV' : isUrgentHotline(c, k) ? 'HOTLINE' : null
+  // 受け持ちの児童相談所を決められなければ、児童相談所の種類を外し(ほかの種類を兼ねる窓口は、その種類で残る)、全国の番号を出す
+  const childGuidance = knownChildGuidanceIds(candidates, k)
+  const offersChildHotline = k.subject === 'PERSON' && (k.regionCountry ?? 'JP') === 'JP' && Boolean(k.regionCode) && childGuidance.size === 0
+  for (const original of candidates) {
+    if (seen.has(original.id)) continue
+    seen.add(original.id)
+    const c = childGuidance.has(original.id) || !original.categories.includes(CHILD_GUIDANCE_CATEGORY)
+      ? original : { ...original, categories: original.categories.filter((cat) => cat !== CHILD_GUIDANCE_CATEGORY) }
+    const childHotline = offersChildHotline && c.kind === 'NATIONAL_HOTLINE' && c.categories.includes(CHILD_GUIDANCE_HOTLINE_CATEGORY)
+    const localGov = childHotline || isLocalGovWindow(c, k) || ((soleInCity.has(c.id) || childGuidance.has(c.id)) && localGovWindowType(c.categories, k.subject) !== null)
+    const tier = isOrganizationCandidate(c, k) ? 'ORGANIZATION' : isPublicFallback(c, k) ? 'PUBLIC' : localGov ? 'LOCAL_GOV' : isUrgentHotline(c, k) ? 'HOTLINE' : null
     if (!tier) continue
     const score = relevanceScore(c, k)
     // 決まりの並びで埋めてよい公的な窓口は、相談の大項目と合うものだけ(命にかかわる相談に法テラスを出さない)。
@@ -435,6 +507,7 @@ export function rankCandidates(candidates: readonly SuggestCandidate[], k: Sugge
   scored.sort((a, b) => order(a) - order(b) || b.score - a.score || a.candidate.name.localeCompare(b.candidate.name, 'ja'))
   const names = new Set<string>()
   const ranked = scored.filter((r) => {
+    if (r.tier === 'PUBLIC' || r.tier === 'LOCAL_GOV') return true
     const key = nameKey(r.candidate.name)
     if (names.has(key)) return false
     names.add(key)
@@ -465,7 +538,8 @@ export function candidatesForAi(ranked: readonly RankedCandidate[]): RankedCandi
 // 自治体でない全国の電話窓口(外国人在留総合インフォメーションセンターなど)は「全国の公的な窓口」で、緊急の「全国の電話窓口」とは分ける
 export function aiAreaLabel(r: RankedCandidate, regionCode: string | null): string {
   if (r.tier === 'HOTLINE') return '全国の電話窓口'
-  if (r.tier === 'LOCAL_GOV') return r.candidate.serviceScope === 'MUNICIPALITY' ? '相談者の市区町村の公的な窓口' : '相談者の都道府県の公的な窓口'
+  if (r.tier === 'LOCAL_GOV' && r.candidate.serviceScope !== 'NATIONWIDE') return r.candidate.serviceScope === 'MUNICIPALITY' ? '相談者の市区町村の公的な窓口' : '相談者の都道府県の公的な窓口'
+  if (r.tier === 'LOCAL_GOV') return '全国の公的な窓口'
   if (r.tier === 'PUBLIC') return r.candidate.serviceScope === 'NATIONWIDE' ? '全国の公的な窓口' : '相談者の都道府県の公的な窓口'
   if (r.candidate.serviceScope === 'NATIONWIDE') return '全国'
   if (regionCode && (r.candidate.prefectureCode === regionCode || r.candidate.serviceCodes.includes(regionCode))) return '相談と同じ都道府県'
@@ -474,10 +548,17 @@ export function aiAreaLabel(r: RankedCandidate, regionCode: string | null): stri
 
 // 公的な窓口を AI に見せるときの説明(窓口には団体の調べ = consult_summary が無い)。民間の団体と全国の電話窓口は null
 export function publicWindowDescription(r: RankedCandidate, subject: SubjectType): string | null {
+  if (r.tier === 'LOCAL_GOV' && r.candidate.categories.includes(CHILD_GUIDANCE_HOTLINE_CATEGORY)) return CHILD_GUIDANCE_HOTLINE_DESCRIPTION
   if (r.tier === 'LOCAL_GOV') return localGovWindowDescription(r.candidate.categories, subject)
   if (r.tier !== 'PUBLIC') return null
   const type = publicWindowType(r.candidate)
   return type ? PUBLIC_WINDOW_DESCRIPTIONS[type] ?? null : null
+}
+
+// AI に渡す説明。掲載台帳の行に説明(団体の調べ、または役所の代表番号のように種類の説明では誤りになる窓口に付けたもの)があればそれを、
+// 無ければ窓口の種類の説明を渡す
+export function aiSummary(r: RankedCandidate, consultSummary: string | null | undefined, subject: SubjectType): string | null {
+  return consultSummary ?? publicWindowDescription(r, subject)
 }
 
 // 全国の電話窓口の分け方: 緊急通報(110・119)か、分野の電話窓口か。全国の電話窓口でなければ null
@@ -497,9 +578,17 @@ export function hotlineClass(r: RankedCandidate): 'EMERGENCY' | 'FIELD' | null {
 //   AI が選んだときだけ出す公的な窓口(RULE_FALLBACK_PUBLIC_CATEGORIES にないもの)は、相談に合うかを決まりでは見られないので入れない
 export function pickSuggestions(ranked: readonly RankedCandidate[], aiPicks: readonly { id: string; reason: string | null }[] | null): Suggestion[] {
   const byId = new Map(ranked.map((r) => [r.candidate.id, r]))
+  // 同じ名前の札を 2 つ並べない。先に選ばれたもの(AI の順・決まりの並びの順)の行を使う
+  const shownNames = new Set<string>()
+  const isNewName = (r: RankedCandidate) => {
+    const key = nameKey(r.candidate.name)
+    if (shownNames.has(key)) return false
+    shownNames.add(key)
+    return true
+  }
   if (aiPicks === null) {
     return ranked
-      .filter((r) => r.tier === 'ORGANIZATION' || (r.tier === 'PUBLIC' && isRuleFallbackPublic(r.candidate)))
+      .filter((r) => (r.tier === 'ORGANIZATION' || (r.tier === 'PUBLIC' && isRuleFallbackPublic(r.candidate))) && isNewName(r))
       .slice(0, SUGGESTION_COUNT)
       .map((r, i): Suggestion => ({ id: r.candidate.id, rank: i + 1, reason: null, method: 'RULE' }))
   }
@@ -509,7 +598,7 @@ export function pickSuggestions(ranked: readonly RankedCandidate[], aiPicks: rea
     const r = byId.get(p.id)
     if (!r || chosen.some((s) => s.id === p.id)) continue
     const cls = hotlineClass(r)
-    if (cls && usedClasses.has(cls)) continue
+    if ((cls && usedClasses.has(cls)) || !isNewName(r)) continue
     if (cls) usedClasses.add(cls)
     chosen.push({ id: p.id, rank: 0, reason: p.reason, method: 'AI' })
   }

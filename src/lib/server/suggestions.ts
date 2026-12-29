@@ -19,12 +19,13 @@ import { consulteeWithdrew } from '@/lib/domain/visibility'
 import { loadAddenda } from './caseAddenda'
 import { localGovCategoriesFor, municipalityCodesOf, shortWardName } from '@/lib/domain/localGovWindows'
 import {
+  aiSummary,
+  CHILD_GUIDANCE_HOTLINE_CATEGORY,
   NON_MUNICIPAL_PUBLIC_CATEGORIES,
   aiAreaLabel,
   candidatesForAi,
   goalsOf,
   pickSuggestions,
-  publicWindowDescription,
   rankCandidates,
   type RankedCandidate,
   type Suggestion,
@@ -173,14 +174,16 @@ async function fetchCandidates(k: SuggestCase, body: string): Promise<{ rows: Ca
     embedding
       ? supabaseAdmin.rpc('match_directory_by_embedding', { p_embedding: JSON.stringify(embedding.vector), p_model: embedding.model, p_region: region, p_limit: EMBEDDING_FETCH_LIMIT })
       : Promise.resolve({ data: [], error: null }),
-    // 自治体でない公的な窓口(その種類の全国の電話窓口を含む。全国と同じ都道府県だけ)。民間の団体と一緒に AI に見せる
-    base().in('kind', ['PUBLIC_WINDOW', 'NATIONAL_HOTLINE']).overlaps('categories', [...NON_MUNICIPAL_PUBLIC_CATEGORIES]).limit(50),
+    // 自治体でない公的な窓口(その種類の全国の電話窓口を含む。全国と同じ都道府県だけ)。民間の団体と一緒に AI に見せる。
+    // 児童相談所の全国の番号も引く(受け持ちの児童相談所を決められない相談で使う。決まりは suggestions.ts の knownChildGuidanceIds)
+    base().in('kind', ['PUBLIC_WINDOW', 'NATIONAL_HOTLINE']).overlaps('categories', [...NON_MUNICIPAL_PUBLIC_CATEGORIES, CHILD_GUIDANCE_HOTLINE_CATEGORY]).limit(50),
     // 緊急と判定した相談では、全国の電話窓口も AI に見せる
     k.urgent ? base().eq('kind', 'NATIONAL_HOTLINE').limit(50) : Promise.resolve({ data: [], error: null }),
-    // 相談者の市区町村と都道府県の公的な窓口も AI に見せる(#173・#193)
+    // 相談者の市区町村と都道府県の公的な窓口も AI に見せる(#173・#193)。政令市はほかの区の窓口も引く:
+    // 市に 1 つだけの窓口かを数えるため(soleCityWindowIds)。ほかの区の窓口そのものは決まりが外す
     wantsLocalGov
       ? supabaseAdmin.from('directory_entries').select(CANDIDATE_COLUMNS).eq('visibility', 'PUBLIC').eq('kind', 'PUBLIC_WINDOW')
-        .overlaps('categories', localGovCategories).or(localGovFilter(region, k.municipalityCodes ?? [])).limit(LOCAL_GOV_FETCH_LIMIT)
+        .overlaps('categories', localGovCategories).or(localGovFilter(region, [...(k.municipalityCodes ?? []), ...(k.wards?.others ?? []).map((w) => w.code)])).limit(LOCAL_GOV_FETCH_LIMIT)
       : Promise.resolve({ data: [], error: null }),
   ])
   const failed = [byIndicators, publics, hotlines, localGovs].find((r) => r.error)
@@ -217,8 +220,7 @@ export async function computeSuggestions(k: SuggestCase, body: string, locale: s
       isMinor: k.isMinor,
       candidates: forAi.map((r) => ({
         name: r.candidate.name,
-        // 公的な窓口には団体の調べが無いので、窓口の種類の説明を渡す
-        summary: byId.get(r.candidate.id)?.consult_summary ?? publicWindowDescription(r, k.subject),
+        summary: aiSummary(r, byId.get(r.candidate.id)?.consult_summary, k.subject),
         targets: r.candidate.targets,
         channels: r.candidate.channels,
         area: aiAreaLabel(r, k.regionCode),

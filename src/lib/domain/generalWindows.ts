@@ -7,9 +7,9 @@
 //   - 地域: 相談者の市区町村の社会福祉協議会
 //   - 日本の外の相談、個人と地域で市区町村が分からない相談には出さない(書き足すだけ)。会社はよろず支援拠点が都道府県ごとなので
 //     都道府県が分かれば出す。地区ごとの窓口は、相談者の地区が分からないので出さない(#173 と同じ)。
-//     政令市のほかの区の窓口は出さず、自分の区の窓口を市の窓口より先にする(servesHome・wardOfWindow)
+//     政令市のほかの区の窓口は出さず、自分の区の窓口を市の窓口より先にする(servesHome・localWindowOrder)
 import type { SubjectType } from './intake'
-import { prefectureInName, servesHome, wardOfWindow, type SuggestCandidate, type SuggestCase } from './suggestions'
+import { localWindowOrder, prefectureInName, servesHome, type SuggestCandidate, type SuggestCase } from './suggestions'
 
 export type GeneralWindowRule = {
   // 窓口の種類(directory_entries.categories)。先にあるものほど優先する
@@ -48,20 +48,18 @@ function serves(c: GeneralWindowCandidate, k: GeneralWindowCase, rule: GeneralWi
   return !named || named === k.regionCode
 }
 
-// 分野を問わない窓口を 1 つ選ぶ。種類の優先の順 > 相談者の近く(自分の区の窓口 > 市区町村の窓口)> 名前の順。無ければ null。
+// 分野を問わない窓口を 1 つ選ぶ。種類の優先の順 > 相談者の近くと、全体を受け持つもの(localWindowOrder)。無ければ null。
 // type は選んだ窓口の種類(札の説明の文言を選ぶのに使う)
 export function pickGeneralWindow<C extends GeneralWindowCandidate>(candidates: readonly C[], k: GeneralWindowCase): { candidate: C; type: string } | null {
   const rule = generalWindowRule(k)
   if (!rule) return null
-  const own = k.municipalityCodes?.[0] ?? null
-  const closeness = (c: C) => (own && c.localGovCode === own ? 0 : wardOfWindow(c, k) === 'OWN' ? 0 : 1)
   const typed = candidates
     .filter((c) => serves(c, k, rule))
     .flatMap((c) => {
       const rank = rule.categories.findIndex((cat) => c.categories.includes(cat))
       return rank < 0 ? [] : [{ candidate: c, rank }]
     })
-  typed.sort((a, b) => a.rank - b.rank || closeness(a.candidate) - closeness(b.candidate) || a.candidate.name.localeCompare(b.candidate.name, 'ja'))
+  typed.sort((a, b) => a.rank - b.rank || localWindowOrder(a.candidate, b.candidate, k))
   const best = typed[0]
   return best ? { candidate: best.candidate, type: rule.categories[best.rank] } : null
 }

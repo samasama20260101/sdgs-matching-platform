@@ -26,9 +26,12 @@ import {
   servesRegion,
   servesHome,
   soleCityWindowIds,
+  knownChildGuidanceIds,
+  looksLikeBranch,
   wardOfWindow,
   isLocalGovWindow,
   publicWindowsAfterOrganizations,
+  aiSummary,
   publicWindowDescription,
   candidatesForAi,
   aiAreaLabel,
@@ -662,7 +665,7 @@ assert.deepEqual(pickSuggestions(bizOnlyRanked, [{ id: 'pcyber', reason: 'x' }, 
 // 地域の公的な窓口は種類ごとに 1 つにしたあと、すべて AI に見せる(以前は 20 で切っていて、種類が 30 ほどある所では
 // 都道府県の窓口が名前の順で落ちていた)
 const everyType = LOCAL_GOV_WINDOW_CATEGORIES.map((t) => pubWin(`all-${t}`, t, { name: `東京都 ${t}`, sdgsGoals: [] }))
-const everyRanked = rankCandidates(everyType, person).filter((r) => r.tier === 'LOCAL_GOV')
+const everyRanked = rankCandidates(everyType, { ...person, municipalityCodes: ['131016'] }).filter((r) => r.tier === 'LOCAL_GOV')
 assert.equal(everyRanked.length, localGovCategoriesFor('PERSON').length)
 assert.ok(LOCAL_GOV_WINDOW_CATEGORIES.length > 20)
 assert.ok(everyRanked.some((r) => r.candidate.id === 'all-POLLUTION_COMPLAINT_WINDOW'))
@@ -796,5 +799,131 @@ assert.deepEqual(rankCandidates([jiso], taihaku('PERSON')).map((r) => r.candidat
 assert.deepEqual(rankCandidates([jiso, jiso2], taihaku('PERSON')), [])
 assert.equal(soleCityWindowIds([jiso], { ...taihaku('PERSON'), wards: undefined }).size, 0)
 assert.deepEqual(rankCandidates([sendai('s-fukushi', ['WELFARE_OFFICE'], '仙台市 青葉区保護課')], taihaku('PERSON')), [])
+
+// ---- 受け持ち外の窓口を案内しない(2026-12-30。公開の前の点検で、別の市町村・別の区・地区だけの窓口が出ていた) ----
+const local = (id: string, name: string, categories: string[], prefectureCode: string, serviceCodes: string[], localGovCode: string | null, over: Partial<SuggestCandidate> = {}) =>
+  win({ id, name, categories, prefectureCode, serviceCodes, localGovCode, ...over })
+const at = (regionCode: string, municipalityCodes: string[], wards?: SuggestCase['wards']): SuggestCase => ({
+  subject: 'PERSON', regionCountry: 'JP', regionCode, municipalityCodes, wards, indicators: [], isMinor: false, urgent: false,
+})
+const shown = (cands: SuggestCandidate[], k: SuggestCase) => rankCandidates(cands, k).map((r) => r.candidate.id)
+// 建物の場所では選ばない: 三島村の役場と福祉事務所は鹿児島市にある
+const mishima = local('mishima', '三島村福祉事務所', ['WELFARE_OFFICE'], 'JP-46', ['463035'], '462012')
+const kagoshima = local('kagoshima', '鹿児島市福祉事務所', ['WELFARE_OFFICE'], 'JP-46', ['462012'], '462012')
+assert.deepEqual(shown([mishima], at('JP-46', ['462012'])), [])
+assert.deepEqual(shown([mishima, kagoshima], at('JP-46', ['462012'])), ['kagoshima'])
+assert.deepEqual(shown([mishima, kagoshima], at('JP-46', ['463035'])), ['mishima'])
+// 受け持ちの区で選ぶ: 名前に「区」の字が無い区の福祉事務所。市に 1 つだけ載っていても、ほかの区の人には出さない
+const kobe = (own: string) => {
+  const all = [{ code: '281018', name: '東灘区' }, { code: '281077', name: '須磨区' }]
+  return at('JP-28', [own, '281000'], { own: all.find((w) => w.code === own)!, others: all.filter((w) => w.code !== own) })
+}
+const suma = local('suma', '神戸市 須磨福祉事務所', ['WELFARE_OFFICE'], 'JP-28', ['281077'], null)
+const higashinada = local('higashinada', '神戸市 東灘福祉事務所', ['WELFARE_OFFICE'], 'JP-28', ['281018'], null)
+assert.deepEqual(shown([suma], kobe('281018')), [])
+assert.deepEqual(shown([suma, higashinada], kobe('281018')), ['higashinada'])
+assert.deepEqual(shown([suma, higashinada], kobe('281077')), ['suma'])
+// 県の事務所が市の中にあっても、受け持ちが近くの町だけなら市の窓口に数えない(市に 1 つだけの窓口の数え方も同じ)
+const kenmin = local('kenmin', '兵庫県 県民局福祉課', ['SELF_RELIANCE_SUPPORT'], 'JP-28', ['283011'], '281077')
+const cityOnly = local('city-only', '神戸市 くらしの相談窓口', ['SELF_RELIANCE_SUPPORT'], 'JP-28', ['281000'], '281077')
+assert.deepEqual(shown([kenmin], kobe('281018')), [])
+assert.deepEqual(shown([kenmin, cityOnly], kobe('281018')), ['city-only'])
+// 受け持ちに区が書いてあれば、建物がほかの区にあってもその区の窓口
+assert.equal(wardOfWindow({ localGovCode: '281077', name: '神戸市 東灘福祉事務所', serviceCodes: ['281018'] }, kobe('281018')), 'OWN')
+assert.equal(wardOfWindow({ localGovCode: '281018', name: '神戸市 須磨福祉事務所', serviceCodes: ['281077'] }, kobe('281018')), 'OTHER')
+// 地区だけの窓口は出さず、名前だけで支所と分かる窓口は、全体の窓口の後ろにする(名前の順では前に来る)
+const setagaya = at('JP-13', ['131121'])
+const todoroki = local('todoroki', '等々力まちづくりセンター', ['COMPREHENSIVE_WELFARE_CONSULTATION'], 'JP-13', ['131121'], '131121', { serviceScope: 'DISTRICT' })
+assert.deepEqual(shown([todoroki], setagaya), [])
+const whole = local('whole', '世田谷区 福祉の相談窓口', ['COMPREHENSIVE_WELFARE_CONSULTATION'], 'JP-13', ['131121'], null)
+const branch = local('branch', '世田谷区 玉川支所', ['COMPREHENSIVE_WELFARE_CONSULTATION'], 'JP-13', ['131121'], '131121')
+assert.equal(looksLikeBranch(branch.name), true)
+assert.deepEqual(shown([branch, whole, todoroki], setagaya), ['whole'])
+assert.deepEqual(shown([branch], setagaya), ['branch'])
+
+// 児童相談所: 受け持ちを決められないときは、名前の順の 1 つでなく全国の番号(かけた人の地域の児童相談所につながる)を出す
+const childDial = org({ id: 'dial', name: '児童相談所相談専用ダイヤル', kind: 'NATIONAL_HOTLINE', categories: ['CHILD_GUIDANCE_HOTLINE'], prefectureCode: null, serviceScope: 'NATIONWIDE', serviceCodes: [], indicators: [], sdgsGoals: [16], acceptsConsultation: 'UNKNOWN' })
+const prefJiso = (id: string, categories = ['CHILD_GUIDANCE_CENTER']) => local(id, `石川県${id}`, categories, 'JP-17', ['JP-17'], null, { serviceScope: 'PREFECTURE' })
+const kanazawaJiso = local('kanazawa', '金沢市こども相談センター', ['CHILD_GUIDANCE_CENTER'], 'JP-17', ['172014'], '172014')
+const nanao = at('JP-17', ['172022'])
+const kanazawa = at('JP-17', ['172014'])
+const chuoJiso = prefJiso('中央児童相談所')
+const nanaoJiso = prefJiso('七尾児童相談所')
+assert.deepEqual(shown([chuoJiso, nanaoJiso, childDial], nanao), ['dial'])
+assert.deepEqual(shown([chuoJiso, childDial], nanao), ['中央児童相談所'])
+assert.deepEqual(shown([chuoJiso, nanaoJiso, kanazawaJiso, childDial], kanazawa), ['kanazawa'])
+assert.deepEqual(shown([chuoJiso, childDial], { ...nanao, municipalityCodes: [] }), ['dial'])
+// ほかの種類を兼ねる窓口は、その種類で残る
+const both = prefJiso('女性相談支援センター', ['CHILD_GUIDANCE_CENTER', 'WOMEN_SUPPORT_CENTER'])
+const bothRanked = rankCandidates([both, nanaoJiso, childDial], nanao)
+assert.deepEqual(bothRanked.map((r) => [r.candidate.id, r.candidate.categories]), [['女性相談支援センター', ['WOMEN_SUPPORT_CENTER']], ['dial', ['CHILD_GUIDANCE_HOTLINE']]])
+// 政令市: 市に 1 つならどの区の人にも。2 つ以上あれば、受け持ちの区が書いてあるものだけ(建物のある区では決めない)
+assert.deepEqual(shown([jiso, childDial], taihaku('PERSON')), ['s-jiso'])
+assert.deepEqual(shown([jiso, jiso2, chuoJiso, childDial], taihaku('PERSON')), ['dial'])
+assert.deepEqual(shown([sendai('here', ['CHILD_GUIDANCE_CENTER'], '仙台市西部児童相談所', '041041'), jiso2, childDial], taihaku('PERSON')), ['dial'])
+assert.deepEqual([...knownChildGuidanceIds([{ ...jiso, serviceCodes: ['041041'] }, { ...jiso2, serviceCodes: ['041025'] }], taihaku('PERSON'))], ['s-jiso'])
+assert.equal(knownChildGuidanceIds([{ ...jiso2, serviceCodes: ['041025'] }], taihaku('PERSON')).size, 0)
+// AI には全国の公的な窓口として、説明を付けて見せる。緊急の電話窓口としては出さず、「189」は今までどおり緊急のときだけ
+const dialRanked = rankCandidates([chuoJiso, nanaoJiso, childDial, childHotline], nanao)
+assert.deepEqual(dialRanked.map((r) => [r.candidate.id, r.tier]), [['dial', 'LOCAL_GOV']])
+assert.equal(aiAreaLabel(dialRanked[0], 'JP-17'), '全国の公的な窓口')
+assert.ok(publicWindowDescription(dialRanked[0], 'PERSON')?.includes('児童相談所'))
+assert.deepEqual(rankCandidates([kanazawaJiso, childDial, childHotline], { ...kanazawa, urgent: true }).map((r) => [r.candidate.id, r.tier]), [['kanazawa', 'LOCAL_GOV'], ['c189', 'HOTLINE']])
+// 地域・会社の相談と、日本の外・都道府県の分からない相談には出さない
+for (const subject of ['COMMUNITY', 'COMPANY', 'NATION'] as const) assert.deepEqual(shown([childDial], { ...nanao, subject }), [], subject)
+assert.deepEqual(shown([childDial], { ...nanao, regionCountry: 'US' }), [])
+assert.deepEqual(shown([childDial], { ...nanao, regionCode: null, municipalityCodes: [] }), [])
+
+// ---- 同じ名前で種類の違う窓口(2026-12-30。鹿児島市の林業・萩市の総合相談・板橋区の児童相談所が、同じ名前の別の行に隠れていた) ----
+const typesShown = (cands: SuggestCandidate[], k: SuggestCase) => rankCandidates(cands, k).map((r) => [r.candidate.id, ...r.candidate.categories])
+const kagoshimaCity = at('JP-46', ['462012'])
+const wildlifeRow = local('wildlife', '鹿児島市 生産流通課', ['MUNICIPAL_WILDLIFE_DAMAGE_WINDOW'], 'JP-46', ['462012'], '462012')
+const forestryRow = local('forestry', '鹿児島市 生産流通課', ['MUNICIPAL_FORESTRY_WINDOW'], 'JP-46', ['462012'], '462012')
+// どちらの並びで引いても、種類ごとの行(番号とページが違う)が両方残る
+for (const rows of [[wildlifeRow, forestryRow], [forestryRow, wildlifeRow]]) assert.deepEqual(typesShown(rows, kagoshimaCity).map((t) => t[1]).sort(), ['MUNICIPAL_FORESTRY_WINDOW', 'MUNICIPAL_WILDLIFE_DAMAGE_WINDOW'])
+const hagi = at('JP-35', ['352047'])
+const hagiRows = [local('jiritsu', '萩市社会福祉協議会', ['SELF_RELIANCE_SUPPORT'], 'JP-35', ['352047'], '352047'), local('sogo', '萩市社会福祉協議会', ['MUNICIPAL_SOCIAL_WELFARE_COUNCIL', 'COMPREHENSIVE_WELFARE_CONSULTATION'], 'JP-35', ['352047'], '352047')]
+assert.deepEqual(shown(hagiRows, hagi).sort(), ['jiritsu', 'sogo'])
+const itabashi = at('JP-13', ['131199'])
+const itabashiRows = [local('family', '板橋区子ども家庭総合支援センター', ['CHILD_FAMILY_CENTER'], 'JP-13', ['131199'], '131199'), local('jiso', '板橋区子ども家庭総合支援センター', ['CHILD_GUIDANCE_CENTER'], 'JP-13', ['131199'], '131199')]
+assert.deepEqual(shown([...itabashiRows, childDial], itabashi).sort(), ['family', 'jiso'])
+// 種類も同じなら 1 つのまま
+assert.equal(shown([forestryRow, { ...forestryRow, id: 'forestry-2' }], kagoshimaCity).length, 1)
+// 画面には同じ名前を 2 つ並べない。AI が先に選んだ種類の行を出し、空いた所にはほかの名前のものが入る
+const twins = rankCandidates([...hagiRows, local('hagi-bohan', '萩市 防災課', ['MUNICIPAL_FORESTRY_WINDOW'], 'JP-35', ['352047'], '352047')], hagi)
+const pickIds = (ids: string[]) => pickSuggestions(twins, ids.map((id) => ({ id, reason: null }))).map((s) => s.id)
+assert.deepEqual(pickIds(['sogo', 'jiritsu', 'hagi-bohan']), ['sogo', 'hagi-bohan'])
+assert.deepEqual(pickIds(['jiritsu', 'sogo']), ['jiritsu'])
+// 民間の団体と同じ名前の窓口も、画面では 1 つ
+const sameNameOrg = org({ id: 'hagi-org', name: '社会福祉法人 萩市社会福祉協議会', prefectureCode: 'JP-35', serviceScope: 'PREFECTURE', serviceCodes: ['JP-35'], sdgsGoals: [1] })
+const withOrg = rankCandidates([sameNameOrg, ...hagiRows], { ...hagi, indicators: ['1.2.1'] })
+assert.deepEqual(withOrg.map((r) => r.candidate.id).sort(), ['hagi-org', 'jiritsu', 'sogo'])
+assert.equal(pickSuggestions(withOrg, ['sogo', 'hagi-org'].map((id) => ({ id, reason: null }))).length, 1)
+assert.equal(pickSuggestions(withOrg, null).length, 1)
+
+// 都道府県の窓口が相談者の区に建っていても、市の窓口を先にする
+const cityMental = local('city-mental', '神戸市 こころの健康センター', ['MENTAL_HEALTH_WELFARE_CENTER'], 'JP-28', ['281000'], '281077')
+const prefMental = local('pref-mental', '兵庫県 精神保健福祉センター', ['MENTAL_HEALTH_WELFARE_CENTER'], 'JP-28', ['JP-28'], '281018', { serviceScope: 'PREFECTURE' })
+assert.deepEqual(shown([prefMental, cityMental], kobe('281018')), ['city-mental'])
+
+// 市だけを受け持つ窓口を、いくつもの市区町村を受け持つ都道府県の出先や共同設置の窓口より先にする(名前の順では出先が先になっていた)
+const ownDv = local('own-dv', '武豊町福祉課', ['WOMEN_DV_MUNICIPAL_WINDOW'], 'JP-23', ['234478'], null)
+const branchDv = local('branch-dv', '愛知県女性相談支援センター 知多駐在室', ['WOMEN_DV_MUNICIPAL_WINDOW'], 'JP-23', ['232050', '234478'], '234478')
+assert.deepEqual(shown([branchDv, ownDv], at('JP-23', ['234478'])), ['own-dv'])
+assert.deepEqual(shown([branchDv, ownDv], at('JP-23', ['232050'])), ['branch-dv'])
+
+// 役所の代表番号の行: 種類の説明(福祉事務所そのもの)でなく、行に付けた説明を AI に渡す。AI が書いた理由はその行に付く
+const cityHall = local('city-hall', '大田区役所(代表)', ['WELFARE_OFFICE'], 'JP-13', ['131113'], '131113')
+const hallText = '区役所の代表電話です。生活の相談を受ける福祉事務所は、地区ごとに分かれています。'
+const hallRanked = rankCandidates([cityHall], at('JP-13', ['131113']))
+assert.equal(aiSummary(hallRanked[0], hallText, 'PERSON'), hallText)
+assert.equal(aiSummary(hallRanked[0], null, 'PERSON'), publicWindowDescription(hallRanked[0], 'PERSON'))
+const hallPrompt = buildSuggestPrompt({
+  subject: 'PERSON', fencedText: '<consultation>家賃が払えない</consultation>', locale: 'en', isMinor: false,
+  candidates: hallRanked.map((r) => ({ name: r.candidate.name, summary: aiSummary(r, hallText, 'PERSON'), targets: [], channels: [], area: aiAreaLabel(r, 'JP-13') })),
+})
+assert.ok(hallPrompt.user.includes(`名前: 大田区役所(代表)\n  受けている相談: ${hallText}`))
+const hallPicks = parseSuggestPicks({ needs: ['rent'], picks: [{ id: 'c1', reason: 'Call the city office and ask which welfare office covers your address.' }], drop: [] }, hallRanked.map((r) => r.candidate.id))
+assert.deepEqual(pickSuggestions(hallRanked, hallPicks).map((p) => [p.id, p.reason]), [['city-hall', 'Call the city office and ask which welfare office covers your address.']])
 
 console.log('suggestions: ok')
