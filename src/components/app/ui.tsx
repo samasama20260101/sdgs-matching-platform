@@ -439,6 +439,22 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   return <p role="alert" className="m-0 rounded-tool bg-coral-soft px-4 py-3 text-body text-coral-ink">{children}</p>
 }
 
+// 操作が済んだことを、その場の文と読み上げの両方で知らせる欄。何もないあいだも置いておく(読み上げる欄が先に画面にないと、あとから入れた文が読まれないことがある)。
+// 開いたときから文があるとき(済んだあとで開き直した)は、読み上げでは知らせない
+export function Notified({ children }: { children: ReactNode }) {
+  const [late] = useState(!children)
+  return <div role={late ? 'status' : undefined} className="empty:sr-only">{children}</div>
+}
+
+// 済んだことの 1 行。欄や行が消える操作のあとに、その場所に出す
+export function DoneNote({ children }: { children: ReactNode }) {
+  return (
+    <Notified>
+      {children && <p className="m-0 flex items-start gap-2 text-body leading-[1.7] text-leaf-ink"><LineIcon name="check" size={20} className="h-[1.7em] shrink-0" /><span className="min-w-0 wrap-anywhere">{children}</span></p>}
+    </Notified>
+  )
+}
+
 export function Spinner() {
   const t = useTranslations('app.common')
   return (

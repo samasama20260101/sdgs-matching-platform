@@ -17,7 +17,7 @@ import { useReadyMe } from '@/components/app/SessionProvider'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { ReissueHandover } from '@/components/support/ReissueHandover'
 import { SupporterConsentPanel } from '@/components/support/SupporterConsent'
-import { Button, Chip, chipOff, chipOn, cx, Disclosure, ErrorNote, Facts, Frame, Heading, Lamps, Lead, MoreMenu, Opened, SectionLabel, spacingOf, Spinner, TextArea, Tip } from '@/components/app/ui'
+import { Button, Chip, chipOff, chipOn, cx, Disclosure, DoneNote, ErrorNote, Facts, Frame, Heading, Lamps, Lead, MoreMenu, Notified, Opened, SectionLabel, spacingOf, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Thread } from '@/components/thread/Thread'
 import { AskedReferrals, Referrals } from '@/components/consult/Referrals'
@@ -288,6 +288,8 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
   const label = useIndicatorLabel()
   const params = useSearchParams()
   const [error, setError] = useState<string | null>(null)
+  // 見送った申し出(見送ると、その申し出が一覧から消える)
+  const [passed, setPassed] = useState<string | null>(null)
   // 「その他の操作」で開いた枠
   const [opened, setOpened] = useState<'cancel' | 'reissue' | null>(null)
   const outcomeOpen = useReadyMe()?.caseOutcomeOpen === true
@@ -298,10 +300,12 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
   // 個人の支え手の顔写真(#178)。見てよいかは API が毎回確かめる
   const images = usePrivateImages((data?.case.offers ?? []).filter((o) => o.facePhoto).map((o) => facePhotoPath(id, o.id)))
 
-  const actOnOffer = async (offerId: string, action: 'accept' | 'decline') => {
+  const actOnOffer = async (offer: ConsulteeOffer, action: 'accept' | 'decline') => {
     setError(null)
+    setPassed(null)
     try {
-      await apiFetch(`/api/cases/${id}/offers/${offerId}`, { method: 'POST', json: { action } })
+      await apiFetch(`/api/cases/${id}/offers/${offer.id}`, { method: 'POST', json: { action } })
+      if (action === 'decline') setPassed(tOffers('passed', { name: offer.kind === 'INDIVIDUAL' ? tOffers('individualShort', { name: offer.name }) : offer.name }))
       await reload()
     } catch (e) {
       setError(tOffers(e instanceof ApiError && e.code === 'MAX_REACHED' ? 'full' : e instanceof ApiError && e.code === 'SUPPORTER_UNAVAILABLE' ? 'unavailable' : 'failed'))
@@ -367,6 +371,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
             onBack={() => setOpened(null)}
             onDone={async () => {
               setOpened(null)
+              setPassed(null)
               await reload()
             }}
           />
@@ -393,12 +398,17 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
           <span className="flex flex-col gap-1"><span className="text-lead font-bold">{t('resolved')}</span>{c.thanked && <span className="text-body">{t('thanksSent')}</span>}</span>
         </p>
       )}
+      {/* 取り消したこと。支え手とやりとりしていた相談は、押したボタンと同じ「終える」で書く */}
+      <Notified>
+        {c.status === 'CANCELLED' && <p className="m-0 rounded-tool border-2 border-line-strong bg-paper p-4 text-lead font-bold">{chosen.length > 0 ? t('ended') : t('cancelled')}</p>}
+      </Notified>
       {c.status === 'RESOLVED' && !c.thanked && data.canDecide && c.canThank && <ThanksPanel caseId={c.id} onDone={reload} />}
       {outcomeOpen && c.status === 'RESOLVED' && !c.outcome && data.canDecide && <OutcomePanel caseId={c.id} draft={outcomeDraft} onDone={reload} />}
 
+      <DoneNote>{passed}</DoneNote>
       {choosing && (
         <Frame kind="turn" title={<span className="whitespace-nowrap">{tOffers('arrived', { count: waiting.length })}</span>} aside={<span className="flex items-center gap-2 text-note">{room}<Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip></span>} list>
-          {waiting.map((o) => <OfferCard key={o.id} offer={o} face={images.get(facePhotoPath(id, o.id))} canChoose={data.canDecide} full={full} onAct={(a) => actOnOffer(o.id, a)} />)}
+          {waiting.map((o) => <OfferCard key={o.id} offer={o} face={images.get(facePhotoPath(id, o.id))} canChoose={data.canDecide} full={full} onAct={(a) => actOnOffer(o, a)} />)}
         </Frame>
       )}
 

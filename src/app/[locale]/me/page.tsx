@@ -360,6 +360,7 @@ export default function MePage() {
   const t = useTranslations('app.me')
   const tMfa = useTranslations('app.mfa')
   const [mfaOpen, setMfaOpen] = useState(false)
+  const [answered, setAnswered] = useState<string | null>(null)
   const { refresh, signOut, canSupport } = useSession()
   const router = useRouter()
   return (
@@ -367,7 +368,7 @@ export default function MePage() {
       {(me) => (
         <AppFrame>
           <Heading>{t('title')}</Heading>
-          <Invitations />
+          <Invitations answered={answered} setAnswered={setAnswered} />
           <Rows>
             <ProfileRow person={me.person} onSaved={refresh} />
             <TextSizeRow />

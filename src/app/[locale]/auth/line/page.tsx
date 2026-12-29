@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { takeSuccessors } from '@/lib/client/lineLogin'
+import { markWithdrawn } from '@/lib/client/withdrawnNotice'
 import { useRouter } from '@/i18n/navigation'
 import { useSession } from '@/components/app/SessionProvider'
 import { SessionTrouble } from '@/components/app/RequireMe'
@@ -59,6 +60,7 @@ export default function LineReauthPage() {
         if (res.action === 'withdraw') {
           setWithdrawn(true)
           await signOut()
+          markWithdrawn()
           router.replace('/')
         } else {
           // 画面の中の移動で戻るので、共有している「マイページ」の情報(ログインの方法)を読み直してから移る

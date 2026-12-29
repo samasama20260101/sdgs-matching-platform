@@ -101,6 +101,9 @@
     "lockedTipLabel": "About verification"
   },
   "case": {
+    "withdrawn": "You withdrew your offer",
+    "stopped": "You stopped supporting this request",
+    "invitationDeclined": "You declined the invitation",
     "person": "Request from an individual",
     "words": "The request",
     "since": "Since when",
@@ -559,6 +562,8 @@
     "noRecordRecruit": "You have no record yet. You get one when a request you helped with is resolved, or when a support organization confirms that you volunteered. Then you can save a certificate."
   },
   "invitations": {
+    "accepted": "You are now a member of {name}",
+    "declined": "You declined the invitation from {name}",
     "title": "{name} has invited you",
     "lead": "If you accept, you can respond to requests from people who need help as a member of this support organization.",
     "underAge": "You can accept this as a supporter from age 18. You can still decline it.",

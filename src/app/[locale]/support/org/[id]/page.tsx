@@ -8,7 +8,7 @@ import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useReadyMe } from '@/components/app/SessionProvider'
-import { Button, Chip, ErrorNote, Heading, Lead, Rows, SelectField, Spinner, TextArea, TextField, Tip } from '@/components/app/ui'
+import { Button, Chip, DoneNote, ErrorNote, Heading, Lead, Rows, SelectField, Spinner, TextArea, TextField, Tip } from '@/components/app/ui'
 import { ServiceAreaPicker, isAreaChoiceComplete, useRegions, type AreaChoice } from '@/components/support/ServiceAreaPicker'
 import { OrgPhotoEditor } from '@/components/support/OrgPhotoEditor'
 import { AreaPicker } from '@/components/support/AreaPicker'
@@ -94,10 +94,12 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
   const [editing, setEditing] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const startEdit = () => {
     setPicked(areas)
     setError(null)
+    setSaved(null)
     setEditing(true)
   }
   const save = async () => {
@@ -107,6 +109,7 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
       await apiFetch(`/api/support/orgs/${id}`, { method: 'PATCH', json: { issueAreas: picked } })
       await onSaved()
       setEditing(false)
+      setSaved(t('saved'))
     } catch {
       setError(t('saveFailed'))
     } finally {
@@ -143,6 +146,7 @@ function IssueAreas({ id, areas, canEdit, onSaved }: { id: string; areas: string
           <ErrorNote>{error}</ErrorNote>
         </>
       )}
+      <DoneNote>{saved}</DoneNote>
     </FormSection>
   )
 }

@@ -8,10 +8,11 @@ import { useSearchParams } from 'next/navigation'
 import { Link, useRouter } from '@/i18n/navigation'
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher'
 import { useSession } from '@/components/app/SessionProvider'
+import { useWithdrawnNotice } from '@/lib/client/withdrawnNotice'
 import { Footer } from '@/components/app/Footer'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Mark } from '@/components/app/Mark'
-import { cx, SectionLabel } from '@/components/app/ui'
+import { cx, Notified, SectionLabel } from '@/components/app/ui'
 
 // 夜の海に灯がひとつともり、輪が広がる。題の面の飾り
 function Light() {
@@ -54,6 +55,8 @@ function EntryInner() {
   const { state, mode } = useSession()
   const router = useRouter()
   const params = useSearchParams()
+  // 退会してここへ移ってきた(1 回だけ)
+  const withdrawn = useWithdrawnNotice()
   // 本屋などの相談所の QR から来たとき(相談所コード)。コードは相談を書く画面まで持っていき、相談に記録する
   const shop = params.get('shop')
 
@@ -88,6 +91,9 @@ function EntryInner() {
       </header>
       <main className="flex min-w-0 flex-col px-6 py-6 max-[22.5rem]:px-4 desk:px-16 desk:py-4">
         <div className="hidden justify-end desk:flex">{tools(false)}</div>
+        <Notified>
+          {withdrawn && <p className="m-0 mb-6 flex items-center gap-2 rounded-tool border-2 border-leaf bg-leaf-soft p-4 text-lead font-bold text-leaf-ink desk:mt-6"><LineIcon name="check" size={20} className="shrink-0" />{t('withdrawn')}</p>}
+        </Notified>
         <nav aria-label={t('entriesLabel')} className="flex flex-col gap-4 desk:my-auto desk:py-8">
           {shop && <span className="text-body text-leaf-ink">{t('fromShop')}</span>}
           <SectionLabel>{t('whose')}</SectionLabel>

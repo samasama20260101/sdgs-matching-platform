@@ -178,6 +178,7 @@
     "toContact": "Contact us"
   },
   "entry": {
+    "withdrawn": "You have left the service",
     "fromShop": "You opened this page from a help point QR code",
     "title": "Tell us<br></br>what's troubling you",
     "lead": "We won't ask for your real name or phone number. We'll connect you with supporters and support organizations you can talk to.",
