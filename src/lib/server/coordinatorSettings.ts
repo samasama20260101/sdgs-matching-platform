@@ -4,6 +4,7 @@ import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { todayInTokyo } from '@/lib/domain/age'
 import { isContractActive, type AssignmentInput } from '@/lib/domain/coordinator'
+import { coordinatorTerms } from '@/lib/coordinatorApplications'
 import { loadTeams, type CoordinatorContext } from './coordinator'
 
 export const TEAM_MAX = 30
@@ -72,6 +73,8 @@ export async function loadSettings(ctx: CoordinatorContext) {
     requested: own.find((c) => c.status === 'REQUESTED') ?? null,
     // 請求は、前の契約の分もまとめて新しい順に出す
     invoices: own.flatMap((c) => c.invoices).sort((a, b) => b.billedOn.localeCompare(a.billedOn)),
+    // 本契約の申し込みで同意してもらう約款。決まっていなければ null(申し込みを受けない)
+    terms: coordinatorTerms(),
     annual: (plans ?? []).find((p) => p.plan === 'ANNUAL') ?? null,
   }
 }

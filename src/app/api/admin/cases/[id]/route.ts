@@ -8,6 +8,8 @@ import { requireAdmin } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { optionsFor, type SubjectType } from '@/lib/domain/intake'
+import { isUnhandedProxy } from '@/lib/domain/organizationContact'
+import { consulteeWithdrew } from '@/lib/domain/visibility'
 import { normalizeReasons, markSensitiveByAdmin } from '@/lib/domain/sensitivity'
 import { areaLabels } from '@/lib/server/opsNotifyFormat'
 import { withoutUnchoosable } from '@/lib/server/offerStanding'
@@ -107,6 +109,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       entryCode: c.entry_code,
       proxyName: c.proxy_organization_id ? orgName.get(c.proxy_organization_id) ?? null : null,
       consulteeName: (users.data ?? []).find((u) => u.id === consulteeId)?.display_name ?? null,
+      // 本人がまだ引き継いでいない代理の相談。引き継ぎコードを発行できる(handover-code/route.ts)
+      unhandedProxy: isUnhandedProxy(c) && !consulteeWithdrew(c) && (c.status === 'OPEN' || c.status === 'MATCHED'),
       proxyDisplayName: intake.proxy_display_name ?? null,
       locale: c.locale,
       country: c.region_country,

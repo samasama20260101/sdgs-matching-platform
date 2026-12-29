@@ -266,6 +266,22 @@ test('経過を保存できなくても、命・暴力の言葉があれば運�
   assert.equal((await act({ action: 'outcome', outcome: HEAVY })).status, 409)
   await runAfter()
   assert.deepEqual([written(), ops], ['OUTCOME4落ち着いた', [alert(false)]])
+  // 文を変えて続けて・同時に送っても、知らせは増えない。言葉のない文も同じ
+  await Promise.all([1, 2, 3].map((n) => act({ action: 'outcome', outcome: `${HEAVY}${n}` })))
+  assert.equal((await act({ action: 'outcome', outcome: '死にたい' })).status, 409)
+  await runAfter()
+  assert.deepEqual([written(), ops.length], ['OUTCOME4落ち着いた', 1])
+})
+
+test('別の経過を同時に送っても、運営への知らせは 1 回。言葉のない別の文では、回数を使わない', { skip }, async () => {
+  settled()
+  await act({ action: 'outcome', outcome: '落ち着いた' })
+  await act({ action: 'outcome', outcome: '別の文' })
+  await runAfter()
+  assert.deepEqual(ops, [])
+  await Promise.all([1, 2, 3].map((n) => act({ action: 'outcome', outcome: `${HEAVY}${n}` })))
+  await runAfter()
+  assert.deepEqual(ops, [alert(false)])
 })
 
 test('保存が返ってこないときは、5 秒で打ち切って解決を返す。あとから保存されていたら、同じ文の押し直しは保存済みとして扱う', { skip }, async () => {

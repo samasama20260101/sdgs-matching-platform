@@ -4,7 +4,7 @@
 //   - 5 件以上の数は、そのまま出す。期間や地域を切り替えた引き算で少ない数が分かることはあるが、分かるのは地域・社会課題・時期だけで、
 //     名前や本文は出ない。5 件ごとの切り捨て(23 → 20)は、増減が見えず報告にも使えないのでやめた(2026-12-22)
 //   - 伏せた数からは割合も出さない
-import { AREA_GOALS, caseAreaGoals, type AreaSubject } from './supportAreas'
+import { AREA_GOALS, AREA_SUBJECTS, caseAreaGoals, type AreaSubject } from './supportAreas'
 
 export const MIN_COUNT = 5
 // null = 5 件に満たない数。画面と CSV では「5 件未満」と出す
@@ -149,6 +149,86 @@ export function heatLevel(cell: HeatCell, mode: HeatMode): 0 | 1 | 2 | 3 | 4 {
   if (value === null) return 0
   const over = HEAT_STEPS[mode].filter((s) => value >= s).length
   return (over + 1) as 1 | 2 | 3 | 4
+}
+
+// ---------------------------------------------------------------------------
+// レポート(団体の外にも渡る紙)
+// ---------------------------------------------------------------------------
+// 画面より 1 段厳しく伏せる: 5 件未満の数に加えて、紙に載せたほかの数との引き算で 5 件未満と分かる数も伏せる(どちらも null = 「—」)。
+// 計算が閉じるように、載せる数は入れ子になる分だけにする: 全体 ⊃ 状態別 / 全体 ⊃ 相談者の種類 ⊃ 地域。
+// 地域ごとの合計は載せない(種類ごとの合計と両方あると、縦と横の引き算を組み合わせて分かることがある)。割合も載せない
+
+// 重ならない内訳。載せる数を全体から引いた残り(伏せた分と、内訳に入らない分)が 5 件に満たないあいだ、いちばん小さい数から伏せる。
+// すべて載せて残りが 0 のときだけは、そのままでよい
+export function suppressParts(total: number, parts: readonly number[]): SafeCount[] {
+  if (total < MIN_COUNT) return parts.map(() => null)
+  const shown = parts.map(safeCount)
+  for (;;) {
+    const rest = total - shown.reduce<number>((sum, n) => sum + (n ?? 0), 0)
+    if (rest >= MIN_COUNT || (rest === 0 && !shown.includes(null))) return shown
+    const least = Math.min(...shown.flatMap((n) => (n === null ? [] : [n])))
+    shown[shown.indexOf(least)] = null
+  }
+}
+
+// 入れ子の数(内側から順に。自分の市 ⊂ 同じ都道府県)。隣り合う数の差が 5 件に満たなければ、外側を伏せる。いちばん外の全体は、呼ぶ側が載せる
+export function suppressNested(total: number, insideOut: readonly number[]): SafeCount[] {
+  let last = -MIN_COUNT
+  return insideOut.map((n) => {
+    if (n < MIN_COUNT || n - last < MIN_COUNT || total - n < MIN_COUNT) return null
+    last = n
+    return n
+  })
+}
+
+// 1 件に複数付く社会課題。全体から引いた数・全体から合計を引いた数が 1〜4 件になるあいだ、伏せる。
+// zeroTells: 残りが 0 件だと分かることも避ける(total に、伏せた種類の相談が混ざっているとき)
+export function suppressOverlapping(total: number, counts: readonly number[], zeroTells = false): SafeCount[] {
+  const few = (n: number) => n < MIN_COUNT && (zeroTells ? n >= 0 : n > 0)
+  const shown = counts.map((n) => (total < MIN_COUNT || few(total - n) ? null : safeCount(n)))
+  while (few(total - shown.reduce<number>((sum, n) => sum + (n ?? 0), 0)) && shown.some((n) => n !== null)) {
+    const least = Math.min(...shown.flatMap((n) => (n === null ? [] : [n])))
+    shown[shown.indexOf(least)] = null
+  }
+  return shown
+}
+
+export type StatsReport = {
+  total: SafeCount
+  states: Record<StatsState, SafeCount>
+  // 相談者の種類ごとの件数と、その地域ごとの内訳(cells は columns と同じ順)
+  // 社会課題は、載せられる数だけを多い順に。hidden = ほかに載せていない社会課題がある
+  subjects: Record<AreaSubject, { total: SafeCount; cells: SafeCount[]; issues: { goal: number; count: number }[]; hidden: boolean }>
+}
+
+// cases: 選んだ範囲の相談 / nested: columns が入れ子(内側から順に)。そうでなければ、columns は重ならない
+export function reportData(cases: readonly StatsCase[], columns: readonly StatsColumn[], nested: boolean): StatsReport {
+  const counted = cases.filter((c) => statsState(c) !== null)
+  const states = suppressParts(counted.length, STATS_STATES.map((s) => counted.filter((c) => statsState(c) === s).length))
+  const bySubjects = AREA_SUBJECTS.map((subject) => ({ subject, ...bySubject(counted, subject) }))
+  const totals = suppressParts(counted.length, bySubjects.map((s) => s.own.length))
+  const rest = counted.length - totals.reduce<number>((sum, n) => sum + (n ?? 0), 0)
+  return {
+    total: safeCount(counted.length),
+    states: Object.fromEntries(STATS_STATES.map((s, i) => [s, states[i]])) as StatsReport['states'],
+    subjects: Object.fromEntries(bySubjects.map(({ subject, own, hits }, i) => {
+      // 種類ごとの件数を伏せたときは、紙から計算できる残り(全体 − 載せた種類の件数)を基準に、内訳を伏せる。
+      // 小さい順に伏せるので、伏せた種類のうち 5 件以上あるのは多くて 1 つ。ほかの伏せた種類は、内訳もすべて 5 件未満になる
+      const hiddenTotal = totals[i] === null
+      const base = totals[i] ?? rest
+      const counts = columns.map((col) => own.filter(col.includes).length)
+      // 伏せた種類では、残りが 0 件だと、ほかの伏せた種類が 0 件だと分かる。0 件の内訳を 1 つ足して、残りが 5 件以上になるようにする
+      const cells = nested ? suppressNested(base, counts) : suppressParts(base, hiddenTotal ? [...counts, 0] : counts).slice(0, counts.length)
+      const goals = AREA_GOALS[subject]
+      const issues = suppressOverlapping(base, goals.map((goal) => hits(goal).length), hiddenTotal)
+      return [subject, {
+        total: totals[i],
+        cells,
+        issues: goals.flatMap((goal, n) => { const count = issues[n]; return count === null ? [] : [{ goal, count }] }).sort((a, b) => b.count - a.count || a.goal - b.goal),
+        hidden: issues.includes(null),
+      }]
+    })) as StatsReport['subjects'],
+  }
 }
 
 // ---------------------------------------------------------------------------

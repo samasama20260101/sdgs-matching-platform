@@ -106,7 +106,7 @@ function buildDb(o: { status: string; subject: 'PERSON' | 'COMPANY'; proxy: bool
     case_referrals: [{ case_id: CASE, status: 'CONSENTED', directory_entry_id: ENTRY, directory_entries: entry }],
     case_indicators: [{ case_id: CASE, indicator_code: '1.2.1', source: 'AI', status: 'PROPOSED', reason: 'ひみつの分類の理由' }],
     coordinator_nudges: [{ case_id: CASE, coordinator_organization_id: ORG.coordinator, target_organization_id: ORG.nudged, message: 'ひみつの声かけ', created_at: '2026-12-03T00:00:00Z', cases: c }],
-    coordinator_contracts: [{ organization_id: ORG.coordinator, status: 'ACTIVE', starts_on: '2020-01-01', ends_on: '2099-12-31' }],
+    coordinator_contracts: [{ organization_id: ORG.coordinator, status: 'ACTIVE', starts_on: '2020-01-01', ends_on: '2099-12-31', end_reason: null }],
     coordinator_teams: [{ id: id(41), organization_id: ORG.coordinator, name: null, nationwide: true, region_codes: [], municipality_code: null, issue_areas: [] }],
     regions: [{ code: 'JP-43', name_local: 'ひみつの県', name_en: 'ひみつ' }],
     directory_entries: [{ ...entry, visibility: 'PUBLIC' }],
@@ -389,6 +389,7 @@ const READERS: Record<string, string> = {
   // 運営だけが読む(requireAdmin。本文を返すものは caseViewLog に残す)
   'app/api/admin/cases/[id]/route.ts': '運営', 'app/api/admin/indicators/route.ts': '運営', 'app/api/admin/summaries/route.ts': '運営',
   'app/api/admin/coordinators/route.ts': '運営。番号だけ', 'app/api/admin/stats/route.ts': '運営。件数だけ',
+  'app/api/admin/cases/[id]/handover-code/route.ts': '運営。番号と状態だけ。consulteeWithdrew で断る', 'lib/server/contractEnd.ts': 'consulteeWithdrew。番号だけ(運営の画面と、契約の解除の知らせの宛先)',
   'app/api/admin/referrals/[referralId]/route.ts': '運営。番号だけ', 'lib/server/referrals.ts': 'tellReferral.ts の mayTell。番号だけ(運営の画面と、伝えたことの知らせの宛先)',
   // resolveCaseAccess が、入れない相談として止める
   'lib/server/caseAccess.ts': '判定の本体', 'app/api/cases/[id]/actions/route.ts': 'resolveCaseAccess', 'app/api/cases/[id]/addenda/route.ts': 'resolveCaseAccess',

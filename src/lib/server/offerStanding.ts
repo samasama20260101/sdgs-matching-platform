@@ -3,7 +3,7 @@ import 'server-only'
 // 申し出ている団体と個人の支え手が、いまも支えられるか(#212)。団体の決まりは src/lib/domain/coordinator.ts の supportStanding。
 // 待っている申し出を相談者に出す・選ばせる・数えるときは、必ずここの choosableOffers(withoutUnchoosable・waitingOfferCounts)を通す
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { supportStanding } from '@/lib/domain/coordinator'
+import { supportStanding, type SupportStanding } from '@/lib/domain/coordinator'
 import { offererMayOpen, type CaseForVisibility } from '@/lib/domain/visibility'
 import { canSupportAtAge, currentAge, todayInTokyo } from '@/lib/domain/age'
 import { loadContractPeriods } from '@/lib/server/coordinatorContracts'
@@ -14,7 +14,12 @@ const DB_PAGE = 1000
 const ID_CHUNK = 200
 
 // 渡した団体のうち、いま新しく支え始められる団体(停止中・契約の切れた団体・閉じた団体は入らない)
-export async function organizationsAbleToSupport(organizationIds: readonly string[]): Promise<Set<string>> {
+export const organizationsAbleToSupport = (organizationIds: readonly string[]) => organizationsWhere(organizationIds, (s) => s.canSupport)
+
+// 引き継ぎ前の代理の相談の知らせを受け取れる団体: 上の団体と、契約が終わった団体(その相談だけは続けて開ける。visibility.ts の proxyCaseAccess)
+export const organizationsHoldingProxies = (organizationIds: readonly string[]) => organizationsWhere(organizationIds, (s) => s.canSupport || s.keepsOngoing)
+
+async function organizationsWhere(organizationIds: readonly string[], allowed: (s: SupportStanding) => boolean): Promise<Set<string>> {
   if (organizationIds.length === 0) return new Set()
   const [{ data, error }, contracts] = await Promise.all([
     supabaseAdmin.from('organizations').select('id, vetting_status').in('id', [...organizationIds]).eq('status', 'ACTIVE'),
@@ -22,7 +27,7 @@ export async function organizationsAbleToSupport(organizationIds: readonly strin
   ])
   if (error) throw error
   const today = todayInTokyo()
-  return new Set((data ?? []).filter((o) => supportStanding(o.vetting_status as string, contracts.get(o.id as string) ?? [], today).canSupport).map((o) => o.id as string))
+  return new Set((data ?? []).filter((o) => allowed(supportStanding(o.vetting_status as string, contracts.get(o.id as string) ?? [], today))).map((o) => o.id as string))
 }
 
 // 渡した人のうち、いま個人の支え手として支え始められる人(運営が止めた人・退会した人・支え手の登録を止めた人・18歳未満の人は入らない)

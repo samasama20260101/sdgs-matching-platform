@@ -86,9 +86,17 @@ async function storeOutcome(caseId: string, userId: string, body: string): Promi
   return Promise.race([stored, late]).finally(() => clearTimeout(timer))
 }
 
+// 別の経過がもうある相談で、まだ知らせていないか。印を付けられた 1 回だけ true(文を変えて何度も送られても、知らせは増えない)。印を付けられない不調のときは知らせる
+async function firstOtherText(caseId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from('case_addenda').update({ other_text_told_at: new Date().toISOString() }).eq('case_id', caseId).eq('kind', 'OUTCOME').is('other_text_told_at', null).select('id')
+  if (error) console.error('[api/cases/actions] other text:', error.code)
+  return error !== null || (data ?? []).length > 0
+}
+
 // 経過に命・暴力にかかわる言葉があれば、保存できなくても運営に知らせる(文は載せない。相談の判定は変えない)
 async function alertOutcome(c: CaseRow, outcome: unknown, stored: Stored): Promise<void> {
   if (stored === 'SAME' || typeof outcome !== 'string' || !outcomeNeedsCheck(outcome)) return
+  if (stored === 'OTHER' && !(await firstOtherText(c.id))) return
   await notifyOps({ kind: 'OUTCOME_WORDS', caseId: c.id, displayId: c.display_id, urgent: c.urgency === 'High', sensitive: c.is_sensitive, saved: stored === 'SAVED' })
 }
 

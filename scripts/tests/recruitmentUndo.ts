@@ -1,4 +1,4 @@
-// migrations/v2_45〜v2_49 の冒頭に書いた戻し方の SQL を、書いてあるとおりに取り出す
+// migrations/v2_45〜v2_51 の冒頭に書いた戻し方の SQL を、書いてあるとおりに取り出す
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -22,12 +22,16 @@ export function undoRecords(): string {
   return steps.join('\n')
 }
 
-// v2_47(主担当の引き継ぎの知らせ)の戻し方。前の定義の settle_case_leads を、字下げも含めてそのまま取り出す
-export function undoLeadNotices(): string {
-  const [, steps] = readFileSync(join(process.cwd(), 'migrations/v2_47_lead_notices.sql'), 'utf8').match(/--   戻す SQL はここから\n([\s\S]*?)--   戻す SQL はここまで/) ?? []
-  if (!steps) throw new Error('v2_47 の戻し方が読めない')
+// 前の定義の関数を、字下げも含めてそのまま取り出す
+function undoBlock(file: string): string {
+  const [, steps] = readFileSync(join(process.cwd(), 'migrations', file), 'utf8').match(/--   戻す SQL はここから\n([\s\S]*?)--   戻す SQL はここまで/) ?? []
+  if (!steps) throw new Error(`${file} の戻し方が読めない`)
   return steps.replace(/^--(?: {5})?/gm, '')
 }
+// v2_47(主担当の引き継ぎの知らせ)・v2_50(知らせが重ならないようにする)・v2_51(契約の終わりと申し込み)の戻し方
+export const undoLeadNotices = () => undoBlock('v2_47_lead_notices.sql')
+export const undoNoticesOnce = () => undoBlock('v2_50_notices_once.sql')
+export const undoContractEnd = () => undoBlock('v2_51_contract_end.sql')
 
 // v2_48(運営が団体に伝えたことの知らせ)の戻し方
 export function undoReferralNotice(): string {

@@ -83,6 +83,10 @@ assert.equal(unmatched.length, 12)
 assert.equal(formatOpsEvent({ kind: 'PROXY_ORG_CLOSED', cases: many.slice(0, 1) }, ORIGIN),
   '申し出を選べる人がいない相談が 1 件あります。代理で登録した支援団体が閉じたためです。相談の画面で内容を見て、どう進めるかを決めてください\nCASE-0 https://app.example/admin/cases/c0')
 
+// 解除した団体が支援していた相談の相談者に、メールを送れなかった: 件数・番号・リンクだけ(団体の名前は載せない)
+assert.equal(formatOpsEvent({ kind: 'STOP_MAIL_FAILED', cases: many.slice(0, 1) }, ORIGIN),
+  '契約を解除した団体が支援していた相談のうち、相談者にメールを送れなかったものが 1 件あります。相談者が画面を開くまで、支援が終わったことは伝わりません。急ぐ相談がないか、相談の画面で確かめてください\nCASE-0 https://app.example/admin/cases/c0')
+
 // お問い合わせ: 番号・一覧にある種類・ログインした人からか・運営の画面へのリンク。本文・名前・メールは載せない(#175)
 assert.equal(formatOpsEvent({ kind: 'NEW_INQUIRY', displayId: 'INQ-0001', category: 'アプリへの意見・要望', member: true }, ORIGIN),
   'お問い合わせが届きました INQ-0001\n種類: アプリへの意見・要望(ログインした人から)\nhttps://app.example/admin/inquiries')

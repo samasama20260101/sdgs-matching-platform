@@ -8,6 +8,7 @@ import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { Button, Chip, ErrorNote, Heading, Lead, Rows, Spinner, TextField } from '@/components/app/ui'
 import { CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
+import { TermsCheck } from '@/components/coordinator/TermsCheck'
 import { dayText } from '@/components/coordinator/parts'
 import { FormSection } from '@/components/support/formParts'
 import type { FaceOption } from '@/components/support/useFace'
@@ -74,7 +75,8 @@ function Contract({ face }: { face: FaceOption }) {
   const locale = useLocale()
   const { data, error, reload } = useLoad(useCallback(() => apiFetch<CoordinatorSettings>(`/api/support/coordinator/settings?face=${encodeURIComponent(face.key)}`), [face.key]))
   const [busy, setBusy] = useState(false)
-  const [applyError, setApplyError] = useState(false)
+  const [agreed, setAgreed] = useState(false)
+  const [applyError, setApplyError] = useState<string | null>(null)
   if (!data) return error ? <ErrorNote>{t('loadFailed')}</ErrorNote> : <Spinner />
   const c = data.contract
   if (!c) return <Lead>{t('notAvailable')}</Lead>
@@ -83,14 +85,23 @@ function Contract({ face }: { face: FaceOption }) {
   const day = (v: string | null) => (v ? dayText(v, locale) : '')
   const yen = (n: number) => t('contract.yen', { amount: new Intl.NumberFormat(locale).format(n) })
   const fee = (data.annual as { fee_yen?: number | null } | null)?.fee_yen ?? null
+  // 約款が決まっていないあいだは、本契約の申し込みを受けない(契約の問い合わせを案内する)
+  const canApply = trial && data.terms !== null
   const apply = async () => {
+    if (!data.terms) return
+    if (!agreed) return setApplyError(t('terms.required'))
     setBusy(true)
-    setApplyError(false)
+    setApplyError(null)
     try {
-      await apiFetch('/api/support/coordinator/contract', { method: 'POST', json: { face: face.key } })
+      await apiFetch('/api/support/coordinator/contract', { method: 'POST', json: { face: face.key, termsVersion: data.terms.version } })
       await reload()
-    } catch {
-      setApplyError(true)
+    } catch (e) {
+      const changed = e instanceof ApiError && e.code === 'TERMS_CHANGED'
+      setApplyError(changed ? t('terms.changed') : t('apply.failed'))
+      if (changed) {
+        setAgreed(false)
+        await reload()
+      }
     } finally {
       setBusy(false)
     }
@@ -110,10 +121,15 @@ function Contract({ face }: { face: FaceOption }) {
         </Rows>
         {data.upcoming.map((u) => <span key={u.id} className="text-body leading-[1.7] text-leaf-ink">{t('contract.upcoming', { plan: t(`plan.${u.plan}`), from: day(u.startsOn), to: day(u.endsOn) })}</span>)}
         <Lead>{t('contract.endNote')}</Lead>
-        {data.upcoming.length === 0 && !data.requested && <Lead>{trial ? t('contract.trialNext') : t('contract.annualNext')}</Lead>}
+        {data.upcoming.length === 0 && !data.requested && <Lead>{canApply ? t('contract.trialNext') : t('contract.annualNext')}</Lead>}
         {data.requested ? <span className="text-body leading-[1.7] text-leaf-ink">{t('contract.requested')}</span>
-          : trial && owner && data.upcoming.length === 0 && <Button tone="support" variant="night" disabled={busy} onClick={() => void apply()}>{t('contract.applyAnnual')}</Button>}
-        {applyError && <ErrorNote>{t('apply.failed')}</ErrorNote>}
+          : canApply && owner && data.upcoming.length === 0 && (
+            <>
+              <TermsCheck url={data.terms!.url} checked={agreed} onChange={setAgreed} />
+              <Button tone="support" variant="night" disabled={busy} onClick={() => void apply()}>{t('contract.applyAnnual')}</Button>
+            </>
+          )}
+        <ErrorNote>{applyError}</ErrorNote>
       </section>
       {(!trial || data.invoices.length > 0) && (
         <FormSection line={false} label={t('contract.invoices')}>

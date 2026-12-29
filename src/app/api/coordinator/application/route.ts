@@ -7,17 +7,19 @@ import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { canSupportNow, loadFaces } from '@/lib/faces'
-import { coordinatorApplicationsOpen } from '@/lib/coordinatorApplications'
+import { coordinatorApplicationsOpen, coordinatorTerms } from '@/lib/coordinatorApplications'
 import { underSupporterAgeResponse } from '@/lib/server/supportAuth'
 import { recordSupporterConsent } from '@/lib/server/consents'
 import { supporterConsentShape } from '@/lib/validation/person'
 import { notifyOps } from '@/lib/server/opsNotify'
-import { COORDINATOR_ORG_TYPES, CONTRACT_PLANS, coordinatorKind } from '@/lib/domain/coordinator'
+import { COORDINATOR_ORG_TYPES, CONTRACT_PLANS, coordinatorKind, trialBlocker } from '@/lib/domain/coordinator'
 import { initialVettingStatus, newApplication } from '@/lib/domain/orgVetting'
 import { assignmentSchema, checkAssignment, contactSchema } from '@/lib/server/coordinatorInput'
 import { saveWholeAssignment } from '@/lib/server/coordinator'
+import { agreedTerms, contractConflict } from '@/lib/server/coordinatorContracts'
 
 const serverError = () => NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+const trialUsed = () => NextResponse.json({ error: 'お試し契約は利用済みです', code: 'TRIAL_USED' }, { status: 409 })
 const closed = () => NextResponse.json({ error: 'コーディネーターの申し込みは準備中です', code: 'APPLICATIONS_CLOSED' }, { status: 403 })
 
 const schema = z.object({
@@ -30,13 +32,16 @@ const schema = z.object({
   assignment: assignmentSchema,
   plan: z.enum(CONTRACT_PLANS),
   contact: contactSchema,
+  // 画面で同意した約款の版(読んでいるあいだに新しくなっていたら断る)
+  termsVersion: z.string().max(100),
   ...supporterConsentShape,
 }).refine((v) => (v.organizationId === null) !== (v.newOrganization === null))
 
 export async function GET(request: Request) {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
   if ('response' in auth) return auth.response
-  if (!coordinatorApplicationsOpen()) return closed()
+  const terms = coordinatorTerms()
+  if (!coordinatorApplicationsOpen() || !terms) return closed()
   try {
     const [{ data: plans, error }, faces] = await Promise.all([
       supabaseAdmin.from('coordinator_plans').select('plan, fee_yen, months'),
@@ -44,14 +49,16 @@ export async function GET(request: Request) {
     ])
     if (error) throw error
     const mine = faces.organizations.filter((o) => o.role === 'OWNER' && coordinatorKind(o.orgType) !== null && o.vettingStatus !== 'SUSPENDED')
-    const { data: requested, error: rError } = mine.length > 0
-      ? await supabaseAdmin.from('coordinator_contracts').select('organization_id').eq('status', 'REQUESTED').in('organization_id', mine.map((o) => o.organizationId))
+    const { data: contracts, error: cError } = mine.length > 0
+      ? await supabaseAdmin.from('coordinator_contracts').select('id, organization_id, plan, status').in('organization_id', mine.map((o) => o.organizationId))
       : { data: [], error: null }
-    if (rError) throw rError
-    const waiting = new Set((requested ?? []).map((r) => r.organization_id as string))
+    if (cError) throw cError
+    const waiting = new Set((contracts ?? []).filter((r) => r.status === 'REQUESTED').map((r) => r.organization_id as string))
+    const contractsOf = (id: string) => (contracts ?? []).filter((r) => r.organization_id === id) as { id: string; plan: string; status: string }[]
     return NextResponse.json({
+      terms,
       plans: Object.fromEntries((plans ?? []).map((p) => [p.plan, { feeYen: p.fee_yen, months: p.months }])),
-      organizations: mine.map((o) => ({ id: o.organizationId, name: o.organizationName, orgType: coordinatorKind(o.orgType), state: o.isCoordinator ? 'ACTIVE' : waiting.has(o.organizationId) || o.contractStartsOn !== null ? 'REQUESTED' : 'NONE' })),
+      organizations: mine.map((o) => ({ id: o.organizationId, name: o.organizationName, orgType: coordinatorKind(o.orgType), state: o.isCoordinator ? 'ACTIVE' : waiting.has(o.organizationId) || o.contractStartsOn !== null ? 'REQUESTED' : 'NONE', trialUsed: trialBlocker(contractsOf(o.organizationId), { startsOn: null, endsOn: null }) !== null })),
     })
   } catch (e) {
     console.error('[api/coordinator/application] GET', e)
@@ -62,10 +69,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await requireActiveAppUser(request, { roles: ['PERSON'] })
   if ('response' in auth) return auth.response
-  if (!coordinatorApplicationsOpen()) return closed()
+  const terms = coordinatorTerms()
+  if (!coordinatorApplicationsOpen() || !terms) return closed()
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
   const input = parsed.data
+  if (input.termsVersion !== terms.version) return NextResponse.json({ error: '約款が新しくなりました', code: 'TERMS_CHANGED' }, { status: 409 })
   if (!(await canSupportNow(auth.appUser.id))) return underSupporterAgeResponse()
 
   try {
@@ -82,6 +91,12 @@ export async function POST(request: Request) {
       // 確認待ち・運営の確認が済んで開始日を待っている
       if (face.contractRequested || face.contractStartsOn !== null) return NextResponse.json({ error: 'もう申し込んでいます', code: 'ALREADY_REQUESTED' }, { status: 409 })
       orgType = kind
+      // お試しは 1 つの団体に 1 回
+      if (input.plan === 'TRIAL') {
+        const { data: contracts, error } = await supabaseAdmin.from('coordinator_contracts').select('id, plan, status').eq('organization_id', input.organizationId)
+        if (error) throw error
+        if (trialBlocker((contracts ?? []) as { id: string; plan: string; status: string }[], { startsOn: null, endsOn: null })) return trialUsed()
+      }
     }
     if (!orgType) return NextResponse.json({ error: '入力を確かめてください', code: 'INVALID' }, { status: 400 })
     const checked = await checkAssignment(orgType, input.assignment)
@@ -121,14 +136,17 @@ export async function POST(request: Request) {
       contact_name: input.contact.name,
       contact_email: input.contact.email,
       requested_by_user_id: userId,
+      ...agreedTerms(terms),
     }).select('id').single()
     if (cError) {
-      if (cError.code === '23505') return NextResponse.json({ error: 'もう申し込んでいます', code: 'ALREADY_REQUESTED' }, { status: 409 })
+      const conflict = contractConflict(cError)
+      if (conflict === 'TRIAL_USED') return trialUsed()
+      if (conflict === 'OVERLAP') return NextResponse.json({ error: 'もう申し込んでいます', code: 'ALREADY_REQUESTED' }, { status: 409 })
       throw cError
     }
     const { data: org, error: oError } = await supabaseAdmin.from('organizations').select('display_id, name').eq('id', organizationId).single()
     if (oError) throw oError
-    await supabaseAdmin.from('audit_logs').insert({ actor_user_id: userId, organization_id: organizationId, action: 'coordinator.apply', target_table: 'coordinator_contracts', target_id: contract.id, metadata: { plan: input.plan } })
+    await supabaseAdmin.from('audit_logs').insert({ actor_user_id: userId, organization_id: organizationId, action: 'coordinator.apply', target_table: 'coordinator_contracts', target_id: contract.id, metadata: { plan: input.plan, terms_version: terms.version } })
     after(async () => {
       const { data: region } = checked.prefectureCode
         ? await supabaseAdmin.from('regions').select('name_local').eq('code', checked.prefectureCode).maybeSingle()

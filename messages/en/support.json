@@ -333,7 +333,7 @@
     "code": "Handover code",
     "codeTipLabel": "What the handover code is",
     "codeTip": "Once the person signs up for samasama and enters this code, they can take over the request. Until then, offers and messages come to your support organization's proxy requests.",
-    "handOnPaper": "Write this code on paper and give it to the person (valid until {date}). Once you close this screen, it can't be shown again.",
+    "handOnPaper": "Write down or print this code and give it to the person. Once you close this screen, it can't be shown again (you can reissue it).",
     "print": "Print a sheet for the person",
     "openCase": "Open the proxy request",
     "needsConsent": "To see requests registered on behalf of someone, you need to agree to the Terms for Supporters",
@@ -381,7 +381,25 @@
       "under16": {
         "title": "If you are under 16",
         "body": "Please talk to a parent or guardian and get their consent. If that is difficult, for example because it would be dangerous for you if they found out, tell the person helping you. Your request can sometimes still be registered with your consent alone."
+      },
+      "contact": {
+        "title": "Who to contact if you have trouble",
+        "body": "If you cannot reach the support organization that registered your request, or your handover code does not work, please contact the team running samasama on this page."
       }
+    },
+    "slip": {
+      "use": "You can take over the request that a support organization registered with samasama for you. Open the page below and enter the code above.",
+      "contact": "If the code does not work, or you cannot reach the support organization that registered your request, please contact the team running samasama on this page.",
+      "until": "This code is valid until {date}."
+    },
+    "reissue": {
+      "lead": "When you issue a new code, the previous one stops working.",
+      "submit": "Reissue",
+      "close": "Close",
+      "failed": "Could not reissue the code. Please try again.",
+      "used": "The person has already taken over this request.",
+      "limited": "You can reissue a code up to 5 times a day. Please try again tomorrow.",
+      "teamIssued": "The samasama team has issued a code for this person, and it still works, so you cannot reissue one. If the person does not have it, please ask them to contact the team."
     }
   },
   "contrib": {
@@ -670,7 +688,7 @@
       "nudgedFrom": "From {name}",
       "underContract": "Coordinator contract active",
       "requested": "Waiting for our team to confirm the contract. We will email the contract contact at your organization about the next steps. Once we confirm it, the coordinator page becomes available.",
-      "ended": "Your coordinator contract has ended, so the coordinator page is not available. You can continue any support already under way until the end.",
+      "ended": "Your coordinator contract has ended, so the coordinator page is not available. You can continue ongoing support, and requests registered on behalf of someone until they take over.",
       "endedChip": "Coordinator contract ended",
       "proxyUnderContract": "Available only while your coordinator contract is active",
       "upcoming": "Our team has confirmed the contract. You can use the coordinator page from {date}, when the contract starts."
@@ -851,7 +869,42 @@
       },
       "allFew": "{count, plural, one {# other social issue has} other {# other social issues have}} under 5 requests in every area",
       "showAll": "Show all",
-      "showLess": "Hide social issues under 5 everywhere"
+      "showLess": "Hide social issues under 5 everywhere",
+      "report": {
+        "open": "Create a report",
+        "title": "Create a report",
+        "lead": "Puts the number of requests for the selected period and area into an A4 report. You can print it or save it as a PDF.",
+        "tooFew": "To keep people from being identified, a report cannot be created when fewer than 5 requests were received. Please choose a longer period or a wider area.",
+        "preview": "Report preview",
+        "print": "Open the print screen",
+        "createdOn": "Created on {date}",
+        "sheetTitle": "Consultation Report",
+        "intro": "Number of requests received by Ashita mo samasama, a service that connects people who ask for help with support organizations and others.",
+        "organization": "Created by",
+        "period": "Period",
+        "periodValue": "{from} – {to}",
+        "range": "Area",
+        "states": "By status",
+        "regions": "By type of requester and area",
+        "region": "Requester’s area",
+        "whole": "Whole area",
+        "issues": "By social issue",
+        "others": "All other issues are “—”",
+        "notes": "How to read the figures",
+        "hiddenNote": "“—” means a figure below 5 (including 0), or one that would let you work out another figure below 5. These are left out so that no one can be identified.",
+        "stateNote": "Statuses are as of the creation date. Cancelled requests are not counted.",
+        "issueNote": "The figures by issue do not add up to the total, because a request can have two or more issues and “—” figures cannot be added.",
+        "regionNote": "The figures by area may not add up to the whole area, because “—” figures and requests with an unknown area cannot be added.",
+        "total": "Total",
+        "waiting": "Waiting for an offer of support",
+        "offered": "Has an offer of support",
+        "from": {
+          "PERSON": "From people",
+          "COMPANY": "From companies",
+          "COMMUNITY": "From communities"
+        },
+        "including": "{place} (including {inside})"
+      }
     },
     "settings": {
       "teams": "Teams and assignments",
@@ -894,7 +947,7 @@
       "yen": "{amount} yen (tax included)",
       "method": "Payment method",
       "methodInvoice": "Bank transfer by invoice",
-      "endNote": "When the period ends, the coordinator page stops working. You can continue any support already under way until the end.",
+      "endNote": "When the period ends, the coordinator page stops working. You can continue ongoing support, and requests registered on behalf of someone until they take over.",
       "trialNext": "To keep using it, please apply for the annual contract.",
       "annualNext": "To keep using it, contact us from \"Ask about the contract\" below.",
       "applyAnnual": "Apply for the annual contract",
@@ -962,7 +1015,14 @@
       "toHome": "Go to the support page",
       "closedTitle": "Coordinator applications are not open yet",
       "closedBody": "We are not yet accepting applications from municipalities or intermediary organizations that support nonprofits. If you have any questions, please contact us.",
-      "closedContact": "Contact us"
+      "closedContact": "Contact us",
+      "trialUsed": "You have already used the trial"
+    },
+    "terms": {
+      "agree": "We agree to the Service Contract Terms",
+      "link": "Read the Service Contract Terms (in Japanese)",
+      "required": "You need to agree to the Service Contract Terms to continue",
+      "changed": "The Service Contract Terms have been updated. Please read them again and agree."
     }
   },
   "terms": {

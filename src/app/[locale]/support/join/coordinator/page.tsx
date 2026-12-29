@@ -12,6 +12,7 @@ import { RequireMe } from '@/components/app/RequireMe'
 import { useMunicipalities } from '@/components/app/ProfileFields'
 import { useSession } from '@/components/app/SessionProvider'
 import { Button, choiceOff, choiceOn, cx, ErrorNote, FieldName, Heading, Lead, SelectField, Spinner, TextField } from '@/components/app/ui'
+import { TermsCheck } from '@/components/coordinator/TermsCheck'
 import { AreaPicker } from '@/components/support/AreaPicker'
 import { BackLink, FormSection } from '@/components/support/formParts'
 import { isAreaChoiceComplete, ServiceAreaPicker, useRegions, type AreaChoice } from '@/components/support/ServiceAreaPicker'
@@ -23,15 +24,17 @@ import { ButtonLink } from '@/components/app/ButtonLink'
 
 type Info = {
   plans: Partial<Record<ContractPlan, { feeYen: number | null; months: number }>>
-  organizations: { id: string; name: string; orgType: CoordinatorOrgType; state: 'NONE' | 'REQUESTED' | 'ACTIVE' }[]
+  organizations: { id: string; name: string; orgType: CoordinatorOrgType; state: 'NONE' | 'REQUESTED' | 'ACTIVE'; trialUsed: boolean }[]
+  // 同意してもらう約款
+  terms: { version: string; url: string }
 }
 
 const NEW = 'new'
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-function Choice({ on, title, note, onClick }: { on: boolean; title: string; note?: string; onClick: () => void }) {
+function Choice({ on, title, note, disabled = false, onClick }: { on: boolean; title: string; note?: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={cx('flex min-h-[52px] flex-col justify-center gap-1 rounded-tool px-4 py-2 text-left', on ? choiceOn : choiceOff)}>
+    <button type="button" role="radio" aria-checked={on} disabled={disabled} onClick={onClick} className={cx('flex min-h-[52px] disabled:opacity-60 flex-col justify-center gap-1 rounded-tool px-4 py-2 text-left', on ? choiceOn : choiceOff)}>
       <span className="text-body font-bold">{title}</span>
       {note && <span className="text-note leading-[1.6] text-mist">{note}</span>}
     </button>
@@ -51,9 +54,13 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
   const [city, setCity] = useState('')
   const [areas, setAreas] = useState<AreaChoice>({ nationwide: null, regionCodes: [] })
   const [issueAreas, setIssueAreas] = useState<string[]>([])
-  const [plan, setPlan] = useState<ContractPlan>('TRIAL')
+  const [wantedPlan, setPlan] = useState<ContractPlan>('TRIAL')
+  // お試しは 1 つの団体に 1 回
+  const trialUsed = existing?.trialUsed === true
+  const plan: ContractPlan = trialUsed ? 'ANNUAL' : wantedPlan
   const [contact, setContact] = useState({ department: '', name: '', email: '' })
   const [consent, setConsent] = useState(NO_SUPPORTER_CONSENT)
+  const [agreed, setAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
@@ -76,7 +83,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
       : municipality && !city ? t('apply.requiredMunicipality')
         : !municipality && !isAreaChoiceComplete(areas) ? t('settings.assignmentRequired')
           : !contact.department.trim() || !contact.name.trim() || !EMAIL.test(contact.email.trim()) ? t('apply.requiredContact')
-            : !supporterConsentDone(consent) ? t('apply.requiredTerms') : null
+            : !supporterConsentDone(consent) ? t('apply.requiredTerms') : !agreed ? t('terms.required') : null
     if (problem) return setError(problem)
     setBusy(true)
     setError(null)
@@ -90,6 +97,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
           assignment: { nationwide, regionCodes: municipality || nationwide ? [] : areas.regionCodes, municipalityCode: municipality ? city : null, issueAreas: municipality ? [] : issueAreas },
           plan,
           contact,
+          termsVersion: info.terms.version,
           ...SUPPORTER_CONSENT_JSON,
         },
       })
@@ -97,8 +105,9 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
       await refresh()
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined
-      setError(code === 'ALREADY_REQUESTED' ? t('apply.already') : code === 'ALREADY_ACTIVE' ? t('apply.active') : t('apply.failed'))
-      if (code === 'ALREADY_REQUESTED') void reload()
+      setError(code === 'ALREADY_REQUESTED' ? t('apply.already') : code === 'ALREADY_ACTIVE' ? t('apply.active') : code === 'TRIAL_USED' ? t('apply.trialUsed') : code === 'TERMS_CHANGED' ? t('terms.changed') : t('apply.failed'))
+      if (code === 'TERMS_CHANGED') setAgreed(false)
+      if (code === 'ALREADY_REQUESTED' || code === 'TRIAL_USED' || code === 'TERMS_CHANGED') void reload()
       // 書いているあいだに申し込みを閉じた。読み直して「準備中」を出す
       if (code === 'APPLICATIONS_CLOSED') void refresh()
     } finally {
@@ -108,7 +117,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
   const trial = info.plans.TRIAL
   const annual = info.plans.ANNUAL
   const planNote: Record<ContractPlan, string> = {
-    TRIAL: t('apply.trialNote', { months: trial?.months ?? 6 }),
+    TRIAL: trialUsed ? t('apply.trialUsed') : t('apply.trialNote', { months: trial?.months ?? 6 }),
     ANNUAL: annual?.feeYen ? t('apply.annualNote', { amount: new Intl.NumberFormat(locale).format(feeWithTax(annual.feeYen)) }) : t('apply.annualNoteNoFee'),
   }
   const blocked = existing && existing.state !== 'NONE' ? existing.state : null
@@ -164,7 +173,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
           {/* 市区町村のほかは、上が社会課題の並びの線で終わる */}
           <FormSection line={municipality} label={t('apply.plan')}>
             <div role="radiogroup" aria-label={t('apply.plan')} className="flex flex-col gap-2">
-              {CONTRACT_PLANS.map((p) => <Choice key={p} on={plan === p} title={t(`plan.${p}`)} note={planNote[p]} onClick={() => setPlan(p)} />)}
+              {CONTRACT_PLANS.map((p) => <Choice key={p} on={plan === p} title={t(`plan.${p}`)} note={planNote[p]} disabled={p === 'TRIAL' && trialUsed} onClick={() => setPlan(p)} />)}
             </div>
           </FormSection>
           <FormSection label={t('apply.contact')}>
@@ -175,6 +184,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
           <FormSection className="gap-2">
             <SupporterConsentChecks value={consent} onChange={setConsent} />
             <ButtonLink href="/supporter-terms" target="_blank" variant="quiet" className="self-start">{t('apply.termsLink')}</ButtonLink>
+            <TermsCheck url={info.terms.url} checked={agreed} onChange={setAgreed} />
           </FormSection>
           <ErrorNote>{error}</ErrorNote>
           <Button tone="support" variant="night" disabled={busy} onClick={() => void submit()}>{t('apply.submit')}</Button>

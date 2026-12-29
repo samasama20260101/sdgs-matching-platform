@@ -12,8 +12,8 @@ interface Env {
 // cron の式 → 呼ぶ API。wrangler.jsonc の triggers.crons と合わせる
 export const CRON_ROUTES: Record<string, string[]> = {
   '0 17 * * *': ['/api/cron/auto-close-cases'],
-  // JST 8:00 コーディネーターへの朝のメール(#212)と、合う相談を支え手に知らせるメール
-  '0 23 * * *': ['/api/cron/coordinator-mail', '/api/cron/match-mail'],
+  // JST 8:00 コーディネーターへの朝のメール(#212)と、合う相談を支え手に知らせるメール、契約の終わりが近い窓口へのメール
+  '0 23 * * *': ['/api/cron/coordinator-mail', '/api/cron/match-mail', '/api/cron/contract-notices'],
   // JST 8:00〜20:00 の毎時 支え手への返事のリマインドと、お知らせのメールの送り残し(#241)、主担当を引き継いだ支え手への知らせ(v2_47)
   '0 23,0-11 * * *': ['/api/cron/reply-reminders', '/api/cron/news-mail', '/api/cron/lead-notices'],
 }

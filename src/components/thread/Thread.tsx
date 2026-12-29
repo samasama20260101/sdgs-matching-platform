@@ -175,7 +175,7 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
         {messages.map((m, i) => m.kind === 'SYSTEM' ? (
           <li key={m.id} className="self-center py-2 text-center text-note text-mist">
-            {m.system ? t(systemKey(m.system.key, tone)) : ''}
+            {m.system ? t(systemKey(m.system.key, tone), m.system.params) : ''}
           </li>
         ) : (
           <li key={m.id} className={cx('flex max-w-[85%] flex-col gap-1', m.mine ? 'self-end items-end' : 'self-start')}>

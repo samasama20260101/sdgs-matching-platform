@@ -193,10 +193,10 @@
   }
 }
 
-/* 社会貢献の記録の証明書(src/components/support/CertificateSheet.tsx)。A4 の紙(794 × 1123 px)なので、画面の文字の大きさの設定を掛けず、px で持つ。
+/* A4 の紙(src/components/support/PrintSheet.tsx。証明書とコーディネーターのレポート)。794 × 1123 px の紙なので、画面の文字の大きさの設定を掛けず、px で持つ。
    画面では、この紙を縮めて見本にする。印刷では縮めずに紙の幅いっぱいに出し、余白は紙の側でなくここで付ける
    (紙の余白を 0 にすると、ブラウザが日付と URL を刷らない)。2 枚目からも上下の余白が付くように clone にする */
-.certificate {
+.print-sheet {
   width: 794px;
   min-height: 1123px;
   box-sizing: border-box;
@@ -210,30 +210,49 @@
   line-height: 1.7;
   transform-origin: 0 0;
 }
-.certificate :is(h2, h3, p, ul, table) { margin: 0; }
-.certificate :is(h2, h3) { font-weight: 600; }
-.certificate .certificate-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
-.certificate .certificate-brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-logo); font-size: 18px; font-weight: 700; }
-.certificate h2 { font-size: 32px; line-height: 1.5; text-align: center; }
-.certificate h2:lang(ja) { letter-spacing: 0.1em; }
-.certificate h3 { font-size: 16px; break-after: avoid; }
-.certificate .certificate-name { display: flex; align-items: baseline; gap: 24px; padding-bottom: 8px; border-bottom: 1px solid var(--color-ink); font-size: 14px; color: var(--color-ink-soft); }
-.certificate .certificate-name strong { min-width: 0; min-height: 40px; font-size: 24px; font-weight: 600; color: var(--color-ink); overflow-wrap: anywhere; }
-.certificate section { display: flex; flex-direction: column; gap: 6px; }
-.certificate table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--color-ink); line-height: 1.6; }
-.certificate tr { break-inside: avoid; }
-.certificate :is(th, td) { padding: 6px 0; border-bottom: 1px solid var(--color-line-strong); vertical-align: baseline; text-align: left; font-weight: 400; }
-.certificate .certificate-part th { padding-left: 24px; color: var(--color-ink-soft); overflow-wrap: anywhere; }
-.certificate .certificate-code { width: 64px; color: var(--color-mist); }
-.certificate .certificate-label { padding-right: 24px; }
-.certificate td:last-child { text-align: right; white-space: nowrap; }
-.certificate .certificate-total td { font-size: 20px; font-weight: 600; }
-.certificate ul { padding: 0 0 0 18px; list-style: disc; font-size: 12px; line-height: 1.6; color: var(--color-ink-soft); overflow-wrap: anywhere; }
-.certificate .certificate-foot { flex: 1; display: flex; flex-direction: column; gap: 16px; break-inside: avoid; }
-.certificate .certificate-issuer { margin-top: auto; align-self: flex-end; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--color-ink-soft); }
-.certificate .certificate-issuer strong { font-size: 18px; font-weight: 600; color: var(--color-ink); }
+.print-sheet :is(h2, h3, p, ul, table) { margin: 0; }
+.print-sheet :is(h2, h3) { font-weight: 600; }
+.print-sheet .print-sheet-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+.print-sheet .print-sheet-brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-logo); font-size: 18px; font-weight: 700; }
+.print-sheet h2 { font-size: 32px; line-height: 1.5; text-align: center; }
+.print-sheet h2:lang(ja) { letter-spacing: 0.1em; }
+.print-sheet h3 { font-size: 16px; break-after: avoid; }
+.print-sheet .certificate-name { display: flex; align-items: baseline; gap: 24px; padding-bottom: 8px; border-bottom: 1px solid var(--color-ink); font-size: 14px; color: var(--color-ink-soft); }
+.print-sheet .certificate-name strong { min-width: 0; min-height: 40px; font-size: 24px; font-weight: 600; color: var(--color-ink); overflow-wrap: anywhere; }
+.print-sheet section { display: flex; flex-direction: column; gap: 6px; }
+.print-sheet table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--color-ink); line-height: 1.6; }
+.print-sheet tr { break-inside: avoid; }
+.print-sheet :is(th, td) { padding: 6px 0; border-bottom: 1px solid var(--color-line-strong); vertical-align: baseline; text-align: left; font-weight: 400; }
+.print-sheet .certificate-part th { padding-left: 24px; color: var(--color-ink-soft); overflow-wrap: anywhere; }
+.print-sheet .certificate-code { width: 64px; color: var(--color-mist); }
+.print-sheet .certificate-label { padding-right: 24px; }
+.print-sheet td:last-child { text-align: right; white-space: nowrap; }
+.print-sheet .certificate-total td { font-size: 20px; font-weight: 600; }
+.print-sheet ul { padding: 0 0 0 18px; list-style: disc; font-size: 12px; line-height: 1.6; color: var(--color-ink-soft); overflow-wrap: anywhere; }
+.print-sheet .certificate-foot { flex: 1; display: flex; flex-direction: column; gap: 16px; break-inside: avoid; }
+.print-sheet .certificate-issuer { margin-top: auto; align-self: flex-end; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--color-ink-soft); }
+.print-sheet .certificate-issuer strong { font-size: 18px; font-weight: 600; color: var(--color-ink); }
+/* コーディネーターのレポート(src/components/coordinator/ReportSheet.tsx)の表 */
+/* 表が多いので、証明書より上下を詰めて 1 枚に収める */
+.print-sheet:has(.report-counts) { gap: 12px; padding-block: 44px; }
+.print-sheet .report-intro { text-wrap: pretty; }
+.print-sheet .report-facts { font-size: 14px; }
+.print-sheet .report-facts :is(th, td) { padding: 4px 0; }
+.print-sheet .report-facts th { width: 160px; padding-right: 16px; color: var(--color-ink-soft); }
+.print-sheet .report-facts td:last-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.print-sheet .report-counts { table-layout: fixed; font-size: 14px; font-variant-numeric: tabular-nums; }
+.print-sheet .report-counts :is(th, td) { padding: 4px; text-align: right; }
+.print-sheet .report-counts thead th { font-size: 12px; line-height: 1.4; vertical-align: bottom; text-wrap: balance; color: var(--color-ink-soft); }
+.print-sheet .report-named :is(th, td):first-child { width: 34%; padding-left: 0; text-align: left; }
+.print-sheet .report-counts .report-total { font-weight: 600; }
+.print-sheet .report-issues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 24px; font-size: 13px; }
+.print-sheet .report-issues :is(th, td) { padding: 3px 0; }
+.print-sheet .report-issues thead th { font-weight: 600; }
+.print-sheet .report-issues td { padding-left: 8px; font-variant-numeric: tabular-nums; }
+.print-sheet .report-issues .report-others { padding-left: 0; text-align: left; white-space: normal; color: var(--color-ink-soft); }
+.print-sheet .report-notes { break-inside: avoid; }
 @media print {
-  body:has(.certificate) *:has(.certificate) {
+  body:has(.print-sheet) *:has(.print-sheet) {
     display: block !important;
     width: auto !important;
     height: auto !important;
@@ -241,7 +260,7 @@
     padding: 0 !important;
     overflow: visible !important;
   }
-  .certificate {
+  .print-sheet {
     width: auto;
     /* 紙ちょうどにすると、端数で白い 2 枚目が出ることがある */
     min-height: 296mm;

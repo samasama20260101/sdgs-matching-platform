@@ -6,6 +6,7 @@ import { MAX_SUPPORTERS_PER_CASE } from '@/lib/domain/offers'
 import type { CaseRow, OfferRow } from './caseAccess'
 import { photoUrlOf } from '@/lib/server/supporterPhotos'
 import { loadAddenda, loadOutcome, type CaseAddendum } from './caseAddenda'
+import { parseSystemMessage } from './messages'
 import { offersShownToConsultee, withFacePhoto } from './individualIdentity'
 
 export type ConsulteeOffer = {
@@ -56,6 +57,8 @@ export type ConsulteeCaseView = {
   country: string | null
   offers: ConsulteeOffer[]
   acceptedCount: number
+  // 支えていた団体の契約を運営が解除して、受付中に戻った相談では、その団体の名前。ほかは null(受付中の画面にはやりとりが出ないので、ここで渡す)
+  stoppedSupporter: string | null
   maxSupporters: number
   // 「運営から伝えてもらう」を選んだ団体(頼んだ順)。toldAt = 運営が団体に伝えたと記録した時刻。だれが伝えたかと、運営のメモは返さない
   referrals: ConsulteeReferral[]
@@ -64,8 +67,16 @@ export type ConsulteeCaseView = {
   canThank: boolean
 }
 
+// 最後の知らせが「支え手が続けられなくなり、受付中に戻った」(v2_51)なら、その団体の名前
+async function loadStoppedSupporter(caseId: string): Promise<string | null> {
+  const { data, error } = await supabaseAdmin.from('messages').select('content').eq('case_id', caseId).eq('message_type', 'SYSTEM').order('created_at', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  const last = parseSystemMessage((data?.content as string | undefined) ?? '')
+  return last?.key === 'supporterStoppedAlone' ? last.params.name ?? null : null
+}
+
 export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView> {
-  const [{ data: offerRows, error: oErr }, { data: referrals, error: rErr }, { count: thanksCount, error: tErr }, addenda, outcome] = await Promise.all([
+  const [{ data: offerRows, error: oErr }, { data: referrals, error: rErr }, { count: thanksCount, error: tErr }, addenda, outcome, stoppedSupporter] = await Promise.all([
     supabaseAdmin
       .from('offers')
       .select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, message, invited_by_offer_id, created_at')
@@ -76,6 +87,7 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
     supabaseAdmin.from('supporter_badges').select('id', { count: 'exact', head: true }).eq('case_id', c.id),
     loadAddenda(c.id),
     c.status === 'RESOLVED' ? loadOutcome(c.id) : null,
+    c.status === 'OPEN' ? loadStoppedSupporter(c.id) : null,
   ])
   if (oErr) throw oErr
   if (rErr) throw rErr
@@ -162,6 +174,7 @@ export async function buildConsulteeView(c: CaseRow): Promise<ConsulteeCaseView>
     regionCode: c.region_code,
     country: c.region_country,
     offers: view,
+    stoppedSupporter,
     acceptedCount: view.filter((o) => o.status === 'ACCEPTED').length,
     maxSupporters: MAX_SUPPORTERS_PER_CASE,
     referrals: (referrals ?? []).map((r) => ({

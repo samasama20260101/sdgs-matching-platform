@@ -94,6 +94,7 @@
 | `BULK_MAIL_TEST_TO`(本番のほか) | まとめて送るメール(返事のリマインド・お知らせのメール・合う相談のメール、#241)を、本番でない環境で送ってよい宛先。カンマ区切りで、`+` の別名は同じ人とみなす。**入れなければ、本番のほかではだれにも送らない**(Staging の DB に実在の人のアドレスがあっても届かない)。本番(`APP_ENV=production`)では見ない。Secret で入れ、値をリポジトリに書かない |
 | `APP_ORIGIN` | 知らせのメールに書くアプリの URL(既定 https://app.samasama.site) |
 | `COORDINATOR_APPLICATIONS_OPEN` | `true` のときだけ、コーディネーターの新しい申し込みを受け付ける(#212。既定は閉じている)。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.3.1) |
+| `COORDINATOR_TERMS_VERSION`・`COORDINATOR_TERMS_URL` | コーディネーターのサービス利用約款の版と、約款を読めるページ(https のみ)。両方そろわないと、新しい申し込みも本契約の申し込みも受けない。Staging は `wrangler.jsonc` の vars に試しの値(アプリ自身のページ)、本番は約款が確定したら Secret で入れる(§5.3.1) |
 | `RECRUITMENTS_OPEN` | `true` のときだけ、手伝いの募集と応募(#242)の画面と API を開ける。無ければ閉じている。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.9) |
 | `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2段階認証を外す(既定は要る) |
 | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `true` で「Google で続ける」を出す(Supabase に Google の設定が要る)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-11-10 から `true`、本番は未設定)。Google の設定は `ops/supabase-auth/staging` |
@@ -197,7 +198,7 @@ Vercel の Staging には `NEXT_PUBLIC_GOOGLE_CLIENT_ID` を入れない(今ま�
 
 **入れる順番(環境ごと)。画面が先、Auth の設定があと。** 逆にすると、前の画面は 1 つ目のコードだけで「変えました」と出すのに、アドレスは変わらない。
 
-1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33` → `v2_34` → `v2_35` → `v2_36` → `v2_37` → `v2_38` → `v2_39` → `v2_40` → `v2_41` → `v2_42` → `v2_43` → `v2_44` → `v2_45` → `v2_46` → `v2_47` → `v2_48` → `v2_49`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できず(`v2_31`)、支える側のホームとやりとりの一覧が開かず(`v2_34`)、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できず(`v2_35`)、申し出を取り下げも見送りもできず(`v2_36`)、団体への招待を受けられず(`v2_37`)、運営が指標を仕分けられず(`v2_39`)、「マイページ」から社会貢献の記録を開けず、記録の公開もできず(`v2_40`)、「マイページ」の通知設定が開かず(`v2_42`)、個人の支え手の申し出がある相談と、運営の相談の画面が開かず、退会で消すファイルも消えず(`v2_43`)、支援団体のページと公開ページが開かず(`v2_44`)、手伝いの募集の画面が動かず、退会・停止のあとと毎日の処理のログに誤りが残り(`v2_45`)、「わたしの社会貢献」・証明書・公開した記録が開かず(`v2_46`)、支える側のホームと相談の画面が開かず(`v2_47`)、運営が団体に伝えたことが相談者に知らされず(`v2_48`)、相談の画面が開かず、分類・提案・要約も作れない(`v2_49`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)。`v2_38` と `v2_41` はアプリとの前後が決まっていない(どちらが先でも動く)。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す
+1. DB の移行を番号の順に流す(`v2_29` がまだなら `v2_29` → `v2_30` → `v2_31` → `v2_32` → `v2_33` → `v2_34` → `v2_35` → `v2_36` → `v2_37` → `v2_38` → `v2_39` → `v2_40` → `v2_41` → `v2_42` → `v2_43` → `v2_44` → `v2_45` → `v2_46` → `v2_47` → `v2_48` → `v2_49` → `v2_50` → `v2_51`)。先にアプリを出すと、相談を取り消せず(`v2_30`)、個人の支え手の電話番号の確認も保存できず(`v2_31`)、支える側のホームとやりとりの一覧が開かず(`v2_34`)、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できず(`v2_35`)、申し出を取り下げも見送りもできず(`v2_36`)、団体への招待を受けられず(`v2_37`)、運営が指標を仕分けられず(`v2_39`)、「マイページ」から社会貢献の記録を開けず、記録の公開もできず(`v2_40`)、「マイページ」の通知設定が開かず(`v2_42`)、個人の支え手の申し出がある相談と、運営の相談の画面が開かず、退会で消すファイルも消えず(`v2_43`)、支援団体のページと公開ページが開かず(`v2_44`)、手伝いの募集の画面が動かず、退会・停止のあとと毎日の処理のログに誤りが残り(`v2_45`)、「わたしの社会貢献」・証明書・公開した記録が開かず(`v2_46`)、支える側のホームと相談の画面が開かず(`v2_47`)、運営が団体に伝えたことが相談者に知らされず(`v2_48`)、相談の画面が開かず、分類・提案・要約も作れず(`v2_49`)、解決のあとに別の文が送られるたびに運営への知らせが届き(`v2_50`)、支援団体のメンバーの画面が開かない(`v2_51`)。前の版のアプリは、どれを流したあともそのまま動く。`v2_32` は、流す人に `auth.identities` の TRIGGER 権限があるかを先に見る(`SELECT has_table_privilege('auth.identities', 'TRIGGER');`)。`v2_38` と `v2_41` はアプリとの前後が決まっていない(どちらが先でも動く)。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す
 2. アプリを出す。新しい画面は、Auth の設定が古いままでもメールアドレスを変えられる(そのあいだは今までどおり、新しいアドレスのコードだけで確定する)
 3. Auth の設定を入れる。`ops/supabase-auth/<環境>` で先に `config diff` を見て、変わるのが `auth.email.double_confirm_changes`・`auth.email.enable_confirmations`・`auth.rate_limit.email_sent`・`auth.email.template.email_change` だけなのを確かめてから push する(これは Staging の場合。本番は切り替えの日が初めての push なので、ほかの項目も変わる。§5.6 の「当日の 4 で渡す値と、変わる項目」と照らす)。**文面の中身は diff に出ない**ので、`login-code.html` と `email-changed-notification.html` が変わっていないことを git で見る
    - 本番の `config.toml` には送信(smtp)を書いていないので、`email_sent` は CLI では流れない。**push の前に** Supabase の画面(Authentication → Rate Limits)で、1 時間のメールの数を 300 以上にする
@@ -343,7 +344,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 | `news_posts` | お知らせ |
 | `regions` | 地域の一覧 |
 | `audit_logs` | 監査ログ。運営が相談の本文を開いた記録(`admin.case_view`・`admin.case_excerpts_view`)もここに残る |
-| `coordinator_plans`・`coordinator_contracts`・`coordinator_invoices` | コーディネーターの契約の種類(料金・月数)・契約・請求と入金の記録(#212) |
+| `coordinator_plans`・`coordinator_contracts`・`coordinator_invoices` | コーディネーターの契約の種類(料金・月数)・契約・請求と入金の記録(#212)。契約には、終えた理由 `end_reason`・同意した約款(`terms_*`)・終わりを知らせた時刻 `end_notice_sent_at` も持つ(`v2_51`) |
 | `coordinator_teams`・`coordinator_team_members` | 担当(名前のない行が団体全体)とチームのメンバー |
 | `coordinator_nudges`・`coordinator_recruits`・`coordinator_invites`・`coordinator_invite_uses` | 声かけ・未登録の団体への連絡の頼まれごと・招待リンクと、そこから申し込んだ団体 |
 | `case_match_notices` | 合う相談のメールの処理が通った相談。`noticed_at` が空なのは、この仕組みの前からあった相談。**行を消さない**(次の朝に、新しい相談として知らせてしまう) |
@@ -360,14 +361,16 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 ### 5.3.1 コーディネーターの契約(#212)
 - `migrations/v2_26_coordinator.sql` を流してから、このコードを出す(団体に入っている人の `/api/me` が契約の表を読むので、先にコードを出すと、その人たちの画面が開かなくなる)
 - 本契約の年額(税別)は、公開のリポジトリに書かずに DB へ直接入れる: `update coordinator_plans set fee_yen = <年額>, updated_at = now() where plan = 'ANNUAL';`。空のあいだは、申し込みの画面に「金額は運営からご案内します」と出る
-- **新しい申し込みは、既定で閉じている**(2026-12-28 岡本さん。2027-01-04 の公開では「準備中」にし、契約の約款ができて代表の確認が済んだら開く)。決めるのは `COORDINATOR_APPLICATIONS_OPEN` だけで、`true` のときだけ開く(`src/lib/coordinatorApplications.ts`)。画面は `/api/me` で同じ値を受け取る
+- **新しい申し込みは、既定で閉じている**(2026-12-28 岡本さん。2027-01-04 の公開では「準備中」にし、契約の約款ができて代表の確認が済んだら開く)。決めるのは `COORDINATOR_APPLICATIONS_OPEN` と約款の 2 つの値(`COORDINATOR_TERMS_VERSION`・`COORDINATOR_TERMS_URL`)で、`true` で約款もそろったときだけ開く(`src/lib/coordinatorApplications.ts`)。画面は `/api/me` で同じ値を受け取る
   - 閉じているあいだ止まるもの: `/api/coordinator/application`(403 `APPLICATIONS_CLOSED`)と、そこへの入口。`/support/join/coordinator` は「準備中」と問い合わせの案内になる。契約が終わった団体の申し込み直しも同じ API なので止まる(続けたいときは問い合わせてもらう)
-  - 止まらないもの: 契約中の団体の画面と本契約の申し込み(`/api/support/coordinator/contract`)、運営の契約の確認・更新・終了(`/admin/coordinators`)、受け付け済みの申し込み
-  - **本番で開く**: 上の年額を入れたかを見てから `npx wrangler secret put COORDINATOR_APPLICATIONS_OPEN --env production`(値は `true`)。デプロイし直さなくてよい。`/support/join` の下に入口が出れば開いている(開いたままの画面は読み込み直す)
+  - 止まらないもの: 契約中の団体の画面と、約款の 2 つの値があるときの本契約の申し込み(`/api/support/coordinator/contract`。なければ 403 `APPLICATIONS_CLOSED`)、運営の契約の確認・更新・終了(`/admin/coordinators`)、受け付け済みの申し込み
+  - **本番で開く**: 上の年額を入れたかを見てから、確定した約款の版と URL を `npx wrangler secret put COORDINATOR_TERMS_VERSION --env production`・`COORDINATOR_TERMS_URL` で入れ、最後に `npx wrangler secret put COORDINATOR_APPLICATIONS_OPEN --env production`(値は `true`)。約款を改めたら版も変える(申し込みに、同意した版・URL・時刻が残る)。デプロイし直さなくてよい。`/support/join` の下に入口が出れば開いている(開いたままの画面は読み込み直す)
   - **本番で閉じる**: `npx wrangler secret delete COORDINATOR_APPLICATIONS_OPEN --env production`
   - Staging は `wrangler.jsonc` の vars で開けてある。閉じた画面を見るときは、そこを `false` にして出す。production の vars には書かない(同じ名前の Secret とぶつかる)
-- お試し契約の月数は `coordinator_plans.months`(TRIAL)。運営が契約を確認するときの終了日の初期値になり、日付は 1 件ずつ変えられる
-- 申し込みと更新の知らせは「サポーター申請」、未登録の団体への連絡の頼まれごとは「新着sos」に出る。契約の確認・請求と入金の記録・更新・終了は `/admin/coordinators` で行い、`audit_logs` に残る。請求書そのものは会計のソフトで出す
+- お試し契約の月数は `coordinator_plans.months`(TRIAL)。運営が契約を確認するときの終了日の初期値になり、日付は 1 件ずつ変えられる。お試しは 1 つの団体に 1 回・6 か月まで(`trialBlocker` と、DB の索引・制約 `v2_51`)
+- 契約を終えるときは理由を選ぶ。**満了・都合**なら、支援中の相談と、代理で登録して本人がまだ引き継いでいない相談は続けて開ける。**違反**なら利用も停止し、支援中の相談の支援も終わる(ほかに支え手がいれば、その支え手が続けて主担当も移る。いなければ受付中に戻り、申し出がなければ運営に知らせる)。相談者には「支援を続けられなくなりました」と、やりとりとメールで知らせる(理由は書かない。メールを送れなかった相談は、番号が運営に届く)。審査の画面からの停止では、支援は終わらず、相談者にも知らせない。引き継ぎ前の代理の相談の本人には知らせが届かないので、問い合わせがあったら、本人だと確かめてから `/admin/cases/[id]` で引き継ぎコードを発行する
+- 終わりの 90 日前から、契約の窓口のメールに 1 通だけ知らせる(毎日 JST 8:00 の `/api/cron/contract-notices`。次の契約が決まっている団体には送らない。終了日を変えると印が外れ、もう一度送る)。終わって 90 日を過ぎても引き継がれていない代理の相談がある団体は、`/admin/coordinators` に印が付く
+- 申し込みと更新の知らせは「サポーター申請」、未登録の団体への連絡の頼まれごとは「新着sos」に出る。契約の確認・請求と入金の記録・更新・終了は `/admin/coordinators` で行い、`audit_logs` に残る。集計のレポート(`/support/coordinator/report`)と CSV は、作った人・期間・範囲だけを `audit_logs` に残し(`coordinator.report`・`coordinator.stats_csv`)、件数も紙そのものも残さない。請求書そのものは会計のソフトで出す
 
 ### 5.4 掲載台帳の埋め込み(#148・#198 の 5)
 支援団体の提案の候補は、指標の重なりと、相談文と団体の要約の意味の近さ(埋め込み)で引く。団体の側の埋め込みは `scripts/embed-directory-entries.mts` で作り、`directory_entries.consult_embedding`(`vector(1024)`)・`consult_embedding_model`・`consult_embedding_hash` に持つ。
@@ -415,6 +418,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 - 同じ日に、`v2_45` までの 45 本も同じやり方で 2 回通して流した。エラーなし、件数と形と中身は 2 回とも同じ。募集が 0 件のときに退会・停止の結果が変わらないこと、応募があるときに取り消す物・消す物は `scripts/tests/recruitmentWithdrawalDb.test.ts` が毎回確かめる
 - 同じ日に、`v2_46` までの 46 本も同じやり方で 2 回通して流した。エラーなし、件数と形と中身は 2 回とも同じ。確定・記録の取り消し・90 日の片付けの境目と続きは `scripts/tests/recruitmentRecordsDb.test.ts` が毎回確かめる
 - 同じ日に、`v2_48` までの 48 本のうち、手元に pgvector がなくて流せない `v2_18`・`v2_23` を除く 46 本を、行のない DB に 2 回通して流した。2 回とも、形と行の中身は同じ。主担当の知らせと、`v2_47`・`v2_48` を戻したあとの選ぶ・取り下げ・退会は `scripts/tests/offersAndMembersDb.test.ts`・`everydayOperationsDb.test.ts` が毎回確かめる
+- 同じ日に、`v2_51` までの 51 本のうち、`v2_18`・`v2_23` を除く 49 本を、行のない DB に 2 回通して流した。2 回とも、形と行の中身は同じ。契約の終わりと、お試しの決まりに合わない行があるときの流し方は `scripts/tests/contractEndDb.test.ts` が毎回確かめる
 - 掲載台帳の取り込み(36,818 行)と埋め込み(1,790 行ほど)は、合わせて数分の見込み。DB は 70〜100 MB ほど増える(2026-12-28。手元の予行で 67 MB、何度も取り込み直した Staging の表は索引と合わせて 98 MB)
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 
@@ -441,7 +445,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
    create table public.v1_users_role_backup as select id, role from public.users;
    alter table public.v1_users_role_backup enable row level security;
    ```
-4. `migrations/v2_01`〜`v2_49` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない。`v2_35` の前に出すと、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できない。`v2_36` の前に出すと、申し出を取り下げも見送りもできない。`v2_37` の前に出すと、団体への招待を受けられない。`v2_39` の前に出すと、運営が指標を仕分けられない。`v2_42` の前に出すと、「マイページ」の通知設定が開かない。`v2_43` の前に出すと、個人の支え手の申し出がある相談と、運営の相談の画面が開かず、退会で消すファイルも消えない。`v2_44` の前に出すと、支援団体のページと公開ページが開かない。`v2_46` の前に出すと、「わたしの社会貢献」・証明書・公開した記録が開かない。`v2_47` の前に出すと、支える側のホームと相談の画面が開かない。`v2_48` の前に出すと、運営が団体に伝えたことが相談者に知らされない。`v2_49` の前に出すと、相談の画面が開かず、分類・提案・要約も作れない。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す。**`v2_36`・`v2_37` の冒頭の件数の SQL は、v1 の形の DB では列がなくてエラーになる。`v2_35` まで流したところで見る**(2026-12-28 に手元で確かめた)。`v2_41` の冒頭の件数の SQL も同じで、`v2_40` まで流したところで見る
+4. `migrations/v2_01`〜`v2_51` を番号の順に 1 本ずつ流す(流す前に `migrations/` を見て、番号が増えていれば最後の番号まで)。1 本ずつトランザクションなので、エラーが出たらそこで止めて先に進まない。**v2 のコードより先に、すべて流し終える**(`v2_26` と `v2_27` の前にコードを出すと、`/api/me` が落ちて、ログインした人の画面が開かない。`v2_28` の前に出すと、相談の画面が開かず、退会もできない。`v2_29` の前に出すと、退会ができない。`v2_30` の前に出すと、相談を取り消せない。`v2_31` の前に出すと、支え手の電話番号の確認を保存できない)。`v2_32` は `auth.identities` の TRIGGER 権限が要る(§2.5)。`v2_33` の前に出すと、前からの相談のうち命や暴力のことを書いたものが、2段階認証なしで読めてしまう。`v2_34` の前に出すと、支える側のホームとやりとりの一覧が開かない。`v2_35` の前に出すと、相談・書き足し・やりとり・代理の登録・お問い合わせを保存できない。`v2_36` の前に出すと、申し出を取り下げも見送りもできない。`v2_37` の前に出すと、団体への招待を受けられない。`v2_39` の前に出すと、運営が指標を仕分けられない。`v2_42` の前に出すと、「マイページ」の通知設定が開かない。`v2_43` の前に出すと、個人の支え手の申し出がある相談と、運営の相談の画面が開かず、退会で消すファイルも消えない。`v2_44` の前に出すと、支援団体のページと公開ページが開かない。`v2_46` の前に出すと、「わたしの社会貢献」・証明書・公開した記録が開かない。`v2_47` の前に出すと、支える側のホームと相談の画面が開かない。`v2_48` の前に出すと、運営が団体に伝えたことが相談者に知らされない。`v2_49` の前に出すと、相談の画面が開かず、分類・提案・要約も作れない。`v2_50` の前に出すと、解決のあとに別の文が送られるたびに運営への知らせが届く。`v2_51` の前に出すと、支援団体のメンバーの画面が開かない。`v2_51` は、流したときに `WARNING` が出ていないかを見る(出たら、合わない行を直して流し直す)。`v2_38` は、流す人の権限と、そろえる行の件数を、ファイルの冒頭の SQL で先に見る。人の少ない時刻に流し、`lock timeout` で止まったら(何も変わっていない)もう一度流す。**`v2_36`・`v2_37` の冒頭の件数の SQL は、v1 の形の DB では列がなくてエラーになる。`v2_35` まで流したところで見る**(2026-12-28 に手元で確かめた)。`v2_41` の冒頭の件数の SQL も同じで、`v2_40` まで流したところで見る
 5. 確かめる
    ```sql
    select role, count(*) from users group by 1;                    -- PERSON = 手順 1 の SOS + SUPPORTER、ADMIN は同じ
@@ -823,7 +827,7 @@ Supabase Realtime の直接購読は使わない(機微な情報が多く、設�
 
 ## 9. 定期処理と監視
 
-- cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`、毎日 JST 8:00 に `/api/cron/coordinator-mail`(コーディネーターの朝のメール、#212)と `/api/cron/match-mail`(合う相談の件数のメール)、JST 8:00〜20:00 の毎時に `/api/cron/reply-reminders`(返事のリマインド)・`/api/cron/news-mail`(送りきれなかったお知らせのメールの続き)(#241)・`/api/cron/lead-notices`(主担当を引き継いだ支え手への知らせ。取り下げ・退会・団体の停止ではその場で送り、残りを拾う。ログの `handovers` が件数)。`wrangler.jsonc` の `triggers.crons` と `worker/index.ts` の `CRON_ROUTES` の両方に書く。Vercel では動かさない(2026-12-23 に `vercel.json` から外した。切り替えのあとに 2 か所で動いて、朝のメールが 2 通届くのを防ぐ)。切り替えまでの本番(v1)は、main の `vercel.json` で動いている。結果は Workers Logs の `[cron]` の行で見る。
+- cron: 毎日 JST 2:00 に `/api/cron/auto-close-cases`、毎日 JST 8:00 に `/api/cron/coordinator-mail`(コーディネーターの朝のメール、#212)と `/api/cron/match-mail`(合う相談の件数のメール)と `/api/cron/contract-notices`(契約の終わりの知らせ)、JST 8:00〜20:00 の毎時に `/api/cron/reply-reminders`(返事のリマインド)・`/api/cron/news-mail`(送りきれなかったお知らせのメールの続き)(#241)・`/api/cron/lead-notices`(主担当を引き継いだ支え手への知らせ。取り下げ・退会・団体の停止ではその場で送り、残りを拾う。ログの `handovers` が件数)。`wrangler.jsonc` の `triggers.crons` と `worker/index.ts` の `CRON_ROUTES` の両方に書く。Vercel では動かさない(2026-12-23 に `vercel.json` から外した。切り替えのあとに 2 か所で動いて、朝のメールが 2 通届くのを防ぐ)。切り替えまでの本番(v1)は、main の `vercel.json` で動いている。結果は Workers Logs の `[cron]` の行で見る。
 - `CRON_SECRET` を変えるときは `npx wrangler secret put CRON_SECRET --env <環境>`(デプロイし直さなくてよい)。次の日のログで `status=200` を確かめる。`CRON_SECRET` がないと、その環境の毎日の処理は動かない。
 - 返事のリマインド(#241)は、送った・失敗した件数だけを Workers Logs に出す。1 日に送れる数の上限に当たった分(`E_DAILY_LIMIT_EXCEEDED`)は次の毎時に送り直し、届いたか分からない分は送り直さない。
 - 合う相談のメールは、その朝に見た相談の数(`cases`)・合う相談があった人の数(`targets`)・送れた数(`sent`)を Workers Logs の `[cron] match-mail` の行に出す。知らせる相談があった日は、同じ日にもう一度動かしても 0 件になる(1 日 1 通まで)。送れなかった分は送り直さない。急に止めたいときは `worker/index.ts` の `CRON_ROUTES` から外して出す。

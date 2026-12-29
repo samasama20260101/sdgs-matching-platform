@@ -63,7 +63,8 @@ export type OfferRow = {
 }
 
 export type CaseAccess =
-  | { role: 'CONSULTEE'; caseRow: CaseRow; canDecide: boolean }
+  // viaProxy: 代理で登録した団体のメンバーとして開いた(本人がまだ引き継いでいない)
+  | { role: 'CONSULTEE'; caseRow: CaseRow; canDecide: boolean; viaProxy: boolean }
   | { role: 'SUPPORTER'; caseRow: CaseRow; offer: OfferRow; organizationId: string | null; isLead: boolean }
 
 // 立場はあるが、先に済ませることがある: 支え手向け利用規約への同意(CONSENT)・2段階認証(MFA)。
@@ -109,11 +110,11 @@ export async function resolveCaseAccess(viewer: CaseViewer, caseId: string): Pro
   const orgIds = await activeOrgIds(userId)
 
   if (caseRow.subject_type === 'PERSON' && caseRow.owner_user_id === userId) {
-    return { role: 'CONSULTEE', caseRow, canDecide: true }
+    return { role: 'CONSULTEE', caseRow, canDecide: true, viaProxy: false }
   }
   if (caseRow.subject_organization_id && orgIds.has(caseRow.subject_organization_id)) {
     // 申し出を選ぶ・解決を確定するのは担当者(替わったら管理者が付け替える)
-    return { role: 'CONSULTEE', caseRow, canDecide: caseRow.assignee_user_id === userId }
+    return { role: 'CONSULTEE', caseRow, canDecide: caseRow.assignee_user_id === userId, viaProxy: false }
   }
   if (!caseRow.owner_user_id && caseRow.proxy_organization_id && orgIds.has(caseRow.proxy_organization_id)) {
     const [faces, allowed] = await Promise.all([loadFaces(userId), canSupportNow(userId)])
@@ -123,7 +124,7 @@ export async function resolveCaseAccess(viewer: CaseViewer, caseId: string): Pro
     if (access === 'CONSENT') return { role: 'BLOCKED', reason: 'CONSENT' }
     if (access === 'LOCKED') return { role: 'BLOCKED', reason: 'MFA' }
     // 代理の相談は、登録した人(担当者)が本人に代わって選ぶ
-    if (access === 'FULL') return { role: 'CONSULTEE', caseRow, canDecide: caseRow.assignee_user_id === userId }
+    if (access === 'FULL') return { role: 'CONSULTEE', caseRow, canDecide: caseRow.assignee_user_id === userId, viaProxy: true }
     // その団体としては開けない。別の団体の一員・個人として選ばれているかは、下で確かめる
   }
 

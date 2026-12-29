@@ -83,7 +83,7 @@ before(() => {
     CREATE TABLE organizations (id uuid PRIMARY KEY, name text, org_type text DEFAULT 'NPO', status text DEFAULT 'ACTIVE', vetting_status text DEFAULT 'APPROVED', application jsonb DEFAULT '{"purpose":"SUPPORT"}', remote_ok boolean, photo_path text);
     CREATE TABLE organization_memberships (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid, user_id uuid, role text DEFAULT 'MEMBER', status text DEFAULT 'ACTIVE');
     CREATE VIEW memberships_joined AS SELECT m.*, (SELECT to_json(o) FROM organizations o WHERE o.id = m.organization_id) AS organizations FROM organization_memberships m;
-    CREATE TABLE coordinator_contracts (organization_id uuid, status text, starts_on date, ends_on date);
+    CREATE TABLE coordinator_contracts (organization_id uuid, status text, starts_on date, ends_on date, end_reason text, closed_at timestamptz);
     CREATE TABLE cases (id uuid PRIMARY KEY, display_id text, title text DEFAULT '題', description_free text DEFAULT '本文', status text DEFAULT 'OPEN', visibility text DEFAULT 'LISTED', subject_type text DEFAULT 'COMPANY', subject_organization_id uuid, proxy_organization_id uuid, owner_user_id uuid, assignee_user_id uuid,
       is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false, consultee_withdrawn_at timestamptz, intake_qna jsonb DEFAULT '{}');
     CREATE TABLE offers (id uuid PRIMARY KEY, case_id uuid, supporter_kind text, supporter_user_id uuid, supporter_organization_id uuid, status text, accepted_order int, message text DEFAULT '', invited_by_offer_id uuid, created_at timestamptz DEFAULT now());

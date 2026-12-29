@@ -13,6 +13,7 @@ import { useReadyMe } from '@/components/app/SessionProvider'
 import { Button, CheckRow, ErrorNote, Heading, Lead, SectionLabel, Spinner, TextField } from '@/components/app/ui'
 import { CertificateSheet } from '@/components/support/CertificateSheet'
 import { BackLink } from '@/components/support/formParts'
+import { PrintHelp } from '@/components/support/PrintSheet'
 
 const MAX_NAME = 60
 
@@ -50,11 +51,7 @@ function Certificate() {
           <div className="flex flex-col gap-2">
             <Button tone="support" variant="night" disabled={!name.trim()} onClick={() => window.print()}>{t('print')}</Button>
             <div className="flex flex-col gap-2 text-note leading-[1.7] text-mist">
-              <div>
-                <span>{t('pdfHow')}</span>
-                <ul className="m-0 list-disc pl-5"><li>{t('pdfDesktop')}</li><li>{t('pdfIphone')}</li></ul>
-              </div>
-              <p className="m-0">{t('printBlocked')}</p>
+              <PrintHelp />
               <p className="m-0">{t(token ? 'afterHandingOverPublished' : 'afterHandingOver')}</p>
             </div>
           </div>

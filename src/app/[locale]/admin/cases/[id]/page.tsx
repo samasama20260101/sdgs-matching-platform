@@ -6,6 +6,7 @@ import { use, useCallback, useState, type ReactNode } from 'react'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { Link } from '@/i18n/navigation'
+import { ReissueHandover } from '@/components/support/ReissueHandover'
 import { usePrivateImages } from '@/lib/client/usePrivateImages'
 import { FacePhoto } from '@/components/supporters/FacePhoto'
 import { AdminShell } from '@/components/admin/AdminShell'
@@ -45,6 +46,8 @@ type AdminCase = {
   entryCode: string | null
   proxyName: string | null
   proxyDisplayName: string | null
+  // 本人がまだ引き継いでいない、終わっていない代理の相談
+  unhandedProxy: boolean
   // 相談者の呼び名。団体に伝える分がある相談でだけ返る
   consulteeName: string | null
   locale: string | null
@@ -144,6 +147,19 @@ function SensitivityPanel({ c, onDone }: { c: AdminCase; onDone: () => Promise<v
       </span>
       <ErrorNote>{error}</ErrorNote>
       {!c.isSensitive && <><span className="text-note text-mist">機微として扱うと、元に戻せません。</span><Button variant="outline" disabled={busy} onClick={() => void set()}>機微として扱う</Button></>}
+    </Inset>
+  )
+}
+
+// 代理で登録された相談の引き継ぎコードを、運営が発行する。登録した団体が止まった・契約が終わったなどで、本人が団体から受け取れないとき
+function HandoverPanel({ caseId }: { caseId: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Inset title="引き継ぎコード">
+      <Lead>本人から問い合わせがあり、登録した団体からコードを受け取れないときに使います。発行する前に、相談の内容や呼び名を聞いて、本人であることを確認してください。</Lead>
+      {open
+        ? <ReissueHandover path={`/api/admin/cases/${caseId}/handover-code`} onClose={() => setOpen(false)} />
+        : <Button variant="outline" onClick={() => setOpen(true)}>引き継ぎコードを発行する</Button>}
     </Inset>
   )
 }
@@ -305,6 +321,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
 
       <div className="flex min-w-0 flex-col gap-8">
         {!gone && <SensitivityPanel c={c} onDone={reload} />}
+        {c.unhandedProxy && <HandoverPanel caseId={c.id} />}
         <Section title="相談の情報">
           <Details rows={[
             ['だれの相談か', `${SUBJECT[c.subjectType]}${c.subjectName ? `「${c.subjectName}」` : ''}`],

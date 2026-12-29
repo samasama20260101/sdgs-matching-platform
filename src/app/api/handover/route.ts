@@ -1,4 +1,5 @@
-// 引き継ぎコードで、代理で登録された相談を自分の相談にする(盤 23)。総当たりを止めるため、1人1時間に5回まで
+// 引き継ぎコードで、代理で登録された相談を自分の相談にする(盤 23)。総当たりを止めるため、1人1時間に5回まで。
+// 登録した団体の人(抜けた人・登録した本人の担当者も)は、手元のコードで引き継げない(団体を離れたあとや、契約を解除されたあとも、相談を読めてしまうため)
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
@@ -27,6 +28,17 @@ export async function POST(request: Request) {
   if (!normalized) return fail()
   const { data: row } = await supabaseAdmin.from('case_handover_codes').select('id, case_id, expires_at, used_at, failed_attempts').eq('code_hash', hashHandoverCode(normalized)).maybeSingle()
   if (!row || row.used_at || new Date(row.expires_at as string) < new Date() || (row.failed_attempts as number) >= HANDOVER_MAX_FAILED_ATTEMPTS) return fail()
+
+  const { data: proxied, error: caseError } = await supabaseAdmin.from('cases').select('proxy_organization_id, proxy_by_user_id').eq('id', row.case_id).maybeSingle()
+  if (caseError || !proxied) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  // 所属の状態は見ない(招待・在籍・抜けた、のどれでも)
+  const { data: memberships, error: memberError } = proxied.proxy_organization_id
+    ? await supabaseAdmin.from('organization_memberships').select('id').eq('organization_id', proxied.proxy_organization_id).eq('user_id', auth.appUser.id).limit(1)
+    : { data: [], error: null }
+  if (memberError) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  if (proxied.proxy_by_user_id === auth.appUser.id || (memberships ?? []).length > 0) {
+    return NextResponse.json({ error: 'この相談を登録した支援団体の人は、引き継げません', code: 'OWN_ORGANIZATION' }, { status: 403 })
+  }
 
   const now = new Date().toISOString()
   const { data: updated, error } = await supabaseAdmin
