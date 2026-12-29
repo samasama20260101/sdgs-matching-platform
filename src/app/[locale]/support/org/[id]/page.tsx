@@ -198,6 +198,8 @@ function SocialFields({ value, errorCode, onChange }: { value: SocialForm; error
 // 団体の紹介・連絡先・対象の人数を直す(管理の人だけ)。人数は、運営が規模を知るために審査の画面で見る
 function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; onSaved: () => Promise<void> }) {
   const t = useTranslations('support.org')
+  // コーディネーターを募っていないあいだは、声かけの話を出さない
+  const coordinatorOpen = useReadyMe()?.coordinatorApplicationsOpen === true
   const [social, setSocial] = useState(() => socialForm(o.social_links))
   const [socialError, setSocialError] = useState<string | null>(null)
   const [bio, setBio] = useState(o.bio ?? '')
@@ -227,7 +229,7 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
   return (
     <FormSection label={t('profile')} className="gap-6">
       <TextArea label={t('bio')} value={bio} maxLength={1000} rows={3} onChange={(e) => setBio(e.target.value)} />
-      <TextField label={o.supporter ? <span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip')}</Tip></span> : t('contactEmail')} hint={o.supporter ? t('contactEmailHint') : t('contactEmailHintConsult')} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
+      <TextField label={o.supporter ? <span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip', { coordinator: coordinatorOpen ? 'yes' : 'no' })}</Tip></span> : t('contactEmail')} hint={o.supporter ? t('contactEmailHint') : t('contactEmailHintConsult')} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       <TextField label={t('population')} hint={t('populationHint')} inputMode="numeric" value={population} onChange={(e) => setPopulation(e.target.value.replace(/[^0-9]/g, ''))} />
       {o.supporter && <SocialFields value={social} errorCode={socialError} onChange={setSocial} />}
       <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
