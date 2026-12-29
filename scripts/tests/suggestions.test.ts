@@ -28,6 +28,7 @@ import {
   soleCityWindowIds,
   knownChildGuidanceIds,
   looksLikeBranch,
+  prefectureWomenCenterId,
   wardOfWindow,
   isLocalGovWindow,
   publicWindowsAfterOrganizations,
@@ -666,7 +667,8 @@ assert.deepEqual(pickSuggestions(bizOnlyRanked, [{ id: 'pcyber', reason: 'x' }, 
 // 都道府県の窓口が名前の順で落ちていた)
 const everyType = LOCAL_GOV_WINDOW_CATEGORIES.map((t) => pubWin(`all-${t}`, t, { name: `東京都 ${t}`, sdgsGoals: [] }))
 const everyRanked = rankCandidates(everyType, { ...person, municipalityCodes: ['131016'] }).filter((r) => r.tier === 'LOCAL_GOV')
-assert.equal(everyRanked.length, localGovCategoriesFor('PERSON').length)
+// 都道府県の女性・DV の窓口は、女性相談支援センターの 1 つにまとまる
+assert.equal(everyRanked.length, localGovCategoriesFor('PERSON').length - 2)
 assert.ok(LOCAL_GOV_WINDOW_CATEGORIES.length > 20)
 assert.ok(everyRanked.some((r) => r.candidate.id === 'all-POLLUTION_COMPLAINT_WINDOW'))
 
@@ -857,6 +859,25 @@ assert.deepEqual(shown([chuoJiso, childDial], { ...nanao, municipalityCodes: [] 
 const both = prefJiso('女性相談支援センター', ['CHILD_GUIDANCE_CENTER', 'WOMEN_SUPPORT_CENTER'])
 const bothRanked = rankCandidates([both, nanaoJiso, childDial], nanao)
 assert.deepEqual(bothRanked.map((r) => [r.candidate.id, r.candidate.categories]), [['女性相談支援センター', ['WOMEN_SUPPORT_CENTER']], ['dial', ['CHILD_GUIDANCE_HOTLINE']]])
+// 女性・DV: 女性相談支援センター(全域)があれば、都道府県の窓口はそれだけ。地域ごとの事務所は、名前の順で先に来ても出さない
+const osaka = at('JP-27', ['272124'])
+const osakaDv = (id: string, name: string, categories: string[], over: Partial<SuggestCandidate> = {}) =>
+  local(id, name, categories, 'JP-27', ['JP-27'], null, { serviceScope: 'PREFECTURE', ...over })
+const osakaCenter = osakaDv('center', '大阪府女性相談センター', ['SPOUSAL_VIOLENCE_CENTER', 'WOMEN_SUPPORT_CENTER'])
+const kaizuka = osakaDv('kaizuka', '大阪府貝塚子ども家庭センター', ['SPOUSAL_VIOLENCE_CENTER'])
+assert.deepEqual(shown([kaizuka, osakaCenter], osaka), ['center'])
+// センターの行に DV の種類が無くても、地域の事務所は出さない
+assert.deepEqual(shown([kaizuka, { ...osakaCenter, categories: ['WOMEN_SUPPORT_CENTER'] }], osaka), ['center'])
+// センターが台帳に無ければ、今ある窓口を出す。市の窓口は、県のセンターがあっても残る
+assert.deepEqual(shown([kaizuka], osaka), ['kaizuka'])
+const cityDv = local('city-dv', '八尾市 女性相談', ['WOMEN_DV_MUNICIPAL_WINDOW'], 'JP-27', ['272124'], '272124')
+assert.deepEqual(shown([kaizuka, osakaCenter, cityDv], osaka), ['city-dv', 'center'])
+// ほかの種類を兼ねる事務所は、その種類で残る
+const kaizukaWelfare = { ...kaizuka, categories: ['SPOUSAL_VIOLENCE_CENTER', 'WELFARE_OFFICE'] }
+assert.deepEqual(rankCandidates([kaizukaWelfare, osakaCenter], osaka).map((r) => [r.candidate.id, r.candidate.categories]).sort(), [['center', ['SPOUSAL_VIOLENCE_CENTER', 'WOMEN_SUPPORT_CENTER']], ['kaizuka', ['WELFARE_OFFICE']]])
+// 支所より本体、2 つ以上あれば「中央」
+assert.equal(prefectureWomenCenterId([osakaDv('w', '西部女性相談センター', ['WOMEN_SUPPORT_CENTER']), osakaDv('b', '中央女性相談センター 支所', ['WOMEN_SUPPORT_CENTER']), osakaDv('c', '中央女性相談センター', ['WOMEN_SUPPORT_CENTER'])], osaka), 'c')
+
 // 政令市: 市に 1 つならどの区の人にも。2 つ以上あれば、受け持ちの区が書いてあるものだけ(建物のある区では決めない)
 assert.deepEqual(shown([jiso, childDial], taihaku('PERSON')), ['s-jiso'])
 assert.deepEqual(shown([jiso, jiso2, chuoJiso, childDial], taihaku('PERSON')), ['dial'])

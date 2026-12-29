@@ -358,6 +358,18 @@ export function knownChildGuidanceIds(candidates: readonly SuggestCandidate[], k
   return new Set(found.length === 1 && servedWard(found[0], k) !== 'OTHER' ? [found[0].id] : [])
 }
 
+// 女性・DV の都道府県の窓口。女性相談支援センターは都道府県ごとに置かれて全域を受け持つが、県民局・振興局などの事務所が兼ねる
+// 配偶者暴力相談支援センターは決まった地域だけを受け持ち、台帳にはその地域が無い(名前の順で、受け持ち外の事務所が先に出た)。
+// 女性相談支援センターがあれば、その 1 つだけを都道府県の女性・DV の窓口にする。支所より本体を、2 つ以上あれば「中央」を先に見る
+const WOMEN_SUPPORT_CATEGORY = 'WOMEN_SUPPORT_CENTER'
+const WOMEN_CATEGORIES: ReadonlySet<string> = new Set([WOMEN_SUPPORT_CATEGORY, 'SPOUSAL_VIOLENCE_CENTER', 'WOMEN_DV_MUNICIPAL_WINDOW'])
+type PrefectureWindow = Pick<SuggestCandidate, 'id' | 'name' | 'categories' | 'serviceScope' | 'prefectureCode'>
+export function prefectureWomenCenterId(candidates: readonly PrefectureWindow[], k: Pick<SuggestCase, 'regionCode'>): string | null {
+  const rank = (c: PrefectureWindow) => (looksLikeBranch(c.name) ? 2 : c.name.includes('中央') ? 0 : 1)
+  const centers = candidates.filter((c) => c.serviceScope === 'PREFECTURE' && c.prefectureCode === k.regionCode && c.categories.includes(WOMEN_SUPPORT_CATEGORY))
+  return [...centers].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'ja'))[0]?.id ?? null
+}
+
 // 児童相談所の全国の番号(児童相談所相談専用ダイヤル)。かけた人の住む地域を聞き、受け持ちの児童相談所につなぐ。
 // 特定の児童相談所を出せない個人の相談で、地域の公的な窓口の 1 つとして AI に見せる。虐待の通告の「189」とは別で、
 // 「189」は今までどおり緊急と判定した相談の全国の電話窓口として見せる(isUrgentHotline)
@@ -482,14 +494,17 @@ export function rankCandidates(candidates: readonly SuggestCandidate[], k: Sugge
   const seen = new Set<string>()
   const scored: RankedCandidate[] = []
   const soleInCity = soleCityWindowIds(candidates, k)
-  // 受け持ちの児童相談所を決められなければ、児童相談所の種類を外し(ほかの種類を兼ねる窓口は、その種類で残る)、全国の番号を出す
+  // 受け持ちの児童相談所を決められなければ、児童相談所の種類を外し、全国の番号を出す
   const childGuidance = knownChildGuidanceIds(candidates, k)
+  const womenCenter = prefectureWomenCenterId(candidates, k)
   const offersChildHotline = k.subject === 'PERSON' && (k.regionCountry ?? 'JP') === 'JP' && Boolean(k.regionCode) && childGuidance.size === 0
   for (const original of candidates) {
     if (seen.has(original.id)) continue
     seen.add(original.id)
-    const c = childGuidance.has(original.id) || !original.categories.includes(CHILD_GUIDANCE_CATEGORY)
-      ? original : { ...original, categories: original.categories.filter((cat) => cat !== CHILD_GUIDANCE_CATEGORY) }
+    // 相談者に出せない種類を外す(ほかの種類を兼ねる窓口は、その種類で残る)
+    const hidden = (cat: string) => (cat === CHILD_GUIDANCE_CATEGORY && !childGuidance.has(original.id))
+      || (WOMEN_CATEGORIES.has(cat) && womenCenter !== null && original.serviceScope === 'PREFECTURE' && original.id !== womenCenter)
+    const c = original.categories.some(hidden) ? { ...original, categories: original.categories.filter((cat) => !hidden(cat)) } : original
     const childHotline = offersChildHotline && c.kind === 'NATIONAL_HOTLINE' && c.categories.includes(CHILD_GUIDANCE_HOTLINE_CATEGORY)
     const localGov = childHotline || isLocalGovWindow(c, k) || ((soleInCity.has(c.id) || childGuidance.has(c.id)) && localGovWindowType(c.categories, k.subject) !== null)
     const tier = isOrganizationCandidate(c, k) ? 'ORGANIZATION' : isPublicFallback(c, k) ? 'PUBLIC' : localGov ? 'LOCAL_GOV' : isUrgentHotline(c, k) ? 'HOTLINE' : null
