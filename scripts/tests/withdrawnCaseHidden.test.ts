@@ -404,7 +404,7 @@ const READERS: Record<string, string> = {
   'app/api/support/cases/[id]/invite/route.ts': 'loadSupportCase', 'app/api/support/cases/[id]/member/route.ts': 'loadSupportCase', 'app/api/support/cases/[id]/offer/route.ts': 'loadSupportCase',
   'app/api/support/cases/[id]/report/route.ts': 'loadSupportCase', 'app/api/support/coordinator/cases/[id]/recruit/route.ts': 'loadSupportCase。返すのは番号だけ',
   // consulteeWithdrew で先に除く・呼ぶ側が見せてよい相談の id だけを渡す
-  'lib/server/myCases.ts': 'consulteeWithdrew', 'lib/server/caseAddenda.ts': '呼ぶ側が絞る', 'lib/server/suggestions.ts': 'consulteeWithdrew・呼ぶ側が絞る',
+  'lib/server/myCases.ts': 'consulteeWithdrew', 'lib/server/caseAddenda.ts': '呼ぶ側が絞る', 'lib/server/lastMessages.ts': '呼ぶ側が絞る', 'lib/server/suggestions.ts': 'consulteeWithdrew・呼ぶ側が絞る',
   // companyEligible の中の consulteeWithdrew で止める(#207)
   'lib/server/companyListings.ts': 'companyEligible',
   // AI に送る前に consulteeWithdrew で止める

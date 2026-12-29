@@ -34,7 +34,7 @@ function RecruitmentTalks({ face, open }: { face: FaceOption; open: boolean }) {
         const name = face.organizationId ? t('team.person', { name: r.name }) : r.name
         return (
           <TalkRow key={r.id} href={face.organizationId ? teamPage(face.organizationId, `/${r.recruitmentId}/applications/${r.id}`) : `/support/applications/${r.id}`} title={r.title} sub={name} viewer="SUPPORTER" mark={r.waiting}
-            last={{ at: r.last.at, preview: r.last.preview, side: r.last.own ? 'SUPPORTER' : 'CONSULTEE', senderName: name, individual: false }} />
+            last={{ at: r.last.at, preview: r.last.preview, side: r.last.own ? 'SUPPORTER' : 'CONSULTEE', mine: r.last.mine, senderName: r.last.own ? t('talk.colleague') : name, senderWithdrawn: false, individual: false }} />
         )
       })}</Rows>
     </section>

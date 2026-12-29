@@ -26,7 +26,8 @@ export function TalkRow({ href, title, sub, last, viewer, resolved, news, mark =
   const t = useTranslations('app.talkRow')
   const locale = useLocale()
   const mine = talkTurn(last, viewer) === 'mine' && !resolved
-  const who = last ? (last.side === viewer ? t('you') : last.senderName ?? t('formerUser')) : null
+  // 同じ側でも、ほかの人が書いた文は名前で出す(名前の出し方は、やりとりの画面 Thread と同じ)
+  const who = last ? (last.mine ? t('you') : [last.senderName, last.senderWithdrawn && t('formerUser')].filter(Boolean).join(' ')) : null
   return (
     <li>
       <Link href={href} className="flex flex-col gap-1 py-4 text-ink no-underline hover:bg-kinari">

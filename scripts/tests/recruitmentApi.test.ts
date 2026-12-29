@@ -422,10 +422,14 @@ test('やりとり: どちらの側が書いたかと自分の文かだけが分
   // 新しい分だけを読む
   assert.equal(((await actions.read(P.次郎, confirmed, `?after=${encodeURIComponent('2099-01-01T00:00:00Z')}`)).body as unknown as Talk).messages.length, 0)
   // 一覧は最後の 1 通だけ。相手が書いたままなら、返す番の印が付く
-  const [mine] = (await actions.talks(P.次郎)).body.talks as { name: string; waiting: boolean; last: { preview: string; own: boolean } }[]
-  assert.deepEqual([mine.name, mine.waiting, mine.last.own, [...mine.last.preview].length], ['見本くらしの相談室', false, true, 61])
+  const [mine] = (await actions.talks(P.次郎)).body.talks as { name: string; waiting: boolean; last: { preview: string; own: boolean; mine: boolean } }[]
+  assert.deepEqual([mine.name, mine.waiting, mine.last.own, mine.last.mine, [...mine.last.preview].length], ['見本くらしの相談室', false, true, true, 61])
   assert.deepEqual(((await actions.talks(P.メンバー, `org:${ORG}`)).body.talks as { name: string; waiting: boolean }[]).map((x) => [x.name, x.waiting]), [[NAME.次郎, true]])
   assert.deepEqual((await actions.talks(P.花子)).body, { talks: [] })
+  // 団体のほかのメンバーが書いた文を、「あなた」と出さないように分ける。応募した人には、どちらも相手の文
+  await actions.send(P.メンバー, '当日お会いしましょう')
+  const last = async (user: string, face: string) => ((await actions.talks(user, face)).body.talks as { last: { own: boolean; mine: boolean } }[]).map((x) => [x.last.own, x.last.mine])
+  assert.deepEqual([await last(P.メンバー, `org:${ORG}`), await last(P.管理者, `org:${ORG}`), await last(P.次郎, 'individual')], [[[true, true]], [[true, false]], [[false, false]]])
 })
 
 test('やりとりの知らせ: 相手の側にだけ、中身と名前を渡さずに送る。団体は、募集を出した人とこのやりとりに書いた人', { skip }, async () => {
