@@ -46,3 +46,5 @@ jobs:
         run: npm run cf-typegen && npx tsc -p worker
       - name: ビルド(Next.js と Cloudflare Workers 向けの束ね)
         run: npm run build:cf
+      - name: ビルドした画面(共有画像の住所・404・前の版の URL)
+        run: npm run check:pages
