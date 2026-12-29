@@ -36,28 +36,30 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
   const [editing, setEditing] = useState(false)
   const [choice, setChoice] = useState<AreaChoice>({ nationwide: false, regionCodes: [] })
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const nameOf = (code: string) => {
     const r = regions?.find((x) => x.code === code)
     return r ? (locale === 'ja' ? r.name_local : r.name_en) : code
   }
   const startEdit = () => {
     setChoice({ nationwide: areas.nationwide, regionCodes: areas.regionCodes })
-    setMessage(null)
+    setError(null)
+    setSaved(null)
     setEditing(true)
   }
   const complete = isAreaChoiceComplete(choice)
   const save = async () => {
     if (!complete) return
     setBusy(true)
-    setMessage(null)
+    setError(null)
     try {
       await apiFetch(`/api/support/orgs/${id}/areas`, { method: 'PUT', json: { nationwide: choice.nationwide === true, regionCodes: choice.nationwide ? [] : choice.regionCodes } })
       await onSaved()
       setEditing(false)
-      setMessage(t('saved'))
+      setSaved(t('saved'))
     } catch {
-      setMessage(t('saveFailed'))
+      setError(t('saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -81,9 +83,10 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
             <Button tone="support" variant="outline" disabled={busy} onClick={() => setEditing(false)}>{t('areasCancel')}</Button>
             <Button tone="support" variant="night" disabled={busy || !complete} onClick={() => void save()}>{t('save')}</Button>
           </div>
+          <ErrorNote>{error}</ErrorNote>
         </>
       )}
-      {message && <span className="text-body text-ink-soft">{message}</span>}
+      <DoneNote>{saved}</DoneNote>
     </FormSection>
   )
 }
@@ -212,10 +215,12 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
   const [contactEmail, setContactEmail] = useState(o.contact_email ?? '')
   const [population, setPopulation] = useState(o.population === null ? '' : String(o.population))
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const save = async () => {
     setBusy(true)
-    setMessage(null)
+    setSaved(null)
+    setError(null)
     setSocialError(null)
     const pop = population.trim() === '' ? null : Number(population)
     try {
@@ -224,12 +229,12 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
         json: { ...(o.supporter ? { socialLinks: social } : {}), bio: bio.trim() || null, contactEmail: contactEmail.trim() || null, population: pop !== null && Number.isInteger(pop) && pop > 0 ? pop : null },
       })
       await onSaved()
-      setMessage(t('saved'))
+      setSaved(t('saved'))
     } catch (e) {
       if (e instanceof ApiError && e.code?.startsWith('SOCIAL_')) {
         setSocialError(e.code)
         showFirstError()
-      } else setMessage(t('saveFailed'))
+      } else setError(t('saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -241,7 +246,8 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
       <TextField label={t('population')} hint={t('populationHint')} inputMode="numeric" value={population} onChange={(e) => setPopulation(e.target.value.replace(/[^0-9]/g, ''))} />
       {o.supporter && <div ref={formRef}><SocialFields value={social} errorCode={socialError} onChange={setSocial} /></div>}
       <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
-      {message && <span className="text-body text-ink-soft">{message}</span>}
+      <ErrorNote>{error}</ErrorNote>
+      <DoneNote>{saved}</DoneNote>
     </FormSection>
   )
 }
