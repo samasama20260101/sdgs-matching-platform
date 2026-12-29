@@ -1,4 +1,4 @@
-// 共同支援の招待: 招かれた団体に、招いた団体の名前を出す(個人の支え手の本名は出さない)。
+// 共同支援の招待: 招かれた団体に、招いた団体の名前を出す(個人の支え手の本名は出さない)。招く団体の選択肢に、自分の団体を出さない。
 // 本物の API と画面の部品を、DB だけ偽物にして通す。実行: npm run test:units
 import { mount } from './clickable'
 import { test } from 'node:test'
@@ -68,4 +68,13 @@ test('招かれた団体に、招いた団体の名前が出る。個人の支�
   // 招かれていない申し出では、何も足さない
   mine = offer('PENDING', null)
   assert.equal(((await detail()).myOffer as { invitedByName: unknown }).invitedByName, null)
+})
+
+test('招く団体の選択肢に、自分の団体は出ない', async () => {
+  mine = offer('ACCEPTED', null)
+  const m = await open()
+  await m.press('[invite]')
+  const values = m.all((h) => h.tag === 'option').map((h) => h.props.value)
+  assert.ok(values.includes(INVITER))
+  assert.ok(!values.includes(ORG))
 })

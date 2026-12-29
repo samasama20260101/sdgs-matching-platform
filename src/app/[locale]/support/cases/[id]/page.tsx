@@ -137,9 +137,9 @@ function InviteForm({ caseId, face }: { caseId: string; face: string }) {
   const [orgs, setOrgs] = useState<{ id: string; organization_name: string }[]>([])
   useEffect(() => {
     if (!open) return
-    // 招けるのは運営が承認した団体(公開の一覧と同じ)
-    fetch('/api/public/supporters').then((r) => r.json()).then((d: { supporters?: { id: string; organization_name: string }[] }) => setOrgs(d.supporters ?? [])).catch(() => setOrgs([]))
-  }, [open])
+    // 招けるのは運営が承認した団体(公開の一覧と同じ)のうち、自分の団体のほか
+    fetch('/api/public/supporters').then((r) => r.json()).then((d: { supporters?: { id: string; organization_name: string }[] }) => setOrgs((d.supporters ?? []).filter((o) => face !== `org:${o.id}`))).catch(() => setOrgs([]))
+  }, [open, face])
   if (!open) return <Button variant="quiet" className="text-left" onClick={() => setOpen(true)}>{t('invite')}</Button>
   const send = async () => {
     setState('busy')
