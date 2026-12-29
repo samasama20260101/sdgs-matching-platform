@@ -15,10 +15,10 @@ export const GOOGLE_RECEIVER_PATH = '/api/auth/google'
 // off: 出さない / oauth: 今までの方式 / gis: 公式のボタン / embedded: アプリの中のブラウザなので、メールを案内する
 export type GoogleLoginMode = 'off' | 'oauth' | 'gis' | 'embedded'
 
-export function googleLoginMode(input: { enabled: boolean; clientId: string; userAgent: string }): GoogleLoginMode {
+export function googleLoginMode(input: { enabled: boolean; clientId: string; userAgent: string; iosHomeScreenApp: boolean }): GoogleLoginMode {
   if (!input.enabled) return 'off'
   if (!input.clientId) return 'oauth'
-  return isEmbeddedBrowser(input.userAgent) ? 'embedded' : 'gis'
+  return isEmbeddedBrowser(input.userAgent, input.iosHomeScreenApp) ? 'embedded' : 'gis'
 }
 
 // Google のログインの入口が画面に出ているか
@@ -28,13 +28,14 @@ export function offersGoogle(mode: GoogleLoginMode): boolean {
 
 // アプリの中のブラウザ(LINE・Instagram など)か。Google はアプリの中のブラウザでのログインを断るので、どちらの方式でも入れない。
 //   - Android の WebView は「; wv)」が付く
-//   - iPhone・iPad の WebView は「Safari/」が付かない(Safari・Chrome・Firefox・Edge には付く)
+//   - iPhone・iPad の WebView は「Safari/」が付かない(Safari・Chrome・Firefox・Edge には付く)。ホーム画面から開いたアプリにも付かないが、
+//     ほかのアプリの中ではないので除く(navigator.standalone で見分ける)
 const EMBEDDED_APPS = /\bLine\/|\bFBA[NV]\/|\bFB_IAB\/|\bInstagram\b|\bBarcelona\b|\bTwitter\b|\bMicroMessenger\/|\bKAKAOTALK\b|\bmusical_ly|\bBytedanceWebview\/|\bTikTok\b/i
 
-export function isEmbeddedBrowser(userAgent: string): boolean {
+export function isEmbeddedBrowser(userAgent: string, iosHomeScreenApp: boolean): boolean {
   if (EMBEDDED_APPS.test(userAgent)) return true
   if (/Android/.test(userAgent)) return /; ?wv\)/.test(userAgent)
-  return /iPhone|iPad|iPod/.test(userAgent) && !/Safari\//.test(userAgent)
+  return !iosHomeScreenApp && /iPhone|iPad|iPod/.test(userAgent) && !/Safari\//.test(userAgent)
 }
 
 // ボタンの幅(px)。公式のボタンは 400px まで。200px より狭いと文字が入らない

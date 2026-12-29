@@ -22,7 +22,9 @@ import { draftToPayload, emptyProfileDraft, profileDraftErrors, ProfileFields, t
 import { safeNext } from '@/lib/domain/safeNext'
 import { normalizePhone } from '@/lib/domain/accountEmail'
 import { isLineOnly, LINE_PROVIDER } from '@/lib/domain/lineLogin'
-import { useOfferLineLogin } from '@/lib/client/lineLogin'
+import { lineLoginParams, useOfferLineLogin } from '@/lib/client/lineLogin'
+import { clearPendingCode, readPendingCode, savePendingCode } from '@/lib/client/pendingCode'
+import { resendWait } from '@/lib/domain/pendingCode'
 import { startOAuthLogin } from '@/lib/client/oauthLogin'
 import { offersGoogle } from '@/lib/domain/googleLogin'
 import { setGoogleTried, useGoogleLoginMode } from '@/lib/client/googleLogin'
@@ -43,12 +45,14 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
   const offerLine = useOfferLineLogin() && !linkLineAfter
   const googleMode = useGoogleLoginMode()
   const offerGoogle = offersGoogle(googleMode)
-  const [email, setEmail] = useState('')
-  const [sentTo, setSentTo] = useState<string | null>(null)
+  // コードを見にメールのアプリへ移っているあいだに読み直されたら、コードの入力欄から続ける(この段は、ログインしているかを端末で確かめてから描く)
+  const [pending] = useState(readPendingCode)
+  const [email, setEmail] = useState(pending?.email ?? '')
+  const [sentTo, setSentTo] = useState<string | null>(pending?.email ?? null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [cooldown, setCooldown] = useState(0)
+  const [cooldown, setCooldown] = useState(() => (pending ? resendWait(pending, Date.now(), RESEND_SECONDS) : 0))
   const [captchaFailed, setCaptchaFailed] = useState(false)
   const { turnstileRef, getToken } = useTurnstile()
 
@@ -86,6 +90,7 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
       setError(otpError.status === 429 ? t('tooMany') : t('sendFailed'))
       return
     }
+    savePendingCode({ email: address, sentAt: Date.now() })
     setSentTo(address)
     setCooldown(RESEND_SECONDS)
   }
@@ -116,7 +121,7 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
   // LINE から受け取るのは LINE の内部の ID だけ(scope は openid。メールアドレスは受け取らない)
   const line = async () => {
     setError(null)
-    const moved = await startOAuthLogin({ provider: LINE_PROVIDER, redirectTo: callbackUrl('line') })
+    const moved = await startOAuthLogin({ provider: LINE_PROVIDER, redirectTo: callbackUrl('line'), queryParams: lineLoginParams() })
     if (!moved) setError(t('callbackFailed'))
   }
 
@@ -172,7 +177,7 @@ function LoginStep({ next, onLostEmail, linkLineAfter = false }: { next: string;
               <Button variant="quiet" disabled={cooldown > 0 || busy} onClick={() => void sendCode()}>
                 {cooldown > 0 ? t('resendIn', { seconds: cooldown }) : t('resend')}
               </Button>
-              <Button variant="quiet" onClick={() => { setSentTo(null); setCode(''); setError(null); setCaptchaFailed(false) }}>{t('changeEmail')}</Button>
+              <Button variant="quiet" onClick={() => { clearPendingCode(); setSentTo(null); setCode(''); setError(null); setCaptchaFailed(false) }}>{t('changeEmail')}</Button>
             </div>
           </div>
         </form>
@@ -383,6 +388,11 @@ function StartInner() {
   const [afterLogin, setAfterLogin] = useState<string | null>(null)
   // LINE で入ったが前にメールで使っていた人。メールで入り直したら、LINE をつなぐ欄を開いた「マイページ」に着く(#181)
   const [linkLineAfter, setLinkLineAfter] = useState(false)
+
+  // どの方法でもログインできたら、メールのコード待ちは終わり
+  useEffect(() => {
+    if (state.status === 'ready' || state.status === 'needsOnboarding') clearPendingCode()
+  }, [state.status])
 
   useEffect(() => {
     if (state.status !== 'ready') return

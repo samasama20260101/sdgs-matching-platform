@@ -5,6 +5,7 @@
 //   - 公式のスクリプトは、ログインの画面で部品を出したときにだけ読む(読んだだけで IP アドレスなどが Google に届くため)
 import { useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase/client'
+import { isIosHomeScreenApp } from '@/lib/client/homeScreen'
 import {
   GOOGLE_PENDING_KEY, googleCredentialOf, googleLoginMode, matchesNonce, parseGooglePending,
   type GoogleLoginMode, type GooglePending,
@@ -13,11 +14,11 @@ import {
 export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? ''
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true'
 
-const modeFor = (userAgent: string) => googleLoginMode({ enabled: GOOGLE_ENABLED, clientId: GOOGLE_CLIENT_ID, userAgent })
+const modeFor = (userAgent: string, iosHomeScreenApp: boolean) => googleLoginMode({ enabled: GOOGLE_ENABLED, clientId: GOOGLE_CLIENT_ID, userAgent, iosHomeScreenApp })
 const subscribe = () => () => undefined
 
 export function useGoogleLoginMode(): GoogleLoginMode {
-  return useSyncExternalStore(subscribe, () => modeFor(navigator.userAgent), () => modeFor(''))
+  return useSyncExternalStore(subscribe, () => modeFor(navigator.userAgent, isIosHomeScreenApp()), () => modeFor('', false))
 }
 
 // ---- 公式のスクリプト ----

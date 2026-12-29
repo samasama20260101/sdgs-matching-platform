@@ -27,7 +27,7 @@ import { LineLoginButton } from '@/components/app/LineLoginButton'
 import { EmailChange, LINE_ROW_ID } from '@/components/app/EmailChange'
 import { supabase } from '@/lib/supabase/client'
 import { useStoredValue } from '@/lib/client/storedValue'
-import { LINE_ENABLED, startLineReauth, useOfferLineLogin } from '@/lib/client/lineLogin'
+import { LINE_ENABLED, lineLoginParams, startLineReauth, useOfferLineLogin } from '@/lib/client/lineLogin'
 import { canUnlinkLine, LAST_LOGIN_KEY, LINE_PROVIDER, lineNoticeOf } from '@/lib/domain/lineLogin'
 
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true'
@@ -225,7 +225,7 @@ function LineRow({ loginMethods, residenceCountry }: { loginMethods: string[]; r
     setError(null)
     const { error: e } = await supabase.auth.linkIdentity({
       provider: LINE_PROVIDER,
-      options: { redirectTo: `${window.location.origin}${withLocalePath(locale, '/me')}?line=linked` },
+      options: { redirectTo: `${window.location.origin}${withLocalePath(locale, '/me')}?line=linked`, queryParams: lineLoginParams() },
     })
     if (e) {
       setBusy(false)

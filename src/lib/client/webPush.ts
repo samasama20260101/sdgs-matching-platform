@@ -5,6 +5,7 @@
 //   - 端末の購読は、ログインしている人のものだけにする。ログアウトしたとき・ほかの人がログインしたときは、端末の側で解除する(前の人あての通知が残らない)
 //   - 一度もオンにしていない端末では、購読がないことを端末の中で見るだけで、通信しない
 import { apiFetch } from '@/lib/client/api'
+import { isHomeScreenApp } from '@/lib/client/homeScreen'
 import { pushSupportOf, type PushSupport } from '@/lib/domain/pushSupport'
 
 const PATH = '/api/me/push'
@@ -20,7 +21,7 @@ export function pushSupport(): PushSupport {
     userAgent: navigator.userAgent,
     platform: navigator.platform,
     touchPoints: navigator.maxTouchPoints,
-    standalone: (navigator as { standalone?: boolean }).standalone === true || window.matchMedia('(display-mode: standalone)').matches,
+    standalone: isHomeScreenApp(),
   })
 }
 

@@ -15,9 +15,12 @@ import { Button, Lead, Screen, Spinner } from '@/components/app/ui'
 export default function LineReauthPage() {
   const t = useTranslations('app.me')
   const tWithdraw = useTranslations('app.withdraw')
+  const tStart = useTranslations('app.start')
   const router = useRouter()
   const { state, signOut, refresh } = useSession()
   const [failure, setFailure] = useState<string | null>(null)
+  // 退会が済んだ(このあとログアウトする)
+  const [withdrawn, setWithdrawn] = useState(false)
   const startedRef = useRef(false)
 
   useEffect(() => {
@@ -32,6 +35,7 @@ export default function LineReauthPage() {
       router.replace('/me?line=cancelled')
       return
     }
+    if (state.status === 'anonymous') return
     if (state.status !== 'ready') {
       router.replace('/start')
       return
@@ -39,6 +43,7 @@ export default function LineReauthPage() {
     void apiFetch<{ action: 'unlink' | 'withdraw' }>('/api/me/line/complete', { method: 'POST', json: { code, state: stateParam, successors: takeSuccessors() } })
       .then(async (res) => {
         if (res.action === 'withdraw') {
+          setWithdrawn(true)
           await signOut()
           router.replace('/')
         } else {
@@ -55,10 +60,18 @@ export default function LineReauthPage() {
       })
   }, [state.status, router, signOut, refresh, t, tWithdraw])
 
+  // 始めた窓と別のブラウザに戻ってきた(ホーム画面から開いたアプリで始めて、Safari に戻ったなど)。ログインの控えがないので、続けられない
+  const otherBrowser = state.status === 'anonymous' && !withdrawn && new URLSearchParams(window.location.search).has('code')
+
   return (
     <Screen>
       <div className="flex flex-col gap-4 pt-20">
-        {failure ? (
+        {otherBrowser ? (
+          <>
+            <Lead>{tStart('callbackOtherBrowser')}</Lead>
+            <Button variant="night" onClick={() => router.replace('/start')}>{tStart('backToStart')}</Button>
+          </>
+        ) : failure ? (
           <>
             <Lead>{failure}</Lead>
             <Button variant="night" onClick={() => router.replace('/me')}>{t('backToMe')}</Button>

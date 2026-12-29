@@ -9,6 +9,12 @@ export const LINE_PROVIDER = 'custom:line'
 // 入り直したあとに LINE から戻る画面(言語の接頭辞を付けない固定のパス)。LINE のチャネルのコールバック URL に足す
 export const LINE_REAUTH_CALLBACK_PATH = '/auth/line'
 
+// LINE のアプリに切り替えて行う自動ログインを止め、同じ窓の中の LINE の画面でログインしてもらう指定(認可の URL に付ける)。
+// LINE のアプリからは、始めた窓でなく、いつものブラウザに戻る。ホーム画面から開いたアプリで始めると、ログインの控えが別の所にあって続けられない。
+// iOS だけの disable_ios_auto_login もあるが、LINE は後からできたこちらを勧めている
+// https://developers.line.biz/ja/docs/line-login/integrate-line-login/
+export const LINE_IN_WINDOW = { disable_auto_login: 'true' }
+
 // 入り直しの有効時間。LINE の画面で迷っても足りる長さにし、それより古い戻りは断る
 export const LINE_REAUTH_TTL_SECONDS = 10 * 60
 

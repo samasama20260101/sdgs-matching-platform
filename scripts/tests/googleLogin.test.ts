@@ -24,11 +24,13 @@ const WEBVIEW_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) Appl
 
 async function main() {
   // --- アプリの中のブラウザ。ふつうのブラウザを取り違えると、Google の入口が消える
-  for (const ua of [SAFARI_IOS, CHROME_IOS, CHROME_ANDROID, CHROME_MAC, FIREFOX, '']) assert.equal(isEmbeddedBrowser(ua), false, ua)
-  for (const ua of [LINE_IOS, LINE_ANDROID, INSTAGRAM_IOS, FACEBOOK_IOS, WEBVIEW_ANDROID, WEBVIEW_IOS]) assert.equal(isEmbeddedBrowser(ua), true, ua)
+  for (const ua of [SAFARI_IOS, CHROME_IOS, CHROME_ANDROID, CHROME_MAC, FIREFOX, '']) assert.equal(isEmbeddedBrowser(ua, false), false, ua)
+  for (const ua of [LINE_IOS, LINE_ANDROID, INSTAGRAM_IOS, FACEBOOK_IOS, WEBVIEW_ANDROID, WEBVIEW_IOS]) assert.equal(isEmbeddedBrowser(ua, false), true, ua)
+  // iPhone のホーム画面から開いたアプリは、WebView と同じ名乗り方をする。ほかのアプリの中ではないので、Google を出す
+  assert.equal(isEmbeddedBrowser(WEBVIEW_IOS, true), false)
 
   // --- 方式: スイッチが両方に掛かり、クライアント ID がない環境では(アプリの中のブラウザでも)今までの方式のまま
-  const mode = (enabled: boolean, clientId: string, userAgent = CHROME_MAC) => googleLoginMode({ enabled, clientId, userAgent })
+  const mode = (enabled: boolean, clientId: string, userAgent = CHROME_MAC, iosHomeScreenApp = false) => googleLoginMode({ enabled, clientId, userAgent, iosHomeScreenApp })
   assert.equal(mode(false, ''), 'off')
   assert.equal(mode(false, 'id'), 'off')
   assert.equal(mode(false, 'id', LINE_IOS), 'off')
@@ -36,6 +38,7 @@ async function main() {
   assert.equal(mode(true, '', LINE_IOS), 'oauth')
   assert.equal(mode(true, 'id'), 'gis')
   assert.equal(mode(true, 'id', LINE_IOS), 'embedded')
+  assert.deepEqual([mode(true, 'id', WEBVIEW_IOS), mode(true, 'id', WEBVIEW_IOS, true)], ['embedded', 'gis'])
   assert.deepEqual((['off', 'oauth', 'gis', 'embedded'] as const).map(offersGoogle), [false, true, true, false])
 
   // --- 公式のボタンの幅は 200〜400

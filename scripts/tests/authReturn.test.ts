@@ -3,6 +3,7 @@
 import { test, beforeEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { dropUrlTokensScript } from '../../src/lib/domain/authReturn'
 
@@ -60,6 +61,7 @@ async function open<T>(path: string, file: string): Promise<T> {
 }
 type Client = typeof import('../../src/lib/supabase/client')
 type OAuth = typeof import('../../src/lib/client/oauthLogin')
+type Line = typeof import('../../src/lib/client/lineLogin')
 
 // supabase-js の注意書き(同じ保存の場所を 2 つのクライアントが使う)と、受け取れなかった知らせは出さない
 mock.method(console, 'warn', () => undefined)
@@ -103,7 +105,7 @@ test('このブラウザで始めたログインは、戻った code でセッ�
 
   respond = () => json({ ...sessionOf('me'), provider_token: 'line-token' })
   const back = await open<OAuth>('/auth/callback?next=%2Fconsult%2Fnew&via=line&code=once', 'client/oauthLogin')
-  assert.deepEqual(await Promise.all([back.finishOAuthLogin(), back.finishOAuthLogin()]), [true, true])
+  assert.deepEqual(await Promise.all([back.finishOAuthLogin(), back.finishOAuthLogin()]), ['done', 'done'])
   // 2 回呼んでも code を使うのは 1 回。始めたときの控えと組になっている
   assert.equal(calls.length, 1)
   assert.match(calls[0].url, /\/auth\/v1\/token\?grant_type=pkce$/)
@@ -121,10 +123,44 @@ test('このブラウザで始めたログインは、戻った code でセッ�
 test('始めていないブラウザでは、code が付いていても受け取らない', async () => {
   respond = () => json(sessionOf('other'))
   const { finishOAuthLogin } = await open<OAuth>('/auth/callback?code=once', 'client/oauthLogin')
-  assert.equal(await finishOAuthLogin(), false)
+  // 画面は、始めたときのブラウザかホーム画面のアイコンから開き直すよう案内する
+  assert.equal(await finishOAuthLogin(), 'otherBrowser')
   assert.deepEqual(calls, [])
   assert.equal(stored.get(STORAGE_KEY), undefined)
   assert.equal(current.search, '')
+})
+
+test('LINE で取りやめた・code が使えなかったときは、別のブラウザとは言わない', async () => {
+  const cancelled = await open<OAuth>('/auth/callback?via=line&error=access_denied', 'client/oauthLogin')
+  assert.equal(await cancelled.finishOAuthLogin(), 'failed')
+  const start = await open<OAuth>('/start', 'client/oauthLogin')
+  await start.startOAuthLogin({ provider: 'custom:line', redirectTo: `${ORIGIN}/auth/callback` })
+  respond = () => json({ code: 'flow_state_expired', msg: 'x' }, 403)
+  const expired = await open<OAuth>('/auth/callback?via=line&code=once', 'client/oauthLogin')
+  assert.equal(await expired.finishOAuthLogin(), 'failed')
+})
+
+test('ホーム画面から開いたアプリでは、LINE のアプリに切り替えない指定を付ける。ふつうのブラウザでは付けない', async () => {
+  const display = { standalone: false }
+  Object.assign(window, { matchMedia: (q: string) => ({ matches: q === '(display-mode: standalone)' && display.standalone }) })
+  const params = async (app: boolean) => {
+    display.standalone = app
+    const [{ lineLoginParams, startLineReauth }, { startOAuthLogin }] = [await open<Line>('/start', 'client/lineLogin'), await open<OAuth>('/start', 'client/oauthLogin')]
+    await startOAuthLogin({ provider: 'custom:line', redirectTo: `${ORIGIN}/auth/callback`, queryParams: lineLoginParams() })
+    const login = new URL(movedTo!).searchParams.get('disable_auto_login')
+    // 退会・「LINE との連携を解除する」の前の入り直し
+    respond = () => json({ url: 'https://access.line.me/oauth2/v2.1/authorize?client_id=1&state=s&bot_prompt=x' })
+    await startLineReauth({ action: 'unlink' })
+    const reauth = new URL(movedTo!)
+    assert.deepEqual([reauth.origin, reauth.searchParams.get('state'), reauth.searchParams.get('bot_prompt')], ['https://access.line.me', 's', 'x'])
+    return [login, reauth.searchParams.get('disable_auto_login')]
+  }
+  assert.deepEqual([await params(false), await params(true)], [[null, null], ['true', 'true']])
+})
+
+test('LINE の画面へ移る 3 つの入口は、どれも同じ指定を通る', () => {
+  assert.match(readFileSync('src/app/[locale]/start/page.tsx', 'utf8'), /provider: LINE_PROVIDER, redirectTo: callbackUrl\('line'\), queryParams: lineLoginParams\(\)/)
+  assert.match(readFileSync('src/app/[locale]/me/page.tsx', 'utf8'), /linkIdentity\(\{\s+provider: LINE_PROVIDER,\s+options: \{[^\n]+queryParams: lineLoginParams\(\)/)
 })
 
 test('LINE に入り直す画面の code は、ログインの受け取りに使わない', async () => {
