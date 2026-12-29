@@ -34,6 +34,16 @@ async function caseMember(rf: ResolvedFace, userId: string, mine: OfferRow | nul
   }
 }
 
+// 招いた団体の名前(招かれて、まだ答えていないあいだだけ)。招いたのが個人の支え手なら、本名は返さない:
+// 本名を見せるのは、相談する側と、選ばれて一緒に支援する人だけ(登録の画面の案内。招かれただけの団体は、まだどちらでもない)
+async function inviterName(mine: OfferRow | null): Promise<string | null> {
+  if (mine?.status !== 'INVITED' || !mine.invited_by_offer_id) return null
+  const { data: offer } = await supabaseAdmin.from('offers').select('supporter_organization_id').eq('id', mine.invited_by_offer_id).maybeSingle()
+  if (!offer?.supporter_organization_id) return null
+  const { data: org } = await supabaseAdmin.from('organizations').select('name').eq('id', offer.supporter_organization_id).maybeSingle()
+  return (org?.name as string | undefined) ?? null
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   if (!isUuid(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -48,7 +58,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const mine = loaded.mine
     // 書き足し(#193)は本文と同じく、本文を見られる人にだけ渡す(locked の相談には渡さない)
     // 経過(v2_49)は、選ばれた支え手にだけ渡す
-    const [addenda, outcome, member] = await Promise.all([loadAddenda(c.id), mine?.status === 'ACCEPTED' ? loadOutcome(c.id) : null, caseMember(auth.rf, auth.userId, mine)])
+    const [addenda, outcome, member, invitedByName] = await Promise.all([loadAddenda(c.id), mine?.status === 'ACCEPTED' ? loadOutcome(c.id) : null, caseMember(auth.rf, auth.userId, mine), inviterName(mine)])
     return NextResponse.json({
       case: {
         ...loaded.item,
@@ -60,7 +70,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         supporterResolvedAt: c.supporter_resolved_at,
         createdAt: c.created_at,
       },
-      myOffer: mine ? { id: mine.id, status: mine.status, message: mine.message, acceptedOrder: mine.accepted_order, invited: Boolean(mine.invited_by_offer_id) } : null,
+      myOffer: mine ? { id: mine.id, status: mine.status, message: mine.message, acceptedOrder: mine.accepted_order, invited: Boolean(mine.invited_by_offer_id), invitedByName } : null,
       isLead: mine?.status === 'ACCEPTED' && mine.accepted_order === 1,
       // 前の主担当から引き継いだ日(はじめから主担当なら null)
       leadSince: mine ? leadHandedAt(mine) : null,

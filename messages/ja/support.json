@@ -149,6 +149,7 @@
     "invited": "招待しました",
     "inviteFailed": "招待できませんでした",
     "invitation": "共同支援の招待が届いています",
+    "invitationFrom": "{name}から、共同支援の招待が届いています",
     "acceptInvitation": "承諾する",
     "declineInvitation": "断る",
     "notFound": "相談が見つかりません。",
