@@ -148,7 +148,7 @@
     "sendInvite": "Invite",
     "invited": "Invited",
     "inviteFailed": "Couldn't invite",
-    "invitation": "You've been invited to support this request with another organization",
+    "invitation": "You've been invited to help support this request",
     "invitationFrom": "{name} has invited you to support this request with them",
     "acceptInvitation": "Accept",
     "declineInvitation": "Decline",
