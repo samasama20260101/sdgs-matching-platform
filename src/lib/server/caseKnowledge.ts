@@ -8,7 +8,7 @@ import { AFTER_RESPONSE_AI_TIMEOUT_MS } from './caseAi'
 import { fenceConsultation } from '@/lib/aiSafety'
 import { maskPii } from '@/lib/pii'
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { KNOWLEDGE_SCHEMA, SUMMARY_REFUSED_KEY, buildKnowledgePrompt, isSummaryRefused, parseKnowledge, withSummaryRefusal } from '@/lib/ai/prompts/caseKnowledge'
+import { SUMMARY_REFUSED_KEY, buildKnowledgePrompt, isSummaryRefused, knowledgeSchema, parseKnowledge, withSummaryRefusal } from '@/lib/ai/prompts/caseKnowledge'
 import { summaryRetryWindow } from '@/lib/domain/schedule'
 import { caseOutcomeOpen } from '@/lib/caseOutcomeOpen'
 import { mapInBatches } from '@/lib/concurrency'
@@ -55,7 +55,7 @@ export async function summarizeResolvedCase(caseId: string): Promise<boolean> {
   if (!caseText.trim()) return false
   const startedAt = Date.now()
   const ask = async (used: typeof outcome, timeoutMs: number) => {
-    const result = await generateJson('summarize', buildKnowledgePrompt(fenced(caseText), used && fenced(used.body)), { schema: KNOWLEDGE_SCHEMA, maxTokens: SUMMARY_MAX_TOKENS, timeoutMs })
+    const result = await generateJson('summarize', buildKnowledgePrompt(fenced(caseText), used && fenced(used.body)), { schema: knowledgeSchema(used !== null), maxTokens: SUMMARY_MAX_TOKENS, timeoutMs })
     if (!result.ok) {
       // 断られた相談には印を残し、次の日から送らない。ほかの失敗(時間切れなど)は、毎日の処理がもう一度作る
       if (result.code === 'REFUSED') {
