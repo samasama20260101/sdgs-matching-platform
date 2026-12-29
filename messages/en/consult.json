@@ -328,7 +328,39 @@
     "ctaSupport": "Register as a supporter",
     "retry": "Try again",
     "sensitiveTitle": "In this trial, please do not write about illness, disability or similar matters",
-    "sensitiveBody": "Please also leave out medical treatment or medicine, being a victim of crime, criminal records, race and religion. All of these are information that needs special care. Use a made-up story or the example. You can write about them in a real request."
+    "sensitiveBody": "Please also leave out medical treatment or medicine, being a victim of crime, criminal records, race and religion. All of these are information that needs special care. Use a made-up story or the example. You can write about them in a real request.",
+    "seeSuggestions": "See sample suggestions",
+    "suggestions": {
+      "metaTitle": "Sample suggestions",
+      "metaDescription": "See an example of the places suggested after you send a request. No sign-up needed.",
+      "banner": "Sample: everything is fictional",
+      "back": "Trial page",
+      "words": "My husband lost his job and we cannot pay the rent. If possible, we want to keep living in our current home.",
+      "title": "Places that may be able to help",
+      "items": {
+        "housing": {
+          "name": "Sample Housing Network (fictional)",
+          "topic": "Staying in your home",
+          "reason": "Works with people who cannot pay the rent to find a way to stay, or a new place to live."
+        },
+        "cityDesk": {
+          "name": "Sample City Daily Life Help Desk (fictional)",
+          "topic": "Money to help with rent",
+          "reason": "You can ask whether you can receive money to help pay your rent.",
+          "hours": "Weekdays 8:30–17:15"
+        },
+        "welfareCouncil": {
+          "name": "Sample City Council of Social Welfare (fictional)",
+          "topic": "Loans for living expenses",
+          "reason": "You can ask about a loan to cover your living expenses for now.",
+          "hours": "Weekdays 8:30–17:15"
+        }
+      },
+      "notConnected": "This is a sample, so it does not connect to anyone.",
+      "note": "In the real service, AI chooses from sources such as public data from governments.",
+      "start": "Start a request",
+      "tryWriting": "Try writing a request"
+    }
   },
   "cancel": {
     "lead": "If you cancel, you won't receive offers from supporters anymore.",

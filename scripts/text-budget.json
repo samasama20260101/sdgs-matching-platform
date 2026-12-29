@@ -49,6 +49,7 @@
   "src/components/consult/LockedCases.tsx": {"sentences":2,"ja":80,"en":250,"es":250},
   "src/components/consult/MyCases.tsx": {"sentences":5,"ja":40,"en":100,"es":100},
   "src/components/consult/Referrals.tsx": {"sentences":6,"ja":140,"en":350,"es":400,"why":"運営が団体に伝えた日と団体の数。「運営に依頼しました」と入れ替わりで出る (2026-12-29)"},
+  "src/components/consult/SuggestionSample.tsx": {"sentences":6,"ja":160,"en":450,"es":500,"why":"見本の相談の文 (2 文) と、行を開くと出る 3 件の説明。開かなくても見える説明は「実際は、AI が…」の 1 文だけ (2026-12-29)"},
   "src/components/consult/WriteFlow.tsx": {"sentences":5,"ja":100,"en":250,"es":250,"why":"会社・地域の相談では、書かない「名前」が会社名のことと読まれないように、個人の名前と書いた文を分けた。2 つは同時に出ない (2026-12-29)"},
   "src/components/coordinator/CaseDetail.tsx": {"sentences":16,"ja":480,"en":1000,"es":1050,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
   "src/components/coordinator/InviteLink.tsx": {"sentences":2,"ja":60,"en":150,"es":150},

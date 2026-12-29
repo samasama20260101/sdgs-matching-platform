@@ -328,7 +328,39 @@
     "ctaSupport": "Registrarse para apoyar",
     "retry": "Probar otra vez",
     "sensitiveTitle": "En esta prueba, no escribas sobre enfermedades, discapacidad o temas similares",
-    "sensitiveBody": "Tampoco escribas sobre tratamientos o medicinas, delitos sufridos, antecedentes penales, raza o religión. Son datos que requieren un cuidado especial. Usa una historia inventada o el ejemplo. En una consulta real sí puedes escribirlo."
+    "sensitiveBody": "Tampoco escribas sobre tratamientos o medicinas, delitos sufridos, antecedentes penales, raza o religión. Son datos que requieren un cuidado especial. Usa una historia inventada o el ejemplo. En una consulta real sí puedes escribirlo.",
+    "seeSuggestions": "Ver un ejemplo de sugerencias",
+    "suggestions": {
+      "metaTitle": "Ejemplo de sugerencias",
+      "metaDescription": "Mira un ejemplo de los lugares que se sugieren al enviar una consulta, sin registrarte.",
+      "banner": "Ejemplo: todo es ficticio",
+      "back": "Página de prueba",
+      "words": "Mi marido perdió su trabajo y no podemos pagar el alquiler. Si es posible, queremos seguir viviendo en nuestra casa.",
+      "title": "Lugares que pueden ayudarte",
+      "items": {
+        "housing": {
+          "name": "Red de Vivienda de Ejemplo (ficticia)",
+          "topic": "Seguir en tu casa",
+          "reason": "Busca, junto con quienes no pueden pagar el alquiler, cómo seguir en su casa u otro lugar donde vivir."
+        },
+        "cityDesk": {
+          "name": "Ventanilla de la Vida Diaria de Ciudad Ejemplo (ficticia)",
+          "topic": "Ayuda para el alquiler",
+          "reason": "Puedes consultar si te corresponde una ayuda económica para pagar el alquiler.",
+          "hours": "Días laborables, 8:30–17:15"
+        },
+        "welfareCouncil": {
+          "name": "Consejo de Bienestar Social de Ciudad Ejemplo (ficticio)",
+          "topic": "Préstamos para gastos de vida",
+          "reason": "Puedes consultar sobre un préstamo para cubrir tus gastos de vida por ahora.",
+          "hours": "Días laborables, 8:30–17:15"
+        }
+      },
+      "notConnected": "Es un ejemplo: no te conecta con nadie.",
+      "note": "En el servicio real, la IA elige a partir de fuentes como los datos públicos de los gobiernos.",
+      "start": "Empezar una consulta",
+      "tryWriting": "Probar a escribir una consulta"
+    }
   },
   "cancel": {
     "lead": "Si la cancelas, ya no recibirás ofrecimientos de quienes apoyan.",
