@@ -418,6 +418,7 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 - 同じ日に、`v2_45` までの 45 本も同じやり方で 2 回通して流した。エラーなし、件数と形と中身は 2 回とも同じ。募集が 0 件のときに退会・停止の結果が変わらないこと、応募があるときに取り消す物・消す物は `scripts/tests/recruitmentWithdrawalDb.test.ts` が毎回確かめる
 - 同じ日に、`v2_46` までの 46 本も同じやり方で 2 回通して流した。エラーなし、件数と形と中身は 2 回とも同じ。確定・記録の取り消し・90 日の片付けの境目と続きは `scripts/tests/recruitmentRecordsDb.test.ts` が毎回確かめる
 - 同じ日に、`v2_48` までの 48 本のうち、手元に pgvector がなくて流せない `v2_18`・`v2_23` を除く 46 本を、行のない DB に 2 回通して流した。2 回とも、形と行の中身は同じ。主担当の知らせと、`v2_47`・`v2_48` を戻したあとの選ぶ・取り下げ・退会は `scripts/tests/offersAndMembersDb.test.ts`・`everydayOperationsDb.test.ts` が毎回確かめる
+- 同じ日に、`v2_51` までの 51 本のうち、`v2_18`・`v2_23` を除く 49 本を、行のない DB に 2 回通して流した。2 回とも、形と行の中身は同じ。契約の終わりと、お試しの決まりに合わない行があるときの流し方は `scripts/tests/contractEndDb.test.ts` が毎回確かめる
 - 掲載台帳の取り込み(36,818 行)と埋め込み(1,790 行ほど)は、合わせて数分の見込み。DB は 70〜100 MB ほど増える(2026-12-28。手元の予行で 67 MB、何度も取り込み直した Staging の表は索引と合わせて 98 MB)
 - 自動のバックアップは毎日 1:56 JST、7 日分。PITR(時刻を選んで戻す)は無効
 

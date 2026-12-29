@@ -103,13 +103,13 @@ export function buildNudgeEmail(locale: string, nudge: { caseId: string; display
 
 // ---------------------------------------------------------------------------
 // 契約の終わりが近いことを、契約の窓口へ(contractNotices.ts)。契約は日本の市区町村と団体だけなので、日本語だけ。
-// 件名は、ほかの知らせと同じ 1 つ。金額・相談の番号や件数は書かない
+// 手続きに期限があるので、件名に終了日を書く(宣伝と思って見落とされないように)。金額・相談の番号や件数は書かない
 // ---------------------------------------------------------------------------
 export function buildContractEndEmail(contract: { id: string; name: string; endsOn: string }, origin: string): { subject: string; text: string } {
   const [y, m, d] = contract.endsOn.split('-').map(Number)
   const page = `${origin}/support/coordinator/contract?face=org:${contract.id}`
   return {
-    subject: SUBJECT.ja,
+    subject: `明日もsamasama: コーディネーターの契約は${y}年${m}月${d}日に終了します`,
     text: `「明日もsamasama」です。「${contract.name}」のコーディネーターの契約は、${y}年${m}月${d}日に終了します。
 
 続けて利用するときは、その日までに、「${contract.name}」の管理者の方が次のページにログインして手続きをしてください。

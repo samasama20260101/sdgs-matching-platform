@@ -273,7 +273,7 @@ test('終了日の 90 日前から前の日まで、窓口に 1 通だけ送る�
   assert.deepEqual([...await Promise.all([endNotices(), endNotices()])].sort(), [0, 1])
   assert.equal(await endNotices(), 0)
   const [y, m, d] = day(90).split('-').map(Number)
-  assert.deepEqual([mails.length, mails[0].to, mails[0].subject], [1, 'window@example.com', '明日もsamasama からのお知らせ'])
+  assert.deepEqual([mails.length, mails[0].to, mails[0].subject], [1, 'window@example.com', `明日もsamasama: コーディネーターの契約は${y}年${m}月${d}日に終了します`])
   assert.ok(mails[0].text.includes(`「見本市役所」のコーディネーターの契約は、${y}年${m}月${d}日に終了します`), mails[0].text)
   assert.ok(mails[0].text.includes('https://app.example/support/coordinator/contract?face=org:'))
   const quiet: Record<string, string> = {
