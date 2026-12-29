@@ -44,8 +44,8 @@ function Part({ title, note, children }: { title: string; note?: string; childre
   )
 }
 
-// 「本番ではこのあと」の 1 段。下に画面の表示例を置く
-function NextStep({ number, title, description, exampleTag, children }: { number: number; title: string; description: string; exampleTag?: string; children?: ReactNode }) {
+// 「本番ではこのあと」の 1 段。下に画面の表示例を置く。link: 見本を別の画面で見せるときのリンク
+function NextStep({ number, title, description, link, exampleTag, children }: { number: number; title: string; description: string; link?: ReactNode; exampleTag?: string; children?: ReactNode }) {
   return (
     <li className="flex flex-col gap-4 py-6">
       <div className="flex items-baseline gap-4">
@@ -53,6 +53,7 @@ function NextStep({ number, title, description, exampleTag, children }: { number
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-lead font-bold leading-[1.6]">{title}</span>
           <span className="text-body leading-[1.8] text-ink-soft">{description}</span>
+          {link}
         </div>
       </div>
       {children && (
@@ -143,6 +144,7 @@ export default function TrialPage() {
             <Button variant="night" disabled={!ready} onClick={send}>{!ready ? t('needsWords') : t('submit')}</Button>
           </>
         )}
+        <ButtonLink href="/trial/suggestions" variant="quiet" className="justify-self-center">{t('seeSuggestions')}</ButtonLink>
       </main>
       <Footer />
     </Screen>
@@ -197,7 +199,7 @@ function ResultView({ result, onRetry }: { result: Result; onRetry: () => void }
 
       <Part title={t('nextTitle')} note={t('nextLead')}>
         <ol className="m-0 flex list-none flex-col divide-y divide-line border-t border-line p-0">
-          <NextStep number={1} title={t('next1Title')} description={t('next1')} />
+          <NextStep number={1} title={t('next1Title')} description={t('next1')} link={<ButtonLink href="/trial/suggestions" variant="quiet" className="self-start">{t('seeSuggestions')}</ButtonLink>} />
 
           <NextStep number={2} title={t('next2Title')} description={t('next2')} exampleTag={t('exampleTag')}>
             <div className="flex flex-col gap-1">

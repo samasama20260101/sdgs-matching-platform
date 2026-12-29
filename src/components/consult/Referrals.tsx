@@ -12,12 +12,12 @@ import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { useSubmission } from '@/lib/client/submission'
 import { useLoad } from '@/lib/client/useLoad'
-import { Button, Chip, cx, Disclosure, ErrorNote, Facts, Frame, Lead, Opened, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
+import { Button, Chip, cx, Disclosure, ErrorNote, Frame, Lead, Opened, Rows, SectionLabel, TextArea, Tip } from '@/components/app/ui'
 import { LineIcon } from '@/components/app/LineIcon'
 import { addendumDate } from '@/lib/domain/caseAddenda'
 import { telHref } from '@/lib/domain/tel'
 import type { ConsulteeReferral } from '@/lib/server/consulteeView'
-import { ButtonAnchor } from '@/components/app/ButtonLink'
+import { SuggestionItem } from './SuggestionItem'
 
 type Suggestion = {
   id: string
@@ -171,43 +171,38 @@ export function Referrals({ caseId, canDecide, asked, onAddendum, folded = false
     return place(<p className="m-0 text-body text-mist">{t('pending')}</p>, t('pending'))
   }
 
-  // 1 件は名前・理由・相談の手段と、できること(電話する・サイトを見る・運営から伝えてもらう)だけにする
-  const render = (e: Suggestion, reason: string | null) => {
-    const tel = telHref(e.phone)
-    return (
-      <li key={e.id} className="flex flex-col gap-2 pb-2 pt-4">
-        <span className="flex flex-col gap-1">
-          <span className="text-lead font-bold leading-[1.6]">{e.name}</span>
-          <Facts>
-            <span>{e.kind === 'ORGANIZATION' ? t('organization') : t('public')}</span>
-            {e.area && <span>{e.area.kind === 'NATIONWIDE' ? t('area.nationwide') : e.area.name ? t('area.prefecture', { name: e.area.name }) : t('area.otherPrefecture')}</span>}
-            {e.channels.slice(0, 3).map((ch) => <span key={ch}>{t(`channels.${ch}`)}</span>)}
-          </Facts>
-        </span>
-        {reason && <span className="text-body leading-[1.8]">{reason}</span>}
-        {e.hours && <span className="text-note text-mist">{e.hours}</span>}
-        <span className="flex flex-wrap items-center gap-x-6">
-          {tel && <ButtonAnchor href={tel} variant="quiet">{t('call')}</ButtonAnchor>}
-          {e.website && <ButtonAnchor href={e.website} target="_blank" rel="noopener noreferrer" variant="quiet">{t('website')}</ButtonAnchor>}
-          {canDecide && e.canShare && (
-            agreed.has(e.id)
-              ? <span className="inline-flex min-h-[44px] items-center gap-1 text-body text-leaf-ink"><LineIcon name="check" size={16} /><AskedState toldAt={asked.find((r) => r.entryId === e.id)?.toldAt ?? null} /></span>
-              : asking !== e.id && <Button variant="quiet" onClick={() => { setShareError(null); setAsking(e.id) }}>{t('okToShare')}</Button>
-          )}
-        </span>
-        {asking === e.id && (
-          <Opened label={`${e.name} ${t('okToShare')}`} className="mb-2 flex flex-col gap-2 rounded-tool bg-kinari p-4">
-            <Lead>{t('share.lead')}</Lead>
-            <ErrorNote>{shareError}</ErrorNote>
-            <div className="flex flex-wrap gap-2">
-              <Button disabled={busyId === e.id} className="flex-auto" onClick={() => void consent(e.id)}>{t('share.yes')}</Button>
-              <Button variant="outline" disabled={busyId === e.id} className="flex-auto" onClick={() => setAsking(null)}>{t('share.no')}</Button>
-            </div>
-          </Opened>
-        )}
-      </li>
-    )
-  }
+  // 1 件の見た目は SuggestionItem(体験ページの見本と同じ部品)
+  const render = (e: Suggestion, reason: string | null) => (
+    <SuggestionItem
+      key={e.id}
+      kind={e.kind}
+      name={e.name}
+      facts={[
+        ...(e.area ? [e.area.kind === 'NATIONWIDE' ? t('area.nationwide') : e.area.name ? t('area.prefecture', { name: e.area.name }) : t('area.otherPrefecture')] : []),
+        ...e.channels.slice(0, 3).map((ch) => t(`channels.${ch}`)),
+      ]}
+      reason={reason}
+      hours={e.hours}
+      call={telHref(e.phone)}
+      website={e.website}
+      share={canDecide && e.canShare && (
+        agreed.has(e.id)
+          ? <span className="inline-flex min-h-[44px] items-center gap-1 text-body text-leaf-ink"><LineIcon name="check" size={16} /><AskedState toldAt={asked.find((r) => r.entryId === e.id)?.toldAt ?? null} /></span>
+          : asking !== e.id && <Button variant="quiet" onClick={() => { setShareError(null); setAsking(e.id) }}>{t('okToShare')}</Button>
+      )}
+    >
+      {asking === e.id && (
+        <Opened label={`${e.name} ${t('okToShare')}`} className="mb-2 flex flex-col gap-2 rounded-tool bg-kinari p-4">
+          <Lead>{t('share.lead')}</Lead>
+          <ErrorNote>{shareError}</ErrorNote>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busyId === e.id} className="flex-auto" onClick={() => void consent(e.id)}>{t('share.yes')}</Button>
+            <Button variant="outline" disabled={busyId === e.id} className="flex-auto" onClick={() => setAsking(null)}>{t('share.no')}</Button>
+          </div>
+        </Opened>
+      )}
+    </SuggestionItem>
+  )
 
   if (data.suggestions.length === 0) {
     const canAdd = data.addendum?.allowed === true
