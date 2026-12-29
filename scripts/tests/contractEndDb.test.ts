@@ -2,6 +2,7 @@
 // 移行をすべて流した DB に、アプリと同じ service_role で、本物の API をつないで確かめる
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { callApi, stubModules, supabaseOn } from './apiOnPostgres'
 import { recruitmentDb, id, today, COORDINATOR, ORG, OTHER_ORG, P } from './recruitmentFixture'
@@ -41,7 +42,7 @@ const { runAfter } = stubModules({
     loadFaces: async (userId: string) => {
       const orgs = json(`SELECT g.id, g.vetting_status, g.application->>'purpose' AS purpose FROM organization_memberships m JOIN organizations g ON g.id = m.organization_id WHERE m.user_id = '${userId}' AND m.status = 'ACTIVE' AND g.status = 'ACTIVE'`)
       return { individual: null, organizations: orgs.map((g) => {
-        const contracts = json(`SELECT status, starts_on, ends_on, end_reason FROM coordinator_contracts WHERE organization_id = '${g.id}'`).map((c) => ({ status: c.status!, startsOn: c.starts_on, endsOn: c.ends_on, endReason: c.end_reason }))
+        const contracts = json(`SELECT status, starts_on, ends_on, end_reason, (closed_at AT TIME ZONE 'Asia/Tokyo')::date AS closed_on FROM coordinator_contracts WHERE organization_id = '${g.id}'`).map((c) => ({ status: c.status!, startsOn: c.starts_on, endsOn: c.ends_on, endReason: c.end_reason, closedOn: c.closed_on }))
         const day = ok(`SELECT ${today}`)
         return { organizationId: g.id, supporter: g.purpose !== 'CONSULT', ...supportStanding(g.vetting_status!, contracts, day), contractStartsOn: upcomingStart(contracts, day) }
       }) }
@@ -117,7 +118,7 @@ test('合わない行がある DB に流しても止まらず、直して流し�
   db.migrate('v2_51_contract_end.sql')
   assert.equal(rules(), '0 0')
   // 前からある行は、これまでどおり終えられる
-  assert.equal(ok(`SELECT end_coordinator_contract('${NEXT}', 'CONVENIENCE', '${P.運営}')`, 'service_role'), '{"ended": true, "stopped": []}')
+  assert.equal(ok(`SELECT end_coordinator_contract('${NEXT}', 'CONVENIENCE', '${P.運営}')`, 'service_role'), '{"ended": true, "stopped": [], "waiting": []}')
   ok(`UPDATE coordinator_contracts SET plan = 'ANNUAL' WHERE id = '${CONTRACT}'`)
   for (let n = 0; n < 2; n += 1) db.migrate('v2_51_contract_end.sql')
   assert.equal(rules(), '1 1')
@@ -193,6 +194,69 @@ test('受付中に戻った相談の画面に、支えていた団体が続け�
   offer(ALONE, ORG, P.管理者, null, 'PENDING')
   assert.equal(ok(`SELECT accept_sos_offer(id, '${P.相談者}', 3)->>'ok' FROM offers WHERE case_id = '${ALONE}' AND status = 'PENDING'`), 'true')
   assert.deepEqual(await view(ALONE), ['MATCHED', ['ACCEPTED'], null])
+})
+
+test('違反で解除すると、待っている申し出と招待も一緒に取り下げる。申し出がなくなった相談は、運営に知らせ直す', { skip }, async () => {
+  ok(contract())
+  offer(PROXY, COORDINATOR, STAFF, null, 'PENDING')
+  offer(PROXY_MATCHED, COORDINATOR, STAFF, null, 'INVITED')
+  ok(`UPDATE cases SET escalated_at = now() WHERE id = '${PROXY}'`)
+  // 取り下げは、契約を終えるのと同じ DB の処理の中で済んでいる
+  assert.deepEqual(JSON.parse(ok(`SELECT end_coordinator_contract('${CONTRACT}', 'VIOLATION', '${P.運営}')->'waiting'`)).sort(), [PROXY, PROXY_MATCHED].sort())
+  assert.equal(ok("SELECT count(*) FROM offers WHERE status IN ('PENDING', 'INVITED')"), '0')
+  assert.equal(ok(`SELECT escalated_at IS NULL FROM cases WHERE id = '${PROXY}'`), 't')
+  ok(`${'TRUNCATE offers CASCADE; DELETE FROM coordinator_contracts'}; UPDATE organizations SET vetting_status = 'NOT_APPLIED' WHERE id = '${COORDINATOR}'; ${contract()}`)
+  offer(PROXY, COORDINATOR, STAFF, null, 'PENDING')
+  assert.equal((await end('VIOLATION')).status, 200)
+  await runAfter()
+  assert.deepEqual(escalated, [PROXY])
+})
+
+test('違反の解除と、相談者がその団体の申し出を選ぶのが重なっても、止まった団体だけの「支援中」は残らない', { skip }, async () => {
+  const accept = `SELECT accept_sos_offer(id, '${P.相談者}', 3) FROM offers WHERE case_id = '${ALONE}'`
+  const violate = `SELECT end_coordinator_contract('${CONTRACT}', 'VIOLATION', '${P.運営}')`
+  const inBackground = (text: string) => new Promise<number | null>((done) => {
+    const child = spawn(db.psql, [...db.args(), '-c', text], { stdio: 'ignore' })
+    child.on('exit', done)
+  })
+  const state = () => ok(`SELECT c.status || ' ' || o.status FROM cases c JOIN offers o ON o.case_id = c.id WHERE c.id = '${ALONE}'`)
+  for (const [first, second] of [[violate, accept], [accept, violate]]) {
+    ok(`DELETE FROM coordinator_contracts; UPDATE organizations SET vetting_status = 'NOT_APPLIED' WHERE id = '${COORDINATOR}'; DELETE FROM messages WHERE case_id = '${ALONE}'; DELETE FROM offers WHERE case_id = '${ALONE}'; DELETE FROM cases WHERE id = '${ALONE}'; ${contract()}`)
+    ok(`INSERT INTO cases (id, title, description_free, owner_user_id, assignee_user_id, status, display_id, subject_type) VALUES ('${ALONE}', '題', '本文', '${P.相談者}', '${P.相談者}', 'OPEN', 'C-9', 'PERSON')`)
+    offer(ALONE, COORDINATOR, STAFF, null, 'PENDING')
+    // 先の側を終える前に、あとの側を始める
+    const done = inBackground(`BEGIN; ${first}; SELECT pg_sleep(0.6); COMMIT`)
+    for (let n = 0; n < 200 && ok("SELECT count(*) FROM pg_stat_activity WHERE wait_event = 'PgSleep'") === '0'; n += 1) await new Promise((r) => setTimeout(r, 10))
+    ok(second)
+    assert.equal(await done, 0)
+    assert.deepEqual([state(), vetting()], ['OPEN WITHDRAWN', 'SUSPENDED'], first)
+  }
+})
+
+test('残った支え手が、停止中でだれも相談を開けないときは、「続けて支援します」とは書かず、運営に問い合わせてもらう', { skip }, async () => {
+  ok(`${contract()}; UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'`)
+  assert.equal((await end('VIOLATION')).status, 200)
+  await runAfter()
+  assert.equal(systemOf(LED), told('supporterStoppedNoneActive'))
+  assert.equal(ok(`SELECT status FROM cases WHERE id = '${LED}'`), 'MATCHED')
+})
+
+test('始まる前に都合・満了で終えた契約では、支援中の相談も、代理の相談も開けない。違反のあとに停止だけを解いた団体も同じ', { skip }, async () => {
+  for (const reason of ['EXPIRED', 'CONVENIENCE']) {
+    for (const before of ['', `${contract({ to: `${today} - 50` })}; UPDATE coordinator_contracts SET status = 'ENDED', end_reason = 'VIOLATION', closed_at = now() - interval '50 days';`]) {
+      ok(`DELETE FROM coordinator_contracts; ${before} ${contract({ id: NEXT, from: `${today} + 30`, to: `${today} + 400` })}`)
+      assert.equal((await end(reason, NEXT)).status, 200)
+      assert.equal(row(NEXT), `ENDED ${reason} 30`)
+      const states = ((await callApi('admin/coordinators', 'GET')).body.contracts as { id: string; state: string }[]).filter((c) => c.id === NEXT)
+      assert.deepEqual(states.map((c) => c.state), ['OVER'])
+      // 始まるはずだった日が来ても、同じ
+      for (const shift of [0, 40]) {
+        ok(`UPDATE coordinator_contracts SET starts_on = starts_on - ${shift}, ends_on = ends_on - ${shift}, closed_at = closed_at - interval '${shift} days' WHERE id = '${NEXT}'`)
+        assert.deepEqual([await access(PROXY), await access(LED)], ['なし', 'なし'], `${reason} ${shift}`)
+        assert.equal(ok(`SELECT offer_is_active(o) FROM offers o WHERE case_id = '${LED}' AND supporter_organization_id = '${COORDINATOR}'`), 'f')
+      }
+    }
+  }
 })
 
 test('違反の解除が途中で失敗したら、契約も、停止も、支援中の相談も、元のまま', { skip }, async () => {

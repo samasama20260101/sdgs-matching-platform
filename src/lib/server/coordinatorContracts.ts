@@ -2,6 +2,7 @@ import 'server-only'
 
 // 団体のコーディネーターの契約を読む(#212)。使えるかどうかの決まりは src/lib/domain/coordinator.ts
 import { supabaseAdmin } from '@/lib/supabase/server'
+import { todayInTokyo } from '@/lib/domain/age'
 import type { ContractPeriod } from '@/lib/domain/coordinator'
 import type { CoordinatorTerms } from '@/lib/coordinatorApplications'
 
@@ -10,13 +11,13 @@ export async function loadContractPeriods(organizationIds: readonly string[]): P
   if (organizationIds.length === 0) return map
   const { data, error } = await supabaseAdmin
     .from('coordinator_contracts')
-    .select('organization_id, status, starts_on, ends_on, end_reason')
+    .select('organization_id, status, starts_on, ends_on, end_reason, closed_at')
     .in('organization_id', [...organizationIds])
     .in('status', ['REQUESTED', 'ACTIVE', 'ENDED'])
   if (error) throw error
   for (const r of data ?? []) {
     const id = r.organization_id as string
-    map.set(id, [...(map.get(id) ?? []), { status: r.status as string, startsOn: r.starts_on as string | null, endsOn: r.ends_on as string | null, endReason: r.end_reason as string | null }])
+    map.set(id, [...(map.get(id) ?? []), { status: r.status as string, startsOn: r.starts_on as string | null, endsOn: r.ends_on as string | null, endReason: r.end_reason as string | null, closedOn: r.closed_at ? todayInTokyo(new Date(r.closed_at as string)) : null }])
   }
   return map
 }

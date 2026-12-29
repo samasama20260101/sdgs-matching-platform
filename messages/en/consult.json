@@ -82,7 +82,8 @@
       "autoResolved": "It was marked solved automatically 14 days after the report",
       "autoClosed": "This request was closed after 30 days without activity",
       "supporterStopped": "{name} can no longer continue supporting this request. Your request is still here. The other supporters will keep supporting it.",
-      "supporterStoppedAlone": "{name} can no longer continue supporting this request. Your request is still here and open again, so other supporters can offer to help."
+      "supporterStoppedAlone": "{name} can no longer continue supporting this request. Your request is still here and open again, so other supporters can offer to help.",
+      "supporterStoppedNoneActive": "{name} can no longer continue supporting this request. Your request is still here. Right now, no other person or organization can continue supporting it. To talk about what to do next, please write to us from “Send feedback or a question to the samasama team” on My page."
     },
     "systemSelf": {
       "resolvedConfirmed": "You answered “It's solved”",

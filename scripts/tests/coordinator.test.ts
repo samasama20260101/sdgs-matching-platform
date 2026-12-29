@@ -13,7 +13,7 @@ assert.deepEqual(['INTERMEDIARY', 'NPO', 'NGO', 'OTHER_PUBLIC', 'OTHER'].map(coo
 assert.deepEqual(['COMPANY', 'PRO_BONO_LAWYER', 'COMMUNITY', 'SCHOOL', null].map(coordinatorKind), Array(5).fill(null))
 
 // 契約: 開始日と終了日の当日は使え、前の日と次の日は使えない
-const active = { status: 'ACTIVE', startsOn: '2027-01-08', endsOn: '2027-07-07', endReason: null }
+const active = { status: 'ACTIVE', startsOn: '2027-01-08', endsOn: '2027-07-07', endReason: null, closedOn: null }
 assert.equal(isContractActive(active, '2027-01-07'), false)
 assert.equal(isContractActive(active, '2027-01-08'), true)
 assert.equal(isContractActive(active, '2027-07-07'), true)
@@ -35,11 +35,11 @@ assert.deepEqual(supportStanding('APPROVED', [], '2027-02-01'), { canSupport: tr
 assert.deepEqual(supportStanding('APPROVED', [active], '2027-08-01'), { canSupport: true, isCoordinator: false, keepsOngoing: true })
 assert.deepEqual(supportStanding('SUSPENDED', [active], '2027-02-01'), { canSupport: false, isCoordinator: false, keepsOngoing: false })
 // お試しのあとに本契約が続くときは、切れ目なく使える
-const next = { status: 'ACTIVE', startsOn: '2027-07-08', endsOn: '2028-07-07', endReason: null }
+const next = { status: 'ACTIVE', startsOn: '2027-07-08', endsOn: '2028-07-07', endReason: null, closedOn: null }
 assert.equal(supportStanding('NOT_APPLIED', [active, next], '2027-07-08').isCoordinator, true)
 
 // 終わった契約の続き: 満了・都合による終了は認め、違反による解除は認めない。いちばんあとに終わった契約で決める
-const over = (startsOn: string, endsOn: string, endReason: string | null) => ({ status: 'ENDED', startsOn, endsOn, endReason })
+const over = (startsOn: string, endsOn: string, endReason: string | null) => ({ status: 'ENDED', startsOn, endsOn, endReason, closedOn: endsOn })
 const continues = (...contracts: Parameters<typeof supportStanding>[1]) => supportStanding('NOT_APPLIED', contracts, '2028-01-01').keepsOngoing
 for (const reason of [null, 'EXPIRED', 'CONVENIENCE']) assert.equal(continues(over('2027-01-08', '2027-02-01', reason)), true, String(reason))
 const violated = over('2027-01-08', '2027-02-01', 'VIOLATION')

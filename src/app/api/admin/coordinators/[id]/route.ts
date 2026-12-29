@@ -83,15 +83,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // 終了と、違反のときの利用の停止・支援中の相談の後始末は、DB の 1 つの処理で行う(migrations/v2_51)。止めると相談の鍵を待つので、行き詰まって断られたらやり直す
     const { data, error: eError } = await retryDeadlock(() => supabaseAdmin.rpc('end_coordinator_contract', { p_contract_id: id, p_reason: p.reason, p_user_id: auth.appUser.id }))
     if (eError) return failed(eError)
-    const { ended, stopped = [] } = data as { ended: boolean; stopped?: { id: string; display_id: string }[] }
+    const { ended, stopped = [], waiting = [] } = data as { ended: boolean; stopped?: { id: string; display_id: string }[]; waiting?: string[] }
     if (!ended) return wrongState
     if (p.reason === 'VIOLATION') {
       // 止めた団体の後始末は、審査の画面で止めたとき(/api/admin/orgs/[id])と同じ
       after(sendRecruitmentNoticesSoon)
       after(sendLeadNoticesSoon)
       after(() => mailConsulteesOfStopped(contract.organization_id as string, stopped))
-      // 受付中に戻った相談に申し出がなければ、支援をやめたときと同じように運営に知らせる
-      after(() => escalateSoon(stopped.map((c) => c.id)))
+      // 受付中に戻った相談と、申し出を取り下げた相談に、ほかの申し出がなければ、支援をやめたときと同じように運営に知らせる
+      after(() => escalateSoon([...new Set([...stopped.map((c) => c.id), ...waiting])]))
     }
   } else {
     const update = p.action === 'CONFIRM' ? { status: 'ACTIVE', plan: p.plan, starts_on: p.startsOn, ends_on: p.endsOn, confirmed_by_user_id: auth.appUser.id, confirmed_at: now }

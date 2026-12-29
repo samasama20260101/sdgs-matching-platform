@@ -28,8 +28,8 @@ export type ContractSpan = { status: string; startsOn: string | null; endsOn: st
 // 運営が契約を終えた理由(満了・都合・違反)。違反で解除した団体だけは、続きも認めない(支え手向け利用規約 第7条6項・約款の案 第13条)
 export const END_REASONS = ['EXPIRED', 'CONVENIENCE', 'VIOLATION'] as const
 export type EndReason = (typeof END_REASONS)[number]
-// endReason を読み忘れると、違反で解除した団体に続きを認めてしまうので、省けない型にする
-export type ContractPeriod = ContractSpan & { endReason: string | null }
+// endReason・closedOn(終えた日)を読み忘れると、違反で解除した団体や、契約を使ったことのない団体に続きを認めてしまうので、省けない型にする
+export type ContractPeriod = ContractSpan & { endReason: string | null; closedOn: string | null }
 
 // 今日使える契約か。終了日の当日までは使える
 export function isContractActive(c: ContractSpan, today: string): boolean {
@@ -41,6 +41,9 @@ export function isContractOver(c: ContractSpan, today: string): boolean {
   if (c.startsOn === null || c.endsOn === null || c.startsOn > today) return false
   return c.status === 'ENDED' || (c.status === 'ACTIVE' && c.endsOn < today)
 }
+
+// 始まる前に終えた契約か。使えたことがないので、終わった契約の続き・終了からの日数には数えない
+export const endedBeforeStart = (c: ContractSpan & { closedOn: string | null }): boolean => c.status === 'ENDED' && c.closedOn !== null && c.startsOn !== null && c.startsOn > c.closedOn
 
 // 運営が確認した、まだ始まっていない契約の開始日(いちばん早いもの)
 export function upcomingStart(contracts: readonly ContractSpan[], today: string): string | null {
@@ -57,10 +60,10 @@ export type SupportStanding = {
 }
 
 // 終わった契約の続きを認めるか。いちばんあとに終わった契約で決める(違反のあとに結び直した契約が満了したときは、続けられる)。
-// 始まる前に終えた契約は、開始日も終了日も終えた日になっている(DB の end_coordinator_contract)。DB の offer_is_active(migrations/v2_51)も同じ決まりで、単体テストが突き合わせる
+// 始まる前に満了・都合で終えた契約は数えない。違反で終えたものは、開始日も終了日も終えた日になっている(DB の end_coordinator_contract)ので数える。DB の offer_is_active(migrations/v2_51)も同じ決まりで、単体テストが突き合わせる
 function continuesAfterEnd(contracts: readonly ContractPeriod[], today: string): boolean {
   const violated = (c: ContractPeriod) => c.status === 'ENDED' && c.endReason === 'VIOLATION'
-  const [latest] = contracts.filter((c) => isContractOver(c, today)).sort((a, b) => (b.endsOn ?? '').localeCompare(a.endsOn ?? '') || Number(violated(b)) - Number(violated(a)))
+  const [latest] = contracts.filter((c) => isContractOver(c, today) && !endedBeforeStart(c)).sort((a, b) => (b.endsOn ?? '').localeCompare(a.endsOn ?? '') || Number(violated(b)) - Number(violated(a)))
   return latest !== undefined && !violated(latest)
 }
 

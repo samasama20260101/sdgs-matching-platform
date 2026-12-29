@@ -71,7 +71,7 @@ before(() => {
     CREATE UNIQUE INDEX ON organization_memberships (organization_id, user_id) WHERE status IN ('INVITED', 'ACTIVE', 'SUSPENDED');
     CREATE UNIQUE INDEX ON organization_invitations (organization_id, lower(email)) WHERE status = 'PENDING';
     CREATE TABLE supporter_service_areas (organization_id uuid, region_code text, is_nationwide boolean);
-    CREATE TABLE coordinator_contracts (organization_id uuid, status text, starts_on date, ends_on date, end_reason text);
+    CREATE TABLE coordinator_contracts (organization_id uuid, status text, starts_on date, ends_on date, end_reason text, closed_at timestamptz);
     CREATE TABLE cases (id uuid PRIMARY KEY, display_id text DEFAULT 'C', status text DEFAULT 'OPEN', subject_type text DEFAULT 'COMPANY', subject_organization_id uuid, proxy_organization_id uuid, owner_user_id uuid, assignee_user_id uuid, consultee_withdrawn_at timestamptz, is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false, sensitive_reasons text[] DEFAULT '{}', visibility text DEFAULT 'LISTED',
       supporter_resolved_at timestamptz, escalated_at timestamptz, started_at timestamptz, resolved_at timestamptz, created_at timestamptz DEFAULT now() - interval '5 days', updated_at timestamptz DEFAULT now(),
       ai_sdg_suggestion jsonb, suggestions_generated_at timestamptz);
@@ -807,14 +807,16 @@ test('動ける団体の決まりは、画面と API の決まり(supportStandin
   const { VETTING_STATUSES } = (await import(join(process.cwd(), 'src/lib/domain/orgVetting.ts'))) as typeof import('../../src/lib/domain/orgVetting')
   const { todayInTokyo } = (await import(join(process.cwd(), 'src/lib/domain/age.ts'))) as typeof import('../../src/lib/domain/age')
   threeOffers(1)
-  const contracts = [['REQUESTED', null, null], ['DECLINED', null, null], ['ACTIVE', '2020-01-01', '2099-12-31'], ['ACTIVE', '2020-01-01', '2020-12-31'], ['ACTIVE', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31'], ['ENDED', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31', 'CONVENIENCE'], ['ENDED', '2021-01-01', '2021-12-31', 'VIOLATION'], ['ENDED', '2021-12-31', '2021-12-31', 'VIOLATION']] as const
+  const contracts = [['REQUESTED', null, null], ['DECLINED', null, null], ['ACTIVE', '2020-01-01', '2099-12-31'], ['ACTIVE', '2020-01-01', '2020-12-31'], ['ACTIVE', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31'], ['ENDED', '2099-01-01', '2099-12-31'], ['ENDED', '2020-01-01', '2020-12-31', 'CONVENIENCE'], ['ENDED', '2021-01-01', '2021-12-31', 'VIOLATION'], ['ENDED', '2021-12-31', '2021-12-31', 'VIOLATION'],
+    // 始まる前に終えた契約(終えた日が、開始日より前)と、始まった日に終えた契約
+    ['ENDED', '2022-05-01', '2022-05-01', 'CONVENIENCE', '2022-04-01'], ['ENDED', '2022-06-01', '2022-06-01', 'CONVENIENCE', '2022-06-01']] as const
   // 1 件ずつと、2 件の組み合わせ
   const sets = [[], ...contracts.map((c) => [c]), ...contracts.flatMap((a, i) => contracts.slice(i + 1).map((b) => [a, b]))]
   for (const vetting of VETTING_STATUSES) {
     for (const set of sets) {
       ok(`TRUNCATE coordinator_contracts; UPDATE organizations SET vetting_status = '${vetting}' WHERE id = '${ORG}'`)
-      if (set.length > 0) ok(`INSERT INTO coordinator_contracts (organization_id, status, starts_on, ends_on, end_reason) VALUES ${set.map((c) => `('${ORG}', ${[...c, null].slice(0, 4).map((v) => (v === null ? 'NULL' : `'${v}'`)).join(', ')})`).join(', ')}`)
-      const s = supportStanding(vetting, set.map(([status, startsOn, endsOn, endReason = null]) => ({ status, startsOn, endsOn, endReason })), todayInTokyo())
+      if (set.length > 0) ok(`INSERT INTO coordinator_contracts (organization_id, status, starts_on, ends_on, end_reason, closed_at) VALUES ${set.map((c) => `('${ORG}', ${[...c, null, null].slice(0, 5).map((v) => (v === null ? 'NULL' : `'${v}'`)).join(', ')})`).join(', ')}`)
+      const s = supportStanding(vetting, set.map(([status, startsOn, endsOn, endReason = null, closedOn = null]) => ({ status, startsOn, endsOn, endReason, closedOn })), todayInTokyo())
       assert.equal(ok(`SELECT offer_is_active(o) FROM offers o WHERE id = '${OFFER}'`), s.canSupport || s.keepsOngoing ? 't' : 'f', `${vetting} ${set.join(' + ')}`)
     }
   }

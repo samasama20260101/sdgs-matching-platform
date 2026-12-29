@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { todayInTokyo } from '@/lib/domain/age'
-import { contractEndsOn, coordinatorKind, isContractActive, isContractOver, PROXY_LEFTOVER_DAYS } from '@/lib/domain/coordinator'
+import { contractEndsOn, coordinatorKind, endedBeforeStart, isContractActive, isContractOver, PROXY_LEFTOVER_DAYS } from '@/lib/domain/coordinator'
 import { addDays } from '@/lib/domain/recruitment'
 import { loadTeams } from '@/lib/server/coordinator'
 import { loadOngoing } from '@/lib/server/contractEnd'
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   try {
     const today = todayInTokyo()
     const [{ data: contractOrgs, error }, { data: plans, error: pError }, { data: recruits, error: rError }] = await Promise.all([
-      supabaseAdmin.from('coordinator_contracts').select('id, organization_id, plan, status, starts_on, ends_on, created_at, requested_by_user_id, end_reason, terms_version, terms_agreed_at').neq('status', 'DECLINED').order('created_at', { ascending: false }).limit(1000),
+      supabaseAdmin.from('coordinator_contracts').select('id, organization_id, plan, status, starts_on, ends_on, created_at, requested_by_user_id, end_reason, closed_at, terms_version, terms_agreed_at').neq('status', 'DECLINED').order('created_at', { ascending: false }).limit(1000),
       supabaseAdmin.from('coordinator_plans').select('plan, fee_yen, months'),
       supabaseAdmin.from('coordinator_recruits').select('id, created_at, handled_at, status, case_id, directory_entry_id, coordinator_organization_id').order('created_at', { ascending: false }).limit(200),
     ])
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     const orgIds = [...new Set((contractOrgs ?? []).map((c) => c.organization_id as string))]
     // 契約の行のうち、団体の画面には返さない分(終えた理由・同意した約款・申し込んだ人)
     const rowOf = new Map((contractOrgs ?? []).map((c) => [c.id as string, c]))
-    const orgEndsOn = (id: string) => (contractOrgs ?? []).flatMap((c) => (c.organization_id === id && c.ends_on ? [c.ends_on as string] : [])).sort().at(-1) ?? null
+    const orgEndsOn = (id: string) => (contractOrgs ?? []).flatMap((c) => (c.organization_id === id && c.ends_on && !endedBeforeStart({ status: c.status as string, startsOn: c.starts_on as string | null, endsOn: c.ends_on as string, closedOn: c.closed_at ? todayInTokyo(new Date(c.closed_at as string)) : null }) ? [c.ends_on as string] : [])).sort().at(-1) ?? null
     // 同じ人が別の団体の名前で、お試しをもう一度申し込んでいないか。申し込みを断るかは、運営が決める
     const hasOtherTrial = (c: { organization_id: unknown; requested_by_user_id: unknown }) => c.requested_by_user_id !== null
       && (contractOrgs ?? []).some((o) => o.plan === 'TRIAL' && o.requested_by_user_id === c.requested_by_user_id && o.organization_id !== c.organization_id)
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
             ongoing: { supporting: left?.supporting.length ?? 0, proxies: left?.proxies ?? [] },
             // 契約が終わって 90 日を過ぎても、引き継がれていない代理の相談が残っている
             leftover: lastEnd !== null && addDays(lastEnd, PROXY_LEFTOVER_DAYS) <= today && (left?.proxies.length ?? 0) > 0,
-            state: c.status === 'REQUESTED' ? 'REQUESTED' : isContractOver(period, today) ? 'OVER' : isContractActive(period, today) ? 'ACTIVE' : 'UPCOMING',
+            state: c.status === 'REQUESTED' ? 'REQUESTED' : c.status === 'ENDED' || isContractOver(period, today) ? 'OVER' : isContractActive(period, today) ? 'ACTIVE' : 'UPCOMING',
             // 更新したときの期間の初期値(終わりの次の日から)
             renewal: c.endsOn ? { startsOn: nextDay(c.endsOn), endsOn: contractEndsOn(nextDay(c.endsOn), months.get('ANNUAL') ?? 12) } : null,
             organization: { id: o.id, displayId: o.display_id, name: o.name, orgType: coordinatorKind(o.org_type) ?? 'INTERMEDIARY', suspended: o.vetting_status === 'SUSPENDED' },

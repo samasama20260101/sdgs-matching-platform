@@ -27,7 +27,7 @@ assert.ok(!ok({ consent: false }))
 // 登録した団体が、代理の相談を開けるか。団体の審査 × 契約 × 相談の状態 × 機微 × 2段階認証 × 同意 × 年齢 × 退会 の全部の組み合わせ。
 // 期待する答えは、実装の式ではなく、規約の言葉の表で書く(支え手向け 第4条3・4項、第7条6項、約款の案 第13条1・4項)
 const TODAY = '2027-06-01'
-const c = (status: string, startsOn: string | null, endsOn: string | null, endReason: string | null = null): ContractPeriod => ({ status, startsOn, endsOn, endReason })
+const c = (status: string, startsOn: string | null, endsOn: string | null, endReason: string | null = null, closedOn: string | null = null): ContractPeriod => ({ status, startsOn, endsOn, endReason, closedOn })
 // 契約: いつ開けるか。USING = 使っている(どの相談も) / OVER = 満了か都合で終わった(終わっていない相談だけ) / NONE = 契約では開けない
 const CONTRACTS: Record<string, { rows: ContractPeriod[]; gives: 'USING' | 'OVER' | 'NONE' }> = {
   契約なし: { rows: [], gives: 'NONE' },
@@ -40,6 +40,9 @@ const CONTRACTS: Record<string, { rows: ContractPeriod[]; gives: 'USING' | 'OVER
   都合で終えた: { rows: [c('ENDED', '2027-01-01', '2027-03-01', 'CONVENIENCE')], gives: 'OVER' },
   違反で解除した: { rows: [c('ENDED', '2027-01-01', '2027-03-01', 'VIOLATION')], gives: 'NONE' },
   お試しの満了のあと違反で解除した: { rows: [c('ACTIVE', '2026-01-01', '2026-06-30'), c('ENDED', '2026-07-01', '2027-03-01', 'VIOLATION')], gives: 'NONE' },
+  始まる前に都合で終えた: { rows: [c('ENDED', '2027-05-01', '2027-05-01', 'CONVENIENCE', '2027-04-01')], gives: 'NONE' },
+  違反のあと結び直して始まる前に終えた: { rows: [c('ENDED', '2027-01-01', '2027-03-01', 'VIOLATION', '2027-03-01'), c('ENDED', '2027-05-01', '2027-05-01', 'EXPIRED', '2027-04-01')], gives: 'NONE' },
+  始まった日に都合で終えた: { rows: [c('ENDED', '2027-05-01', '2027-05-01', 'CONVENIENCE', '2027-05-01')], gives: 'OVER' },
   違反のあと結び直して満了した: { rows: [c('ENDED', '2026-01-01', '2026-03-01', 'VIOLATION'), c('ACTIVE', '2026-07-01', '2027-03-01')], gives: 'OVER' },
 }
 const both = [true, false]

@@ -82,7 +82,8 @@
       "autoResolved": "Se marcó como resuelta automáticamente 14 días después del informe",
       "autoClosed": "Esta consulta se cerró tras 30 días sin actividad",
       "supporterStopped": "{name} ya no puede seguir apoyando esta consulta. La consulta sigue aquí. Las demás personas u organizaciones que apoyan seguirán haciéndolo.",
-      "supporterStoppedAlone": "{name} ya no puede seguir apoyando esta consulta. La consulta sigue aquí y vuelve a estar abierta, así que otras personas u organizaciones pueden ofrecer su apoyo."
+      "supporterStoppedAlone": "{name} ya no puede seguir apoyando esta consulta. La consulta sigue aquí y vuelve a estar abierta, así que otras personas u organizaciones pueden ofrecer su apoyo.",
+      "supporterStoppedNoneActive": "{name} ya no puede seguir apoyando esta consulta. La consulta sigue aquí. Ahora mismo, ninguna otra persona u organización puede seguir apoyándola. Para saber cómo seguir, escríbenos desde «Enviar una opinión o pregunta a samasama» en Mi página."
     },
     "systemSelf": {
       "resolvedConfirmed": "Respondiste «Está resuelto»",
