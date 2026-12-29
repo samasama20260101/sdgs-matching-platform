@@ -780,7 +780,9 @@ SELECT correct_absence('<application_id>', '<運営の users.id>', '<理由>');
 
 決めるのは、鍵の 3 つ(`WEB_PUSH_VAPID_*`)があるかだけ(`src/lib/webPushKeys.ts`)。DB の移行はない(`push_subscriptions` と `notification_prefs.push_enabled` は `v2_01` からある)。
 
-**本番に鍵を入れる前に、iPhone の実機で、ホーム画面から開いたときの LINE と Google のログインを確かめる。** 鍵を入れると manifest の `display` が `browser` から `standalone` になり、通知を使わない人も含めて、それからホーム画面に追加した人全員の開き方が変わる。
+**ホーム画面に追加したときの開き方**。iOS 26 からは、鍵がなく manifest の `display` が `browser` でも、ホーム画面に追加したサイトは既定でアプリとして開く(「Web アプリとして開く」が初めからオン)。iOS 25 までの iPhone と Android では、鍵を入れて `display` が `standalone` になった環境でだけ、アプリとして開く。どちらも、通知を使わない人を含む。
+
+アプリとして開くと、端末の中の保存が Safari と分かれるので、ログインは同じ窓の中で終える必要がある。LINE には、LINE のアプリに切り替えない指定(`disable_auto_login=true`)を付ける(`src/lib/client/homeScreen.ts`・`src/lib/domain/lineLogin.ts`)。**ログインの作りを変えたら、鍵の有無と関係なく、iPhone の実機で、ホーム画面から開いて LINE・Google・メールのコードのログインを確かめる。**
 
 **開ける**。鍵は環境ごとに別の 1 組を作る。値を画面に出さず、3 つを 1 回で Secret に入れる(`<アプリの URL>` は、その環境の `APP_ORIGIN`)。デプロイし直さなくてよい。
 
@@ -792,13 +794,13 @@ console.log(JSON.stringify({ WEB_PUSH_VAPID_PUBLIC_KEY: Buffer.concat([Buffer.fr
 ' '<アプリの URL>/contact' | npx wrangler secret bulk --env staging
 ```
 
-`/site.webmanifest` の `display` が `standalone` になり、「マイページ」に「この端末への通知」が出れば開いている。出ないときは、3 つのどれかの形が違う。
+`/site.webmanifest` の `display` が `standalone` になり、「マイページ」に「この端末への通知」が出れば開いている。出ないときは、3 つのどれかの形が違うか、公開鍵と秘密鍵が組でない(Workers Logs に `[webPush] 鍵がそろっていないか…` が出る)。
 
 **閉じる**。`npx wrangler secret delete WEB_PUSH_VAPID_PUBLIC_KEY --env <環境>`(ほかの 2 つも消す)。送信も画面の行も止まり、manifest も元に戻る。登録した端末の行は残る。すでにホーム画面に追加した人の開き方は、追加し直すまで変わらないことがある。
 
 **鍵を替える**。前の鍵で登録した端末には届かなくなる(送ると 403)。替えたあとに `DELETE FROM push_subscriptions;` で空にする。端末の側の登録は、本人が次にアプリを開いたときに外れ、もう一度オンにすると届く。本番では、替える前に明示の OK をもらう。
 
-**ログ**(Workers Logs の `[webPush]`)。`refused 403` は鍵が合っていない、`refused 429`・`refused 5xx` はブラウザの会社の側の都合(送り直さない)、`send failed TimeoutError` は 5 秒で返事がない。404・410(端末が受け取りをやめた)は、行を消すだけで何も書かない。宛先の URL は書かない。
+**ログ**(Workers Logs の `[webPush]`)。`refused 403` は鍵が合っていない、`refused 429`・`refused 5xx` はブラウザの会社の側の都合(送り直さない)、`send failed TimeoutError` は 5 秒で返事がない、`時間の上限で打ち切った` は 1 回の送信が全体で 10 秒を超えた(残りの端末には送らない。メールは先に送り終えている)。404・410(端末が受け取りをやめた)は、行を消すだけで何も書かない。宛先の URL は書かない。
 
 ## 6. メンテナンスモード
 
