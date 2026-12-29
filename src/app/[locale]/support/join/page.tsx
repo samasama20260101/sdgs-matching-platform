@@ -228,10 +228,12 @@ function OrgChoice({ candidates, target, onChange }: { candidates: MeOrganizatio
 }
 
 const NEW_ORG = 'new'
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const FLOW_STEP = 'flex items-center gap-4 py-4'
 
 function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerson; orgChoices: MeOrganizationFace[]; inviteToken?: string }) {
   const t = useTranslations('support.join')
+  const tStart = useTranslations('app.start')
   const tType = useTranslations('common.supporterType')
   // 相談のための団体があれば、その団体で申し込むのを先に出す
   const [target, setTarget] = useState<string>(orgChoices[0]?.organizationId ?? NEW_ORG)
@@ -260,9 +262,10 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
   const nameMissing = !existing && !name.trim()
   const corporateInvalid = !existing && corporateNumber.trim() !== '' && corporate === null
   const areasMissing = !isAreaChoiceComplete(areas)
+  const emailInvalid = contactEmail.trim() !== '' && !EMAIL.test(contactEmail.trim())
   const submit = async () => {
     const checks = checkAnswers(choices, notes)
-    if (nameMissing || corporateInvalid || areasMissing || missingChecks(checks).length > 0 || !supporterConsentDone(consent)) {
+    if (nameMissing || corporateInvalid || areasMissing || emailInvalid || missingChecks(checks).length > 0 || !supporterConsentDone(consent)) {
       setError(null)
       showFirstError()
       return
@@ -359,7 +362,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
           <span className="inline-flex items-center gap-2"><FieldName>{t('issueAreas')}</FieldName><Tip label={t('issueAreas')}>{t('issueAreasTip')}</Tip></span>
           <AreaPicker subjects={areaSubjectsForFace('ORGANIZATION')} value={issueAreas} onChange={setIssueAreas} />
         </div>
-        <TextField label={<span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip')}</Tip></span>} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
+        <TextField label={<span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip')}</Tip></span>} type="email" error={showErrors && emailInvalid ? tStart('emailInvalid') : null} value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       </FormSection>
       <SelfChecks choices={choices} notes={notes} showErrors={showErrors} onChoice={(c, v) => setChoices({ ...choices, [c]: v })} onNote={(c, v) => setNotes({ ...notes, [c]: v })} />
       <FormSection className="gap-6">
