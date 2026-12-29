@@ -14,8 +14,6 @@ test('応募の表と写しを読むのは、決まったファイルだけ', ()
   assert.deepEqual(readers(/\brecruitment_applications\b/), [
     'app/api/support/orgs/[id]/recruitments/[rid]/applications/[aid]/route.ts',
     'app/api/support/recruit-applications/[id]/photo/route.ts',
-    // 手伝いの記録が、どの団体の募集かを引く。番号だけで、写しは読まない
-    'lib/server/contributions.ts',
     'lib/server/individualIdentity.ts',
     'lib/server/recruitments.ts',
   ])

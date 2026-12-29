@@ -37,7 +37,8 @@ stubModules({
   'next-intl/server': { getTranslations: words },
   'next/navigation': { notFound: () => { throw new NotFound() } },
   '@/components/app/AppShell': { AppHeader: box }, '@/components/app/Footer': { Footer: box },
-  '@/components/app/ui': { Heading: box, Lead: box, Rows: box, Screen: box, SectionLabel: box },
+  '@/components/app/ui': { Disclosure: box, Heading: box, Lead: box, Rows: box, Screen: box, SectionLabel: box },
+  '@/components/support/record/PublicGlobe': { PublicGlobe: (props: object) => createElement('i', null, JSON.stringify(props)) },
 })
 
 type Page = { default: (p: { params: Promise<{ locale: string; token: string }> }) => Promise<ReactElement>; generateMetadata: (p: { params: Promise<{ locale: string; token: string }> }) => Promise<unknown> }
@@ -67,7 +68,7 @@ before(() => {
     CREATE ROLE anon LOGIN; CREATE ROLE authenticated LOGIN; CREATE ROLE service_role LOGIN BYPASSRLS;
     CREATE TABLE users (id uuid PRIMARY KEY, role text DEFAULT 'PERSON', display_name text, real_name text, is_suspended boolean DEFAULT false, withdrawn_at timestamptz, age_years integer DEFAULT 40, age_base_date date DEFAULT '2026-12-01');
     CREATE TABLE organizations (id uuid PRIMARY KEY, name text);
-    CREATE TABLE cases (id uuid PRIMARY KEY, is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false);
+    CREATE TABLE cases (id uuid PRIMARY KEY, is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false, consultee_withdrawn_at timestamptz);
     CREATE TABLE contributions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, case_id uuid, organization_id uuid, kind text, recruitment_application_id uuid, indicator_codes text[] DEFAULT '{}', created_at timestamptz DEFAULT now())`)
   // 2 回流しても同じ
   db.migrate('v2_40_record_publications.sql')
@@ -85,10 +86,11 @@ beforeEach(() => {
     INSERT INTO organizations VALUES ('${ORG}', '見本くらしの相談室');
     INSERT INTO cases VALUES ('${CASES[0]}', false, false), ('${CASES[1]}', true, false), ('${CASES[2]}', false, true), ('${CASES[3]}', false, false);
     INSERT INTO contributions (user_id, case_id, organization_id, kind, indicator_codes, created_at) VALUES
-      ('${ME}', '${CASES[0]}', '${ORG}', 'RESOLVED', '{4.4.1,16.2.1,11.7.2}', '2026-10-09T03:00:00Z'),
+      ('${ME}', '${CASES[0]}', '${ORG}', 'RESOLVED', '{4.4.1,11.7.2}', '2026-10-09T03:00:00Z'),
       ('${ME}', '${CASES[0]}', '${ORG}', 'THANKS', '{}', '2026-10-10T03:00:00Z'),
       ('${ME}', '${CASES[1]}', '${ORG}', 'RESOLVED', '{6.1.1}', '2026-11-20T03:00:00Z'),
-      ('${ME}', '${CASES[2]}', NULL, 'RESOLVED', '{7.1.1}', '2026-12-18T03:00:00Z')`)
+      ('${ME}', '${CASES[2]}', NULL, 'RESOLVED', '{7.1.1}', '2026-12-18T03:00:00Z'),
+      ('${ME}', '${CASES[3]}', NULL, 'RESOLVED', '{16.2.1,1.1.1}', '2026-12-19T03:00:00Z')`)
 })
 
 test('公開するまで、番号もページもない。公開すると見られ、止めるとすぐ見られなくなり、もう一度公開すると別の URL になる', { skip }, async () => {
@@ -114,13 +116,15 @@ test('公開ページと API と URL に、本人・団体・相談・日付・�
   const token = await published()
   const { findPublishedRecord } = (await import(join(process.cwd(), 'src/lib/server/recordPublications.ts'))) as { findPublishedRecord: (t: string) => Promise<unknown> }
   // 渡すのは 4 つの項目だけ。伏せる相談(機微・18歳未満)と命や暴力などの指標は、件数だけに入る
-  assert.deepEqual(await findPublishedRecord(token), { resolvedCases: 3, thanks: 1, helped: 0, indicators: [{ code: '4.4.1', count: 1 }] })
+  assert.deepEqual(await findPublishedRecord(token), { resolvedCases: 4, thanks: 1, helped: 0, indicators: [{ code: '4.4.1', count: 1 }] })
   const text = (await html(token))!
   const meta = JSON.stringify(await (await page()).generateMetadata({ params: Promise.resolve({ locale: 'ja', token }) }))
-  assert.match(text, /4\.4\.1/)
+  assert.match(text, /4_4_1/)
+  // 地球に渡すのは件数だけ
+  assert.match(text, /<i>\{&quot;count&quot;:4\}<\/i>/)
   assert.match(meta, /"index":false/)
   const api = JSON.stringify([await publish(), await state()])
-  const secrets = [ME, ORG, ...CASES, 'よびな', '本名', '見本くらし', '2026', '10月', '16.2.1', '16_2_1', '11.7.2', '11_7_2', '6.1.1', '6_1_1', '7.1.1', '7_1_1']
+  const secrets = [ME, ORG, ...CASES, 'よびな', '本名', '見本くらし', '2026', '10月', '16.2.1', '16_2_1', '1.1.1', '1_1_1', '11.7.2', '11_7_2', '6.1.1', '6_1_1', '7.1.1', '7_1_1']
   for (const s of secrets) for (const [where, body] of Object.entries({ text, meta, api, token })) assert.ok(!body.includes(s), `${where} に ${s}`)
   // 公開ページは、本人が見ても、ほかの人が見ても同じ
   me = OTHER

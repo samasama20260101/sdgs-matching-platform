@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { stubModules } from './apiOnPostgres'
 import { certificateRecord, publicRecord, recordIssuer, recordLabelKey, type OwnRow } from '../../src/lib/domain/contributionRecord'
 import { summarizeContributions } from '../../src/lib/domain/score'
+import { shownCases } from '../../src/lib/domain/shownCases'
 import { INTAKE_INDICATORS } from '../../src/lib/constants/intakeIndicators'
 import { EXTRA_SENSITIVE_INDICATORS } from '../../src/lib/domain/sensitivity'
 
@@ -16,12 +17,16 @@ const now = new Date().toISOString()
 // ---------------------------------------------------------------------------
 // 1. 載せるもの
 // ---------------------------------------------------------------------------
-test('命や暴力などに関わる指標は、どれも載せない。件数には入れる', () => {
-  const sensitive = [...INTAKE_INDICATORS.filter((i) => i.urgent).map((i) => i.id), ...EXTRA_SENSITIVE_INDICATORS, '11.7.2', '8.7.1', '3.3.2', '3.d.2']
+test('命や暴力などに関わる指標が付いた相談は、一緒に付いた指標も載せない。件数には入れる', () => {
+  const sensitive = [...INTAKE_INDICATORS.filter((i) => i.urgent).map((i) => i.id), ...EXTRA_SENSITIVE_INDICATORS]
   assert.ok(sensitive.length > 20)
-  for (const code of sensitive) {
-    assert.deepEqual(publicRecord([row({ indicator_codes: [code, '4.4.1'] })], new Set(['c1'])), { resolvedCases: 1, thanks: 0, helped: 0, indicators: [{ code: '4.4.1', count: 1 }] }, code)
+  const record = (code: string) => {
+    const rows = [row({ indicator_codes: [code, '4.4.1'] })]
+    return publicRecord(rows, shownCases(rows, [{ id: 'c1', is_sensitive: false, is_minor: false, consultee_withdrawn_at: null }]))
   }
+  for (const code of sensitive) assert.deepEqual(record(code), { resolvedCases: 1, thanks: 0, helped: 0, indicators: [] }, code)
+  // 本人の画面には出すが、ほかの人には見せない指標は、その番号だけを外す
+  for (const code of ['11.7.2', '8.7.1', '3.3.2', '3.d.2']) assert.deepEqual(record(code).indicators, [{ code: '4.4.1', count: 1 }], code)
 })
 
 test('伏せる相談(機微・18歳未満)と、読めなかった相談の指標は、番号によらず載せない。件数には入れる', () => {
@@ -93,6 +98,7 @@ class Query {
   eq(k: string, v: unknown) { this.filters.push((r) => r[k] === v); return this }
   in(k: string, v: unknown[]) { assert.ok(v.length <= 200, `${this.table} に ${v.length} 件`); this.filters.push((r) => v.includes(r[k])); return this }
   order() { return this }
+  maybeSingle() { return this.then((r) => ({ ...r, data: r.data[0] ?? null })) }
   limit(n: number) { this.cut = [0, n]; return this }
   range(from: number, to: number) { this.cut = [from, to + 1]; return this }
   then(resolve: (v: { data: Row[]; error: null }) => unknown) {
@@ -130,38 +136,38 @@ function build(hidden: string[]) {
   oldEnough = true
   db = {
     contributions: [contribution(1), contribution(2, { indicator_codes: hidden }), contribution(3, { indicator_codes: hidden }), contribution(9, { user_id: 'other' })],
-    cases: [{ id: 'case-1', is_sensitive: false, is_minor: false }, { id: 'case-2', is_sensitive: true, is_minor: false }, { id: 'case-3', is_sensitive: false, is_minor: true }].map((c) => ({ ...c, status: 'RESOLVED', resolved_at: now })),
+    cases: [{ id: 'case-1', is_sensitive: false, is_minor: false }, { id: 'case-2', is_sensitive: true, is_minor: false }, { id: 'case-3', is_sensitive: false, is_minor: true }].map((c) => ({ ...c, consultee_withdrawn_at: null, status: 'RESOLVED', resolved_at: now })),
     organizations: [{ id: 'org-1', name: '見本の相談室' }],
     supporter_badges: [], case_indicators: [],
   }
 }
 
-test('2段階認証がまだなら、伏せる相談の指標の番号を返さない。件数には入れる', async () => {
+test('伏せる相談は、2段階認証をしていても、番号・言葉・日付を返さない。件数には入れる', async () => {
   build(['1.2.1', '6.1.1'])
   const first = await call('support/contributions')
   const seen = JSON.parse(first.text)
-  assert.deepEqual([seen.summary.resolvedCases, seen.summary.byIndicator, seen.indicatorsHidden], [3, { '4.4.1': 1 }, true])
-  assert.deepEqual(seen.records.map((r: Row) => r.indicatorCount), [1, 2, 2])
+  assert.deepEqual([seen.summary.resolvedCases, seen.summary.byIndicator, seen.lights.length], [3, { '4.4.1': 1 }, 3])
+  assert.deepEqual(seen.lights.filter((l: Row) => l.withheld).map(({ key: _key, ...l }: Row) => l), Array(2).fill({ at: null, codes: [], words: [], thanked: false, withheld: true }))
   assert.equal((await get('support/indicators/[code]', { code: '1.2.1' })).mine, 0)
-  // 伏せた番号が違っても、返事は 1 文字も変わらない
+  // 相談の番号と、伏せたことの理由は返さない
+  assert.doesNotMatch(first.text, /case-|sensitive|minor|indicatorsHidden|records/)
+  // 伏せた番号が違っても、2段階認証をしても、返事は 1 文字も変わらない
   build(['3.4.2', '16.1.1'])
   assert.equal((await call('support/contributions')).text, first.text)
-  // 2段階認証をした人には出る(空振りしていない)。証明には、した人でも載せない
   auth = as('aal2')
-  const all = await get('support/contributions')
-  assert.deepEqual([all.summary.byIndicator, all.indicatorsHidden], [{ '4.4.1': 1, '3.4.2': 2, '16.1.1': 2 }, false])
-  assert.deepEqual(all.certificate, seen.certificate)
-  assert.deepEqual(all.certificate.indicators, [{ code: '4.4.1', count: 1 }])
-  assert.equal((await get('support/indicators/[code]', { code: '3.4.2' })).mine, 2)
+  assert.equal((await call('support/contributions')).text, first.text)
+  assert.equal((await get('support/indicators/[code]', { code: '3.4.2' })).mine, 0)
+  assert.equal((await get('support/indicators/[code]', { code: '4.4.1' })).mine, 1)
+  assert.deepEqual(seen.certificate.indicators, [{ code: '4.4.1', count: 1 }])
 })
 
 test('記録が DB の 1 回の上限(1,000 行)を超えても、合計が欠けない', async () => {
   build([])
   db.contributions = Array.from({ length: 2300 }, (_, i) => contribution(i))
-  db.cases = db.contributions.map((r) => ({ id: r.case_id, is_sensitive: false, is_minor: false, status: 'RESOLVED', resolved_at: now }))
+  db.cases = db.contributions.map((r) => ({ id: r.case_id, is_sensitive: false, is_minor: false, consultee_withdrawn_at: null, status: 'RESOLVED', resolved_at: now }))
   db.case_indicators = db.cases.map((c, i) => ({ id: i, case_id: c.id, indicator_code: '4.4.1', status: 'CONFIRMED' }))
   const r = await get('support/contributions')
-  assert.deepEqual([r.summary.resolvedCases, r.summary.byIndicator, r.certificate.resolvedCases, r.certificate.indicators, r.records.length], [2300, { '4.4.1': 2300 }, 2300, [{ code: '4.4.1', count: 2300 }], 100])
+  assert.deepEqual([r.summary.resolvedCases, r.summary.byIndicator, r.certificate.resolvedCases, r.certificate.indicators, r.lights.length], [2300, { '4.4.1': 2300 }, 2300, [{ code: '4.4.1', count: 2300 }], 2300])
   const world = await get('support/indicators/[code]', { code: '4.4.1' })
   assert.deepEqual([world.resolved, world.mine], [{ count: 2300, growth: { month: 2300, year: 2300 } }, 2300])
 })

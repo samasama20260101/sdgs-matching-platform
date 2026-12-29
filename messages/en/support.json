@@ -404,38 +404,27 @@
   },
   "contrib": {
     "title": "My contributions",
-    "thanks": "Thanks",
-    "byIndicator": "Indicators you helped with",
-    "records": "Records",
-    "keepLabel": "How records are kept",
+    "thanks": "Thank-yous received",
     "keep": "These records do not include the content of requests. They stay even if your affiliation changes or you leave samasama. After you leave, they are kept separated from your name.",
-    "noRecords": "No records yet.",
-    "thanksArrived": "Thanks from the requester",
-    "resolvedRecord": "{count, plural, =0 {A request was solved} one {A request was solved (# confirmed indicator)} other {A request was solved (# confirmed indicators)}}",
     "asMemberOf": "As a member of {name}",
     "asIndividual": "As an individual",
-    "mLabel": "Requests you helped resolve",
+    "mLabel": "Requests you helped resolve (one light each)",
     "unit": "",
-    "growth": "+{month} in the last 30 days ・ +{year} in the last year",
-    "howCountedLabel": "How we count",
+    "growth": "{count} in the last 30 days",
     "howCounted": "We count resolved requests one by one, including those marked as resolved automatically 14 days after a supporter reported them. A company or community request also counts as one. Only indicators confirmed by samasama are counted, and thank-yous are counted separately. The indicators are based on the SDG global indicators, but this way of counting is samasama's own and is not set or endorsed by the United Nations or anyone else.",
-    "worldHint": "Tap an indicator to see how many people in the world face that problem",
     "perIndicator": "{count}",
     "loadFailed": "Couldn't load. Please try again later",
-    "hiddenIndicators": "For requests involving danger to life, violence or similar concerns, and requests from people under 18, indicators appear after you complete two-step verification under “My page”.",
-    "hiddenIndicatorsNoAccess": "Because you are not a member of a support organization, indicators are not shown for requests involving danger to life, violence or similar concerns, or for requests from people under 18.",
     "share": {
-      "title": "Publish or save your record",
-      "empty": "Once a request is resolved and you have a record, you can publish it or save a certificate.",
-      "certificate": "Save a certificate",
-      "certificateNote": "Puts your record on an A4 certificate you can print or save as a PDF. You can use it without publishing.",
-      "emptyRecruit": "You get a record when a request you helped with is resolved, or when a support organization confirms that you volunteered. Once you have a record, you can publish it or save a certificate."
+      "certificate": "Save a certificate"
     },
     "publication": {
+      "row": "Public page",
+      "rowOff": "Not published",
+      "rowOn": "Record is public",
       "shown": "On the public page",
       "shownCases": "The number of requests you helped resolve",
       "shownThanks": "The number of thank-yous",
-      "shownIndicators": "The number for each SDG indicator (except indicators from requests involving danger to life, violence or similar concerns, and requests from people under 18)",
+      "shownIndicators": "The name of each problem and its number of requests (for some requests, the problem is not listed)",
       "notShown": "Not on the page",
       "notShownName": "Your name, display name or photo",
       "notShownOrganizations": "The names of your support organizations",
@@ -465,7 +454,54 @@
     },
     "helped": "Volunteering",
     "helpedTimes": "{count, plural, one {# time} other {# times}}",
-    "helpedRecord": "Your help at {name} was recorded"
+    "times": "{count}",
+    "guide": {
+      "label": "How to read the lights",
+      "yellow": "Yellow lights are resolved requests you received a thank-you for.",
+      "white": "White lights are also resolved requests.",
+      "place": "The position of a light has nothing to do with where the request came from."
+    },
+    "empty": "When a request you helped with is resolved, a light appears here.",
+    "find": "Find requests",
+    "problems": "Problems you helped resolve",
+    "plain": "A resolved request",
+    "plainRest": "Requests with no problem listed",
+    "plainThanked": "A resolved request you received a thank-you for",
+    "solved": "The problem that was resolved",
+    "resolvedOn": "Resolved on {date}",
+    "resolvedThanked": "Resolved on {date}, thank-you received",
+    "more": "See {count} more",
+    "world": "About {people} people in the world face this ({year})",
+    "dot": "Each blue dot on the globe is 1 million of them.",
+    "basis": {
+      "derived": "The world figure is calculated from statistics by {source}.",
+      "counted": "The world figure comes from statistics by {source}."
+    },
+    "sources": {
+      "worldBank": "the World Bank",
+      "fao": "the Food and Agriculture Organization of the United Nations (FAO)",
+      "who": "the World Health Organization (WHO)",
+      "jmp": "the World Health Organization (WHO) and UNICEF",
+      "itu": "the International Telecommunication Union (ITU)"
+    },
+    "toWorld": "See this problem in the world",
+    "about": "How we count and keep records",
+    "close": "Close",
+    "globe": {
+      "label": "{count, plural, one {A globe with # light} other {A globe with # lights}}",
+      "list": "Lights, one for each request you helped resolve. Use the left and right arrow keys to choose one, and press Enter to open its record",
+      "left": "Turn the globe left",
+      "right": "Turn the globe right"
+    },
+    "arrival": {
+      "resolved": "A request you helped with has been resolved",
+      "late": "You received a thank-you",
+      "sayThanked": "A request you helped with has been resolved. You received a thank-you.",
+      "from": "From the person you helped",
+      "thanks": "Thank you",
+      "view": "View my record",
+      "next": "Read the next letter ({now} / {all})"
+    }
   },
   "record": {
     "title": "Contribution record",
@@ -481,11 +517,13 @@
     "times": "{count}",
     "indicators": "SDG indicators of the resolved requests",
     "howCounted": "This counts requests that the person who asked for help confirmed as resolved. It also counts requests as resolved when that person did not reply for 14 days after a supporter reported them resolved.",
-    "indicatorNote": "For requests involving danger to life, violence or similar concerns, and requests from people under 18, indicators are left out. One request can also have two or more indicators. For these reasons, the numbers by indicator may not add up to the number of requests.",
+    "indicatorNote": "For some requests, the problem is not listed. One request can also involve two or more problems. For these reasons, the numbers for each problem may not add up to the number of requests.",
     "ownMethod": "The indicators are based on the SDG global indicators, but this way of counting is {issuer}'s own and is not set or endorsed by the United Nations or any other such body.",
     "helped": "Times volunteered",
     "leadHelped": "Ashita mo samasama is a service that connects people who ask for help with support organizations and others. On this page, someone who volunteered with a support organization is sharing their own record. No name is shown.",
-    "helpedCounted": "The number of times volunteered is how many times a support organization that asked for help confirmed that the person took part."
+    "helpedCounted": "The number of times volunteered is how many times a support organization that asked for help confirmed that the person took part.",
+    "lights": "Requests this person helped resolve (one light each)",
+    "problems": "Problems this person helped resolve"
   },
   "certificate": {
     "title": "Save a certificate",

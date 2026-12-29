@@ -6,12 +6,11 @@
 import { NextResponse } from 'next/server'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { allPages, inChunks, loadContributions, loadOpenCaseIds } from '@/lib/server/contributions'
-import { requireMfaForSensitive } from '@/lib/server/mfaPolicy'
+import { allPages, inChunks, loadContributions, loadShownCases } from '@/lib/server/contributions'
 import { ownRecordBlocked } from '@/lib/server/supportAuth'
-import { hideIndicators } from '@/lib/domain/contributionRecord'
 import { safeCount } from '@/lib/domain/coordinatorStats'
-import { summarizeContributions, resolvedForIndicator } from '@/lib/domain/score'
+import { buildLights, countByIndicator } from '@/lib/domain/lights'
+import { resolvedForIndicator } from '@/lib/domain/score'
 import { WORLD_COUNTS, WORLD_POPULATION } from '@/lib/constants/worldCounts.generated'
 
 const CODE = /^\d{1,2}\.[0-9a-z]{1,2}\.\d{1,2}$/
@@ -32,14 +31,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
       return (data ?? []).map((c) => ({ case_id: c.id as string, resolved_at: (c.resolved_at as string | null) ?? null }))
     }))
     const rows = await loadContributions(auth.appUser.id)
-    // 2段階認証がまだの人には、伏せる相談の指標を、自分の数にも入れない(わたしの社会貢献と同じ)
-    const mine = auth.aal === 'aal2' || !requireMfaForSensitive() ? rows : hideIndicators(rows, await loadOpenCaseIds(rows))
+    // 伏せる相談の指標は、自分の数にも入れない(わたしの社会貢献の一覧と同じ数にする)
+    const { lights } = buildLights(rows, await loadShownCases(rows), [], auth.appUser.id, null)
     const now = new Date()
     const { count, growth } = resolvedForIndicator(resolved.flat(), now)
     return NextResponse.json({
       code,
       resolved: { count: safeCount(count), growth: { month: safeCount(growth.month), year: safeCount(growth.year) } },
-      mine: summarizeContributions(mine, now).byIndicator[code] ?? 0,
+      mine: countByIndicator(lights)[code] ?? 0,
       facing: WORLD_COUNTS[code] ?? null,
       possible: WORLD_POPULATION,
     })

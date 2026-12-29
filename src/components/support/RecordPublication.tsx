@@ -3,13 +3,14 @@
 // 社会貢献の記録の公開。「わたしの社会貢献」の切り替えと、規約の同意の画面に出す「公開を止める」
 import { useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { fetchRecordState, publishRecord, recordUrl, stopPublishing } from '@/lib/client/contributions'
+import { fetchRecordState, publishRecord, recordUrl, stopPublishing, type RecordState } from '@/lib/client/contributions'
 import { useLoad } from '@/lib/client/useLoad'
 import { canSupportAtAge } from '@/lib/domain/age'
 import { recordPath } from '@/lib/domain/contributionRecord'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { useReadyMe } from '@/components/app/SessionProvider'
 import { Button, ErrorNote, FieldName, Frame, Lead, Toggle } from '@/components/app/ui'
+import { FoldRow } from './formParts'
 
 // 公開する前に、公開ページに載るもの・載らないものを見せる。手伝いの回数(#242)は、記録がある人と、手伝いの募集を開けている環境の人に見せる(公開したあとに増えることを、先に知らせる)
 export function PublicationContents({ helped }: { helped: boolean }) {
@@ -54,10 +55,11 @@ function PublishedUrl({ token }: { token: string }) {
   )
 }
 
-export function PublicationRow() {
+// 「わたしの社会貢献」の行。押すと、載るもの・載らないものと、公開の切り替えが開く。state は fetchRecordState を読んだ結果
+export function PublicationRow({ state, helped }: { state: { data: RecordState | null; error: unknown }; helped: boolean }) {
   const t = useTranslations('support.contrib.publication')
   const oldEnough = canSupportAtAge(useReadyMe()?.person.age ?? null)
-  const { data, error: loadError } = useLoad(fetchRecordState)
+  const { data, error: loadError } = state
   // 切り替えたあとの番号。切り替えるまでは undefined
   const [changed, setChanged] = useState<string | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
@@ -81,12 +83,13 @@ export function PublicationRow() {
   }
   const description = token ? t('on') : !oldEnough ? t('underAge') : data.hasRecord ? t('off') : t('offNoRecord')
   return (
-    <li className="flex flex-col gap-4 py-4">
+    <FoldRow title={t('row')} summary={token ? t('rowOn') : oldEnough ? t('rowOff') : t('underAge')}>
+      <PublicationContents helped={helped} />
       {/* 止めるのは、年齢や記録の有無によらず、いつでもできる */}
       <Toggle label={t('toggle')} description={description} checked={token !== null} disabled={busy || (token === null && (!oldEnough || !data.hasRecord))} onChange={(v) => void change(v)} />
       <ErrorNote>{error}</ErrorNote>
       {token && <PublishedUrl key={token} token={token} />}
-    </li>
+    </FoldRow>
   )
 }
 

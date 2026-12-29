@@ -487,15 +487,15 @@ test('来てくれた・来なかったの確定: 本人の記録に 1 回だけ
   assert.deepEqual([again.body.code, again.body.status, (await actions.application(P.次郎, confirmed)).body.view], ['CHANGED', 'ATTENDED', 'ATTENDED'])
   // 返事をしていない人・見送った人は、確定できない
   assert.deepEqual([(await actions.decide(P.メンバー, waiting, 'ATTENDED')).body.code, db.helped(waiting)], ['CHANGED', ''])
-  // 本人の記録
-  const seen = (await actions.records(P.次郎)).body as { helped: number; summary: { resolvedCases: number }; records: { kind: string; organization: string }[]; certificate: { helped: number; organizations: unknown[] } }
-  assert.deepEqual([seen.helped, seen.summary.resolvedCases, seen.records.map((r) => [r.kind, r.organization]), seen.certificate.helped, seen.certificate.organizations], [1, 0, [['HELPED', '見本くらしの相談室']], 1, []])
+  // 本人の記録。手伝いは回数に入り、解決に関わった相談の灯りにはならない
+  const seen = (await actions.records(P.次郎)).body as { helped: number; summary: { resolvedCases: number }; lights: unknown[]; certificate: { helped: number; organizations: unknown[] } }
+  assert.deepEqual([seen.helped, seen.summary.resolvedCases, seen.lights, seen.certificate.helped, seen.certificate.organizations], [1, 0, [], 1, []])
   assert.deepEqual((await call(P.次郎, 'me/record')).body, { hasRecord: true, token: null })
   assert.equal((await call(P.次郎, 'me/record/publication', 'PUT')).status, 200)
   // 運営が取り消すと、記録からも本人の応募の画面からも外れる
   db.rpc(`revoke_help_record('${confirmed}', '${P.運営}', '虚偽のため')`)
   const after = (await actions.records(P.次郎)).body as typeof seen
-  assert.deepEqual([after.helped, after.records, after.certificate, (await actions.application(P.次郎, confirmed)).body.view, ((await actions.mine(P.次郎)).body.applications as { view: string }[])[0].view], [0, [], null, 'REVOKED', 'REVOKED'])
+  assert.deepEqual([after.helped, after.lights, after.certificate, (await actions.application(P.次郎, confirmed)).body.view, ((await actions.mine(P.次郎)).body.applications as { view: string }[])[0].view], [0, [], null, 'REVOKED', 'REVOKED'])
   assert.equal(((await call(P.次郎, 'me/record')).body as { hasRecord: boolean }).hasRecord, false)
   // 来なかった
   reset()
