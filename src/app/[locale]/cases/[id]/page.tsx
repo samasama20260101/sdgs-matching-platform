@@ -13,6 +13,7 @@ import { Link } from '@/i18n/navigation'
 import { THANKS_WORDS, type ThanksWord } from '@/lib/domain/offers'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
+import { useReadyMe } from '@/components/app/SessionProvider'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { ReissueHandover } from '@/components/support/ReissueHandover'
 import { SupporterConsentPanel } from '@/components/support/SupporterConsent'
@@ -112,6 +113,7 @@ function OutcomeField({ title, defaultOpen, stillNeedHelp, value, onChange, chil
 function ResolvePanel({ caseId, onDone }: { caseId: string; onDone: (unsaved: OutcomeDraft | null) => Promise<void> }) {
   const t = useTranslations('consult.resolve')
   const tOutcome = useTranslations('consult.outcome')
+  const outcomeOpen = useReadyMe()?.caseOutcomeOpen === true
   const [outcome, setOutcome] = useState('')
   const [words, setWords] = useState<ThanksWord[]>([])
   const [busy, setBusy] = useState(false)
@@ -120,7 +122,7 @@ function ResolvePanel({ caseId, onDone }: { caseId: string; onDone: (unsaved: Ou
     setBusy(true)
     setError(null)
     try {
-      const sent = await apiFetch<{ outcomeSaved?: boolean }>(`/api/cases/${caseId}/actions`, { method: 'POST', json: { action, ...(action === 'confirmResolved' && { thanks: words, outcome }) } })
+      const sent = await apiFetch<{ outcomeSaved?: boolean }>(`/api/cases/${caseId}/actions`, { method: 'POST', json: { action, ...(action === 'confirmResolved' && { thanks: words, ...(outcomeOpen && { outcome }) }) } })
       await onDone(sent.outcomeSaved === false ? { text: outcome, failed: true } : null)
     } catch (e) {
       // 返事が届かずに押し直したときなど、もう解決になっている。読み直し、書いた経過が保存されていなければ下書きとして残す
@@ -134,7 +136,7 @@ function ResolvePanel({ caseId, onDone }: { caseId: string; onDone: (unsaved: Ou
     <Frame kind="turn" title={t('title')}>
       <Lead>{t('thanks')}</Lead>
       <ThanksWords words={words} onChange={setWords} />
-      <OutcomeField title={tOutcome('writeOptional')} stillNeedHelp={tOutcome('stillNeedHelp')} value={outcome} onChange={setOutcome} />
+      {outcomeOpen && <OutcomeField title={tOutcome('writeOptional')} stillNeedHelp={tOutcome('stillNeedHelp')} value={outcome} onChange={setOutcome} />}
       <ErrorNote>{error}</ErrorNote>
       <div className="flex flex-col">
         <Button disabled={busy} onClick={() => void act('confirmResolved')}>{t('confirm')}</Button>
@@ -288,6 +290,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
   const [error, setError] = useState<string | null>(null)
   // 「その他の操作」で開いた枠
   const [opened, setOpened] = useState<'cancel' | 'reissue' | null>(null)
+  const outcomeOpen = useReadyMe()?.caseOutcomeOpen === true
   const [outcomeDraft, setOutcomeDraft] = useState<OutcomeDraft | null>(null)
   // 相手の書いた言葉で終わっている(こちらが返す番)。やりとりの枠を黄色にする
   const [replyDue, setReplyDue] = useState(false)
@@ -391,7 +394,7 @@ function CaseInner({ id, data, loadError, reload }: { id: string } & CaseLoad) {
         </p>
       )}
       {c.status === 'RESOLVED' && !c.thanked && data.canDecide && c.canThank && <ThanksPanel caseId={c.id} onDone={reload} />}
-      {c.status === 'RESOLVED' && !c.outcome && data.canDecide && <OutcomePanel caseId={c.id} draft={outcomeDraft} onDone={reload} />}
+      {outcomeOpen && c.status === 'RESOLVED' && !c.outcome && data.canDecide && <OutcomePanel caseId={c.id} draft={outcomeDraft} onDone={reload} />}
 
       {choosing && (
         <Frame kind="turn" title={<span className="whitespace-nowrap">{tOffers('arrived', { count: waiting.length })}</span>} aside={<span className="flex items-center gap-2 text-note">{room}<Tip label={tOffers('tipLabel')}>{tOffers('tip')}</Tip></span>} list>

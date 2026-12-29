@@ -12,6 +12,9 @@ import { consulteeWithdrew, offerBlock, proxyCaseAccess, supporterCaseAccess, ty
 import { HANDOVER_CODE_LENGTH } from '../../src/lib/domain/handover'
 import { CURRENT_PRIVACY_VERSION, CURRENT_SUPPORTER_TERMS_VERSION, CURRENT_TERMS_VERSION } from '../../src/lib/validation/person'
 
+// 経過を書く入口(src/lib/caseOutcomeOpen.ts)は、開けている環境で見る
+process.env.CASE_OUTCOME_OPEN = 'true'
+
 const STATUSES = ['OPEN', 'MATCHED', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const
 const GONE_AT = '2026-12-25T00:00:00Z'
 

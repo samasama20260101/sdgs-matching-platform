@@ -47,7 +47,10 @@
         "COORDINATOR_TERMS_VERSION": "staging-test",
         // 手伝いの募集と応募(#242)。Staging だけ開けておく。本番は既定で閉じていて、開くときは Secret で入れる(docs/operations.md §5.9)。
         // production の vars には書かない(同じ名前の Secret とぶつかる)
-        "RECRUITMENTS_OPEN": "true"
+        "RECRUITMENTS_OPEN": "true",
+        // 解決したあとの経過の記入。Staging だけ開けておく。本番は、プライバシーポリシーを直したあとに Secret で開ける(docs/operations.md §5.11)。
+        // production の vars には書かない
+        "CASE_OUTCOME_OPEN": "true"
       },
       "images": { "binding": "IMAGES" },
       // 埋め込み(#198 の 5)。Workers AI を呼ぶ binding。呼ぶのは src/lib/ai/client.ts の generateEmbeddings だけ

@@ -11,6 +11,7 @@ import {
 } from '@/lib/validation/person'
 import type { MeResponse } from '@/lib/client/meTypes'
 import { coordinatorApplicationsOpen } from '@/lib/coordinatorApplications'
+import { caseOutcomeOpen } from '@/lib/caseOutcomeOpen'
 import { recruitmentsOpen } from '@/lib/recruitmentsOpen'
 import { webPushKeys } from '@/lib/webPushKeys'
 import { consentStatus } from '@/lib/domain/consents'
@@ -93,6 +94,7 @@ export async function GET(request: Request) {
       translateConsent: row.translate_consent_at !== null,
       coordinatorApplicationsOpen: coordinatorApplicationsOpen(),
       recruitmentsOpen: recruitmentsOpen(),
+      ...(caseOutcomeOpen() ? { caseOutcomeOpen: true } : {}),
       ...(webPushKeys() ? { webPush: true } : {}),
       faces: {
         organizations: faces.organizations.map(({ organizationId, organizationName, orgType, vettingStatus, role: r, canSupport, isCoordinator, keepsOngoing, contractRequested, contractStartsOn, supporter, canApplySupporter, publicName }) => ({

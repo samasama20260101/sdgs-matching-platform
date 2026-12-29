@@ -96,6 +96,7 @@
 | `COORDINATOR_APPLICATIONS_OPEN` | `true` のときだけ、コーディネーターの新しい申し込みを受け付ける(#212。既定は閉じている)。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.3.1) |
 | `COORDINATOR_TERMS_VERSION`・`COORDINATOR_TERMS_URL` | コーディネーターのサービス利用約款の版と、約款を読めるページ(https のみ)。両方そろわないと、新しい申し込みも本契約の申し込みも受けない。Staging は `wrangler.jsonc` の vars に試しの値(アプリ自身のページ)、本番は約款が確定したら Secret で入れる(§5.3.1) |
 | `RECRUITMENTS_OPEN` | `true` のときだけ、手伝いの募集と応募(#242)の画面と API を開ける。無ければ閉じている。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.9) |
+| `CASE_OUTCOME_OPEN` | `true` のときだけ、相談者が解決のときか解決のあとに「講じた対策とその後の経過」を書ける。無ければ閉じている。Staging は `wrangler.jsonc` の vars で `true`、本番は**規約の改定のあとに** Secret で入れる(§5.11) |
 | `WEB_PUSH_VAPID_PUBLIC_KEY`・`WEB_PUSH_VAPID_PRIVATE_KEY`・`WEB_PUSH_VAPID_SUBJECT` | スマホへの通知(Web Push)の鍵の 1 組と、ブラウザの会社がこちらに連絡するときの宛先(お問い合わせのページの URL)。3 つとも Worker の Secret。3 つが正しい形でそろった環境でだけ機能が動き、「マイページ」の行が出て、ホーム画面から開いたときの動き(manifest の `display`)が変わる。無ければ、どれも変わらない(§5.10) |
 | `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2段階認証を外す(既定は要る) |
 | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `true` で「Google で続ける」を出す(Supabase に Google の設定が要る)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-11-10 から `true`、本番は未設定)。Google の設定は `ops/supabase-auth/staging` |
@@ -801,6 +802,19 @@ console.log(JSON.stringify({ WEB_PUSH_VAPID_PUBLIC_KEY: Buffer.concat([Buffer.fr
 **鍵を替える**。前の鍵で登録した端末には届かなくなる(送ると 403)。替えたあとに `DELETE FROM push_subscriptions;` で空にする。端末の側の登録は、本人が次にアプリを開いたときに外れ、もう一度オンにすると届く。本番では、替える前に明示の OK をもらう。
 
 **ログ**(Workers Logs の `[webPush]`)。`refused 403` は鍵が合っていない、`refused 429`・`refused 5xx` はブラウザの会社の側の都合(送り直さない)、`send failed TimeoutError` は 5 秒で返事がない、`時間の上限で打ち切った` は 1 回の送信が全体で 10 秒を超えた(残りの端末には送らない。メールは先に送り終えている)。404・410(端末が受け取りをやめた)は、行を消すだけで何も書かない。宛先の URL は書かない。
+
+### 5.11 解決したあとの経過の記入
+
+決めるのは `CASE_OUTCOME_OPEN` だけで、`true` のときだけ開く(`src/lib/caseOutcomeOpen.ts`)。`migrations/v2_49`・`v2_50` は、開けなくても流す。
+
+**本番を開けるのは、規約の改定のあと。** 今のプライバシーポリシー第2条7項は、解決した相談の要約を「相談の内容のみから作成」すると書いていて、経過を要約に使えない(2026-12-29 岡本さん)。順番は次のとおり。
+1. プライバシーポリシー第2条7項に、相談者が書いた経過も要約に使うことを足し、版を上げる(§4.1。利用者への知らせと同意の取り直しが要る)
+2. 改定した版が施行されたら、`npx wrangler secret put CASE_OUTCOME_OPEN --env production`(値は `true`)。デプロイし直さなくてよい
+3. 解決した相談の画面に「どう解決したかを書く」が出れば開いている(開いたままの画面は読み込み直す)
+
+閉じるときは `npx wrangler secret delete CASE_OUTCOME_OPEN --env production`。書く欄・保存・要約への利用・運営への知らせが止まる。前に書かれた経過は消えず、相談者・選ばれた支え手・運営の画面に出たまま。Staging に同じ名前の Secret を入れない(vars とぶつかる)。
+
+---
 
 ## 6. メンテナンスモード
 
