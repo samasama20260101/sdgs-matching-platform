@@ -66,10 +66,10 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
   return <Link href={href} className="-ml-1 inline-flex min-h-[44px] items-center gap-1 justify-self-start text-body text-mist no-underline hover:text-ink"><LineIcon name="back" size={20} />{children}</Link>
 }
 
-// 1 つを選ぶ丸いボタンの並び。bold: 入力の欄として使うとき(名前をほかの欄とそろえる)
-export function Choices<T extends string>({ name, legend, options, value, onChange, bold = false }: { name: string; legend: string; options: readonly { key: T; text: string }[]; value: T | null; onChange: (v: T) => void; bold?: boolean }) {
+// 1 つを選ぶ丸いボタンの並び。bold: 入力の欄として使うとき(名前をほかの欄とそろえる) / errorId: 誤りがあるときの、誤りの文(FieldError)の id
+export function Choices<T extends string>({ name, legend, options, value, onChange, bold = false, errorId }: { name: string; legend: string; options: readonly { key: T; text: string }[]; value: T | null; onChange: (v: T) => void; bold?: boolean; errorId?: string }) {
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0">
+    <fieldset role="radiogroup" aria-invalid={errorId ? true : undefined} aria-describedby={errorId} className="m-0 flex min-w-0 flex-col border-0 p-0">
       <legend className={bold ? 'p-0 text-body font-bold' : 'p-0 pb-1 text-note text-mist'}>{legend}</legend>
       {options.map((o) => (
         <label key={o.key} className={cx('flex min-h-[44px] items-center gap-2 text-body desk:min-h-[40px]', o.key === value && 'font-bold')}>

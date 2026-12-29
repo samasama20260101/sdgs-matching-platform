@@ -373,7 +373,7 @@ export async function involvedCases(rf: ResolvedFace): Promise<SupportCaseItem[]
   const items = await decorate((data ?? []) as CaseRow[], rf, Date.now())
   // やりとりを読めるのは選ばれた(ACCEPTED)支え手だけ(caseAccess.ts と同じ)。申し出中・招かれただけの相談と、相談者が退会した相談には付けない
   const readable = items.filter((i) => !i.locked && !i.consulteeWithdrawn && i.myOfferStatus === 'ACCEPTED').map((i) => i.id)
-  const [last, waits] = await Promise.all([lastMessagesFor(readable), openReplyWaits(readable)])
+  const [last, waits] = await Promise.all([lastMessagesFor(readable, { userId: rf.face.userId, side: 'SUPPORTER' }), openReplyWaits(readable)])
   const now = new Date()
   const waitOf = (caseId: string) => {
     const wait = waits.find((w) => w.case_id === caseId && (rf.face.kind === 'INDIVIDUAL'

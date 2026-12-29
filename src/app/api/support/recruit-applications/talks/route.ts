@@ -11,7 +11,7 @@ export async function GET(request: Request) {
       return 'response' in auth ? auth.response : NextResponse.json({ talks: await listTalks({ side: 'PERSON', userId: auth.userId }) })
     }
     const auth = await requireRecruiter(request, face?.startsWith('org:') ? face.slice(4) : NOBODY)
-    return 'response' in auth ? auth.response : NextResponse.json({ talks: await listTalks({ side: 'ORGANIZATION', organizationId: auth.organizationId }) })
+    return 'response' in auth ? auth.response : NextResponse.json({ talks: await listTalks({ side: 'ORGANIZATION', userId: auth.userId, organizationId: auth.organizationId }) })
   } catch (e) {
     return serverError('talks', e)
   }

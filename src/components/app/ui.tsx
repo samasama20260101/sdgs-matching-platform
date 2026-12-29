@@ -369,6 +369,12 @@ export function MoreMenu({ label, children }: { label: string; children: ReactNo
   )
 }
 
+// 欄のまとまり(選ぶボタンの並び・チェック欄)の下に出す誤りの文。まとまりの側に aria-invalid と aria-describedby を付ける
+export function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  if (!children) return null
+  return <span id={id} className="text-note text-coral">{children}</span>
+}
+
 // short: 年齢のように短い値の欄。入力欄だけを狭くし、名前と補足は 1 行に収める
 export function TextField({ label, hint, error, short = false, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode; error?: string | null; short?: boolean }) {
   const id = useId()
@@ -403,11 +409,11 @@ export function TextArea({ label, error, compact = false, hideLabel = false, ...
   )
 }
 
-// 同意や申告のチェック欄。行の全体が押せる
-export function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: string }) {
+// 同意や申告のチェック欄。行の全体が押せる。errorId: 付け忘れているときに渡す、誤りの文(FieldError)の id
+export function CheckRow({ checked, onChange, errorId, children }: { checked: boolean; onChange: (v: boolean) => void; errorId?: string; children: string }) {
   return (
     <label className="flex min-h-[56px] cursor-pointer items-center gap-4 rounded-tool border border-field bg-paper px-4 py-2">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-6 w-6 shrink-0 accent-night" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={errorId ? true : undefined} aria-describedby={errorId} className="h-6 w-6 shrink-0 accent-night" />
       <span className="text-body leading-[1.6]">{children}</span>
     </label>
   )
@@ -470,14 +476,15 @@ export function Spinner() {
 }
 
 // 選ぶ欄(<select>)。ラベルを上に出す。hideLabel は、欄の中身だけで意味が分かる絞り込みに使う(読み上げには残す)
-export function SelectField({ label, hint, hideLabel = false, onNight = false, className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; hint?: ReactNode; hideLabel?: boolean; onNight?: boolean }) {
+export function SelectField({ label, hint, error, hideLabel = false, onNight = false, className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; hint?: ReactNode; error?: string | null; hideLabel?: boolean; onNight?: boolean }) {
   return (
     <label className={cx('flex min-w-0 flex-col gap-2', className)}>
       <span className={hideLabel ? 'sr-only' : cx('text-body font-bold', spacingOf(label))}>{label}{hint && <span className="ml-2 text-note font-normal tracking-normal text-mist">{hint}</span>}</span>
       <span className="relative flex">
-        <select {...rest} className={cx('min-h-[48px] w-full appearance-none rounded-tool border pl-4 pr-10 text-lead disabled:text-mist', onNight ? 'border-night-line bg-night text-white' : 'border-field bg-paper text-ink')}>{children}</select>
+        <select aria-invalid={error ? true : undefined} {...rest} className={cx('min-h-[48px] w-full appearance-none rounded-tool border pl-4 pr-10 text-lead disabled:text-mist', onNight ? 'border-night-line bg-night text-white' : 'border-field bg-paper text-ink')}>{children}</select>
         <LineIcon name="down" size={20} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
       </span>
+      {error && <span className="text-note text-coral">{error}</span>}
     </label>
   )
 }

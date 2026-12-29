@@ -85,7 +85,7 @@ export async function listMyCases(viewer: CaseViewer): Promise<MyCaseItem[]> {
     subjectOrgIds.length > 0
       ? supabaseAdmin.from('organizations').select('id, name').in('id', subjectOrgIds)
       : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
-    lastMessagesFor(ids),
+    lastMessagesFor(ids, { userId, side: 'CONSULTEE' }),
   ])
   if (gErr) throw gErr
   const orgName = new Map((orgs ?? []).map((o) => [o.id, o.name]))

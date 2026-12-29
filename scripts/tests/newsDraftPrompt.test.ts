@@ -4,8 +4,9 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { stubModules } from './apiOnPostgres'
 import { buildNewsDraftPrompt, interviewClosing } from '../../src/lib/news/draftPrompt'
+import { NEWS_CATEGORIES } from '../../src/lib/constants/news'
 import { confirmHiddenParts, hiddenNote } from '../../src/lib/news/draftMask'
-import { hasUnresolvedPlaceholder } from '../../src/lib/news/bodyBlocks'
+import { hasUnresolvedPlaceholder, parseNewsBody } from '../../src/lib/news/bodyBlocks'
 
 // 指示は system、材料は user(#198)。差し込みの確かめは両方をつないで見る
 const text = (p: ReturnType<typeof buildNewsDraftPrompt>) => (p ? `${p.system}\n${p.user}` : '')
@@ -62,6 +63,14 @@ assert.deepEqual(maintenance.hidden, {})
 // 外部リンクは AI に送らない
 assert.ok(!topic.includes('city.kumamoto.jp'))
 
+// 材料に無いことを、文の途中の印で書かせない(文が崩れる)。どの種別でも、本文のあとに「[要確認] 〜」の行で分けて書かせる
+for (const category of NEWS_CATEGORIES) {
+  const { system } = buildNewsDraftPrompt(category, { notes: 'メモ' })!
+  assert.doesNotMatch(system, /要確認\s*[:：]/, category)
+  assert.match(system, /文の途中に「\[要確認\]」や空欄を入れ/, category)
+  assert.match(system, /空行を1つ入れて、1つにつき1行で「\[要確認\] 活動地域」/, category)
+}
+
 // 伏せた印が下書きに残ったら [要確認] になり、直すまで公開できない
 const draft = confirmHiddenParts('お問い合わせは【電話番号】か【メールアドレス】へ。【会場】は公民館')
 assert.equal(draft, 'お問い合わせは[要確認: 電話番号]か[要確認: メールアドレス]へ。【会場】は公民館')
@@ -84,6 +93,19 @@ test('AI の答えに伏せた印が残っても、題と本文の両方で [要
     ok: true, draft: { title: '[要確認: 電話番号]の変更', body: '新しい番号は[要確認: 電話番号]、住所は[要確認: 住所]です' }, hidden: { phone: 1 },
   })
   assert.ok(sent.includes('番号が 【電話番号】 に変わる') && !sent.includes('090'))
+})
+
+test('材料に無いことを最後の行に分けた答えは、本文と行を分けたまま返し、書き換えるまで公開できない', async () => {
+  const { generateNewsDraft } = (await import(join(process.cwd(), 'src/lib/newsDraft.ts'))) as typeof import('../../src/lib/newsDraft')
+  const text = '相談の受付を、しばらくお休みします。\n\nすでに届いている相談は、これまでどおり続けられます。'
+  reply = { title: '相談の受付のお休み', body: `${text}\n\n[要確認] 受付を再開する日時\n[要確認] お休みの理由\n` }
+  const made = await generateNewsDraft('NOTICE', { notes: '相談の受付を休む。続いている相談は変わらない' })
+  assert.ok(made.ok)
+  assert.deepEqual(parseNewsBody(made.draft.body).at(-1), { kind: 'paragraph', lines: ['[要確認] 受付を再開する日時', '[要確認] お休みの理由'] })
+  assert.ok(hasUnresolvedPlaceholder(made.draft.body))
+  // 行を消せば、残りはそのまま読める文
+  assert.equal(made.draft.body.replace(/\n*\[要確認\].*/g, ''), text)
+  assert.ok(!hasUnresolvedPlaceholder(text))
 })
 
 console.log('newsDraftPrompt: ok')

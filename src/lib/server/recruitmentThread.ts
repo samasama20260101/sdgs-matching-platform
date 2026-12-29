@@ -77,14 +77,15 @@ async function tellOther({ userId, side, application, row }: Talk): Promise<void
 }
 
 // やりとりの一覧。1 通でも書いたやりとりを、新しい順に。name は相手(団体の名前か、応募した人の本名)
-export type TalkItem = { id: string; recruitmentId: string; title: string; name: string; waiting: boolean; last: { at: string; preview: string; own: boolean } }
-export async function listTalks(viewer: { side: 'PERSON'; userId: string } | { side: 'ORGANIZATION'; organizationId: string }): Promise<TalkItem[]> {
+export type TalkItem = { id: string; recruitmentId: string; title: string; name: string; waiting: boolean; last: { at: string; preview: string; own: boolean; mine: boolean } }
+export async function listTalks(viewer: { side: 'PERSON'; userId: string } | { side: 'ORGANIZATION'; userId: string; organizationId: string }): Promise<TalkItem[]> {
   const { data, error } = await supabaseAdmin.rpc('recruitment_last_messages', { p_user_id: viewer.side === 'PERSON' ? viewer.userId : null, p_organization_id: viewer.side === 'ORGANIZATION' ? viewer.organizationId : null })
   if (error) throw error
   const last = data as { application_id: string; side: Side; content: string; at: string }[]
   const applications = new Map((await loadApplications(last.map((m) => m.application_id))).map((a) => [a.id, a]))
   const rows = await loadRecruitments([...new Set([...applications.values()].map((a) => a.recruitment_id))])
   const items = await recruitmentItems(rows, new Map())
+  const mine = await writtenBy(viewer.userId, last)
   return last.flatMap((m) => {
     const a = applications.get(m.application_id)
     const [row, item] = [rows.find((r) => r.id === a?.recruitment_id), items.find((r) => r.id === a?.recruitment_id)]
@@ -93,7 +94,20 @@ export async function listTalks(viewer: { side: 'PERSON'; userId: string } | { s
       id: a.id, recruitmentId: row.id, title: item.title, name: viewer.side === 'PERSON' ? item.organizationName : a.shared_name ?? '',
       // こちらが返す番の印は、手伝いが済むまで
       waiting: a.status === 'CONFIRMED' && m.side !== viewer.side,
-      last: { at: m.at, preview: previewText(m.content), own: m.side === viewer.side },
+      last: { at: m.at, preview: previewText(m.content), own: m.side === viewer.side, mine: mine.has(m.application_id) },
     }]
   })
+}
+
+// 最後の文を、この人が書いたやりとり(応募の id)。DB の関数は書いた人を返さないので、応募と時刻で引き直す
+async function writtenBy(userId: string, last: readonly { application_id: string; at: string }[]): Promise<Set<string>> {
+  const CHUNK = 50
+  const found = await Promise.all(Array.from({ length: Math.ceil(last.length / CHUNK) }, async (_, i) => {
+    const chunk = last.slice(i * CHUNK, (i + 1) * CHUNK)
+    const { data, error } = await supabaseAdmin.from('recruitment_messages').select('application_id, created_at').eq('sender_user_id', userId)
+      .in('application_id', chunk.map((m) => m.application_id)).in('created_at', chunk.map((m) => m.at))
+    if (error) throw error
+    return (data ?? []).filter((m) => chunk.some((l) => l.application_id === m.application_id && Date.parse(l.at) === Date.parse(m.created_at as string))).map((m) => m.application_id as string)
+  }))
+  return new Set(found.flat())
 }

@@ -107,7 +107,8 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
       await submitOnce((submissionId) => apiFetch(`/api/cases/${caseId}/messages`, { method: 'POST', submissionId, json: { content } }))
       setDraft('')
       await load('new')
-      endRef.current?.scrollIntoView({ behavior: 'smooth' })
+      // 送った文と入力欄の両方が見える所へ
+      endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     } catch {
       setError(t('sendFailed'))
     } finally {
@@ -189,9 +190,9 @@ export function Thread({ caseId, tone = 'consult', onReplyDue }: { caseId: strin
       </ol>
       <div ref={endRef} />
       <ErrorNote>{error}</ErrorNote>
-      {/* 訳の同意を聞いているあいだは、下に張り付く入力欄を出さない(文に重なる) */}
-      {open && askConsent ? null : open ? (
-        <div className="sticky bottom-20 flex items-end gap-2 rounded-tool border border-line-strong bg-paper p-2 desk:bottom-6">
+      {/* 入力欄は最後の文のすぐ下に置き、画面の下に張り付けない(張り付けると、開いた直後や訳を出したときに、いちばん新しい文に重なる) */}
+      {open ? (
+        <div className="flex items-end gap-2 rounded-tool border border-line-strong bg-paper p-2">
           <label className="sr-only" htmlFor={`compose-${caseId}`}>{t('message')}</label>
           <textarea
             id={`compose-${caseId}`}

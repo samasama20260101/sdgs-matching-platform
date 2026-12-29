@@ -1,9 +1,10 @@
 // やりとりの一覧の「だれの番か」と並べ方(画面の見直し 所見 2・7。純粋関数)。
 // 最後のメッセージを相手の側が書いていたら、こちらが返す番。メッセージがなければ番はない
 export type TalkSide = 'CONSULTEE' | 'SUPPORTER'
-// senderName: null は退会した人(名前を消してある。migrations/v2_29)
+// mine: 見ている本人が書いた。side が同じでも、同じ団体のほかの人や、一緒に支援する別の団体の人が書いた文は false
+// senderName: 名前が残っていなければ null / senderWithdrawn: 書いた人が退会した(名前を消してある。migrations/v2_29)
 // individual: 個人の支え手が書いた(名前に「さん」を付ける。支援団体の名前には付けない)
-export type LastMessage = { at: string; preview: string; side: TalkSide; senderName: string | null; individual: boolean }
+export type LastMessage = { at: string; preview: string; side: TalkSide; mine: boolean; senderName: string | null; senderWithdrawn: boolean; individual: boolean }
 export type TalkTurn = 'mine' | 'theirs' | 'none'
 
 export function talkTurn(last: LastMessage | null | undefined, viewer: TalkSide): TalkTurn {

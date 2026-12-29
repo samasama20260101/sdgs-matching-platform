@@ -2,10 +2,10 @@
 
 // 活動地域を選ぶ(全国か、地域を 1 つ以上)。支援団体の申し込み(必ず選ぶ、#140)と、団体のページの「活動地域を変える」で使う。
 // 地域はその国の地域(日本は都道府県)。nationwide が null のあいだは、どちらもまだ選んでいない
-import { useCallback } from 'react'
+import { useCallback, useId } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useLoad } from '@/lib/client/useLoad'
-import { chipOff, chipOn, choiceOff, choiceOn, cx, Spinner } from '@/components/app/ui'
+import { chipOff, chipOn, choiceOff, choiceOn, cx, FieldError, Spinner } from '@/components/app/ui'
 import { regionLevelFor } from '@/lib/domain/serviceAreas'
 
 export type AreaChoice = { nationwide: boolean | null; regionCodes: string[] }
@@ -26,10 +26,12 @@ export function useRegions(country: string) {
   return useLoad(fetchRegions).data
 }
 
-export function ServiceAreaPicker({ country, value, onChange, label }: { country: string; value: AreaChoice; onChange: (v: AreaChoice) => void; label: string }) {
+// error: 選び終えないまま進もうとしたときの文
+export function ServiceAreaPicker({ country, value, onChange, label, error = null }: { country: string; value: AreaChoice; onChange: (v: AreaChoice) => void; label: string; error?: string | null }) {
   const t = useTranslations('support.org')
   const locale = useLocale()
   const regions = useRegions(country)
+  const errorId = useId()
   const toggle = (code: string) => onChange({ ...value, regionCodes: value.regionCodes.includes(code) ? value.regionCodes.filter((c) => c !== code) : [...value.regionCodes, code] })
   const choice = (on: boolean, text: string, onClick: () => void) => (
     <button type="button" role="radio" aria-checked={on} onClick={onClick}
@@ -40,10 +42,11 @@ export function ServiceAreaPicker({ country, value, onChange, label }: { country
   const needOne = value.nationwide === false && value.regionCodes.length === 0
   return (
     <div className="flex flex-col gap-4">
-      <div role="radiogroup" aria-label={label} className="flex gap-2">
+      <div role="radiogroup" aria-label={label} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} className="flex gap-2">
         {choice(value.nationwide === true, t('areasNationwide'), () => onChange({ ...value, nationwide: true }))}
         {choice(value.nationwide === false, t('areasPick'), () => onChange({ ...value, nationwide: false }))}
       </div>
+      <FieldError id={errorId}>{error}</FieldError>
       {value.nationwide === false && (
         <>
           <div className="flex flex-wrap gap-2">

@@ -2,10 +2,11 @@
 
 // 手伝いの募集(#242)の画面で使う部品。日時や場所の出し方・募集の項目・「探す」の一覧。
 // 募集する団体の側(募集を出す・応募した人)は recruitTeam.tsx
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { apiFetch } from '@/lib/client/api'
+import { readUpTo, useFindQuery, useScrollBack } from '@/lib/client/findList'
 import { Button, Chip, ErrorNote, Facts, Heading, Lead, Rows, Spinner } from '@/components/app/ui'
 import { Check } from '@/components/support/formParts'
 import { FacePicker, useFace } from '@/components/support/useFace'
@@ -86,6 +87,9 @@ export function RecruitmentFacts({ r, people = true }: { r: Omit<RecruitmentItem
 type Found = RecruitmentItem & { match: boolean }
 type Page = { total: number; nextOffset: number | null; items: Found[] }
 
+// 読むあいだに締め切られた募集があると、位置がずれて同じ募集がまた来ることがある
+const joinFound = (before: Page, next: Page): Page => ({ ...next, items: [...before.items, ...next.items.filter((r) => !before.items.some((x) => x.id === r.id))] })
+
 function FoundRow({ r }: { r: Found }) {
   const t = useTranslations('support.recruit')
   const [whenText, dayText, regionText] = [useWhenText(), useDayText(), useRegionText()]
@@ -112,22 +116,31 @@ export function FindRecruitments({ tabs }: { tabs: ReactNode }) {
   const t = useTranslations('support.recruit')
   const tFind = useTranslations('support.find')
   const { options, current, choose } = useFace()
-  const [localOnly, setLocalOnly] = useState(false)
+  const { query: { localOnly, shown }, change } = useFindQuery([])
   const [page, setPage] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const rememberScroll = useScrollBack(page !== null)
+  // 続きを読んでいるあいだに絞り込みを変えたら、届いた続きを捨てる
+  const latest = useRef(0)
   const read = useCallback((offset: number) => apiFetch<Page>(`/api/support/recruitments?offset=${offset}${localOnly ? '&local=1' : ''}`), [localOnly])
   useEffect(() => {
     let alive = true
-    read(0).then((d) => { if (alive) { setPage(d); setError(null) } }, () => { if (alive) setError(t('loadFailed')) })
+    latest.current++
+    // 募集を開いて戻ったときは、開いてあった件数まで読む
+    readUpTo(read, shown, joinFound).then((d) => { if (alive) { setPage(d); setError(null) } }, () => { if (alive) setError(t('loadFailed')) })
     return () => { alive = false }
+    // shown は「もっと見る」で変わる。足すだけで済むので、読み直さない
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [read, t])
   const more = async (offset: number) => {
+    const list = latest.current
     setBusy(true)
     try {
       const d = await read(offset)
-      // 読むあいだに締め切られた募集があると、位置がずれて同じ募集がまた来ることがある
-      setPage((prev) => prev && { ...d, items: [...prev.items, ...d.items.filter((r) => !prev.items.some((x) => x.id === r.id))] })
+      if (list !== latest.current) return
+      setPage((prev) => prev && joinFound(prev, d))
+      change({ shown: d.nextOffset ?? d.total })
     } catch {
       setError(t('loadFailed'))
     } finally {
@@ -140,9 +153,9 @@ export function FindRecruitments({ tabs }: { tabs: ReactNode }) {
         <Heading size={2}>{t('findTitle')}</Heading>
         {tabs}
         <FacePicker options={options} current={current} onChoose={choose} />
-        <Check checked={localOnly} onChange={setLocalOnly}>{tFind('localShort')}</Check>
+        <Check checked={localOnly} onChange={(v) => change({ localOnly: v })}>{tFind('localShort')}</Check>
       </aside>
-      <div className="flex min-w-0 flex-col gap-4 px-6 py-6 max-[22.5rem]:px-4 desk:px-8">
+      <div onClickCapture={rememberScroll} className="flex min-w-0 flex-col gap-4 px-6 py-6 max-[22.5rem]:px-4 desk:px-8">
         <ErrorNote>{error}</ErrorNote>
         {!page && !error && <Spinner />}
         {page && page.items.length === 0 && <Lead>{t('none')}</Lead>}

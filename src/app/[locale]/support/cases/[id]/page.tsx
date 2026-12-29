@@ -22,7 +22,7 @@ import { ButtonLink } from '@/components/app/ButtonLink'
 
 type Detail = {
   case: SupportCaseItem & { description: string; addenda: { id: string; body: string; createdAt: string }[]; outcome: { body: string } | null; since: string | null; wish: string | null; supporterResolvedAt: string | null; createdAt: string }
-  myOffer: { id: string; status: string; message: string; acceptedOrder: number | null; invited: boolean } | null
+  myOffer: { id: string; status: string; message: string; acceptedOrder: number | null; invited: boolean; invitedByName?: string | null } | null
   isLead: boolean
   // 前の主担当から引き継いだ時刻
   leadSince: string | null
@@ -137,9 +137,9 @@ function InviteForm({ caseId, face }: { caseId: string; face: string }) {
   const [orgs, setOrgs] = useState<{ id: string; organization_name: string }[]>([])
   useEffect(() => {
     if (!open) return
-    // 招けるのは運営が承認した団体(公開の一覧と同じ)
-    fetch('/api/public/supporters').then((r) => r.json()).then((d: { supporters?: { id: string; organization_name: string }[] }) => setOrgs(d.supporters ?? [])).catch(() => setOrgs([]))
-  }, [open])
+    // 招けるのは運営が承認した団体(公開の一覧と同じ)のうち、自分の団体のほか
+    fetch('/api/public/supporters').then((r) => r.json()).then((d: { supporters?: { id: string; organization_name: string }[] }) => setOrgs((d.supporters ?? []).filter((o) => face !== `org:${o.id}`))).catch(() => setOrgs([]))
+  }, [open, face])
   if (!open) return <Button variant="quiet" className="text-left" onClick={() => setOpen(true)}>{t('invite')}</Button>
   const send = async () => {
     setState('busy')
@@ -264,7 +264,7 @@ function Inner({ id }: { id: string }) {
 
       {mine?.status === 'INVITED' && (
         <section className="flex flex-col gap-4 rounded-tool bg-kinari p-4">
-          <SectionLabel>{t('invitation')}</SectionLabel>
+          <SectionLabel>{mine.invitedByName ? t('invitationFrom', { name: mine.invitedByName }) : t('invitation')}</SectionLabel>
           <p className="m-0 whitespace-pre-wrap text-body leading-[1.8]">{mine.message}</p>
           <div className="flex gap-4">
             <Button className="flex-1" onClick={() => void act(() => apiFetch(`/api/support/invitations/${mine.id}`, { method: 'POST', json: { face, action: 'accept' } }), 'acceptFailed')}>{t('acceptInvitation')}</Button>

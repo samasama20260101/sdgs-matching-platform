@@ -9,6 +9,7 @@ import { issueHandoverCode } from '@/lib/server/handover'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { classifyConsultation } from '@/lib/server/caseAi'
 import { classificationRecordFor } from '@/lib/ai/prompts/classifyCase'
+import { generateSuggestions } from '@/lib/server/suggestions'
 import { municipalityAllowed } from '@/lib/server/municipalities'
 import { proxyCaseSchema } from '@/lib/validation/proxy'
 import { findSubmitted, insertOnce, submissionKeyOf } from '@/lib/server/submission'
@@ -77,23 +78,27 @@ export async function POST(request: Request) {
     const { error: logError } = await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.userId, organization_id: orgId, action: 'case.proxy_register', target_table: 'cases', target_id: c.id, metadata: { display_id: c.display_id } })
     if (logError) console.error('[api/support/proxy] audit', logError)
     const { data: proxyOrg } = await supabaseAdmin.from('organizations').select('name').eq('id', orgId).maybeSingle()
-    await notifyOps({
-      kind: 'NEW_CASE',
-      displayId: c.display_id,
-      caseId: c.id,
-      subjectType: 'PERSON',
-      subjectName: null,
-      urgent: assessment.urgency === 'High',
-      sensitive: assessment.isSensitive,
-      minor: assessment.isMinor,
-      aiUnavailable: !classified.ok,
-      indicators: indicatorIds,
-      entryChannel: 'PROXY',
-      entryCode: null,
-      proxyName: (proxyOrg?.name as string | undefined) ?? null,
-      locale: input.locale,
-      country: input.country,
-    })
+    await Promise.all([
+      // 相談に合う支援団体の提案。本人が届けたとき(api/cases)と同じく、ここで作る
+      generateSuggestions(c.id).catch((e) => console.error('[api/support/proxy] suggestions:', e)),
+      notifyOps({
+        kind: 'NEW_CASE',
+        displayId: c.display_id,
+        caseId: c.id,
+        subjectType: 'PERSON',
+        subjectName: null,
+        urgent: assessment.urgency === 'High',
+        sensitive: assessment.isSensitive,
+        minor: assessment.isMinor,
+        aiUnavailable: !classified.ok,
+        indicators: indicatorIds,
+        entryChannel: 'PROXY',
+        entryCode: null,
+        proxyName: (proxyOrg?.name as string | undefined) ?? null,
+        locale: input.locale,
+        country: input.country,
+      }),
+    ])
   }
 
   let created

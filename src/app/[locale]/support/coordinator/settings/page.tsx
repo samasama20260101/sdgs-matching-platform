@@ -5,6 +5,7 @@
 import { useCallback, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
+import { useFormErrors } from '@/lib/client/formErrors'
 import { useLoad } from '@/lib/client/useLoad'
 import { Button, ErrorNote, Facts, FieldName, Heading, Rows, SectionLabel, Spinner, TextField, Tip, Toggle } from '@/components/app/ui'
 import { coordinatorHref, CoordinatorPage } from '@/components/coordinator/CoordinatorPage'
@@ -44,9 +45,13 @@ function TeamEditor({ face, team, members, onClose, onSaved }: { face: string; t
       setBusy(false)
     }
   }
+  const { formRef, showErrors, showFirstError } = useFormErrors<HTMLLIElement>()
+  const nameMissing = !whole && !name.trim()
   const save = () => {
-    if (!whole && !name.trim()) return setError(t('settings.nameRequired'))
-    if (!isAreaChoiceComplete(areas)) return setError(t('settings.assignmentRequired'))
+    if (nameMissing || !isAreaChoiceComplete(areas)) {
+      setError(null)
+      return showFirstError()
+    }
     const assignment = { nationwide: areas.nationwide, regionCodes: areas.nationwide ? [] : areas.regionCodes, municipalityCode: null, issueAreas }
     void run(() => apiFetch(team ? `/api/support/coordinator/teams/${team.id}` : '/api/support/coordinator/teams', {
       method: team ? 'PATCH' : 'POST',
@@ -54,11 +59,11 @@ function TeamEditor({ face, team, members, onClose, onSaved }: { face: string; t
     }))
   }
   return (
-    <li className="flex flex-col gap-6 py-6">
-      {whole ? <Heading level={2} size={3}>{t('wholeOrg')}</Heading> : <TextField label={t('settings.teamName')} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />}
+    <li ref={formRef} className="flex flex-col gap-6 py-6">
+      {whole ? <Heading level={2} size={3}>{t('wholeOrg')}</Heading> : <TextField label={t('settings.teamName')} error={showErrors && nameMissing ? t('settings.nameRequired') : null} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />}
       <div className="flex flex-col gap-2">
         <FieldName>{t('settings.region')}</FieldName>
-        <ServiceAreaPicker country="JP" value={areas} onChange={setAreas} label={t('settings.region')} />
+        <ServiceAreaPicker country="JP" value={areas} onChange={setAreas} label={t('settings.region')} error={showErrors && !isAreaChoiceComplete(areas) ? t('settings.assignmentRequired') : null} />
       </div>
       <div className="flex flex-col gap-2">
         <FieldName>{t('settings.issues')}</FieldName>

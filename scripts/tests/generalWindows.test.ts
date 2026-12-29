@@ -50,6 +50,9 @@ assert.equal(pick([{ ...comprehensive, serviceScope: 'DISTRICT' }, council], nah
 // 都道府県の窓口・ほかの市区町村の窓口は「相談者の市区町村の窓口」ではない
 assert.equal(pick([{ ...comprehensive, serviceScope: 'PREFECTURE', serviceCodes: ['JP-47'], localGovCode: null }], naha), null)
 assert.equal(pick([win('urasoe', ['COMPREHENSIVE_WELFARE_CONSULTATION'], { name: '浦添市 福祉の総合相談', localGovCode: '472085', serviceCodes: ['472085'] })], naha), null)
+// 建物が那覇市にあっても、受け持ちがほかの村の窓口は出さない。同じ種類なら、支所より市の全体の窓口を先にする
+assert.equal(pick([win('village', ['COMPREHENSIVE_WELFARE_CONSULTATION'], { name: '渡嘉敷村 福祉の総合相談', serviceCodes: ['473537'] })], naha), null)
+assert.equal(pick([win('branch', ['COMPREHENSIVE_WELFARE_CONSULTATION'], { name: '真和志支所' }), { ...comprehensive, localGovCode: null }], naha), 'cw')
 // 受け持ちが団体コードでだけ分かる窓口も出す
 assert.equal(pick([{ ...comprehensive, serviceCodes: [] }], naha), 'cw')
 

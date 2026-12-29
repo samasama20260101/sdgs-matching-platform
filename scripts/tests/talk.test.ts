@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { consulteeTurn, previewText, sortTalks, talkTurn, type LastMessage } from '../../src/lib/domain/talk'
 
-const fromSupporter: LastMessage = { at: '2026-11-05T10:00:00Z', preview: 'こんにちは', side: 'SUPPORTER', senderName: 'NPO', individual: false }
-const fromConsultee: LastMessage = { at: '2026-11-05T09:00:00Z', preview: 'お願いします', side: 'CONSULTEE', senderName: 'すず', individual: false }
+const fromSupporter: LastMessage = { at: '2026-11-05T10:00:00Z', preview: 'こんにちは', side: 'SUPPORTER', mine: false, senderName: 'NPO', senderWithdrawn: false, individual: false }
+const fromConsultee: LastMessage = { at: '2026-11-05T09:00:00Z', preview: 'お願いします', side: 'CONSULTEE', mine: false, senderName: 'すず', senderWithdrawn: false, individual: false }
 
 // 相手が最後に書いていたら、こちらの番
 assert.equal(talkTurn(fromSupporter, 'CONSULTEE'), 'mine')

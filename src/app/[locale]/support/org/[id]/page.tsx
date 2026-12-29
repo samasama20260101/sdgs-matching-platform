@@ -4,6 +4,7 @@
 import { use, useCallback, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
+import { useFormErrors } from '@/lib/client/formErrors'
 import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
@@ -35,28 +36,30 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
   const [editing, setEditing] = useState(false)
   const [choice, setChoice] = useState<AreaChoice>({ nationwide: false, regionCodes: [] })
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const nameOf = (code: string) => {
     const r = regions?.find((x) => x.code === code)
     return r ? (locale === 'ja' ? r.name_local : r.name_en) : code
   }
   const startEdit = () => {
     setChoice({ nationwide: areas.nationwide, regionCodes: areas.regionCodes })
-    setMessage(null)
+    setError(null)
+    setSaved(null)
     setEditing(true)
   }
   const complete = isAreaChoiceComplete(choice)
   const save = async () => {
     if (!complete) return
     setBusy(true)
-    setMessage(null)
+    setError(null)
     try {
       await apiFetch(`/api/support/orgs/${id}/areas`, { method: 'PUT', json: { nationwide: choice.nationwide === true, regionCodes: choice.nationwide ? [] : choice.regionCodes } })
       await onSaved()
       setEditing(false)
-      setMessage(t('saved'))
+      setSaved(t('saved'))
     } catch {
-      setMessage(t('saveFailed'))
+      setError(t('saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -80,9 +83,10 @@ function ServiceAreas({ id, areas, canEdit, onSaved }: { id: string; areas: Area
             <Button tone="support" variant="outline" disabled={busy} onClick={() => setEditing(false)}>{t('areasCancel')}</Button>
             <Button tone="support" variant="night" disabled={busy || !complete} onClick={() => void save()}>{t('save')}</Button>
           </div>
+          <ErrorNote>{error}</ErrorNote>
         </>
       )}
-      {message && <span className="text-body text-ink-soft">{message}</span>}
+      <DoneNote>{saved}</DoneNote>
     </FormSection>
   )
 }
@@ -206,14 +210,17 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
   const coordinatorOpen = useReadyMe()?.coordinatorApplicationsOpen === true
   const [social, setSocial] = useState(() => socialForm(o.social_links))
   const [socialError, setSocialError] = useState<string | null>(null)
+  const { formRef, showFirstError } = useFormErrors()
   const [bio, setBio] = useState(o.bio ?? '')
   const [contactEmail, setContactEmail] = useState(o.contact_email ?? '')
   const [population, setPopulation] = useState(o.population === null ? '' : String(o.population))
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const save = async () => {
     setBusy(true)
-    setMessage(null)
+    setSaved(null)
+    setError(null)
     setSocialError(null)
     const pop = population.trim() === '' ? null : Number(population)
     try {
@@ -222,10 +229,12 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
         json: { ...(o.supporter ? { socialLinks: social } : {}), bio: bio.trim() || null, contactEmail: contactEmail.trim() || null, population: pop !== null && Number.isInteger(pop) && pop > 0 ? pop : null },
       })
       await onSaved()
-      setMessage(t('saved'))
+      setSaved(t('saved'))
     } catch (e) {
-      if (e instanceof ApiError && e.code?.startsWith('SOCIAL_')) setSocialError(e.code)
-      else setMessage(t('saveFailed'))
+      if (e instanceof ApiError && e.code?.startsWith('SOCIAL_')) {
+        setSocialError(e.code)
+        showFirstError()
+      } else setError(t('saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -235,9 +244,10 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
       <TextArea label={t('bio')} value={bio} maxLength={1000} rows={3} onChange={(e) => setBio(e.target.value)} />
       <TextField label={o.supporter ? <span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip', { coordinator: coordinatorOpen ? 'yes' : 'no' })}</Tip></span> : t('contactEmail')} hint={o.supporter ? t('contactEmailHint') : t('contactEmailHintConsult')} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       <TextField label={t('population')} hint={t('populationHint')} inputMode="numeric" value={population} onChange={(e) => setPopulation(e.target.value.replace(/[^0-9]/g, ''))} />
-      {o.supporter && <SocialFields value={social} errorCode={socialError} onChange={setSocial} />}
+      {o.supporter && <div ref={formRef}><SocialFields value={social} errorCode={socialError} onChange={setSocial} /></div>}
       <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
-      {message && <span className="text-body text-ink-soft">{message}</span>}
+      <ErrorNote>{error}</ErrorNote>
+      <DoneNote>{saved}</DoneNote>
     </FormSection>
   )
 }

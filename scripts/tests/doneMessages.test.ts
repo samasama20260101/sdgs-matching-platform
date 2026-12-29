@@ -231,18 +231,22 @@ test('支援団体への招待に参加する・断る: 招待の枠が消えて
   }
 })
 
-test('取り組む社会課題を保存する: 選ぶ欄が閉じたあとに「保存しました」が出る(活動地域と同じ)', async () => {
+test('支援団体のページで保存する: 紹介・活動地域・社会課題のどれも、同じ「保存しました」が、読み上げにも 1 回出る。失敗したら出さない', async () => {
   const areas = { country: 'JP', registered: true, nationwide: true, regionCodes: [] }
   get = () => ({ organization: { id: 'o1', display_id: 'O-1', name: '見本の相談室', org_type: 'NPO', vetting_status: 'APPROVED', bio: null, contact_email: null, population: null, supporter: true, listed: false, photoUrl: null, issue_areas: [], social_links: null }, areas, myRole: 'OWNER', members: [], invitations: [] })
-  const m = await open('support/org/[id]/', 'o1')
-  await m.press('[support.org.issueAreasEdit]')
-  // 保存するボタンは紹介の欄にもあるので、最後の物を押す
-  const save = async () => { (m.all((h) => h.tag === 'button' && h.children.join('') === '[support.org.save]').at(-1)?.props.onClick as () => void)(); await m.settle() }
-  refuse = true
-  await save()
-  assert.equal(count(m.text(), '[support.org.saved]'), 0)
-  refuse = false
-  await save()
-  assert.equal(count(m.text(), '[support.org.saved]'), 1)
-  assert.deepEqual(m.announced(), ['[support.org.saved]'])
+  for (const edit of [null, 'areasEdit', 'issueAreasEdit']) {
+    const m = await open('support/org/[id]/', 'o1')
+    if (edit) await m.press(`[support.org.${edit}]`)
+    // 保存するボタンは紹介の欄にもあるので、最後の物を押す
+    const save = async () => { (m.all((h) => h.tag === 'button' && h.children.join('') === '[support.org.save]').at(-1)?.props.onClick as () => void)(); await m.settle() }
+    refuse = true
+    await save()
+    assert.equal(count(m.text(), '[support.org.saved]'), 0, String(edit))
+    assert.equal(m.all((h) => h.props.role === 'alert').length, 1, String(edit))
+    refuse = false
+    await save()
+    assert.equal(count(m.text(), '[support.org.saved]'), 1, String(edit))
+    assert.deepEqual(m.announced(), ['[support.org.saved]'], String(edit))
+    assert.equal(m.all((h) => h.props.role === 'alert').length, 0, String(edit))
+  }
 })

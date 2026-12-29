@@ -11,6 +11,7 @@ import type { MeResponse } from '@/lib/client/meTypes'
 import { usePathname, useRouter } from '@/i18n/navigation'
 import { isAppLocale } from '@/i18n/routing'
 import { modeForPath, type AppMode } from '@/lib/client/appMode'
+import { useKeepLocale } from '@/lib/client/keepLocale'
 import { canRestoreLocale, LOCALE_RESTORED_KEY, samePagePath } from '@/lib/client/locale'
 import { clearTabRecords, signOutEverywhere, signOutHere } from '@/lib/client/signOut'
 import { useStoredValue } from '@/lib/client/storedValue'
@@ -96,6 +97,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
     router.replace(samePagePath(pathname), { locale: preferred })
   }, [state, locale, pathname, router])
+
+  useKeepLocale()
 
   const canSupport = state.status === 'ready'
     && state.me.person.role === 'PERSON'

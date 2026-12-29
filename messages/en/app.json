@@ -129,7 +129,7 @@
     "or": "or",
     "email": "Email address",
     "sendCode": "Send me a code",
-    "emailInvalid": "Please check your email address",
+    "emailInvalid": "Please enter a valid email",
     "tooMany": "Too many attempts. Please wait a little and try again.",
     "sendFailed": "We couldn't send it. Please wait a little and try again.",
     "sentTo": "We sent a code to {email}.",
@@ -255,7 +255,6 @@
   },
   "me": {
     "title": "My page",
-    "checkInput": "Please check what you entered",
     "saveFailed": "We couldn't save this",
     "save": "Save",
     "cancel": "Cancel",
@@ -458,7 +457,12 @@
     },
     "message": "Message",
     "loggedInNote": "We'll reply to the email address of the account you're signed in with.",
-    "required": "Please fill in the required fields",
+    "errors": {
+      "name": "Please enter your name",
+      "email": "Please enter a valid email",
+      "category": "Please choose a topic",
+      "message": "Please enter your message"
+    },
     "failed": "We couldn't send it. Please try again.",
     "tooMany": "The sending limit has been reached, so your message can't be sent right now. Please try again later. To send it right away, copy your message first, then sign in. Signing in erases what you wrote.",
     "submit": "Send",

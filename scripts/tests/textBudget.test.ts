@@ -50,6 +50,8 @@ test('開かないと見えない文・起きたあとに出す文・ボタン�
   const code = (body: string) => `function A(){ const t = useTranslations('app.x'); const go = () => setError(t('fail')); return <div>${body}</div> }`
   const keys = (body: string) => analyze(code(body), 'a.tsx', { ja, en: new Map(), es: new Map() }).found.map((f) => f.key.replace('app.x.', ''))
   assert.deepEqual(keys(`<Lead>{t('shown')}</Lead><Tip label="i">{t('tip')}</Tip><ErrorNote>{t('fail')}</ErrorNote><Button>{t('button')}</Button>`), ['shown'])
+  // 入力欄の誤りの文は、送ろうとしたあとに出る
+  assert.deepEqual(keys(`<TextField error={wrong ? t('fail') : null} hint={t('shown')} /><FieldError id="e">{wrong && t('off')}</FieldError>`), ['shown'])
   assert.deepEqual(keys(`<details><summary>{t('shown')}</summary>{t('tip')}</details>`), [])
   // 押したあとに出る文(初めは出ていない状態で出し分ける)は数えない。出ていないあいだの文は数える
   const asked = (body: string) => analyze(`function A(){ const t = useTranslations('app.x'); const [asking, setAsking] = useState<string | null>(null); return <div>${body}</div> }`, 'a.tsx', { ja, en: new Map(), es: new Map() }).found.map((f) => f.key.replace('app.x.', ''))
