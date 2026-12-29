@@ -1,16 +1,18 @@
 import 'server-only'
 
-// 利用者への知らせ(メール)。本人が「メール」をオンにしているときだけ送る(既定はオフ)。
+// 利用者への知らせ(メールとスマホへの通知)。どちらも、本人がオンにしているときだけ送る(既定はオフ)。ここはメールの側で、スマホへの通知は webPush.ts。
 // 件名にも本文にも相談の中身・相手の名前を書かない(盤 17: DV などで端末やメールを見られる人を守る)。
 // Cloudflare Email Sending の send_email バインディング(EMAIL、#166)で送る。鍵は要らない。
 // バインディングか差出人(NOTIFY_FROM_EMAIL)がない環境(手元の next dev など)では何もしない
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { senderForBinding, type Mailbox } from '@/lib/domain/mailbox'
-import { buildNewOwnerEmail, buildNoticeEmail, buildNudgeEmail, buildCoordinatorMorningEmail, type MorningSection } from './noticeEmail'
+import { buildNewOwnerEmail, buildNoticeEmail, buildNudgeEmail, buildCoordinatorMorningEmail, noticePath, nudgePath, type MorningSection, type Nudge } from './noticeEmail'
+import { pushesLast, requestPush } from './webPush'
 import { buildMatchEmail, buildReplyReminderEmail } from './buttonEmail'
 import type { ReplyCounts } from '@/lib/domain/replyReminder'
 import { mapInBatches } from '@/lib/concurrency'
+import { mayBeNotified } from '@/lib/domain/notifiable'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
 import { bulkMailAllows, mailFailure, type MailResult } from '@/lib/domain/bulkMail'
 import { getDeployEnv } from '@/lib/deployEnv'
@@ -61,10 +63,6 @@ export const mayReceiveBulkMail = (to: string) => bulkMailAllows(to, getDeployEn
 // 送る直前に宛先ごとに呼ぶ。送る処理を返せば送り、null を返せば送らない(1 日 1 通まで・本番のほかの宛先の制限など)
 export type SendGate = (to: string, userId: string | null) => Promise<((mail: Mail) => Promise<boolean>) | null>
 
-// 知らせのメールを送ってよい人か。退会した人と、運営が利用を止めた人には送らない。
-// ログインのコード(Auth が送る)・アドレスの変更のコードと知らせは、本人を守るためのものなので、ここを通さない
-export const mayBeNotified = (u: { withdrawn_at: string | null; is_suspended: boolean | null }): boolean => !u.withdrawn_at && !u.is_suspended
-
 // optIn: 本人が「メール」をオンにしている人だけに送る(利用者への知らせ)。朝のメールは所属ごとの設定で決めるので、呼ぶ側で絞る。
 // 返すのは送れたアドレス(団体の連絡先に同じものを 2 通送らないために使う。organizationContact.ts)
 // onFail: 送るはずのメールを 1 通でも送れなかったときに呼ぶ(設定でメールを受け取らない人の分は、失敗ではない)
@@ -112,9 +110,18 @@ async function deliverMails(mailer: Mailer, targets: readonly MailTarget[], buil
   return sent.filter((to): to is string => to !== null)
 }
 
+// メールを送り、スマホへの通知を頼む。通知は、メールをオフにしている人・メールの送り口がない環境にも届く。
+// 返すのはメールの結果だけ(onFail も、メールを送れなかったときだけ)。通知を送るのはメールのあと(pushesLast)
+function withPush(userIds: string[], path: string, mails: () => Promise<string[]>): Promise<string[]> {
+  return pushesLast(() => {
+    requestPush(userIds, path)
+    return mails()
+  })
+}
+
 // path: 開く先。渡さなければ、種類ごとの決まった画面
-export async function notifyUsers(userIds: string[], kind: NoticeKind, path?: string, onFail?: () => void): Promise<string[]> {
-  return sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin, undefined, path), undefined, onFail)
+export async function notifyUsers(userIds: string[], kind: NoticeKind, path: string = noticePath(kind), onFail?: () => void): Promise<string[]> {
+  return withPush(userIds, path, () => sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin, undefined, path), undefined, onFail))
 }
 
 // 返事のリマインド(#241)。本人が「メール」をオンにしている支え手だけ。送ってよいかと記録は gate(replyReminders.ts)が持つ
@@ -130,9 +137,9 @@ export async function notifyMatches(mailer: Mailer, targets: readonly (MailTarge
   return (await deliverMails(mailer, targets, (locale, origin, userId) => buildMatchEmail(locale, counts.get(userId)!, origin), gate)).length
 }
 
-// コーディネーターから声がかかった支援団体のメンバーへ(#212)。相談の番号とコーディネーターの団体名だけで、相談の内容は書かない
-export async function notifyNudged(userIds: string[], nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }): Promise<string[]> {
-  return sendMails(userIds, true, (locale, origin) => buildNudgeEmail(locale, nudge, origin))
+// コーディネーターから声がかかった支援団体のメンバーへ(#212)。相談の番号とコーディネーターの団体名だけで、相談の内容は書かない(スマホへの通知には、番号と団体名も書かない)
+export async function notifyNudged(userIds: string[], nudge: Nudge): Promise<string[]> {
+  return withPush(userIds, nudgePath(nudge), () => sendMails(userIds, true, (locale, origin) => buildNudgeEmail(locale, nudge, origin)))
 }
 
 // ただ 1 人の管理者が退会し、次の管理者に選ばれた人へ(#224)。役割が変わる知らせなので、メールをオンにしていなくても送る

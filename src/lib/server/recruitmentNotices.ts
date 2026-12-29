@@ -7,6 +7,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { notifyUsers } from './notifyUser'
 import { notifyWithContact } from './organizationContact'
 import { allowedByRateLimit } from './rateLimit'
+import { pushesLast } from './webPush'
 
 const BATCH = 200
 type Job = { id: string; organization_id: string; created_by_user_id: string | null }
@@ -38,7 +39,10 @@ export const tellDecided = async (userId: string): Promise<void> => { await noti
 // まとめて取り消しになった分(退会・利用停止・団体の停止・中止)。DB が付けた印を取り出し、同時に消してから送る。
 // 途中で止まった分は届かない(2 通届くより、1 通届かないほうを選ぶ。bulkMail と同じ)。取り出す前に止まった分は、毎日の処理が拾う
 // 残りがなくなるまで、手伝いの日が近い順に BATCH 件ずつ送る。同じ人・同じ募集に知らせるのは 1 回だけ
-export async function sendRecruitmentNotices(): Promise<number> {
+// スマホへの通知は、全部のメールのあとにまとめて送る
+export const sendRecruitmentNotices = (): Promise<number> => pushesLast(sendDue)
+
+async function sendDue(): Promise<number> {
   const told = new Set<string>()
   const first = (key: string) => !told.has(key) && Boolean(told.add(key))
   for (let count = 0; ;) {
@@ -64,7 +68,9 @@ export async function sendRecruitmentNotices(): Promise<number> {
 // 手伝いの日から 3 日たっても、来てくれたかの確定が残っている募集を、団体に 1 度だけ知らせる(確定しないまま 90 日たつと、本人に記録が付かないため)。
 // 送った印は、取り出すときに DB が付ける。宛先は応募の知らせと同じで、団体の連絡先のメールにも送る(「メール」の通知は既定でオフなので、メンバーだけだと、だれにも届かない団体が出る)。
 // 入口が閉じているあいだは、開いても画面が出ないので送らず、印も付けない(開けたあとの毎日の処理が送る)
-export async function sendSettleReminders(): Promise<number> {
+export const sendSettleReminders = (): Promise<number> => pushesLast(sendUnsettled)
+
+async function sendUnsettled(): Promise<number> {
   if (!recruitmentsOpen()) return 0
   for (let count = 0; ;) {
     const { data, error } = await supabaseAdmin.rpc('take_settle_reminders', { p_limit: BATCH })

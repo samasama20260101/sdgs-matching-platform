@@ -14,6 +14,7 @@ import { modeForPath, type AppMode } from '@/lib/client/appMode'
 import { canRestoreLocale, LOCALE_RESTORED_KEY, samePagePath } from '@/lib/client/locale'
 import { clearTabRecords, signOutEverywhere, signOutHere } from '@/lib/client/signOut'
 import { useStoredValue } from '@/lib/client/storedValue'
+import { dropOthersPush, dropPush, endPush } from '@/lib/client/webPush'
 import { canSupportAtAge } from '@/lib/domain/age'
 
 export type Mode = AppMode
@@ -74,6 +75,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(CONSENT_OUTDATED_EVENT, onOutdated)
   }, [refresh])
 
+  // この端末のスマホへの通知を、ログインしている人のものだけにする(通知をオンにしたことのない端末では、何も起きない)
+  const signedOut = state.status === 'anonymous'
+  const pushUserId = state.status === 'ready' && state.me.webPush ? state.me.person.id : null
+  useEffect(() => {
+    if (signedOut) void dropPush()
+    else if (pushUserId) void dropOthersPush()
+  }, [signedOut, pushUserId])
+
   // 本人が選んだ言語に合わせる(セッションのあいだ1回だけ。そのあとは画面の切り替えを優先する)
   useEffect(() => {
     if (state.status !== 'ready' || !canRestoreLocale(pathname)) return
@@ -111,11 +120,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setMode,
     refresh,
     signOut: async ({ keepDraft = false } = {}) => {
+      await endPush(pushUserId !== null)
       await signOutEverywhere((options) => supabase.auth.signOut(options))
       clearTabRecords(keepDraft)
       await loader.load(null)
     },
-  }), [state, session, shownMode, canSupport, setMode, refresh, loader])
+  }), [state, session, shownMode, canSupport, setMode, refresh, loader, pushUserId])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

@@ -22,6 +22,8 @@ export default function AuthCallbackPage() {
   const { refresh } = useSession()
   // うまくいかなかったときに戻る先(null のあいだは処理中)
   const [failedTo, setFailedTo] = useState<string | null>(null)
+  // LINE から、始めた窓と別のブラウザに戻ってきた(ホーム画面から開いたアプリで始めて、Safari に戻ったなど)
+  const [otherBrowser, setOtherBrowser] = useState(false)
   const [, setLastLogin] = useStoredValue(LAST_LOGIN_KEY)
 
   useEffect(() => {
@@ -33,12 +35,14 @@ export default function AuthCallbackPage() {
     // 時間がかかっていても、あとから受け取れたら進む
     const timer = window.setTimeout(() => setFailedTo(back), 8000)
     const finish = async () => {
-      let ok = await (viaGoogle ? finishGoogleLogin() : finishOAuthLogin())
+      const outcome = viaGoogle ? null : await finishOAuthLogin()
+      let ok = outcome === null ? await finishGoogleLogin() : outcome === 'done'
       // 受け取れなくても、もうログインしている人(読み直した・開き直した)はそのまま進める
       if (!ok && !viaGoogle) ok = Boolean((await supabase.auth.getSession()).data.session)
       if (!alive) return
       window.clearTimeout(timer)
       if (!ok) {
+        setOtherBrowser(outcome === 'otherBrowser' && query.get('via') === 'line')
         setFailedTo(back)
         return
       }
@@ -60,7 +64,7 @@ export default function AuthCallbackPage() {
       <div className="flex flex-col gap-4 pt-20">
         {failedTo ? (
           <>
-            <Lead>{t('callbackFailed')}</Lead>
+            <Lead>{otherBrowser ? t('callbackOtherBrowser') : t('callbackFailed')}</Lead>
             <Button variant="night" onClick={() => router.replace(failedTo)}>{t('backToStart')}</Button>
           </>
         ) : (

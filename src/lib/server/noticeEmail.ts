@@ -52,8 +52,10 @@ function footerFor(l: string, origin: string, contactOf?: ContactOf): string {
 
 // 種類ごとの、開く画面。募集の応募は、応募した人の画面(notifyWithContact に path で渡す)
 const NOTICE_PATH: Partial<Record<NoticeKind, string>> = { NEW_OFFER: '/home', RESOLVE_REPORTED: '/home', REFERRAL_TOLD: '/home', SUPPORTER_STOPPED: '/home', NEW_MESSAGE: '/talk', RECRUIT_DECIDED: '/support/applications' }
+// 知らせを開いたときの画面。メールとスマホへの通知(webPush.ts)で同じ
+export const noticePath = (kind: NoticeKind): string => NOTICE_PATH[kind] ?? '/support'
 
-export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: string, contactOf?: ContactOf, path: string = NOTICE_PATH[kind] ?? '/support'): { subject: string; text: string } {
+export function buildNoticeEmail(locale: string, kind: NoticeKind, origin: string, contactOf?: ContactOf, path: string = noticePath(kind)): { subject: string; text: string } {
   const l = locale in SUBJECT ? locale : 'ja'
   // 種類によって変えるのは開く先だけ(中身が分かる言葉を入れない。参加が決まったときも見送られたときも同じメールになる)
   return { subject: SUBJECT[l], text: `${contactOf ? CONTACT_BODY[l](contactOf.name) : BODY[l]}\n\n${origin}${localePath(l, path)}\n\n${footerFor(l, origin, contactOf)}\n` }
@@ -95,9 +97,12 @@ const NUDGE: Record<string, (name: string, displayId: string) => string> = {
   es: (name, id) => `${name}, que conecta las consultas sin respuesta con organizaciones de apoyo, quiere que veas la consulta ${id}. Abre samasama para ver los detalles.`,
 }
 
-export function buildNudgeEmail(locale: string, nudge: { caseId: string; displayId: string; coordinatorName: string; organizationId: string }, origin: string, contactOf?: ContactOf): { subject: string; text: string } {
+export type Nudge = { caseId: string; displayId: string; coordinatorName: string; organizationId: string }
+export const nudgePath = (nudge: Nudge): string => `/support/cases/${nudge.caseId}?face=org:${nudge.organizationId}`
+
+export function buildNudgeEmail(locale: string, nudge: Nudge, origin: string, contactOf?: ContactOf): { subject: string; text: string } {
   const l = locale in NUDGE ? locale : 'ja'
-  const url = `${origin}${localePath(l, `/support/cases/${nudge.caseId}?face=org:${nudge.organizationId}`)}`
+  const url = `${origin}${localePath(l, nudgePath(nudge))}`
   return { subject: SUBJECT[l], text: `${NUDGE[l](nudge.coordinatorName, nudge.displayId)}\n\n${url}\n\n${footerFor(l, origin, contactOf)}\n` }
 }
 

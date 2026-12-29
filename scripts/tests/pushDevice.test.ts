@@ -1,0 +1,165 @@
+// スマホへの通知の、端末の側。public/sw.js(受け取る・開く)と src/lib/client/webPush.ts(登録・解除・ログアウト)。実行: npm run test:units
+import { test, beforeEach, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import { stubModules } from './apiOnPostgres'
+import { pushSupportOf } from '../../src/lib/domain/pushSupport'
+
+// ---- 端末の中で動く sw.js ----
+const ORIGIN = 'https://app.example'
+type Shown = { title: string; body: string; path: unknown }
+function worker(openWindows: string[] = []) {
+  const handlers: Record<string, (e: unknown) => void> = {}
+  const shown: Shown[] = [], opened: string[] = [], focused: string[] = []
+  const self = {
+    location: { origin: ORIGIN },
+    addEventListener: (type: string, f: (e: unknown) => void) => { handlers[type] = f },
+    registration: { showNotification: async (title: string, o: { body: string; data: { path: unknown } }) => { shown.push({ title, body: o.body, path: o.data.path }) } },
+    clients: { matchAll: async () => openWindows.map((url) => ({ url, focus: async () => { focused.push(url) } })), openWindow: async (url: string) => { opened.push(url) } },
+  }
+  runInNewContext(readFileSync('public/sw.js', 'utf8'), { self, URL })
+  const fire = async (type: string, event: object) => { let work: Promise<unknown> | undefined; handlers[type]({ ...event, waitUntil: (p: Promise<unknown>) => { work = p } }); assert.ok(work, 'waitUntil を呼んでいない'); await work }
+  return {
+    handlers, shown, opened, focused,
+    push: (data: unknown) => fire('push', { data }),
+    click: (path: unknown) => fire('notificationclick', { notification: { close: () => undefined, data: { path } } }),
+  }
+}
+const FALLBACK = { title: '明日もsamasama', body: '新しい通知があります', path: '/' }
+
+test('sw.js: 届いた文を出す。中身が壊れていても空でも、必ず 1 つ出す', async () => {
+  const w = worker()
+  const json = (v: unknown) => ({ json: () => v })
+  await w.push(json({ title: 'samasama', body: 'You have a new notice', path: '/en/home' }))
+  for (const bad of [null, undefined, { json: () => { throw new SyntaxError('x') } }, json(null), json('x'), json({}), json({ title: '', body: 'x' }), json({ title: 1, body: 'x' })]) await w.push(bad)
+  assert.deepEqual(w.shown, [{ title: 'samasama', body: 'You have a new notice', path: '/en/home' }, ...Array(8).fill(FALLBACK)])
+})
+
+test('sw.js: 押すとアプリの中の画面だけを開く。開いてある同じ画面は前に出し、ほかの画面の行き先は変えない', async () => {
+  const w = worker([`${ORIGIN}/consult/new`, `${ORIGIN}/talk`])
+  for (const path of ['/en/support/cases/1?face=org:2', '/talk', '//evil.example/x', '/\\evil.example/x', '/\t/evil.example', 'https://evil.example/', 'javascript:alert(1)', undefined, 1]) await w.click(path)
+  assert.deepEqual([w.opened, w.focused], [[`${ORIGIN}/en/support/cases/1?face=org:2`, ...Array(7).fill(`${ORIGIN}/`)], [`${ORIGIN}/talk`]])
+})
+
+test('sw.js: 画面の読み込みに関わらない(fetch を受けない)', () => {
+  assert.deepEqual(Object.keys(worker().handlers).sort(), ['notificationclick', 'push'])
+})
+
+// ---- 使えるか ----
+test('行と説明の出し分け', () => {
+  const iphone = { hasApis: false, permission: null, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', platform: 'iPhone', touchPoints: 5, standalone: false }
+  const mac = { hasApis: true, permission: 'default', userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', touchPoints: 0, standalone: false }
+  assert.equal(pushSupportOf(iphone), 'needsHomeScreen')
+  assert.equal(pushSupportOf({ ...mac, hasApis: false, touchPoints: 5 }), 'needsHomeScreen') // iPad
+  assert.equal(pushSupportOf({ ...iphone, standalone: true, hasApis: true, permission: 'default' }), 'ready')
+  assert.equal(pushSupportOf({ ...iphone, standalone: true, hasApis: true, permission: 'denied' }), 'denied')
+  assert.equal(pushSupportOf({ ...iphone, standalone: true }), 'unsupported') // 古い iOS
+  assert.equal(pushSupportOf(mac), 'ready')
+  assert.equal(pushSupportOf({ ...mac, permission: 'denied' }), 'denied')
+  assert.equal(pushSupportOf({ ...mac, hasApis: false }), 'unsupported')
+})
+
+// ---- 登録・解除・ログアウト ----
+let calls: { method: string; json: unknown }[] = []
+let server: (method: string, json?: { endpoint?: string }) => unknown
+stubModules({ '@/lib/client/api': { apiFetch: async (_: string, o: { method?: string; json?: { endpoint?: string } } = {}) => { const method = o.method ?? 'GET'; calls.push({ method, json: o.json }); return server(method, o.json) } } })
+mock.method(console, 'warn', () => undefined)
+
+const hash = (s: string) => createHash('sha256').update(s).digest('hex')
+let subscription: { endpoint: string } | null = null
+let registered = false
+let made = 0
+const subscribe = (endpoint: string) => { const s = { endpoint, toJSON: () => ({ endpoint, keys: { p256dh: 'p', auth: 'a' } }), unsubscribe: async () => { if (subscription === s) subscription = null; return true } }; subscription = s; return s }
+const registration = { pushManager: { getSubscription: async () => subscription, subscribe: async () => subscribe(`https://push/${++made}`) } }
+let permission = 'granted'
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { serviceWorker: { getRegistration: async () => (registered ? registration : undefined), register: async () => { registered = true }, ready: Promise.resolve(registration) } } })
+Object.assign(globalThis, { Notification: { requestPermission: async () => permission } })
+beforeEach(() => {
+  ;[calls, subscription, registered, made, permission] = [[], null, false, 0, 'granted']
+  server = (method) => (method === 'GET' ? { publicKey: 'K', endpointHashes: [] } : { ok: true })
+})
+const client = () => import('../../src/lib/client/webPush')
+
+test('通知をオンにしたことのない端末・鍵のない環境では、起動でもログアウトでも通信しない', async () => {
+  const { dropOthersPush, dropPush, endPush } = await client()
+  await dropOthersPush()
+  await dropPush()
+  await endPush(false)
+  assert.deepEqual(calls, [])
+})
+
+test('オンにすると登録し、オフにするとこの端末だけ消す。前の購読は使い回さない', async () => {
+  const { loadPush, turnOffPush, turnOnPush } = await client()
+  registered = true
+  subscribe('https://push/old')
+  assert.equal(await turnOnPush('K'), true)
+  assert.deepEqual(calls, [{ method: 'POST', json: { endpoint: 'https://push/1', p256dh: 'p', auth: 'a' } }])
+  server = (method) => (method === 'GET' ? { publicKey: 'K', endpointHashes: [hash('https://push/1')] } : { ok: true })
+  assert.deepEqual(await loadPush(), { publicKey: 'K', on: true })
+  await turnOffPush()
+  assert.deepEqual([calls.at(-1), subscription], [{ method: 'DELETE', json: { endpoint: 'https://push/1' } }, null])
+})
+
+test('許可しなければ何も登録しない。サーバーに登録できなければ、端末の購読も戻す', async () => {
+  const { turnOnPush } = await client()
+  permission = 'denied'
+  assert.equal(await turnOnPush('K'), false)
+  assert.deepEqual([registered, calls], [false, []])
+  permission = 'granted'
+  server = () => { throw new Error('500') }
+  await assert.rejects(turnOnPush('K'))
+  assert.equal(subscription, null)
+})
+
+test('ほかの人がログインした端末では、前の人の購読を端末の側で解除する。確かめられないときと、鍵のない環境では残す', async () => {
+  const { dropOthersPush } = await client()
+  registered = true
+  subscribe('https://push/mine')
+  server = () => ({ publicKey: 'K', endpointHashes: [hash('https://push/mine')] })
+  await dropOthersPush()
+  assert.ok(subscription)
+  server = () => { throw new Error('503') }
+  await dropOthersPush()
+  assert.ok(subscription)
+  server = () => ({ publicKey: null, endpointHashes: [] })
+  await dropOthersPush()
+  assert.ok(subscription)
+  server = () => ({ publicKey: 'K', endpointHashes: [hash('https://push/another')] })
+  await dropOthersPush()
+  assert.equal(subscription, null)
+})
+
+test('オンにした直後に起動のときの確かめが走っても、解除しない', async () => {
+  const { dropOthersPush, turnOnPush } = await client()
+  const saved: string[] = []
+  server = async (method, json) => {
+    if (method === 'GET') return { publicKey: 'K', endpointHashes: saved.map(hash) }
+    await new Promise((r) => setTimeout(r, 20))
+    saved.push(json!.endpoint!)
+  }
+  await Promise.all([turnOnPush('K'), new Promise((r) => setTimeout(r, 5)).then(dropOthersPush)])
+  assert.ok(subscription)
+})
+
+test('ログアウトは、自分の登録を全部消して端末の購読も解除する。通信が失敗しても、返らなくても、3 秒で先に進む', async (t) => {
+  const { endPush } = await client()
+  registered = true
+  subscribe('https://push/1')
+  await endPush(true)
+  assert.deepEqual([calls, subscription], [[{ method: 'DELETE', json: { all: true } }], null])
+  subscribe('https://push/2')
+  server = () => { throw new TypeError('Failed to fetch') }
+  await endPush(true)
+  assert.equal(subscription, null)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  subscribe('https://push/3')
+  server = () => new Promise(() => undefined)
+  let done = false
+  const ending = endPush(true).then(() => { done = true })
+  await new Promise((r) => setImmediate(r))
+  assert.deepEqual([done, subscription], [false, null])
+  t.mock.timers.tick(3000)
+  await ending
+})

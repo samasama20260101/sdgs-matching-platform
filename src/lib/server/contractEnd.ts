@@ -9,10 +9,12 @@ import { mapInBatches } from '@/lib/concurrency'
 import { notifyOps } from './opsNotify'
 import { notifyConsultees } from './organizationContact'
 import { allRows, byIds } from './readAll'
+import { pushesLast } from './webPush'
 
 type CaseRow = { id: string; display_id: string; status: string; owner_user_id: string | null; subject_organization_id: string | null; proxy_organization_id: string | null; consultee_withdrawn_at: string | null }
 const COLUMNS = 'id, display_id, status, owner_user_id, subject_organization_id, proxy_organization_id, consultee_withdrawn_at'
 const TELL_CONCURRENCY = 5
+type StoppedCase = { id: string; display_id: string }
 
 // supporting: 選ばれて支援中の相談 / proxies: 代理で登録し、本人がまだ引き継いでいない、終わっていない相談
 export type Ongoing = { supporting: { id: string; displayId: string }[]; proxies: { id: string; displayId: string }[] }
@@ -33,7 +35,10 @@ export async function loadOngoing(organizationIds: readonly string[]): Promise<M
 // 違反で解除した団体の支援が終わった相談の相談者に、メールで知らせる。やりとりの知らせは、支援を終えるのと一緒に DB が書いている(migrations/v2_51)。
 // stopped は end_coordinator_contract が返した相談。その団体自身が相談する側の相談(引き継ぎ前の代理の相談など)は、送っても読める人がいないので除く。
 // 送れなかった相談は、番号を運営に知らせる
-export async function mailConsulteesOfStopped(organizationId: string, stopped: readonly { id: string; display_id: string }[]): Promise<void> {
+// スマホへの通知は、全部のメールと運営への知らせのあと
+export const mailConsulteesOfStopped = (organizationId: string, stopped: readonly StoppedCase[]): Promise<void> => pushesLast(() => mailStopped(organizationId, stopped))
+
+async function mailStopped(organizationId: string, stopped: readonly StoppedCase[]): Promise<void> {
   const failed = new Set<string>()
   try {
     const own = new Set((await byIds<CaseRow>(stopped.map((c) => c.id), (ids) => supabaseAdmin.from('cases').select(COLUMNS).in('id', ids)))

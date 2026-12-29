@@ -11,6 +11,7 @@ import { contractConflict } from '@/lib/server/coordinatorContracts'
 import { mailConsulteesOfStopped } from '@/lib/server/contractEnd'
 import { sendLeadNoticesSoon } from '@/lib/server/leadNotices'
 import { sendRecruitmentNoticesSoon } from '@/lib/server/recruitmentNotices'
+import { pushesLast } from '@/lib/server/webPush'
 import { retryDeadlock } from '@/lib/server/retryDeadlock'
 import { escalateSoon } from '@/lib/server/unmatchedCases'
 
@@ -87,9 +88,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!ended) return wrongState
     if (p.reason === 'VIOLATION') {
       // 止めた団体の後始末は、審査の画面で止めたとき(/api/admin/orgs/[id])と同じ
-      after(sendRecruitmentNoticesSoon)
-      after(sendLeadNoticesSoon)
-      after(() => mailConsulteesOfStopped(contract.organization_id as string, stopped))
+      // スマホへの通知は、3 つのメールがすべて済んでから
+      after(() => pushesLast(() => Promise.all([sendRecruitmentNoticesSoon(), sendLeadNoticesSoon(), mailConsulteesOfStopped(contract.organization_id as string, stopped)])))
       // 受付中に戻った相談と、申し出を取り下げた相談に、ほかの申し出がなければ、支援をやめたときと同じように運営に知らせる
       after(() => escalateSoon([...new Set([...stopped.map((c) => c.id), ...waiting])]))
     }

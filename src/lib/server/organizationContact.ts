@@ -12,6 +12,7 @@ import { buildReplyReminderEmail } from './buttonEmail'
 import { buildNoticeEmail, buildNudgeEmail, type ContactOf } from './noticeEmail'
 import { consulteeUserIds, notifyNudged, notifyUsers, openMailer, type Mail, type NoticeKind, type SendGate } from './notifyUser'
 import { organizationsAbleToSupport, organizationsHoldingProxies } from './offerStanding'
+import { pushesLast } from './webPush'
 
 type ContactNoticeKind = Exclude<NoticeKind, 'NEW_MESSAGE' | 'RECRUIT_MESSAGE'>
 
@@ -34,14 +35,16 @@ async function sendToContact(organizationId: string | null, alreadySent: readonl
   if (send && !(await send(build(locale, mailer.origin, { id: organizationId, name: org?.name as string })))) onFail?.()
 }
 
-// メンバーへの知らせが失敗しても、連絡先には送る
-async function withContact(members: Promise<string[]>, organizationId: string | null, build: (locale: string, origin: string, contactOf: ContactOf) => Mail, able?: typeof organizationsAbleToSupport, onFail?: () => void): Promise<void> {
-  const sent = await members.catch((e) => { console.error('[notify] members', e); onFail?.(); return [] as string[] })
-  await sendToContact(organizationId, sent, build, { able, onFail })
+// メンバーへの知らせが失敗しても、連絡先には送る。スマホへの通知は、連絡先のメールのあと
+function withContact(members: () => Promise<string[]>, organizationId: string | null, build: (locale: string, origin: string, contactOf: ContactOf) => Mail, able?: typeof organizationsAbleToSupport, onFail?: () => void): Promise<void> {
+  return pushesLast(async () => {
+    const sent = await members().catch((e) => { console.error('[notify] members', e); onFail?.(); return [] as string[] })
+    await sendToContact(organizationId, sent, build, { able, onFail })
+  })
 }
 
 export function notifyWithContact(userIds: string[], organizationId: string | null, kind: ContactNoticeKind, path?: string, able?: typeof organizationsAbleToSupport, onFail?: () => void): Promise<void> {
-  return withContact(notifyUsers(userIds, kind, path, onFail), organizationId, (locale, origin, org) => buildNoticeEmail(locale, kind, origin, org, path), able, onFail)
+  return withContact(() => notifyUsers(userIds, kind, path, onFail), organizationId, (locale, origin, org) => buildNoticeEmail(locale, kind, origin, org, path), able, onFail)
 }
 
 // 相談する側への知らせ(申し出・解決の報告・運営が団体に伝えたこと)。団体の相談と、引き継ぐ前の代理の相談では、その団体の連絡先にも送る
@@ -59,7 +62,7 @@ export async function notifyConsultees(caseId: string, kind: ContactNoticeKind, 
 }
 
 export function notifyNudgedWithContact(userIds: string[], nudge: Parameters<typeof notifyNudged>[1]): Promise<void> {
-  return withContact(notifyNudged(userIds, nudge), nudge.organizationId, (locale, origin, org) => buildNudgeEmail(locale, nudge, origin, org))
+  return withContact(() => notifyNudged(userIds, nudge), nudge.organizationId, (locale, origin, org) => buildNudgeEmail(locale, nudge, origin, org))
 }
 
 // 返事のリマインド(#241)。その団体が受け持つ相談の件数を送る。メンバーと同じアドレスに 2 通送らないことは gate(1 つの宛先に 1 日 1 通)が守る

@@ -15,14 +15,26 @@ import { Button, Lead, Screen, Spinner } from '@/components/app/ui'
 export default function LineReauthPage() {
   const t = useTranslations('app.me')
   const tWithdraw = useTranslations('app.withdraw')
+  const tStart = useTranslations('app.start')
   const router = useRouter()
   const { state, signOut, refresh } = useSession()
   const [failure, setFailure] = useState<string | null>(null)
+  // 退会が済んだ(このあとログアウトする)
+  const [withdrawn, setWithdrawn] = useState(false)
+  // LINE から code が付いて戻った。code は下で URL から消すので、開いたときの値を覚える
+  const [cameBack] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('code'))
   const startedRef = useRef(false)
+  const signedOutRef = useRef(false)
 
   useEffect(() => {
     // 読めていないあいだは待つ(ここで離れると、1 回しか使えないコードを捨ててしまう)
-    if (startedRef.current || state.status === 'loading' || state.status === 'unavailable') return
+    if (state.status === 'loading' || state.status === 'unavailable') return
+    // 案内を出しているあいだに、別のタブでログインした。code はもう使わないので、「マイページ」からやり直してもらう
+    if (signedOutRef.current && state.status !== 'anonymous') {
+      router.replace(state.status === 'ready' ? '/me' : '/start')
+      return
+    }
+    if (startedRef.current) return
     startedRef.current = true
     const query = new URLSearchParams(window.location.search)
     const code = query.get('code')
@@ -32,6 +44,12 @@ export default function LineReauthPage() {
       router.replace('/me?line=cancelled')
       return
     }
+    // ログインしていないので続けられない(下の案内を出す)。使わなかった code と state を、URL と履歴に残さない
+    if (state.status === 'anonymous') {
+      signedOutRef.current = true
+      window.history.replaceState(window.history.state, '', window.location.pathname)
+      return
+    }
     if (state.status !== 'ready') {
       router.replace('/start')
       return
@@ -39,6 +57,7 @@ export default function LineReauthPage() {
     void apiFetch<{ action: 'unlink' | 'withdraw' }>('/api/me/line/complete', { method: 'POST', json: { code, state: stateParam, successors: takeSuccessors() } })
       .then(async (res) => {
         if (res.action === 'withdraw') {
+          setWithdrawn(true)
           await signOut()
           router.replace('/')
         } else {
@@ -55,10 +74,18 @@ export default function LineReauthPage() {
       })
   }, [state.status, router, signOut, refresh, t, tWithdraw])
 
+  // 戻ってきたがログインしていない: LINE の画面にいるあいだにログインが切れたか、始めた窓と別のブラウザに戻ってきた(ホーム画面から開いたアプリで始めて、Safari に戻ったなど)
+  const signedOut = state.status === 'anonymous' && !withdrawn && cameBack
+
   return (
     <Screen>
       <div className="flex flex-col gap-4 pt-20">
-        {failure ? (
+        {signedOut ? (
+          <>
+            <Lead>{tStart('lineSignedOut')}</Lead>
+            <Button variant="night" onClick={() => router.replace('/start')}>{tStart('backToStart')}</Button>
+          </>
+        ) : failure ? (
           <>
             <Lead>{failure}</Lead>
             <Button variant="night" onClick={() => router.replace('/me')}>{t('backToMe')}</Button>

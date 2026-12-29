@@ -15,6 +15,7 @@ import { linkDirectoryEntry, type LinkResult } from '@/lib/server/directoryClaim
 import { sendLeadNoticesSoon } from '@/lib/server/leadNotices'
 import { withdrawOffersOfUnableOrganizations } from '@/lib/server/offerStanding'
 import { sendRecruitmentNoticesSoon } from '@/lib/server/recruitmentNotices'
+import { pushesLast } from '@/lib/server/webPush'
 import { retryDeadlock } from '@/lib/server/retryDeadlock'
 import { escalateSoon } from '@/lib/server/unmatchedCases'
 
@@ -90,10 +91,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   await supabaseAdmin.from('audit_logs').insert({ actor_user_id: auth.appUser.id, organization_id: id, action: 'admin.organization_vetting', target_table: 'organizations', target_id: id, metadata: { ...logged, directoryEntry: p.directoryEntry, directoryEntryId: entryId } })
   // 止めた団体の、まだ選ばれていない申し出を取り下げ、相談を申し出待ちに戻す(失敗しても止めることは取り消さない。毎日の処理が取り下げ直す)
   if (p.vettingStatus && p.vettingStatus !== 'APPROVED') {
-    // 手伝いの募集は DB が中止にしている(migrations/v2_45)。応募した人に知らせる
-    after(sendRecruitmentNoticesSoon)
-    // 主担当だった相談は、DB がほかの支え手に移している(migrations/v2_41)
-    after(sendLeadNoticesSoon)
+    // 手伝いの募集は DB が中止にし(migrations/v2_45)、主担当だった相談はほかの支え手に移している(migrations/v2_41)。応募した人と、引き継いだ人に知らせる。
+    // スマホへの通知は、両方のメールが済んでから
+    after(() => pushesLast(() => Promise.all([sendRecruitmentNoticesSoon(), sendLeadNoticesSoon()])))
     await withdrawOffersOfUnableOrganizations([id]).then(({ caseIds }) => after(() => escalateSoon(caseIds))).catch((e: unknown) => console.error('[api/admin/orgs/[id]] offers', e))
   }
   // 承認した支援団体が掲載台帳の行を選んでいれば、その行と結ぶ(結べなくても承認は取り消さない。結果を画面に返す)

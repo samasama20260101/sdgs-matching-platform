@@ -4,6 +4,7 @@ import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { createClient } from '@supabase/supabase-js'
 import { DRAFT_STORAGE_KEY } from '../../src/lib/domain/consultDraft'
+import { PENDING_CODE_KEY } from '../../src/lib/domain/pendingCode'
 import { clearTabRecords, signOutEverywhere, signOutHere } from '../../src/lib/client/signOut'
 
 mock.method(console, 'warn', () => undefined)
@@ -63,8 +64,11 @@ test('ログアウトすると書きかけの相談をタブに残さない。�
   const tab = new Map<string, string>()
   Object.assign(globalThis, { window: { sessionStorage: { removeItem: (k: string) => void tab.delete(k) } } })
   tab.set(DRAFT_STORAGE_KEY, '{}')
+  tab.set(PENDING_CODE_KEY, '{}')
   clearTabRecords(true)
   assert.equal(tab.has(DRAFT_STORAGE_KEY), true)
+  // メールのコード待ち(アドレス)は、いつも残さない
+  assert.equal(tab.has(PENDING_CODE_KEY), false)
   clearTabRecords(false)
   assert.equal(tab.has(DRAFT_STORAGE_KEY), false)
 })

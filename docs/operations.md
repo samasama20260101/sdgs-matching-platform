@@ -96,6 +96,7 @@
 | `COORDINATOR_APPLICATIONS_OPEN` | `true` のときだけ、コーディネーターの新しい申し込みを受け付ける(#212。既定は閉じている)。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.3.1) |
 | `COORDINATOR_TERMS_VERSION`・`COORDINATOR_TERMS_URL` | コーディネーターのサービス利用約款の版と、約款を読めるページ(https のみ)。両方そろわないと、新しい申し込みも本契約の申し込みも受けない。Staging は `wrangler.jsonc` の vars に試しの値(アプリ自身のページ)、本番は約款が確定したら Secret で入れる(§5.3.1) |
 | `RECRUITMENTS_OPEN` | `true` のときだけ、手伝いの募集と応募(#242)の画面と API を開ける。無ければ閉じている。Staging は `wrangler.jsonc` の vars で `true`、本番は開くときに Secret で入れる(§5.9) |
+| `WEB_PUSH_VAPID_PUBLIC_KEY`・`WEB_PUSH_VAPID_PRIVATE_KEY`・`WEB_PUSH_VAPID_SUBJECT` | スマホへの通知(Web Push)の鍵の 1 組と、ブラウザの会社がこちらに連絡するときの宛先(お問い合わせのページの URL)。3 つとも Worker の Secret。3 つが正しい形でそろった環境でだけ機能が動き、「マイページ」の行が出て、ホーム画面から開いたときの動き(manifest の `display`)が変わる。無ければ、どれも変わらない(§5.10) |
 | `REQUIRE_MFA_FOR_SENSITIVE` | `false` にすると、団体のメンバーが機微な相談を見るときの2段階認証を外す(既定は要る) |
 | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED` | `true` で「Google で続ける」を出す(Supabase に Google の設定が要る)。Workers では GitHub の Environment の変数で渡す(Staging は 2026-11-10 から `true`、本番は未設定)。Google の設定は `ops/supabase-auth/staging` |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google の OAuth クライアントの ID(#183。公開してよい値)。入れると、Google の公式のボタンで自分のドメインの画面からログインし、Google の画面に Supabase のドメインが出ない。なければ今までの方式(Supabase の画面を通る)のまま。上のスイッチが `true` のときだけ使う。Workers では GitHub の Environment の変数で渡す。**Google の側の登録が先**(§2.4) |
@@ -774,6 +775,32 @@ SELECT correct_absence('<application_id>', '<運営の users.id>', '<理由>');
 `{"ok": true}` が返れば済み(2 回流しても 1 回分)。応募は「来てくれた」になり、本人の記録に 1 回加わる。本人にはメールで知らせない。理由は `audit_logs`(`admin.absence_correct`)にだけ残る。退会した人(`WITHDRAWN`)・90 日の片付けのあと(`FINISHED`)・取り消した記録(`REVOKED`)は断る。
 
 **`v2_46` を戻す**。先にアプリを前の版に戻してから、ファイルの冒頭の「戻し方」を流す。手伝いの記録は消え、確定した応募の状態は残る。`v2_45` も戻すときは、`v2_46` を先に戻す。
+
+### 5.10 スマホへの通知(Web Push)
+
+決めるのは、鍵の 3 つ(`WEB_PUSH_VAPID_*`)があるかだけ(`src/lib/webPushKeys.ts`)。DB の移行はない(`push_subscriptions` と `notification_prefs.push_enabled` は `v2_01` からある)。
+
+**ホーム画面に追加したときの開き方**。iOS 26 からは、鍵がなく manifest の `display` が `browser` でも、ホーム画面に追加したサイトは既定でアプリとして開く(「Web アプリとして開く」が初めからオン)。iOS 18 までの iPhone と Android では、鍵を入れて `display` が `standalone` になった環境でだけ、アプリとして開く。どちらも、通知を使わない人を含む。
+
+iPhone・iPad では、アプリとして開くと、端末の中の保存が Safari と分かれるので(Android では分かれない)、ログインは同じ窓の中で終える必要がある。LINE には、LINE のアプリに切り替えない指定(`disable_auto_login=true`)を、iPhone・iPad のアプリでだけ付ける。LINE のメールアドレスとパスワードを登録していない人は、Google かメールでログインする(`src/lib/client/homeScreen.ts`・`src/lib/domain/lineLogin.ts`)。**ログインの作りを変えたら、鍵の有無と関係なく、iPhone の実機で、ホーム画面から開いて LINE・Google・メールのコードのログインを確かめる。**
+
+**開ける**。鍵は環境ごとに別の 1 組を作る。値を画面に出さず、3 つを 1 回で Secret に入れる(`<アプリの URL>` は、その環境の `APP_ORIGIN`)。デプロイし直さなくてよい。
+
+```bash
+node -e '
+const j = require("crypto").generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" })
+const b = (s) => Buffer.from(s, "base64url")
+console.log(JSON.stringify({ WEB_PUSH_VAPID_PUBLIC_KEY: Buffer.concat([Buffer.from([4]), b(j.x), b(j.y)]).toString("base64url"), WEB_PUSH_VAPID_PRIVATE_KEY: j.d, WEB_PUSH_VAPID_SUBJECT: process.argv[1] }))
+' '<アプリの URL>/contact' | npx wrangler secret bulk --env staging
+```
+
+`/site.webmanifest` の `display` が `standalone` になり、「マイページ」に「この端末への通知」が出れば開いている。出ないときは、3 つのどれかの形が違うか、公開鍵と秘密鍵が組でない(Workers Logs に `[webPush] 鍵がそろっていないか…` が出る)。
+
+**閉じる**。`npx wrangler secret delete WEB_PUSH_VAPID_PUBLIC_KEY --env <環境>`(ほかの 2 つも消す)。送信も画面の行も止まり、manifest も元に戻る。登録した端末の行は残る。すでにホーム画面に追加した人の開き方は、追加し直すまで変わらないことがある。
+
+**鍵を替える**。前の鍵で登録した端末には届かなくなる(送ると 403)。替えたあとに `DELETE FROM push_subscriptions;` で空にする。端末の側の登録は、本人が次にアプリを開いたときに外れ、もう一度オンにすると届く。本番では、替える前に明示の OK をもらう。
+
+**ログ**(Workers Logs の `[webPush]`)。`refused 403` は鍵が合っていない、`refused 429`・`refused 5xx` はブラウザの会社の側の都合(送り直さない)、`send failed TimeoutError` は 5 秒で返事がない、`時間の上限で打ち切った` は 1 回の送信が全体で 10 秒を超えた(残りの端末には送らない。メールは先に送り終えている)。404・410(端末が受け取りをやめた)は、行を消すだけで何も書かない。宛先の URL は書かない。
 
 ## 6. メンテナンスモード
 

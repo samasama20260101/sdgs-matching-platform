@@ -50,6 +50,9 @@ const OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
   '最後の 1 人の退会(団体が閉じる)': [`SELECT withdraw_person('${P.他団体の管理者}')`, () => ok(`SELECT status FROM organizations WHERE id = '${OTHER_ORG}'`), 'ARCHIVED'],
   利用停止: [`UPDATE users SET is_suspended = true WHERE id = '${P.花子}'`, () => [status(CHOSEN_ORG), ok('SELECT count(*) FROM record_publications')], ['ACCEPTED 1', '0']],
   '18歳未満への変更': [`UPDATE users SET age_years = 17, age_base_date = ${today} WHERE id = '${P.花子}'`, () => status(CHOSEN_ORG), 'ACCEPTED 1'],
+  // 列は src/app/api/me/push/route.ts と同じ
+  スマホへの通知の登録と解除: [`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at) VALUES ('${P.花子}', 'https://fcm.googleapis.com/1', 'p', 'a', now()) ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id; INSERT INTO notification_prefs (user_id, push_enabled) VALUES ('${P.花子}', true) ON CONFLICT (user_id) DO UPDATE SET push_enabled = true; DELETE FROM push_subscriptions WHERE user_id = '${P.花子}'`,
+    () => [ok('SELECT count(*) FROM push_subscriptions'), ok(`SELECT push_enabled FROM notification_prefs WHERE user_id = '${P.花子}'`)], ['0', 't']],
   支え手の登録の停止: [`UPDATE supporter_profiles SET status = 'SUSPENDED' WHERE user_id = '${P.花子}'`, () => status(CHOSEN_ORG), 'ACCEPTED 1'],
   支え手の登録を消す: [`DELETE FROM supporter_profiles WHERE user_id = '${P.花子}'`, () => status(CHOSEN_ORG), 'ACCEPTED 1'],
   団体の停止と解除: [`UPDATE organizations SET vetting_status = 'SUSPENDED' WHERE id = '${ORG}'; UPDATE organizations SET vetting_status = 'APPROVED' WHERE id = '${ORG}'`, () => status(CHOSEN), 'ACCEPTED 1'],
