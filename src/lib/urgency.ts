@@ -15,16 +15,41 @@ const URGENT_PHRASES = [
   'bunuh diri', 'ingin mati', 'mau mati', 'ingin bunuh diri', 'tolong saya', 'kekerasan', 'perdagangan orang', 'kdrt', 'penganiayaan', 'diculik',
 ];
 
-// 続く言葉で意味が変わるもの。「わたしにたいして」「死んだ方がいます」「I don't want to live in this flat」のような文には当てない
+// 「生きたくない」と同じ形で、住まいの話をしている文を外すための言葉。**はっきり住まいの話と分かるときだけ外し、迷う文は当てる**
+//   - 場所(in this flat・en esta ciudad)は外す。ただし、世界・痛み・恐れなどの言葉が続けば(in this world・en este mundo)外さない
+//   - 一緒に住む人(with my parents・con mis padres)と、暮らしの設備(without heating・sin agua)は、並べた言葉だけを外す
+const EN_DESPAIR = '(?:world|life|pain|hurt|fear|terror|body|skin|misery|hell|dark|darkness|shame|guilt|sadness|sorrow|grief|despair|suffering|agony|poverty|debt|loneliness|silence|war|danger)'
+const EN_PEOPLE = '(?:husband|wife|spouse|partner|boyfriend|girlfriend|ex|mother|father|mom|mum|dad|parents?|family|brothers?|sisters?|sons?|daughters?|child|children|kids|in-laws|relatives|uncle|aunt|cousins?|grandparents|grandmother|grandfather|friends?|(?:room|house|flat)mates?|landlord|people|strangers|others|cats?|dogs?)'
+const EN_UTILITIES = '(?:heat|heating|water|electricity|power|gas|internet|wifi|wi-fi|air conditioning|car|kitchen|bathroom|toilet|shower|fridge|furniture|elevator|lift)'
+const EN_HOME = [
+  `(?:in|at|on|near|by|next to|under|close to)\\b(?!(?: [a-z']+){0,3} ${EN_DESPAIR}\\b)`,
+  '(?:here|there|alone|together|far from|away from)\\b',
+  `with (?:him|her|them|you|someone|anyone)\\b(?! ${EN_DESPAIR})(?! [a-z]+ ${EN_DESPAIR})`, `with (?:[a-z']+ ){0,2}${EN_PEOPLE}\\b`,
+  `without (?:[a-z']+ ){0,2}${EN_UTILITIES}\\b`,
+].join('|')
+const ES_DESPAIR = '(?:mundo|vida|dolor|miedo|terror|infierno|miseria|pobreza|oscuridad|sufrimiento|agonía|agonia|cuerpo|piel|angustia|tristeza|soledad|vergüenza|culpa|desesperación|deudas?|guerra|peligro|silencio)'
+const ES_PEOPLE = '(?:él|ella|ellos|ellas|ustedes|alguien|nadie|gente|extraños|desconocidos|otros|otras|marido|esposo|esposa|mujer|pareja|novio|novia|ex|madre|padre|mamá|papá|padres|familia|familiares|hermanos?|hermanas?|hijos?|hijas?|suegros?|suegra|tíos?|tías?|primos?|abuelos?|abuela|amigos?|amigas?|compañer[oa]s?|vecinos?|gatos?|perros?)'
+const ES_UTILITIES = '(?:calefacción|calefaccion|agua|luz|electricidad|gas|internet|wifi|aire acondicionado|coche|carro|cocina|baño|ducha|nevera|muebles|ascensor)'
+const ES_WORD = '[a-záéíóúüñ]+'
+const ES_END = '(?![a-záéíóúüñ])'
+const ES_HOME = [
+  `(?:en|cerca de|junto a|al lado de)${ES_END}(?!(?: ${ES_WORD}){0,3} ${ES_DESPAIR}${ES_END})`,
+  `(?:aquí|aqui|allí|alli|allá|alla|ahí|ahi|lejos|junt[oa]s|sol[oa]s?)${ES_END}`,
+  `con (?:${ES_WORD} ){0,2}${ES_PEOPLE}${ES_END}`, `sin (?:${ES_WORD} ){0,2}${ES_UTILITIES}${ES_END}`,
+].join('|')
+
+// 続く言葉で意味が変わるもの。「わたしにたいして」「死んだ方がいます」のような文にも当てない
 const URGENT_PATTERNS = [
   /しにたい(?!し[てま]|する|せつ)/,
   /死んだ(?:ほう|方)が(?:まし|マシ|い(?!ま|る|た)|よ|良|楽|らく)/,
-  /(?:don't|dont|do not|no longer) want to (?:live|be alive)(?! (?:in|with|at|on|near|by|next|here|there|alone|together|under)\b)/,
-  /no quiero (?:vivir|seguir viviendo)(?! (?:en|con|aqu|all|cerca|junt|sol[oa]))/,
+  new RegExp(`(?:don't|dont|do not|no longer) want to (?:live|be alive)(?!(?: anymore| any more)? (?:${EN_HOME}))`),
+  new RegExp(`no quiero (?:vivir|seguir viviendo)(?!(?: más| mas)? (?:${ES_HOME}))`),
 ]
+// 「この町からいなくなりたい」は引っ越しの話。「この世から」「学校から」「ここから」は外さない
+const LEAVING_TOWN = /(?:町|街|村|市|区|県|国|島|地域|土地|田舎|都会)から(?:は|も)?、?(?:もう|早く|はやく|すぐに?|今すぐ)?いなくなりたい/g
 
 export function detectUrgency(text: string): boolean {
   // スマホの入力では、英語の ' が ’ になる
-  const normalizedText = text.toLowerCase().replace(/[’‘]/g, "'");
+  const normalizedText = text.toLowerCase().replace(/[’‘]/g, "'").replace(LEAVING_TOWN, '');
   return URGENT_PATTERNS.some((pattern) => pattern.test(normalizedText)) || URGENT_PHRASES.some(phrase => normalizedText.includes(phrase.toLowerCase()));
 }
