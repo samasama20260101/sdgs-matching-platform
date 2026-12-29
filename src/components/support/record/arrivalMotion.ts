@@ -172,6 +172,9 @@ export class ArrivalMotion {
     }
   }
 
+  // 飛ぶ先の灯りがないとき。手紙の層ごと薄くして、下の記録の画面を出す
+  leave(t: number) { this.stage.style.opacity = String(1 - seg(t, 0, SCENE_MS.leave)) }
+
   // 記録の画面に付けた物を外す
   clear() {
     this.record.top.style.opacity = ''

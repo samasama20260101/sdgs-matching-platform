@@ -12,6 +12,7 @@ const COUNT = 'shrink-0 text-head font-light tabular-nums'
 
 export function RecordRest({ data, publication }: { data: ContributionsPayload; publication: { data: RecordState | null; error: unknown } }) {
   const t = useTranslations('support.contrib')
+  const tRecord = useTranslations('support.record')
   const tBadge = useTranslations('sdgs.badge')
   const locale = useLocale()
   const recruitmentsOpen = useReadyMe()?.recruitmentsOpen === true
@@ -40,6 +41,7 @@ export function RecordRest({ data, publication }: { data: ContributionsPayload; 
       {data.certificate && <LinkRow href="/support/contributions/certificate">{t('share.certificate')}</LinkRow>}
       <FoldRow title={t('about')}>
         <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('howCounted')}</p>
+        {data.lights.length > 0 && <p className="m-0 text-body leading-[1.7] text-ink-soft">{tRecord('indicatorNote')}</p>}
         <p className="m-0 text-body leading-[1.7] text-ink-soft">{t('keep')}</p>
       </FoldRow>
     </Rows>

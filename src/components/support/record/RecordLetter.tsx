@@ -25,14 +25,14 @@ function Stamp({ at, lit }: { at: string | null; lit: boolean }) {
 }
 
 // 「ありがとう」の手紙の上の部分。word: 焦点を移す先(次の手紙に替えたとき)
-export function ThanksFace({ light, as: Tag = 'p', wordRef }: { light: Light; as?: 'p' | 'h1' | 'h2'; wordRef?: React.Ref<HTMLParagraphElement & HTMLHeadingElement> }) {
+export function ThanksFace({ light, as: Tag = 'p', wordRef }: { light: Pick<Light, 'at' | 'words'>; as?: 'p' | 'h1' | 'h2'; wordRef?: React.Ref<HTMLParagraphElement & HTMLHeadingElement> }) {
   const t = useTranslations('support.contrib.arrival')
   const tBadge = useTranslations('sdgs.badge')
   return (
     <>
       <Stamp at={light.at} lit />
       <p className="m-0 -mt-7 mr-[100px] text-body in-data-[text-size=large]:mr-[116px] leading-[1.6] text-mist">{t('from')}</p>
-      <Tag ref={wordRef} tabIndex={-1} className="m-0 mt-3 text-hero font-bold leading-[1.3] outline-none">{t('thanks')}</Tag>
+      <Tag ref={wordRef} tabIndex={-1} className="m-0 mt-3 text-hero font-bold leading-[1.3] whitespace-nowrap outline-none">{t('thanks')}</Tag>
       {light.words.length > 0 && (
         <div className="mt-5 flex flex-col gap-2">
           {light.words.map((word) => <p key={word} className="m-0 text-head leading-[1.6] text-pretty [word-break:auto-phrase]">{tBadge(word)}</p>)}
@@ -57,7 +57,7 @@ export function LetterCard({ light, title: Title, close }: { light: Light; title
   const locale = useLocale()
   const label = useProblemLabel()
   const on = light.at && t('resolvedOn', { date: formatNewsDate(light.at, locale) })
-  const problems = light.codes.length > 0 ? light.codes.map(label) : [t('plain', { count: 1 })]
+  const problems = light.codes.length > 0 ? light.codes.map(label) : [t('plain')]
   const known = light.codes.length > 0
   return (
     <div className="relative flex flex-col rounded-[4px] bg-paper p-6 text-ink">

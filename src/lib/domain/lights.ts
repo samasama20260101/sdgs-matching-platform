@@ -1,12 +1,10 @@
 // 社会貢献の記録の「灯り」。解決に関わった相談 1 件が、灯り 1 つになる。本人の画面に返す中身は、このファイルだけで決める(ほかの人に見せる中身は contributionRecord.ts)。
 // 伏せる中身は、画面で隠すのでなく、ここで落として返さない。伏せた理由も返さない(どの種類の相談だったかが分かるため)。2段階認証をしていても同じ
-//   全部伏せる(withheld): 相談者が退会した・命や暴力などの相談・18歳未満の人の相談(どちらも、そうでないと確かめられないものを含む)・機微の指標が付いた相談。番号・言葉・日付を返さない
+//   全部伏せる(withheld): 相談者が退会した・命や暴力などの相談など。どれを伏せるかは shownCases.ts。番号・言葉・日付を返さない
 //   困りごとだけ伏せる: 上に当たらず、運営が指標をまだ確かめていない(codes が空)。言葉と日付は返す
 // key は、古い順に 1 から振る画面の中だけの番号で、相談の番号ではない。記録は追記だけなので、件数が増えても前の番号と灯りの位置は変わらない
-import { urgentCodes } from './intake'
 import { THANKS_WORDS, type ThanksWord } from './offers'
-import { isSensitiveIndicator } from './sensitivity'
-import type { ContributionRow } from './score'
+import { latestCodes, type ContributionRow } from './score'
 
 export type Light = {
   key: string
@@ -17,9 +15,11 @@ export type Light = {
   thanked: boolean
   withheld: boolean
 }
-// まだ見せていないもの。keys = 解決したばかりの灯り / thanksKeys = 「ありがとう」が届いたばかりの灯り(keys と重なることがある)
+// 「ありがとう」だけの手紙。解決したあとに受け持ちが替わったなどで、本人に解決の記録が付いていない相談の分。灯りにはならず、件数にも入らない
+export type LooseLetter = Pick<Light, 'words'>
+// まだ見せていないもの。keys = 解決したばかりの灯り / thanksKeys = 「ありがとう」が届いたばかりの灯り(keys と重なることがある)/ loose = 灯りのない「ありがとう」
 // until = 今の返事に入れた解決と「ありがとう」の行の数。見せ終えたら、そのまま返してもらう(日時で渡すと、伏せる相談の日時が分かる)。なければ null
-export type Unseen = { keys: string[]; thanksKeys: string[]; until: number | null }
+export type Unseen = { keys: string[]; thanksKeys: string[]; loose: LooseLetter[]; until: number | null }
 
 export type LightBadge = { case_id: string; supporter_user_id: string | null; supporter_organization_id: string | null; badge_key: string }
 type LightRow = ContributionRow & { organization_id: string | null }
@@ -42,10 +42,10 @@ export function seenAt(rows: readonly Pick<ContributionRow, 'kind' | 'created_at
   return Number.isInteger(until) && until >= 1 ? shownStamps(rows)[until - 1]?.at ?? null : null
 }
 
-// rows は新しい順(最新の行の指標で数える。score.ts と同じ)。shownCaseIds = 中身を見せてよいと確かめた相談。
+// rows は新しい順(最新の行の指標で数える。score.ts と同じ)。shown = 中身を出してよい相談(shownCases.ts)。
 // seen = 最後に見せた時刻。分からないとき(列がまだない・読めない)は null で、「まだ見せていない」を空にする
-export function buildLights(rows: readonly LightRow[], shownCaseIds: ReadonlySet<string>, badges: readonly LightBadge[], userId: string, seen: string | null): { lights: Light[]; unseen: Unseen } {
-  const latest = new Map<string, string[]>()
+export function buildLights(rows: readonly LightRow[], shown: ReadonlySet<string>, badges: readonly LightBadge[], userId: string, seen: string | null): { lights: Light[]; unseen: Unseen } {
+  const latest = latestCodes(rows)
   const resolved = new Map<string, { caseId: string; at: string; stamp: string }>()
   const thanks = new Map<string, string[]>()
   const thankedAs = new Set<string>()
@@ -56,7 +56,6 @@ export function buildLights(rows: readonly LightRow[], shownCaseIds: ReadonlySet
       thankedAs.add(JSON.stringify([r.case_id, r.organization_id]))
       continue
     }
-    if (!latest.has(r.case_id)) latest.set(r.case_id, r.indicator_codes)
     if (r.kind === 'RESOLVED') resolved.set(r.case_id, { caseId: r.case_id, at: r.created_at, stamp: stampOf(r.created_at) })
   }
   // 言葉は、その人(か、その時の所属)に贈られた分だけ(score.ts の countThanksWords と同じ)
@@ -66,25 +65,29 @@ export function buildLights(rows: readonly LightRow[], shownCaseIds: ReadonlySet
     if (!b.supporter_organization_id && b.supporter_user_id !== userId) continue
     words.set(b.case_id, (words.get(b.case_id) ?? new Set()).add(b.badge_key))
   }
-  const urgent = urgentCodes()
+  const wordsOf = (caseId: string) => (shown.has(caseId) ? THANKS_WORDS.filter((w) => words.get(caseId)?.has(w)) : [])
   const after = seen === null ? null : stampOf(seen)
-  const unseen: Unseen = { keys: [], thanksKeys: [], until: null }
+  const unseen: Unseen = { keys: [], thanksKeys: [], loose: [], until: null }
   const lights = [...resolved.values()].sort(byStamp).map(({ caseId, at, stamp }, i): Light => {
     const key = String(i + 1)
     const codes = [...new Set(latest.get(caseId))]
-    const withheld = !shownCaseIds.has(caseId) || codes.some((c) => isSensitiveIndicator(c, urgent))
+    const withheld = !shown.has(caseId)
     if (after !== null && stamp > after) unseen.keys.push(key)
     if (after !== null && thanks.get(caseId)?.some((t) => t > after)) unseen.thanksKeys.push(key)
     return {
       key,
       at: withheld ? null : at,
       codes: withheld ? [] : codes,
-      words: withheld ? [] : THANKS_WORDS.filter((w) => words.get(caseId)?.has(w)),
+      words: wordsOf(caseId),
       thanked: thanks.has(caseId),
       withheld,
     }
   })
-  if (unseen.keys.length + unseen.thanksKeys.length > 0) unseen.until = shownStamps(rows).length
+  if (after !== null) {
+    const loose = [...thanks].filter(([caseId]) => !resolved.has(caseId)).map(([caseId, at]) => ({ caseId, stamp: at[0] })).filter((l) => l.stamp > after)
+    unseen.loose = loose.sort(byStamp).map(({ caseId }) => ({ words: wordsOf(caseId) }))
+  }
+  if (unseen.keys.length + unseen.thanksKeys.length + unseen.loose.length > 0) unseen.until = shownStamps(rows).length
   return { lights, unseen }
 }
 

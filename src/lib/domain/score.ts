@@ -32,12 +32,17 @@ export type RecordSummary = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// rows は新しい順に渡す(API は created_at の降順で読む)。指標の内訳は、相談ごとに最新の行(解決・訂正)の指標で数える
-// (解決のときに未確定だった指標を、あとで運営が確定・入れ替えると訂正の行に入るため)
+// 相談ごとの、最新の行(解決・訂正)の指標。解決のときに未確定だった指標を、あとで運営が確定・入れ替えると訂正の行に入る。rows は新しい順
+export function latestCodes(rows: readonly ContributionRow[]): Map<string, string[]> {
+  const codes = new Map<string, string[]>()
+  for (const r of rows) if (r.kind !== 'THANKS' && r.case_id && !codes.has(r.case_id)) codes.set(r.case_id, r.indicator_codes)
+  return codes
+}
+
+// rows は新しい順に渡す(API は created_at の降順で読む)。指標の内訳は、相談ごとに最新の行の指標で数える
 export function summarizeContributions(rows: ContributionRow[], now: Date): RecordSummary {
   const summary: RecordSummary = { resolvedCases: 0, thanks: 0, byIndicator: {}, growth: { month: 0, year: 0 } }
   const resolvedAt = new Map<string, number>()
-  const latestCodes = new Map<string, string[]>()
   for (const row of rows) {
     if (row.kind === 'THANKS') {
       summary.thanks += 1
@@ -45,9 +50,8 @@ export function summarizeContributions(rows: ContributionRow[], now: Date): Reco
     }
     if (!row.case_id) continue
     if (row.kind === 'RESOLVED') resolvedAt.set(row.case_id, Date.parse(row.created_at))
-    if (!latestCodes.has(row.case_id)) latestCodes.set(row.case_id, row.indicator_codes)
   }
-  for (const [caseId, codes] of latestCodes) {
+  for (const [caseId, codes] of latestCodes(rows)) {
     if (!resolvedAt.has(caseId)) continue
     for (const code of new Set(codes)) summary.byIndicator[code] = (summary.byIndicator[code] ?? 0) + 1
   }

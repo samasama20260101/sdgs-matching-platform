@@ -79,7 +79,7 @@ function Group({ group, open, openedKey, spotKey, actions }: { group: LightGroup
   const label = useProblemLabel()
   const [all, setAll] = useState(false)
   const id = groupId(group)
-  const name = <span className="min-w-0 text-body font-bold leading-[1.6] text-pretty [word-break:auto-phrase]">{group.code ? label(group.code) : t('plain', { count: group.count })}</span>
+  const name = <span className="min-w-0 text-body font-bold leading-[1.6] text-pretty [word-break:auto-phrase]">{group.code ? label(group.code) : t('plainRest')}</span>
   const count = <span className="shrink-0 whitespace-nowrap text-head font-light tabular-nums">{t('perIndicator', { count: group.count.toLocaleString(locale) })}</span>
   const row = 'flex min-h-[64px] w-full items-center justify-between gap-4 py-3 text-left text-ink'
   // 全部伏せる相談だけの組は、出せる日付がないので開かない

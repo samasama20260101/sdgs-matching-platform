@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { stubModules } from './apiOnPostgres'
 import { certificateRecord, publicRecord, recordIssuer, recordLabelKey, type OwnRow } from '../../src/lib/domain/contributionRecord'
 import { summarizeContributions } from '../../src/lib/domain/score'
+import { shownCases } from '../../src/lib/domain/shownCases'
 import { INTAKE_INDICATORS } from '../../src/lib/constants/intakeIndicators'
 import { EXTRA_SENSITIVE_INDICATORS } from '../../src/lib/domain/sensitivity'
 
@@ -16,12 +17,16 @@ const now = new Date().toISOString()
 // ---------------------------------------------------------------------------
 // 1. 載せるもの
 // ---------------------------------------------------------------------------
-test('命や暴力などに関わる指標は、どれも載せない。件数には入れる', () => {
-  const sensitive = [...INTAKE_INDICATORS.filter((i) => i.urgent).map((i) => i.id), ...EXTRA_SENSITIVE_INDICATORS, '11.7.2', '8.7.1', '3.3.2', '3.d.2']
+test('命や暴力などに関わる指標が付いた相談は、一緒に付いた指標も載せない。件数には入れる', () => {
+  const sensitive = [...INTAKE_INDICATORS.filter((i) => i.urgent).map((i) => i.id), ...EXTRA_SENSITIVE_INDICATORS]
   assert.ok(sensitive.length > 20)
-  for (const code of sensitive) {
-    assert.deepEqual(publicRecord([row({ indicator_codes: [code, '4.4.1'] })], new Set(['c1'])), { resolvedCases: 1, thanks: 0, helped: 0, indicators: [{ code: '4.4.1', count: 1 }] }, code)
+  const record = (code: string) => {
+    const rows = [row({ indicator_codes: [code, '4.4.1'] })]
+    return publicRecord(rows, shownCases(rows, [{ id: 'c1', is_sensitive: false, is_minor: false, consultee_withdrawn_at: null }]))
   }
+  for (const code of sensitive) assert.deepEqual(record(code), { resolvedCases: 1, thanks: 0, helped: 0, indicators: [] }, code)
+  // 本人の画面には出すが、ほかの人には見せない指標は、その番号だけを外す
+  for (const code of ['11.7.2', '8.7.1', '3.3.2', '3.d.2']) assert.deepEqual(record(code).indicators, [{ code: '4.4.1', count: 1 }], code)
 })
 
 test('伏せる相談(機微・18歳未満)と、読めなかった相談の指標は、番号によらず載せない。件数には入れる', () => {

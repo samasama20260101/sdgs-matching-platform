@@ -41,8 +41,8 @@ const INTENDED: Record<string, string[]> = {
   ],
   // 会社の一覧と、相談ごとに選んだ種類の表を足す。相談の中身を消すときに、選んだ種類と画面に出した提案も消す(v2_30 の定義に 2 文を足した。下のテスト)
   'v2_52_company_listings.sql': ['function erase_case_contents(uuid[])'],
-  // 社会貢献の記録で、届いたことを最後に見せた記録の時刻。退会した人の値は、trigger が空にする
-  'v2_53_contributions_seen.sql': ['足した column users.contributions_seen_at', '足した trigger users.forget_contributions_seen'],
+  // 社会貢献の記録で、届いたことを最後に見せた記録の時刻。退会した人の値は、trigger が空にする。解決の記録は、いま受け持っている人にも付ける(v2_39 の定義に 1 つの SELECT を足した。下のテスト)
+  'v2_53_contributions_seen.sql': ['function record_case_resolution(uuid)', '足した column users.contributions_seen_at', '足した trigger users.forget_contributions_seen'],
 }
 
 const db = recruitmentDb('migrationsKeepExisting', 55451, FIRST)
@@ -154,6 +154,17 @@ test('v2_50 の take_lead_notices は、v2_47 の定義に、鍵を取る 1 文�
 test('v2_52 の erase_case_contents は、v2_30 の定義に、選んだ種類と、画面に出した提案を消す 2 文を足しただけ', () => {
   const body = (file: string) => readFileSync(join(process.cwd(), 'migrations', file), 'utf8').match(/^CREATE OR REPLACE FUNCTION erase_case_contents[\s\S]*?\n\$\$;/m)![0]
   assert.equal(body('v2_52_company_listings.sql').replace('  DELETE FROM case_company_needs WHERE case_id = ANY (p_case_ids);\n  DELETE FROM case_shown_suggestions WHERE case_id = ANY (p_case_ids);\n', ''), body('v2_30_case_cancel_reason.sql'))
+})
+
+test('v2_53 の record_case_resolution は、v2_39 の定義に、いま受け持っている人を集める SELECT を足しただけ。戻し方に書いた定義は v2_39 と同じ', () => {
+  const body = (sql: string) => sql.match(/^CREATE OR REPLACE FUNCTION record_case_resolution[\s\S]*?\n\$\$;/m)![0]
+  const read = (file: string) => readFileSync(join(process.cwd(), 'migrations', file), 'utf8')
+  const before = body(read('v2_39_indicator_decision.sql'))
+  const added = /      UNION\n      -- 団体: いま受け持っている人[^\n]*\n(?: {6}.*\n){4}/
+  const after = body(read('v2_53_contributions_seen.sql'))
+  assert.match(after, added)
+  assert.equal(after.replace(added, ''), before)
+  assert.equal(body(undoContributionsSeen()), before)
 })
 
 test('権限だけ・定義だけの変化も、前からある表に足した物・行の書き換えも見つける', { skip }, () => {

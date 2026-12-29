@@ -101,9 +101,11 @@ function Record({ data, publication }: Payload) {
   }, [ended])
 
   // ---- 選んでいる困りごとと、重ねている灯り
-  const front = arrival?.target ?? (openIndex >= 0 ? openIndex : lights.length - 1)
-  const firstGroup = (light: Light | undefined) => (light && !light.withheld ? light.codes[0] ?? REST : groups[0] ? groupId(groups[0]) : null)
-  const [selected, setSelected] = useState<string | null>(() => firstGroup(openLight ?? (arrival ? lights[arrival.target] : undefined)))
+  const flyTo = arrival ? lights[arrival.target] : undefined
+  const front = flyTo ? lights.indexOf(flyTo) : openIndex >= 0 ? openIndex : lights.length - 1
+  // 伏せる 1 件のときは、どの困りごとも開かない(開くと、その相談の困りごとに見える)
+  const firstGroup = (light: Light | undefined) => (light ? (light.withheld ? null : light.codes[0] ?? REST) : groups[0] ? groupId(groups[0]) : null)
+  const [selected, setSelected] = useState<string | null>(() => firstGroup(openLight ?? flyTo))
   const [spot, setSpot] = useState(-1)
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null)
   const members = useCallback((id: string | null) => {
@@ -253,7 +255,7 @@ function Record({ data, publication }: Payload) {
     hoverLight: (light) => { if (desk) point(light ? lights.indexOf(light) : -1) },
     hoverGroup: (id) => { if (desk) setHoveredGroup(id) },
   }
-  const nameOf = (light: Light) => (light.codes.length > 0 ? light.codes.map(label).join(' / ') : t('plain', { count: 1 }))
+  const nameOf = (light: Light) => (light.codes.length > 0 ? light.codes.map(label).join(' / ') : t(light.withheld && light.thanked ? 'plainThanked' : 'plain'))
   const optionName = (light: Light) => (light.withheld || !light.at ? nameOf(light) : `${nameOf(light)}, ${t(light.thanked ? 'resolvedThanked' : 'resolvedOn', { date: formatNewsDate(light.at, locale) })}`)
   // 地球は、キーボードでは 1 つの停まり。左右で灯りを 1 つずつ(新しい順)選ぶ
   const last = useRef(-1)
@@ -323,7 +325,7 @@ function Record({ data, publication }: Payload) {
                 <p className="m-0 text-head font-bold leading-[1.6] text-pretty desk:text-title"><Phrases text={t('empty')} /></p>
                 <div className="hidden desk:block"><ButtonLink href="/support/find" variant="light" className="min-w-[200px]">{t('find')}</ButtonLink></div>
               </div>
-              <div role="img" aria-label={t('globe.label', { count: 0 })} className="relative h-[350px] desk:absolute desk:inset-0 desk:h-auto">{canvas}</div>
+              <div ref={globeRef} role="img" aria-label={t('globe.label', { count: 0 })} className="relative h-[350px] desk:absolute desk:inset-0 desk:h-auto">{canvas}</div>
               <div className="mt-auto flex px-6 pb-6 pt-6 desk:hidden"><ButtonLink href="/support/find" variant="light" className="flex-1">{t('find')}</ButtonLink></div>
             </>
           ) : (

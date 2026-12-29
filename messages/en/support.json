@@ -424,7 +424,7 @@
       "shown": "On the public page",
       "shownCases": "The number of requests you helped resolve",
       "shownThanks": "The number of thank-yous",
-      "shownIndicators": "The number for each SDG indicator (except indicators from requests involving danger to life, violence or similar concerns, and requests from people under 18)",
+      "shownIndicators": "The name of each problem and its number of requests (for some requests, the problem is not listed)",
       "notShown": "Not on the page",
       "notShownName": "Your name, display name or photo",
       "notShownOrganizations": "The names of your support organizations",
@@ -457,14 +457,16 @@
     "times": "{count}",
     "guide": {
       "label": "How to read the lights",
-      "yellow": "Yellow lights are requests you received a thank-you for.",
-      "white": "White lights are resolved requests, too.",
+      "yellow": "Yellow lights are resolved requests you received a thank-you for.",
+      "white": "White lights are also resolved requests.",
       "place": "The position of a light has nothing to do with where the request came from."
     },
     "empty": "When a request you helped with is resolved, a light appears here.",
     "find": "Find requests",
     "problems": "Problems you helped resolve",
-    "plain": "{count, plural, one {A resolved request} other {Resolved requests}}",
+    "plain": "A resolved request",
+    "plainRest": "Requests with no problem listed",
+    "plainThanked": "A resolved request you received a thank-you for",
     "solved": "The problem that was resolved",
     "resolvedOn": "Resolved on {date}",
     "resolvedThanked": "Resolved on {date}, thank-you received",
@@ -472,15 +474,15 @@
     "world": "About {people} people in the world face this ({year})",
     "dot": "Each blue dot on the globe is 1 million of them.",
     "basis": {
-      "derived": "Calculated from {source} statistics.",
-      "counted": "From {source} statistics."
+      "derived": "The world figure is calculated from statistics by {source}.",
+      "counted": "The world figure comes from statistics by {source}."
     },
     "sources": {
-      "worldBank": "World Bank",
-      "fao": "FAO",
-      "who": "WHO",
-      "jmp": "WHO and UNICEF",
-      "itu": "ITU"
+      "worldBank": "the World Bank",
+      "fao": "the Food and Agriculture Organization of the United Nations (FAO)",
+      "who": "the World Health Organization (WHO)",
+      "jmp": "the World Health Organization (WHO) and UNICEF",
+      "itu": "the International Telecommunication Union (ITU)"
     },
     "toWorld": "See this problem in the world",
     "about": "How we count and keep records",
@@ -515,7 +517,7 @@
     "times": "{count}",
     "indicators": "SDG indicators of the resolved requests",
     "howCounted": "This counts requests that the person who asked for help confirmed as resolved. It also counts requests as resolved when that person did not reply for 14 days after a supporter reported them resolved.",
-    "indicatorNote": "For requests involving danger to life, violence or similar concerns, and requests from people under 18, indicators are left out. One request can also have two or more indicators. For these reasons, the numbers by indicator may not add up to the number of requests.",
+    "indicatorNote": "For some requests, the problem is not listed. One request can also involve two or more problems. For these reasons, the numbers for each problem may not add up to the number of requests.",
     "ownMethod": "The indicators are based on the SDG global indicators, but this way of counting is {issuer}'s own and is not set or endorsed by the United Nations or any other such body.",
     "helped": "Times volunteered",
     "leadHelped": "Ashita mo samasama is a service that connects people who ask for help with support organizations and others. On this page, someone who volunteered with a support organization is sharing their own record. No name is shown.",

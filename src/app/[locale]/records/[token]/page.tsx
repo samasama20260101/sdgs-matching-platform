@@ -65,6 +65,14 @@ export default async function RecordPage({ params }: PageProps) {
       </Screen>
     )
   }
+  const about = (
+    <ul className="m-0 flex list-disc flex-col gap-2 pl-5 text-body leading-[1.7] text-ink-soft">
+      <li>{t('indicatorNote')}</li>
+      <li>{t('howCounted')}</li>
+      {record.helped > 0 && <li>{t('helpedCounted')}</li>}
+      <li>{t('ownMethod', { issuer: recordIssuer(locale) })}</li>
+    </ul>
+  )
   // 地球に渡すのは件数だけ。灯りはすべて同じ色で、どの相談に「ありがとう」がなかったかを見せない
   const column = 'mx-auto w-full max-w-[640px] px-6 min-[688px]:px-0 desk:mx-0 desk:max-w-none desk:px-0'
   return (
@@ -104,16 +112,9 @@ export default async function RecordPage({ params }: PageProps) {
               </section>
             )}
             <p className="m-0 text-note leading-[1.7] text-mist">{t('assurance')}</p>
-            <div className="border-y border-line">
-              <Disclosure title={t('about')}>
-                <ul className="m-0 flex list-disc flex-col gap-2 pl-5 text-body leading-[1.7] text-ink-soft">
-                  <li>{t('indicatorNote')}</li>
-                  <li>{t('howCounted')}</li>
-                  {record.helped > 0 && <li>{t('helpedCounted')}</li>}
-                  <li>{t('ownMethod', { issuer: recordIssuer(locale) })}</li>
-                </ul>
-              </Disclosure>
-            </div>
+            <div className="border-y border-line print:hidden"><Disclosure title={t('about')}>{about}</Disclosure></div>
+            {/* 紙では押して開けないので、開いた形で出す */}
+            <section className="hidden flex-col gap-2 print:flex"><SectionLabel>{t('about')}</SectionLabel>{about}</section>
           </div>
         </div>
       </main>

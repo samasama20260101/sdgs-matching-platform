@@ -424,7 +424,7 @@
       "shown": "En la página pública aparece",
       "shownCases": "El número de consultas que ayudaste a resolver",
       "shownThanks": "El número de agradecimientos",
-      "shownIndicators": "El número por cada indicador de los ODS (excepto los indicadores de consultas sobre peligro para la vida, violencia o situaciones similares, y los de consultas de menores de 18 años)",
+      "shownIndicators": "El nombre de cada problema y su número de consultas (en algunas consultas no se indica el problema)",
       "notShown": "No aparece",
       "notShownName": "Tu nombre, tu nombre visible ni tu foto",
       "notShownOrganizations": "Los nombres de tus organizaciones de apoyo",
@@ -457,14 +457,16 @@
     "times": "{count}",
     "guide": {
       "label": "Cómo leer las luces",
-      "yellow": "Las luces amarillas son consultas por las que recibiste un agradecimiento.",
+      "yellow": "Las luces amarillas son consultas resueltas por las que recibiste un agradecimiento.",
       "white": "Las luces blancas también son consultas resueltas.",
       "place": "La posición de una luz no tiene relación con el lugar de la consulta."
     },
     "empty": "Cuando se resuelva una consulta en la que ayudaste, aquí se encenderá una luz.",
     "find": "Buscar consultas",
     "problems": "Problemas que ayudaste a resolver",
-    "plain": "{count, plural, one {Una consulta resuelta} other {Consultas resueltas}}",
+    "plain": "Una consulta resuelta",
+    "plainRest": "Consultas sin problema indicado",
+    "plainThanked": "Una consulta resuelta por la que recibiste un agradecimiento",
     "solved": "El problema que se resolvió",
     "resolvedOn": "Resuelta el {date}",
     "resolvedThanked": "Resuelta el {date}, con un agradecimiento recibido",
@@ -472,15 +474,15 @@
     "world": "Unos {people} de personas en el mundo viven esta situación ({year})",
     "dot": "Cada punto azul del globo representa a 1 millón de ellas.",
     "basis": {
-      "derived": "Calculado con estadísticas {source}.",
-      "counted": "Según estadísticas {source}."
+      "derived": "La cifra mundial se calcula con estadísticas {source}.",
+      "counted": "La cifra mundial procede de estadísticas {source}."
     },
     "sources": {
       "worldBank": "del Banco Mundial",
-      "fao": "de la FAO",
-      "who": "de la OMS",
-      "jmp": "de la OMS y UNICEF",
-      "itu": "de la UIT"
+      "fao": "de la Organización de las Naciones Unidas para la Alimentación y la Agricultura (FAO)",
+      "who": "de la Organización Mundial de la Salud (OMS)",
+      "jmp": "de la Organización Mundial de la Salud (OMS) y UNICEF",
+      "itu": "de la Unión Internacional de Telecomunicaciones (UIT)"
     },
     "toWorld": "Ver este problema en el mundo",
     "about": "Cómo contamos y guardamos los registros",
@@ -515,7 +517,7 @@
     "times": "{count}",
     "indicators": "Indicadores de los ODS de las consultas resueltas",
     "howCounted": "Se cuentan las consultas que quien pidió ayuda confirmó como resueltas. También se cuentan como resueltas las consultas en las que esa persona no respondió durante 14 días después de que quien la apoyó informara de la resolución.",
-    "indicatorNote": "En las consultas sobre peligro para la vida, violencia o situaciones similares, y en las de menores de 18 años, no se incluyen los indicadores. Además, una consulta puede tener dos o más indicadores. Por eso, la suma por indicador puede no coincidir con el número de consultas.",
+    "indicatorNote": "En algunas consultas no se indica el problema. Además, una consulta puede incluir dos o más problemas. Por eso, la suma de las cifras de cada problema puede no coincidir con el número de consultas.",
     "ownMethod": "Los indicadores se basan en los indicadores globales de los ODS, pero esta forma de contar es propia de {issuer} y no la han establecido ni avalado las Naciones Unidas ni otros organismos similares.",
     "helped": "Veces que participó como ayudante",
     "leadHelped": "Ashita mo samasama es un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas. En esta página, alguien que ayudó en las actividades de una organización de apoyo comparte su propio registro. No se muestra ningún nombre.",

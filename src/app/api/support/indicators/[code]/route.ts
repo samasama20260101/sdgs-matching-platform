@@ -6,7 +6,7 @@
 import { NextResponse } from 'next/server'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { allPages, inChunks, loadContributions, loadRecordCases } from '@/lib/server/contributions'
+import { allPages, inChunks, loadContributions, loadShownCases } from '@/lib/server/contributions'
 import { ownRecordBlocked } from '@/lib/server/supportAuth'
 import { safeCount } from '@/lib/domain/coordinatorStats'
 import { buildLights, countByIndicator } from '@/lib/domain/lights'
@@ -32,7 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
     }))
     const rows = await loadContributions(auth.appUser.id)
     // 伏せる相談の指標は、自分の数にも入れない(わたしの社会貢献の一覧と同じ数にする)
-    const { lights } = buildLights(rows, (await loadRecordCases(rows)).shown, [], auth.appUser.id, null)
+    const { lights } = buildLights(rows, await loadShownCases(rows), [], auth.appUser.id, null)
     const now = new Date()
     const { count, growth } = resolvedForIndicator(resolved.flat(), now)
     return NextResponse.json({

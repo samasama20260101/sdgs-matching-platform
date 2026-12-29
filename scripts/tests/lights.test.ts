@@ -9,6 +9,7 @@ import { DOT_COUNT, FRONT_LIGHTS, globeDots, globeLayout, lightAt, litDots, open
 import { buildLights, countByIndicator, groupLights, seenAt, stampOf, type Light, type LightBadge } from '../../src/lib/domain/lights'
 import { formatPeople, sourceKey } from '../../src/lib/domain/people'
 import { countThanksWords, summarizeContributions } from '../../src/lib/domain/score'
+import { shownCases } from '../../src/lib/domain/shownCases'
 import { stampLines } from '../../src/lib/domain/stampDate'
 import { WORLD_COUNTS } from '../../src/lib/constants/worldCounts.generated'
 import { Ticker } from '../../src/lib/client/ticker'
@@ -30,11 +31,14 @@ test('伏せる中身の総当たり: 全部伏せる相談は、番号・言葉
     if (urgentCode && unchecked) continue
     tried++
     const name = JSON.stringify({ withdrawn, sensitive, minor, unreadable, urgentCode, unchecked, thanked })
-    // shown に入るのは、機微でも18歳未満でもなく、退会していないと確かめられた相談だけ(src/lib/server/contributions.ts の loadRecordCases)
-    const shown = !withdrawn && !sensitive && !minor && !unreadable ? ['c'] : []
     const codes = unchecked ? [] : urgentCode ? ['16.2.1', '4.4.1'] : ['4.4.1']
-    const { lights } = build([row('c', 1, { indicator_codes: codes }), ...(thanked ? [thanks('c', 2)] : [])], shown, thanked ? [badge('c', 'very_satisfied')] : [])
-    const all = shown.length === 0 || urgentCode
+    const rows = [...(thanked ? [thanks('c', 2)] : []), row('c', 1, { indicator_codes: codes })]
+    const cases = unreadable ? [] : [{ id: 'c', is_sensitive: sensitive, is_minor: minor, consultee_withdrawn_at: withdrawn ? at(3) : null }]
+    const shown = [...shownCases(rows, cases)]
+    const { lights } = build(rows, shown, thanked ? [badge('c', 'very_satisfied')] : [])
+    const all = withdrawn || sensitive || minor || unreadable || urgentCode
+    // 証明書と公開ページの指標も、同じ答えで決まる
+    assert.deepEqual(publicRecord(rows, new Set(shown)).indicators, all || unchecked ? [] : [{ code: '4.4.1', count: 1 }], name)
     assert.deepEqual(lights, [all
       ? { key: '1', at: null, codes: [], words: [], thanked, withheld: true }
       : { key: '1', at: at(1), codes, words: thanked ? lights[0].words : [], thanked, withheld: false }], name)
@@ -46,6 +50,16 @@ test('伏せる中身の総当たり: 全部伏せる相談は、番号・言葉
   assert.equal(forms.size, 2)
 })
 
+test('中身を出してよい相談: 最新の行の指標で決める。印が読めない(null)相談と、指標の分からない相談は出さない', () => {
+  const flags = (o = {}) => [{ id: 'c', is_sensitive: false, is_minor: false, consultee_withdrawn_at: null, ...o }]
+  const fixed = row('c', 9, { kind: 'CORRECTION', indicator_codes: ['1.1.1'] })
+  const first = row('c', 1, { indicator_codes: ['16.2.1'] })
+  assert.deepEqual([shownCases([fixed, first], flags()).size, shownCases([{ ...first, created_at: at(10), kind: 'CORRECTION' }, fixed], flags()).size], [1, 0])
+  for (const unknown of [{ is_sensitive: null }, { is_minor: null }]) assert.equal(shownCases([row('c', 1)], flags(unknown)).size, 0)
+  const only = [thanks('c', 1)]
+  assert.deepEqual([undefined, new Map([['c', []]]), new Map([['c', ['4.4.1']]]), new Map([['c', ['4.4.1', '16.2.1']]])].map((codes) => shownCases(only, flags(), codes).size), [0, 1, 1, 0])
+})
+
 test('運営が指標を確かめると、次から困りごとが出る。灯りの番号と色は変わらず、もう一度は流れない', () => {
   const rows = [row('a', 1, { indicator_codes: [] }), thanks('a', 2), row('b', 3)]
   const seen = at(5)
@@ -53,7 +67,7 @@ test('運営が指標を確かめると、次から困りごとが出る。灯�
   const after = build([...rows, row('a', 9, { kind: 'CORRECTION', indicator_codes: ['1.1.1'] })], ['a', 'b'], [], seen)
   assert.deepEqual([before.lights[0].codes, after.lights[0].codes], [[], ['1.1.1']])
   assert.deepEqual([after.lights[0].key, after.lights[0].at, after.lights[0].thanked], ['1', at(1), true])
-  assert.deepEqual(after.unseen, { keys: [], thanksKeys: [], until: null })
+  assert.deepEqual(after.unseen, { keys: [], thanksKeys: [], until: null, loose: [] })
 })
 
 test('言葉は、自分(か、その時の所属)に贈られた分だけ', () => {
@@ -71,10 +85,10 @@ test('言葉は、自分(か、その時の所属)に贈られた分だけ', () 
 test('まだ見せていない分: 印より後の解決と「ありがとう」だけ。印が分からないときは空(過去の分が一度に流れない)', () => {
   const rows = [row('a', 1), thanks('a', 8), row('b', 6), thanks('b', 7), row('c', 9)]
   const all = ['a', 'b', 'c']
-  assert.deepEqual(build(rows, all, [], at(5)).unseen, { keys: ['2', '3'], thanksKeys: ['1', '2'], until: 5 })
-  for (const none of [null, at(9), at(100)]) assert.deepEqual(build(rows, all, [], none).unseen, { keys: [], thanksKeys: [], until: null })
+  assert.deepEqual(build(rows, all, [], at(5)).unseen, { keys: ['2', '3'], thanksKeys: ['1', '2'], until: 5, loose: [] })
+  for (const none of [null, at(9), at(100)]) assert.deepEqual(build(rows, all, [], none).unseen, { keys: [], thanksKeys: [], until: null, loose: [] })
   // あとから届いた「ありがとう」だけなら、灯りの数は増えない
-  assert.deepEqual(build([row('a', 1), thanks('a', 8)], all, [], at(5)).unseen, { keys: [], thanksKeys: ['1'], until: 2 })
+  assert.deepEqual(build([row('a', 1), thanks('a', 8)], all, [], at(5)).unseen, { keys: [], thanksKeys: ['1'], until: 2, loose: [] })
   // 時刻は、マイクロ秒まで比べる
   const close = [row('a', 1, { created_at: '2026-12-20T03:00:00.123456+00:00' }), row('b', 1, { created_at: '2026-12-20T03:00:00.123457+00:00' })]
   assert.deepEqual(build(close, all, [], '2026-12-20T03:00:00.123456+00:00').unseen.keys, ['2'])
@@ -88,7 +102,7 @@ test('見せ終えた印: 数えた所までしか進まない。見ているあ
   const later = [...rows, row('c', 6), thanks('b', 7)]
   const mark = seenAt(later, unseen.until!)!
   assert.equal(mark, at(3))
-  assert.deepEqual(build(later, ['a', 'b', 'c'], [], mark).unseen, { keys: ['3'], thanksKeys: ['2'], until: 5 })
+  assert.deepEqual(build(later, ['a', 'b', 'c'], [], mark).unseen, { keys: ['3'], thanksKeys: ['2'], until: 5, loose: [] })
   for (const wrong of [0, -1, 6, 1.5, NaN, Infinity]) assert.equal(seenAt(later, wrong), null, String(wrong))
 })
 
@@ -133,20 +147,27 @@ test('地球の置き場所: どの幅でも、面からはみ出さない。横
 const light = (key: string, thanked: boolean): Light => ({ key, at: at(1), codes: [], words: [], thanked, withheld: false })
 test('届いたときの順番と長さ: 合計は 7 秒まで。飛ぶ先は、いちばん新しい解決', () => {
   const lights = Array.from({ length: 9 }, (_, i) => light(String(i + 1), i % 2 === 0))
-  const of = (keys: string[], thanksKeys: string[]) => arrivalOf(lights, { keys, thanksKeys, until: 1 })!
-  assert.equal(arrivalOf(lights, { keys: [], thanksKeys: [], until: null }), null)
+  const of = (keys: string[], thanksKeys: string[]) => arrivalOf(lights, { keys, thanksKeys, loose: [], until: 1 })!
+  assert.equal(arrivalOf(lights, { keys: [], thanksKeys: [], until: null, loose: [] }), null)
   assert.deepEqual([[], ['1'], ['1', '3'], ['1', '3', '5'], ['1', '3', '5', '7'], ['1', '3', '5', '7', '9']].map((k) => movingMs(of(['9'], k))), [3700, 6400, 6700, 7000, 7000, 7000])
   const mixed = of(['8', '9'], ['3', '9'])
-  assert.deepEqual([mixed.letters.map((l) => l.key), mixed.target, mixed.fresh, mixed.late], [['3', '9'], 8, [7, 8], [2]])
+  assert.deepEqual([mixed.letters, mixed.target, mixed.fresh, mixed.late], [[lights[2], lights[8]], 8, [7, 8], [2]])
   const late = of([], ['3', '1'])
-  assert.deepEqual([late.letters.map((l) => l.key), late.target, late.fresh, late.late], [['1', '3'], 2, [], [0, 2]])
+  assert.deepEqual([late.letters, late.target, late.fresh, late.late], [[lights[0], lights[2]], 2, [], [0, 2]])
+  // 灯りのない「ありがとう」だけなら、飛ぶ先がない。ほかに届いた物があれば、手紙を先に出し、最後の手紙の光が飛ぶ
+  const loose = [{ words: ['quick_response' as const] }]
+  const only = arrivalOf([], { keys: [], thanksKeys: [], loose, until: 1 })!
+  assert.deepEqual([only, movingMs(only)], [{ letters: [{ at: null, words: ['quick_response'] }], target: -1, fresh: [], late: [] }, 4400])
+  const both = arrivalOf(lights, { keys: ['9'], thanksKeys: ['9'], loose, until: 1 })!
+  assert.deepEqual([both.letters.map((l) => l.words), both.target, movingMs(both)], [[['quick_response'], []], 8, 6700])
 })
 
 test('一覧の件数・灯りの数・公開ページ・証明の数が、同じ記録で食い違わない', () => {
   const rows = [row('a', 1), thanks('a', 2), row('b', 3, { indicator_codes: ['4.4.1', '8.5.2'] }), row('c', 4), row('d', 5, { indicator_codes: [] }), thanks('d', 6), row('e', 7, { indicator_codes: ['16.2.1'] })]
   const newest = [...rows].reverse()
   // c は機微か18歳未満の相談
-  const open = new Set(['a', 'b', 'd', 'e'])
+  const open = shownCases(newest, ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, is_sensitive: id === 'c', is_minor: false, consultee_withdrawn_at: null })))
+  assert.deepEqual([...open], ['a', 'b', 'd'])
   const { lights } = build(rows, [...open])
   const mine = summarizeContributions(newest, new Date(at(10)))
   const page = publicRecord(newest, open)

@@ -73,18 +73,21 @@ async function screens(rows: OwnRow[]): Promise<Record<'mine' | 'certificate' | 
 const keys = (html: string) => [...html.replace(/<[^>]*>/g, '').matchAll(/\[([\w.]+(?: [^\]]*)?)\]/g)].map((m) => m[1])
 
 const ROWS_OF_ONE = ['contrib.resolvedOn 2026年12月18日', 'contrib.resolvedOn 2026年10月1日']
+const ABOUT = ['about', 'indicatorNote', 'howCounted', 'ownMethod 合同会社ｓａｍａｓａｍａ'].map((k) => `record.${k}`)
 const PUBLICATION = ['row', 'rowOff', 'shown', 'shownCases', 'shownThanks', 'shownIndicators', 'notShown', 'notShownName', 'notShownOrganizations', 'notShownRecords', 'toggle', 'off'].map((k) => `contrib.publication.${k}`)
 
 test('手伝いが 0 回の人の画面には、手伝いのことが何も出ない', async () => {
   const s = await screens(RESOLVED)
   assert.deepEqual(keys(s.published), ['record.title', 'record.lead', 'record.lights', 'record.cases 2', 'record.thanks', 'record.times 1', 'record.problems', 'sdgs.indicator.4_4_1', 'record.cases 2',
-    'record.assurance', 'record.about', 'record.indicatorNote', 'record.howCounted', 'record.ownMethod 合同会社ｓａｍａｓａｍａ'])
+    'record.assurance', ...ABOUT, ...ABOUT])
+  // 「この記録について」は、画面では畳み、印刷では開いた形で出す
+  assert.match(s.published, /print:hidden"><details[^]*<section class="hidden[^"]*print:flex"/)
   // 番号・日付・1 件ずつの記録・「ありがとう」のない相談があることは、HTML のどこにもない
   assert.doesNotMatch(s.published, /4\.4\.1|202[67]|contrib\.(resolved|plain)|leaf-soft/)
   assert.deepEqual(keys(s.certificate), ['app.shell.brand', 'certificate.issuedOn 2027年1月31日', 'certificate.sheetTitle', 'certificate.sheetName', 'certificate.intro', 'record.resolved', 'record.cases 2', 'contrib.asIndividual', 'record.cases 1', 'contrib.asMemberOf 見本の相談室', 'record.cases 1',
     'certificate.thanks', 'record.times 1', 'certificate.period', 'certificate.fromTo 2026年10月 2026年12月', 'record.indicators', 'sdgs.indicator.4_4_1', 'record.cases 2', 'certificate.about', 'certificate.asOfIssue', 'certificate.nameNote', 'record.howCounted', 'record.indicatorNote', 'record.ownMethod 合同会社ｓａｍａｓａｍａ', 'certificate.checkOnline', 'certificate.issuer'])
   assert.deepEqual(keys(s.mine), ['contrib.title', 'contrib.mLabel', 'contrib.unit', 'contrib.growth 1', 'contrib.problems', 'sdgs.indicator.4_4_1', 'contrib.perIndicator 2', ...ROWS_OF_ONE,
-    'contrib.thanks', 'contrib.times 1', ...PUBLICATION, 'contrib.share.certificate', 'contrib.about', 'contrib.howCounted', 'contrib.keep'])
+    'contrib.thanks', 'contrib.times 1', ...PUBLICATION, 'contrib.share.certificate', 'contrib.about', 'contrib.howCounted', 'record.indicatorNote', 'contrib.keep'])
   // 記録が 1 つもない人には、地球と「相談を探す」だけ。公開・証明の行は出さない
   const none = await screens([])
   assert.deepEqual(keys(none.mine), ['contrib.title', 'contrib.empty', 'contrib.find', 'contrib.find'])
@@ -125,7 +128,7 @@ test('解決と手伝いの両方がある人: 解決の数・指標の数は変
   const before = await screens(RESOLVED)
   const both = await screens([help(1), ...RESOLVED])
   const added = (name: 'certificate' | 'published') => { const old = keys(before[name]); return keys(both[name]).filter((k) => !old.includes(k)) }
-  assert.deepEqual(added('published'), ['record.helped', 'record.helpedCounted'])
+  assert.deepEqual(added('published'), ['record.helped', 'record.helpedCounted', 'record.helpedCounted'])
   assert.deepEqual(added('certificate'), ['certificate.introBoth', 'record.helped', 'certificate.fromTo 2026年10月 2027年1月', 'record.helpedCounted'])
   const own = keys(before.mine)
   assert.deepEqual(keys(both.mine).filter((k) => !own.includes(k)), ['contrib.publication.shownHelped'])
@@ -146,9 +149,9 @@ test('1 件を開いた URL: 「ありがとう」があれば手紙、なけれ
   assert.deepEqual(await opened('2'), [back, 'contrib.arrival.from', 'contrib.arrival.thanks', 'contrib.solved', 'sdgs.indicator.4_4_1', 'contrib.resolvedOn 2026年12月18日', 'contrib.toWorld'])
   assert.deepEqual(await opened('1'), [back, 'contrib.solved', 'sdgs.indicator.4_4_1', 'contrib.resolvedOn 2026年10月1日', 'contrib.toWorld'])
   // 困りごとを運営が確かめる前
-  assert.deepEqual(await opened('1', ['c1', 'c2'], [row({ indicator_codes: [] })]), [back, 'contrib.plain 1', 'contrib.resolvedOn 2026年12月18日'])
+  assert.deepEqual(await opened('1', ['c1', 'c2'], [row({ indicator_codes: [] })]), [back, 'contrib.plain', 'contrib.resolvedOn 2026年12月18日'])
   // 全部伏せる 1 件は、「ありがとう」の有無によらず同じ
-  assert.deepEqual([await opened('2', []), await opened('1', [])], Array(2).fill([back, 'contrib.plain 1']))
+  assert.deepEqual([await opened('2', []), await opened('1', [])], Array(2).fill([back, 'contrib.plain']))
 })
 
 if (process.env.SCREENS_OUT) test('本物の文で描いて書き出す', async () => {

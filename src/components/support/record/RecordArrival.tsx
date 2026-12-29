@@ -70,7 +70,8 @@ export function RecordArrival({ arrival, globe, record, onSeen, onLand, onEnd }:
   const desk = useDesk()
   const letters = arrival.letters
   const [index, setIndex] = useState(0)
-  const [size] = useState(() => ({ w: document.documentElement.clientWidth, h: window.innerHeight }))
+  // 幅は、縦のスクロールバーも入れた幅。動いているあいだは下の画面を送らせず、スクロールバーが消えて、その分も海になる
+  const [size] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
   const [ticker] = useState(() => new Ticker())
   const stage = useRef<HTMLDivElement>(null)
   const word = useRef<HTMLHeadingElement & HTMLParagraphElement>(null)
@@ -138,7 +139,8 @@ export function RecordArrival({ arrival, globe, record, onSeen, onLand, onEnd }:
     if (!m) return
     onSeen()
     m.measure()
-    play('fly', (ms) => m.fly(ms), end)
+    if (arrival.target < 0) play('leave', (ms) => m.leave(ms), end)
+    else play('fly', (ms) => m.fly(ms), end)
   }
   const swap = () => {
     const m = motion.current
@@ -172,7 +174,7 @@ export function RecordArrival({ arrival, globe, record, onSeen, onLand, onEnd }:
     pressed.current = true
     const moving = scene.current
     ticker.finish()
-    if (moving === 'fly' || moving === 'bare') return
+    if (moving === 'fly' || moving === 'bare' || moving === 'leave') return
     if (index >= letters.length - 1) return fly()
     // まだ出ていない手紙は、飛ばさずに見せる
     if (moving === 'read') swap()
@@ -186,7 +188,7 @@ export function RecordArrival({ arrival, globe, record, onSeen, onLand, onEnd }:
       <Sea width={size.w} center={desk ? envelopeLeft + 260 : size.w / 2} shape={shape} />
       <div data-part="drop" aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-[2] will-change-transform" style={{ transformOrigin: `${shape.drop * 0.3655}px ${shape.drop * 0.67}px` }}><Drop height={shape.drop} lit={letters.length > 0} /></div>
       <div data-part="light" aria-hidden="true" className={cx('pointer-events-none absolute z-[5] will-change-[transform,clip-path]', letters.length > 0 ? 'bg-tomoshibi' : 'bg-leaf-soft')} />
-      <div data-part="front" className="absolute inset-0 z-[3] overflow-y-auto overflow-x-hidden overscroll-contain">
+      <div data-part="front" className="absolute inset-0 z-[3] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-color:var(--color-on-night)_transparent]">
         <div className="mx-auto flex min-h-full max-w-[504px] flex-col px-6 pb-6 pt-4 desk:mx-0 desk:max-w-none desk:py-10 desk:pl-[var(--envelope-left)] desk:pr-[var(--envelope-right)]" style={{ '--envelope-left': `${envelopeLeft}px`, '--envelope-right': `${size.w - envelopeLeft - 520}px` } as React.CSSProperties}>
           <div data-part="head" aria-hidden="true" className="relative z-[5] text-title font-bold leading-[1.45] text-balance desk:absolute desk:left-24 desk:top-[10%] desk:w-[min(480px,calc(var(--envelope-left)-128px))] desk:text-hero desk:leading-[1.45]">
             <p data-part="ink" className="m-0 text-ink">{head}</p>
@@ -194,7 +196,7 @@ export function RecordArrival({ arrival, globe, record, onSeen, onLand, onEnd }:
           </div>
           <div className={cx('relative mt-4 flex flex-1 flex-col overflow-hidden desk:mt-0', more || index > 0 ? 'justify-end' : 'justify-center')}>
             {light ? (
-              <div data-part="letter" className="relative z-[2] mx-4 flex flex-col rounded-[4px] bg-paper px-6 pb-[142px] pt-5 text-ink will-change-transform desk:mx-8 desk:px-8 desk:pb-[186px] desk:pt-6"><ThanksFace light={light} as="h2" wordRef={word} /></div>
+              <div data-part="letter" className="relative z-[2] mx-4 flex flex-col rounded-[4px] bg-paper px-6 pb-[142px] pt-5 text-ink will-change-transform in-data-[text-size=large]:max-md:mx-2 in-data-[text-size=large]:max-md:px-4 desk:mx-8 desk:px-8 desk:pb-[186px] desk:pt-6"><ThanksFace light={light} as="h2" wordRef={word} /></div>
             ) : <div data-part="letter" className="h-[300px]" />}
             <div data-part="env" aria-hidden="true" className="relative -mt-[126px] max-h-[210px] flex-[1_0_140px] desk:-mt-[166px] desk:max-h-[280px] desk:flex-[1_0_200px]">
               <Paper part="open" d="M0 100 L50 0 L100 100Z" fill="fill-tomoshibi" className="bottom-full z-0 -mb-px h-[56%] origin-bottom" />

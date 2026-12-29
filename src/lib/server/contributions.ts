@@ -4,6 +4,7 @@ import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import type { OwnRow } from '@/lib/domain/contributionRecord'
 import { helpedRows } from '@/lib/domain/score'
+import { shownCases, type CaseFlags } from '@/lib/domain/shownCases'
 
 const DB_PAGE = 1000
 // 相談の id で絞るときに、1 回に渡す数(問い合わせの URL が長くなりすぎないように)
@@ -35,20 +36,25 @@ export function loadContributions(userId: string): Promise<OwnRow[]> {
     .range(from, to))
 }
 
-// 記録の相談の印。読めない相談はどちらにも入れない(伏せる側)
-//   open  = 機微でも18歳未満でもないと確かめたもの(ほかの人に見せる記録に、指標を載せてよい)
-//   shown = そのうち、相談者が退会していないと確かめたもの(本人の画面に、困りごと・言葉・日付を出してよい)
-export async function loadRecordCases(rows: readonly OwnRow[]): Promise<{ open: Set<string>; shown: Set<string> }> {
-  const ids = [...new Set(rows.flatMap((r) => (r.case_id ? [r.case_id] : [])))]
-  const found = await Promise.all(inChunks(ids).map(async (chunk) => {
-    const { data, error } = await supabaseAdmin.from('cases').select('id, is_sensitive, is_minor, consultee_withdrawn_at').in('id', chunk)
-    if (error) throw error
-    return (data ?? []).filter((c) => c.is_sensitive === false && c.is_minor === false)
-  }))
-  const open = found.flat()
-  return { open: new Set(open.map((c) => c.id as string)), shown: new Set(open.filter((c) => c.consultee_withdrawn_at === null).map((c) => c.id as string)) }
+// 記録の相談のうち、中身を出してよいもの(決まりは shownCases.ts)。読めない相談は入らない(伏せる側)
+export async function loadShownCases(rows: readonly OwnRow[]): Promise<Set<string>> {
+  const idsOf = (kinds: readonly OwnRow['kind'][]) => new Set(rows.flatMap((r) => (r.case_id && kinds.includes(r.kind) ? [r.case_id] : [])))
+  const withCodes = idsOf(['RESOLVED', 'CORRECTION'])
+  // 「ありがとう」だけが付いた相談は、記録に指標がないので、相談の側から読む
+  const thanksOnly = [...idsOf(['THANKS'])].filter((id) => !withCodes.has(id))
+  const [cases, codes] = await Promise.all([
+    Promise.all(inChunks([...withCodes, ...thanksOnly]).map(async (chunk) => {
+      const { data, error } = await supabaseAdmin.from('cases').select('id, is_sensitive, is_minor, consultee_withdrawn_at').in('id', chunk)
+      if (error) throw error
+      return (data ?? []) as CaseFlags[]
+    })),
+    Promise.all(inChunks(thanksOnly).map((chunk) => allPages<{ case_id: string; indicator_code: string }>((from, to) => supabaseAdmin
+      .from('case_indicators').select('case_id, indicator_code').in('case_id', chunk).eq('status', 'CONFIRMED').order('id', { ascending: true }).range(from, to)))),
+  ])
+  const confirmed = new Map(thanksOnly.map((id): [string, string[]] => [id, []]))
+  for (const c of codes.flat()) confirmed.get(c.case_id)?.push(c.indicator_code)
+  return shownCases(rows, cases.flat(), confirmed)
 }
-export const loadOpenCaseIds = async (rows: readonly OwnRow[]): Promise<Set<string>> => (await loadRecordCases(rows)).open
 
 // 届いたことを最後に見せた時刻(users.contributions_seen_at)。読めないとき(移行の前で列がない場合も)は null にして、記録の画面は止めない
 export async function loadContributionsSeen(userId: string): Promise<string | null> {
