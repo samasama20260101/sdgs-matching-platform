@@ -22,6 +22,8 @@ import { placeSuggestions, type CompanyListing } from '@/lib/server/companyListi
 
 // 届けた直後・書き足した直後は応答のあとの処理が提案を作っているので、この間は画面に待ってもらう(その場で二重に AI を呼ばない)
 const PENDING_WINDOW_MS = 45_000
+// 作り終えた印を付けてから、団体と会社の種類を保存し終えるまでの余裕(#207)
+const JUST_GENERATED_MS = 10_000
 
 type RegionName = { name_local: string; name_en: string }
 
@@ -50,10 +52,10 @@ function presentSuggestion(s: Pick<SavedSuggestion, 'reason'>, e: NonNullable<Sa
 }
 
 // 相談に添える会社と、会社を入れるために出さない団体。会社を読めなくても、団体の提案はそのまま出す
-async function withCompanies(caseId: string, saved: SavedSuggestion[]): Promise<{ saved: SavedSuggestion[]; companies: CompanyListing[] }> {
+async function withCompanies(caseId: string, saved: SavedSuggestion[], generatedAt: string | null): Promise<{ saved: SavedSuggestion[]; companies: CompanyListing[] }> {
   if (!companyListingsEnabled()) return { saved, companies: [] }
   try {
-    const placed = await placeSuggestions(caseId, saved.flatMap((s) => (s.entry ? [{ id: s.entry.id, s }] : [])))
+    const placed = await placeSuggestions(caseId, saved.flatMap((s) => (s.entry ? [{ id: s.entry.id, s }] : [])), generatedAt !== null && Date.now() - Date.parse(generatedAt) < JUST_GENERATED_MS)
     return { saved: placed.organizations.map((o) => o.s), companies: placed.companies }
   } catch (e) {
     console.error('[api/referrals] companies:', e)
@@ -80,8 +82,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }),
   ])
   if (metaError || !addenda) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
-  let generated = Boolean(meta.suggestions_generated_at)
-  if (!generated) {
+  let generatedAt = meta.suggestions_generated_at as string | null
+  if (!generatedAt) {
     const lastAddendumAt = addenda.length > 0 ? addenda[addenda.length - 1].createdAt : null
     if (suggestionsPending({ generatedAt: meta.suggestions_generated_at, createdAt: c.created_at, lastAddendumAt, now: Date.now(), windowMs: PENDING_WINDOW_MS })) {
       return NextResponse.json({ pending: true, suggestions: [], general: null, addendum: null })
@@ -89,7 +91,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     // 応答のあとの処理が落ちた(作り終えた印がないまま間を過ぎた)ので、その場で作る。ほかの処理が先に作っていれば作り終えている
     await generateSuggestions(id).catch((e) => console.error('[api/referrals] generate:', e))
     const { data: regenerated } = await supabaseAdmin.from('cases').select('suggestions_generated_at').eq('id', id).single()
-    generated = Boolean(regenerated?.suggestions_generated_at)
+    generatedAt = (regenerated?.suggestions_generated_at as string | null | undefined) ?? null
   }
   const saved = await loadSuggestions(id).catch((e) => {
     console.error('[api/referrals] load:', e)
@@ -105,11 +107,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     : null
   // 都道府県の名前は 2 回に分けて取る(AGENTS.md: regions は JOIN しない)
   const entries = [...saved.flatMap((s) => (s.entry ? [s.entry] : [])), ...(general ? [general.entry] : [])]
-  const { saved: shown, companies } = await withCompanies(id, saved)
+  const { saved: shown, companies } = await withCompanies(id, saved, generatedAt)
   const codes = [...new Set([...entries.flatMap((e) => (e.prefecture_code ? [e.prefecture_code] : [])), ...companies.map((x) => x.area_code).filter((code) => code !== NATIONWIDE)])]
   const { data: regionRows } = codes.length > 0 ? await supabaseAdmin.from('regions').select('code, name_local, name_en').in('code', codes) : { data: [] }
   const regionNames = new Map(((regionRows ?? []) as (RegionName & { code: string })[]).map((r) => [r.code, r]))
-  const blocker = addendumBlocker({ canDecide: access.canDecide, status: c.status, suggestionsGenerated: generated, suggestionCount: saved.length, addendumCount: addenda.length })
+  const blocker = addendumBlocker({ canDecide: access.canDecide, status: c.status, suggestionsGenerated: generatedAt !== null, suggestionCount: saved.length, addendumCount: addenda.length })
   return NextResponse.json({
     pending: false,
     suggestions: shown.flatMap((s) => (s.entry ? [presentSuggestion(s, s.entry, locale, c.region_code, regionNames)] : [])),

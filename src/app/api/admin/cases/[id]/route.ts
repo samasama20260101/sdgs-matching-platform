@@ -46,10 +46,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     loadAddenda(id).then((rows) => ({ data: rows, error: null }), (error: unknown) => ({ data: null, error })),
     // 解決のあとの経過(v2_49)
     loadOutcome(id).then((row) => ({ data: row, error: null }), (error: unknown) => ({ data: null, error })),
-    // 選んだサービスの種類と、相談者に見せた会社(#207)
-    companyListingsEnabled() ? loadCompanyRecord(id).then((row) => ({ data: row, error: null }), (error: unknown) => ({ data: null, error })) : { data: null, error: null },
+    // 選んだサービスの種類と、相談者に見せた会社(#207)。読めなくても(表がまだ無いときなど)、会社の欄を出さないだけで相談は開ける
+    companyListingsEnabled() ? loadCompanyRecord(id).catch((e: unknown) => { console.error('[api/admin/cases/[id]] companies:', e); return null }) : null,
   ])
-  const failed = indicators.error ?? offers.error ?? referrals.error ?? region.error ?? suggestions.error ?? municipality.error ?? addenda.error ?? outcome.error ?? companies.error
+  const failed = indicators.error ?? offers.error ?? referrals.error ?? region.error ?? suggestions.error ?? municipality.error ?? addenda.error ?? outcome.error
   if (failed) {
     console.error('[api/admin/cases/[id]]', failed)
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
@@ -145,12 +145,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       return { id: r.id, status: r.status, consentedAt: r.consented_at, toldAt: r.handled_at, toldBy: teller?.display_name ?? null, name: e?.name ?? '—', phone: e?.phone ?? null, website: e?.website_url ?? null, ...(e && entryNotes(e)) }
     }),
     // 会社を入れるために相談者に見せていない団体は、提案したものとして並べない
-    suggestions: (suggestions.data ?? []).filter((r) => companies.data?.organizationIds?.includes(r.directory_entry_id as string) ?? true).map((r) => {
+    suggestions: (suggestions.data ?? []).filter((r) => companies?.organizationIds?.includes(r.directory_entry_id as string) ?? true).map((r) => {
       const e = r.directory_entries as unknown as { name: string; phone: string | null; website_url: string | null } | null
       return { rank: r.rank as number, reason: (r.reason as string | null) ?? null, method: r.method as string, name: e?.name ?? '—', phone: e?.phone ?? null, website: e?.website_url ?? null }
     }),
     // 会社と関係のある相談にだけ付ける
-    ...(companies.data ? { companies: { service: companies.data.service, chosenAt: companies.data.chosenAt, shown: companies.data.shown } } : {}),
+    ...(companies ? { companies: { service: companies.service, chosenAt: companies.chosenAt, shown: companies.shown } } : {}),
   })
 }
 

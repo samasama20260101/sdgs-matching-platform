@@ -293,14 +293,14 @@ export async function generateSuggestions(caseId: string): Promise<boolean> {
     .maybeSingle()
   if (claimError) throw claimError
   if (!claimed) return false
-  // 種類を残せなくても、支援団体の提案は残す(会社が出ないだけ)
-  if (withCompanies) await saveCompanyNeed(caseId, service, readAt).catch((e) => console.error('[suggestions] company need:', e))
   if (picks.length > 0) {
     const { error: insertError } = await supabaseAdmin.from('case_suggestions').insert(
       picks.map((p) => ({ case_id: caseId, directory_entry_id: p.id, rank: p.rank, reason: p.reason, method: p.method })),
     )
     if (insertError) throw insertError
   }
+  // 種類は団体のあとに残す(先に残すと、団体がまだ無いあいだに画面を開いた人に、会社だけが出る)。残せなくても、団体の提案は残る
+  if (withCompanies) await saveCompanyNeed(caseId, service, readAt).catch((e) => console.error('[suggestions] company need:', e))
   return true
 }
 

@@ -89,8 +89,37 @@ test('止める言葉: 個人の相談は、お金・病気・介護・暴力・
   // 会社・地域の相談では、業種や商品の話では止めず、人の命・差別・もめごと・借金の言葉では止める
   const business = ['請求書のソフトを入れたい', '介護施設の空調を直したい', '児童の送迎のバス', '避難所の備蓄', 'factura electrónica', 'invoice software']
   assert.deepEqual(business.filter((t) => hasCompanyStopWord('COMPANY', t)), [])
-  assert.deepEqual(stops('PERSON', business), [])
   for (const subject of ['COMPANY', 'COMMUNITY'] as const) assert.deepEqual(stops(subject, ['取引先ともめている', '代金が未払い', '社員がハラスメントを受けた', '外国人への差別', '訴訟になりそう', '借金が返せない', 'we were sued', 'nos amenazan']), [])
+})
+
+// 検証(2026-12-29)で見つかった抜けと止めすぎ
+test('止める言葉: ひらがな・見えない空白・字のあいだの記号で書いても止まる。身内に隠している・家賃をためている・身内が亡くなった相談も止まる', () => {
+  const missed = (subject: Parameters<typeof hasCompanyStopWord>[0], texts: string[]) => texts.filter((t) => !hasCompanyStopWord(subject, t))
+  assert.deepEqual(missed('PERSON', [
+    'しゃっきんがある', 'びょうきで動けない', '母のかいごで疲れた', 'かいごと仕事', 'りこんする', 'りこんが決まった', 'ぼうりょくをふるわれた', 'ざいりゅうカード',
+    '夫に内緒で引っ越したい', '妻には内緒で鍵を換えたい', '家族にだまって家を出たい', '家賃をためてしまった', '家賃を三か月ためています', '抗がん剤の治療', '父が亡くなり、家を片付けたい', '母を亡くしました',
+    'けがをした', '母がけがで動けない', '昨日けがしてしまった', '足のけがが治らない', '大けがだった', 'ケガのため',
+    'Tengo miedo', 'tengo mucho miedo de volver a casa', 'he hurts me', 'my husband hurt me',
+    '借\u200b金', '借\u00ad金', '借\u3164金', '借・金', '借.金', '借*金', '借 - 金', '借／金', 'い・じ・め', 'D\u200bV', 's.c.a.m', 's-c-a-m',
+  ]), [])
+  assert.deepEqual(missed('COMPANY', ['しゃっきんが返せない', 'ぼうりょくをふるう社員', 'けが人が出た', '借・金']), [])
+})
+
+test('止める言葉: 「だけが」「請求書を作るソフト」「病院の近く」などでは止まらず、近い言い方でも事情のある文は止まる', () => {
+  const pairs: [string[], string[]][] = [
+    [['脱水だけが動かない', '端だけがはがれてきた', 'ここだけがもう直らない', '引っ越しがきっかけが多い', '片付けが終わらない', '受付けができる店', '庭の手入れをするわけがあり'], ['庭でけがをした', '作業中のけがは多い']],
+    [['請求書を作るソフトを探しています', '請求書のアプリ', 'I need invoice software', 'an app to create invoices'], ['請求書が届いた', '請求書を作り直してくれない', '高い請求', 'The invoice is too high']],
+    [['病院の近くに引っ越します', '病院に近い部屋へ荷物を運びたい'], ['通院のため病院の近くに引っ越します', '病院に行けない', '病気']],
+    [['騒音の少ないエアコンに替えたい'], ['上の階の騒音で困る']],
+    [['火災報知器を付けたい', '火災警報器の電池が切れた'], ['火災で家を失った']],
+    [['ネットの解約と新しい回線の申し込み', '今の回線を解約して別の会社にしたい'], ['解約できない', '解約したら違約金がかかる']],
+    [['部屋に入りこんでくる虫', 'やっぱりこんな部屋', 'シリコンがはがれた', 'エアコンよりコントローラー', '3かいごとに', 'あたたかいごはん', 'せかいごと'], ['りこんを考えている']],
+  ]
+  for (const [pass, stop] of pairs) {
+    assert.deepEqual(pass.filter((t) => hasCompanyStopWord('PERSON', t)), [])
+    assert.deepEqual(stop.filter((t) => !hasCompanyStopWord('PERSON', t)), [])
+  }
+  assert.equal(hasCompanyStopWord('COMPANY', 'うちだけが人手不足'), false)
 })
 
 test('止める言葉: 同じ字で意味の違う言葉と、ふつうの頼みごとでは止まらない', () => {

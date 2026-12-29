@@ -61,14 +61,32 @@ async function companiesFor(c: { id: string; region_code: string | null }, need:
   return orderCompanies(c.id, (data ?? []) as CompanyListing[])
 }
 
+const shownRow = (caseId: string, kind: 'ORGANIZATION' | 'COMPANY', itemId: string) => ({ case_id: caseId, item_kind: kind, item_id: itemId })
+async function recordShown(rows: ReturnType<typeof shownRow>[]): Promise<void> {
+  if (rows.length === 0) return
+  const { error } = await supabaseAdmin.from('case_shown_suggestions').upsert(rows, { onConflict: 'case_id,item_kind,item_id', ignoreDuplicates: true })
+  if (error) throw error
+}
+
 // 相談者の画面に出す支援団体・窓口と会社。必要なサービスの種類が決まっていない相談では、団体をそのまま返す。
 // 会社を出してよいかは、ここで相談・指標・書き足しを読み直して決める(提案を作るのを待つあいだにも、緊急・機微に上がったり、運営が仕分けたりするため)。
 // 出したものは記録する(case_shown_suggestions): 苦情のときに追えるように。前に出した団体は、会社を戻しても・指標を直しても、会社に替えない。
+// justGenerated: 提案を作り終えたばかり。団体は保存したが種類はまだ、というあいだかもしれないので、種類が無くても出した団体を記録する。
 // 記録できなければ投げる(呼ぶ側は会社を出さない)
-export async function placeSuggestions<T extends { id: string }>(caseId: string, organizations: readonly T[]): Promise<{ organizations: T[]; companies: CompanyListing[] }> {
+export async function placeSuggestions<T extends { id: string }>(caseId: string, organizations: readonly T[], justGenerated: boolean): Promise<{ organizations: T[]; companies: CompanyListing[] }> {
   const { data: need, error: needError } = await supabaseAdmin.from('case_company_needs').select('service_key, chosen_at').eq('case_id', caseId).maybeSingle()
   if (needError) throw needError
-  if (!need) return { organizations: [...organizations], companies: [] }
+  const organizationsOnly = { organizations: [...organizations], companies: [] }
+  if (!need) {
+    if (justGenerated) await recordShown(organizations.map((o) => shownRow(caseId, 'ORGANIZATION', o.id)))
+    return organizationsOnly
+  }
+  // 呼ぶ側が団体を読んだあとに、団体と種類が保存されたとき。会社だけを出さず、次に開いたときに一緒に出す
+  if (organizations.length === 0) {
+    const { data: late, error: lateError } = await supabaseAdmin.from('case_suggestions').select('directory_entry_id').eq('case_id', caseId).limit(1)
+    if (lateError) throw lateError
+    if ((late ?? []).length > 0) return organizationsOnly
+  }
   const [current, indicators, addenda, asked, seen] = await Promise.all([
     supabaseAdmin.from('cases').select(COMPANY_CASE_COLUMNS).eq('id', caseId).single(),
     loadIndicators(caseId),
@@ -89,13 +107,10 @@ export async function placeSuggestions<T extends { id: string }>(caseId: string,
   const allowed = !unread && companyEligible(c, indicators, addenda.map((a) => a.body))
   const placed = placeCompanies(organizations, kept, allowed ? await companiesFor(c, need as { service_key: string; chosen_at: string }) : [])
   const added = [
-    ...placed.organizations.map((o) => ({ case_id: caseId, item_kind: 'ORGANIZATION', item_id: o.id })),
-    ...placed.companies.map((x) => ({ case_id: caseId, item_kind: 'COMPANY', item_id: x.id })),
+    ...placed.organizations.map((o) => shownRow(caseId, 'ORGANIZATION', o.id)),
+    ...placed.companies.map((x) => shownRow(caseId, 'COMPANY', x.id)),
   ].filter((r) => !seenKeys.has(`${r.item_kind} ${r.item_id}`))
-  if (added.length > 0) {
-    const { error } = await supabaseAdmin.from('case_shown_suggestions').upsert(added, { onConflict: 'case_id,item_kind,item_id', ignoreDuplicates: true })
-    if (error) throw error
-  }
+  await recordShown(added)
   return placed
 }
 

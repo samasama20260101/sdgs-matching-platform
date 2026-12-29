@@ -19,6 +19,8 @@ let broken: string | null = null
 // 種類を選ぶ AI を待つあいだに起きること・操作の記録だけが失敗すること
 let whileChoosing = () => undefined as unknown
 let refuseAudit = false
+// 団体か種類を保存する直前に起きること
+let beforeSaving: (table: string) => Promise<unknown> = async () => undefined
 // 提案の候補を引く所と、提案と台帳をつなぐ所だけは、supabase-js の形を SQL に直せないので、ここで形を合わせる
 const client = {
   ...base,
@@ -28,6 +30,10 @@ const client = {
     if (table === broken) throw new Error('つながらない')
     const q = base.from(table)
     if (table === 'audit_logs' && refuseAudit) return { insert: async () => ({ error: { code: 'X', message: '断られた' } }) }
+    if (table === 'case_suggestions' || table === 'case_company_needs') {
+      const write = (name: 'insert' | 'upsert') => (...args: unknown[]) => beforeSaving(table).then(() => (base.from(table) as unknown as Record<string, (...a: unknown[]) => PromiseLike<unknown>>)[name](...args))
+      Object.assign(q, { insert: write('insert'), upsert: write('upsert') })
+    }
     if (table === 'directory_entries') return Object.assign(q, { or: () => q, overlaps: () => q })
     if (table === 'case_suggestions') return Object.assign(q, { select: (columns?: string) => (columns?.includes('directory_entries(') ? base.from('(SELECT s.*, to_json(d) AS entry, to_json(d) AS directory_entries FROM case_suggestions s JOIN directory_entries d ON d.id = s.directory_entry_id) saved') : q) })
     return q
@@ -97,6 +103,7 @@ beforeEach(async () => {
   broken = null
   whileChoosing = () => undefined
   refuseAudit = false
+  beforeSaving = async () => undefined
   service = 'MOVING'
   concerns = []
   picked = [1, 2, 3]
@@ -336,6 +343,40 @@ test('運営の相談の画面: 選んだ種類と、実際に見せた会社・
   tables = []
   assert.ok(!('companies' in (await adminView())))
   assert.deepEqual(tables.filter((t) => COMPANY_TABLES.includes(t)), [])
+})
+
+test('提案を保存している途中に画面を開いても、会社だけが出ることはない。そのとき出した団体は、あとから会社に替えない', { skip }, async () => {
+  again()
+  const seen: string[] = []
+  beforeSaving = async (table) => {
+    beforeSaving = async (next) => { if (next !== table) seen.push(`${next} ${await shown()}`) }
+    seen.push(`${table} ${await shown()}`)
+  }
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  assert.deepEqual(seen, ['case_suggestions ', 'case_company_needs 団体1 団体2 団体3'])
+  assert.equal(need(), 'MOVING')
+  beforeSaving = async () => undefined
+  // 団体を保存できなかったら、種類も残さない
+  again()
+  ok('DELETE FROM case_company_needs')
+  beforeSaving = async () => { throw new Error('保存できない') }
+  assert.equal(await shown(), '')
+  assert.equal(need(), '')
+  // 団体を読んだあとに、団体と種類が保存された
+  const { placeSuggestions } = (await import('../../src/lib/server/companyListings')) as typeof import('../../src/lib/server/companyListings')
+  beforeSaving = async () => undefined
+  again()
+  assert.equal(await shown(), '団体1 団体2 会社')
+  assert.deepEqual(await placeSuggestions(CASE, [], true), { organizations: [], companies: [] })
+})
+
+test('会社の表が読めなくても、運営の相談の画面は開く。会社の欄だけが出ない', { skip }, async () => {
+  await open()
+  for (const table of ['case_company_needs', 'case_shown_suggestions', 'company_listings']) {
+    broken = table
+    const r = await callApi('admin/cases/[id]', 'GET', { params: { id: CASE } })
+    assert.deepEqual([r.status, 'companies' in r.body, (r.body as unknown as AdminView).suggestions.length], [200, false, 3], table)
+  }
 })
 
 test('掲載をやめた記録を残せなかったときは、止めたうえで、残せなかったことを返す', { skip }, async () => {
