@@ -124,7 +124,8 @@ test('代理の登録: 押し直しても 1 件で、同じ引き継ぎコード
   const third = await send('support/proxy', proxy, id(50))
   assert.deepEqual([third.body.code, count('case_handover_codes')], [first.body.code, 1])
   await runAfter()
-  assert.deepEqual([count('cases'), count('audit_logs'), notices], [1, 1, ['NEW_CASE']])
+  // 提案も、ふつうの相談と同じく、届けた直後に 1 回だけ作る
+  assert.deepEqual([count('cases'), count('audit_logs'), notices], [1, 1, ['suggest', 'NEW_CASE']])
   // 別の登録のコードは違う
   assert.notEqual((await send('support/proxy', proxy, id(51))).body.code, first.body.code)
 })
