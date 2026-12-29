@@ -127,8 +127,12 @@ const company = `INSERT INTO company_listings (id, service_key, area_code, corpo
 const again = `INSERT INTO company_listings (service_key, area_code, corporate_number, name, address, website_url, source_checked_at, registry_date, unlisted_at) VALUES ('MOVING', 'JP-13', '0000000000001', '見本運送 2', '東京都', 'https://example.com/', now(), '2026-12-28', NULL) ON CONFLICT (service_key, area_code, corporate_number) DO UPDATE SET name = EXCLUDED.name, unlisted_at = EXCLUDED.unlisted_at`
 const hide = `UPDATE company_listings SET hidden_at = now(), hidden_reason = '報告' WHERE corporate_number = '0000000000001' AND hidden_at IS NULL`
 const PERSONAL = `UPDATE cases SET subject_type = 'PERSON', subject_organization_id = NULL WHERE id = '${OPEN}'`
+const SHOW = `INSERT INTO case_shown_suggestions (case_id, item_kind, item_id) VALUES ('${OPEN}', 'ORGANIZATION', '${id(82)}'), ('${OPEN}', 'COMPANY', '${COMPANY}') ON CONFLICT (case_id, item_kind, item_id) DO NOTHING`
+const seen = () => ok('SELECT count(*) FROM case_shown_suggestions')
 const COMPANY_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
   '必要なサービスの種類を残し、選び直す': [`${need('MOVING')}; ${need('PRINTING')}`, needs, 'PRINTING'],
+  '画面に出した団体と会社を残す。2 回開いても 1 件ずつ': [`${SHOW}; ${SHOW}`, seen, '2'],
+  '画面に出した記録は、相談の内容も消す退会で消える': [`${PERSONAL}; ${SHOW}; SELECT withdraw_person('${P.相談者}', '{}', true, false)`, seen, '0'],
   種類が要らなくなったら消す: [`${need('MOVING')}; DELETE FROM case_company_needs WHERE case_id = '${OPEN}'`, needs, ''],
   '会社を取り込み、一覧から外し、また載せる': [`${company}; UPDATE company_listings SET unlisted_at = now() WHERE id = '${COMPANY}'; ${again}`, () => ok("SELECT string_agg(id || name || (unlisted_at IS NULL), ',') FROM company_listings"), `${COMPANY}見本運送 2true`],
   '掲載をやめた会社は、取り込み直しても戻らない': [`${company}; ${hide}; ${again}`, () => ok('SELECT count(hidden_at) FROM company_listings'), '1'],
@@ -157,7 +161,7 @@ function runAll(when: string) {
   }
   if (ok("SELECT to_regclass('public.company_listings') IS NOT NULL") === 't') for (const [name, [operation, state, expected]] of Object.entries(COMPANY_OPERATIONS)) {
     reset()
-    ok('TRUNCATE company_listings, case_company_needs')
+    ok('TRUNCATE company_listings, case_company_needs, case_shown_suggestions')
     const answer = db.sql(operation, 'service_role')
     assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
     assert.deepEqual(state(), expected, `${when}: ${name}`)
@@ -223,18 +227,18 @@ test('v2_47・v2_48 の戻し方を書いてあるとおりに流しても、選
 })
 
 test('会社の一覧と、選んだ種類は、service_role だけが読み書きできる。一覧の行は消せない', { skip }, () => {
-  ok('TRUNCATE company_listings, case_company_needs')
+  ok('TRUNCATE company_listings, case_company_needs, case_shown_suggestions')
   ok(company, 'service_role')
-  for (const role of ['anon', 'authenticated']) for (const table of ['company_listings', 'case_company_needs']) assert.match(db.sql(`SELECT * FROM ${table}`, role), /permission denied/, `${role} ${table}`)
+  for (const role of ['anon', 'authenticated']) for (const table of ['company_listings', 'case_company_needs', 'case_shown_suggestions']) assert.match(db.sql(`SELECT * FROM ${table}`, role), /permission denied/, `${role} ${table}`)
   assert.match(db.sql('DELETE FROM company_listings', 'service_role'), /permission denied/)
-  for (const [change, constraint] of [["website_url = 'http://example.com/'", 'website'], ["website_url = 'javascript:alert(1)'", 'website'], ["area_code = 'JP-48'", 'area'], ["area_code = 'US'", 'area'], ["corporate_number = '123'", 'number'], ['hidden_at = now()', 'hidden'], ["service_key = 'moving'", 'service']]) {
+  for (const [change, constraint] of [["website_url = 'http://example.com/'", 'website'], ["website_url = 'javascript:alert(1)'", 'website'], ["website_url = 'https://bank.example@example.com/'", 'website'], ["area_code = 'JP-48'", 'area'], ["area_code = 'US'", 'area'], ["corporate_number = '123'", 'number'], ['hidden_at = now()', 'hidden'], ["service_key = 'moving'", 'service']]) {
     assert.match(db.sql(`UPDATE company_listings SET ${change}`, 'service_role'), new RegExp(`company_listings_${constraint}`), change)
   }
 })
 
 test('v2_52 の戻し方を書いてあるとおりに流しても、いつもの操作が通る。流し直せる', { skip }, () => {
   reset()
-  ok('TRUNCATE company_listings, case_company_needs')
+  ok('TRUNCATE company_listings, case_company_needs, case_shown_suggestions')
   ok(`${company}; ${need('MOVING')}`, 'service_role')
   ok(undoCompanyListings())
   assert.equal(ok("SELECT to_regclass('public.company_listings') IS NULL AND to_regclass('public.case_company_needs') IS NULL"), 't')

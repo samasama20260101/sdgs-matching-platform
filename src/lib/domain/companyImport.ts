@@ -5,7 +5,15 @@
 import { z } from 'zod'
 import { COMPANY_SERVICE_KEYS, isCompanyArea, type CompanyServiceKey } from './companyServices'
 
-const website = z.string().max(500).refine((v) => { try { return new URL(v).protocol === 'https:' && !/\s/.test(v) } catch { return false } }, 'https の URL でない')
+// アドレスは相談者の画面のリンクになる。https:// で始まり、ユーザー名・パスワード(https://本物の名前@別のサイト)の無いものだけ
+const website = z.string().max(500).regex(/^https:\/\/[^\s\\]+$/, 'https:// で始まる URL でない').refine((v) => {
+  try {
+    const url = new URL(v)
+    return url.username === '' && url.password === '' && !/^https:\/\/[^/?#]*@/.test(v)
+  } catch {
+    return false
+  }
+}, 'サイトのアドレスとして読めないか、ユーザー名が入っている')
 // 知らない種類は、このアプリの一覧(companyServices.ts)を直してから取り込む
 const listingSchema = z.object({
   service: z.enum(COMPANY_SERVICE_KEYS as [CompanyServiceKey, ...CompanyServiceKey[]]),

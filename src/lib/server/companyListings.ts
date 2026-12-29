@@ -1,13 +1,13 @@
 import 'server-only'
 
-// 相談の提案に添える会社(#207)。相談が来てから探すことはせず、先に作って確かめた一覧(DB の company_listings)を引くだけ。
+// 相談の提案に添える会社(#207)。相談が来てから探すことはせず、AI が会社の公開サイトを調べて先に作った一覧(DB の company_listings)を引くだけ。
 // 種類を選ぶ AI に渡すのは、伏せて囲んだ相談文だけで、会社の側には何も渡さない。決まりは src/lib/domain/companySuggestion.ts。
 // どの関数も、呼ぶ側が companyListingsEnabled を見てから呼ぶ(無い環境では、AI も DB も呼ばない)
 import { generateJson } from '@/lib/ai/client'
 import { COMPANY_SERVICE_SCHEMA, buildCompanyServicePrompt, parseCompanyService } from '@/lib/ai/prompts/chooseCompanyService'
 import { fenceConsultation } from '@/lib/aiSafety'
 import { NATIONWIDE, type CompanyServiceKey } from '@/lib/domain/companyServices'
-import { companyEligible, orderCompanies, type CompanyCase } from '@/lib/domain/companySuggestion'
+import { companyEligible, orderCompanies, placeCompanies, type CaseIndicator, type CompanyCase } from '@/lib/domain/companySuggestion'
 import type { SubjectType } from '@/lib/domain/intake'
 import { maskPii } from '@/lib/pii'
 import { supabaseAdmin } from '@/lib/supabase/server'
@@ -17,9 +17,18 @@ const CHOOSE_TIMEOUT_MS = 10_000
 // 出力の上限(考える分を含む。答えは 1 語)
 const CHOOSE_MAX_TOKENS = 2048
 
-// 相談に要るサービスの種類。要らない・AI が使えない・壊れた答えは null(会社を出さない)
-export async function chooseCompanyService(subject: SubjectType, body: string): Promise<CompanyServiceKey | null> {
-  const result = await generateJson('company_need', buildCompanyServicePrompt({ subject, fencedText: fenceConsultation(maskPii(body)) }), { schema: COMPANY_SERVICE_SCHEMA, maxTokens: CHOOSE_MAX_TOKENS, timeoutMs: CHOOSE_TIMEOUT_MS })
+// 相談に付いている指標の記録。運営が指標の仕分けで足した・外したものも、会社を出してよいかの判定に入れる
+async function loadIndicators(caseId: string): Promise<CaseIndicator[]> {
+  const { data, error } = await supabaseAdmin.from('case_indicators').select('indicator_code, status').eq('case_id', caseId)
+  if (error) throw error
+  return (data ?? []) as CaseIndicator[]
+}
+
+// 相談に要るサービスの種類。会社を出さない相談では AI を呼ばない。要らない・AI が使えない・壊れた答えは null(会社を出さない)
+export async function chooseCompanyService(c: CompanyCase & { id: string }, body: string): Promise<CompanyServiceKey | null> {
+  if (!companyEligible(c, await loadIndicators(c.id))) return null
+  const prompt = buildCompanyServicePrompt({ subject: c.subject_type as SubjectType, fencedText: fenceConsultation(maskPii(body)) })
+  const result = await generateJson('company_need', prompt, { schema: COMPANY_SERVICE_SCHEMA, maxTokens: CHOOSE_MAX_TOKENS, timeoutMs: CHOOSE_TIMEOUT_MS })
   return result.ok ? parseCompanyService(result.json) : null
 }
 
@@ -33,13 +42,10 @@ export async function saveCompanyNeed(caseId: string, service: CompanyServiceKey
 
 export type CompanyListing = { id: string; name: string; area_code: string; corporate_number: string; website_url: string; registry_date: string }
 
-// この相談に出してよい会社を、出す順に返す(何社まで出すかは placeCompanies)。
-// 種類を選んだあとに一覧へ足された会社は出さない(もう見せた団体を、あとから会社に替えないため)
-export async function companiesForCase(c: CompanyCase & { id: string }): Promise<CompanyListing[]> {
-  if (!companyEligible(c) || !c.region_code) return []
-  const { data: need, error: needError } = await supabaseAdmin.from('case_company_needs').select('service_key, chosen_at').eq('case_id', c.id).maybeSingle()
-  if (needError) throw needError
-  if (!need) return []
+const COMPANY_CASE_COLUMNS = 'id, status, subject_type, owner_user_id, proxy_organization_id, region_country, region_code, urgency, is_sensitive, is_minor, consultee_withdrawn_at, intake_qna'
+
+// この種類の会社を、出す順に返す。種類を選んだあとに一覧へ足された会社は出さない(もう見せた団体を、あとから会社に替えないため)
+async function companiesFor(c: { id: string; region_code: string | null }, need: { service_key: string; chosen_at: string }): Promise<CompanyListing[]> {
   const { data, error } = await supabaseAdmin
     .from('company_listings')
     .select('id, name, area_code, corporate_number, website_url, registry_date')
@@ -50,6 +56,69 @@ export async function companiesForCase(c: CompanyCase & { id: string }): Promise
     .lte('created_at', need.chosen_at)
   if (error) throw error
   return orderCompanies(c.id, (data ?? []) as CompanyListing[])
+}
+
+// 相談者の画面に出す支援団体・窓口と会社。必要なサービスの種類が決まっていない相談では、団体をそのまま返す。
+// 会社を出してよいかは、ここで相談と指標を読み直して決める(提案を作るのを待つあいだにも、緊急・機微に上がったり、運営が仕分けたりするため)。
+// 出したものは記録する(case_shown_suggestions): 苦情のときに追えるように。前に出した団体は、会社を戻しても・指標を直しても、会社に替えない。
+// 記録できなければ投げる(呼ぶ側は会社を出さない)
+export async function placeSuggestions<T extends { id: string }>(caseId: string, organizations: readonly T[]): Promise<{ organizations: T[]; companies: CompanyListing[] }> {
+  const { data: need, error: needError } = await supabaseAdmin.from('case_company_needs').select('service_key, chosen_at').eq('case_id', caseId).maybeSingle()
+  if (needError) throw needError
+  if (!need) return { organizations: [...organizations], companies: [] }
+  const [current, indicators, asked, seen] = await Promise.all([
+    supabaseAdmin.from('cases').select(COMPANY_CASE_COLUMNS).eq('id', caseId).single(),
+    loadIndicators(caseId),
+    supabaseAdmin.from('case_referrals').select('directory_entry_id').eq('case_id', caseId).neq('status', 'WITHDRAWN'),
+    supabaseAdmin.from('case_shown_suggestions').select('item_kind, item_id').eq('case_id', caseId),
+  ])
+  const failed = current.error ?? asked.error ?? seen.error
+  if (failed) throw failed
+  const c = current.data as unknown as CompanyCase & { id: string }
+  const seenKeys = new Set((seen.data ?? []).map((r) => `${r.item_kind} ${r.item_id}`))
+  const kept = new Set([
+    ...(asked.data ?? []).map((r) => r.directory_entry_id as string),
+    ...(seen.data ?? []).filter((r) => r.item_kind === 'ORGANIZATION').map((r) => r.item_id as string),
+  ])
+  const placed = placeCompanies(organizations, kept, companyEligible(c, indicators) ? await companiesFor(c, need as { service_key: string; chosen_at: string }) : [])
+  const added = [
+    ...placed.organizations.map((o) => ({ case_id: caseId, item_kind: 'ORGANIZATION', item_id: o.id })),
+    ...placed.companies.map((x) => ({ case_id: caseId, item_kind: 'COMPANY', item_id: x.id })),
+  ].filter((r) => !seenKeys.has(`${r.item_kind} ${r.item_id}`))
+  if (added.length > 0) {
+    const { error } = await supabaseAdmin.from('case_shown_suggestions').upsert(added, { onConflict: 'case_id,item_kind,item_id', ignoreDuplicates: true })
+    if (error) throw error
+  }
+  return placed
+}
+
+// 運営の相談の画面に出す、選んだ種類と、相談者の画面に実際に出した会社。会社と関係のない相談では null。
+// organizationIds: 実際に出した団体。種類が決まっていない相談では、提案した団体をそのまま出しているので null(記録がない)
+export type ShownCompany = { id: string; name: string; service: string; area: string; website: string; firstShownAt: string; state: CompanyState }
+export type CompanyRecord = { service: string | null; chosenAt: string | null; shown: ShownCompany[]; organizationIds: string[] | null }
+export async function loadCompanyRecord(caseId: string): Promise<CompanyRecord | null> {
+  const [need, seen] = await Promise.all([
+    supabaseAdmin.from('case_company_needs').select('service_key, chosen_at').eq('case_id', caseId).maybeSingle(),
+    supabaseAdmin.from('case_shown_suggestions').select('item_kind, item_id, first_shown_at').eq('case_id', caseId).order('first_shown_at', { ascending: true }),
+  ])
+  if (need.error ?? seen.error) throw need.error ?? seen.error
+  const rows = (seen.data ?? []) as { item_kind: string; item_id: string; first_shown_at: string }[]
+  const companies = rows.filter((r) => r.item_kind === 'COMPANY')
+  if (!need.data && companies.length === 0) return null
+  const { data, error } = companies.length > 0
+    ? await supabaseAdmin.from('company_listings').select('id, name, service_key, area_code, website_url, hidden_at, unlisted_at').in('id', companies.map((r) => r.item_id))
+    : { data: [], error: null }
+  if (error) throw error
+  const byId = new Map((data ?? []).map((x) => [x.id as string, x]))
+  return {
+    service: (need.data?.service_key as string | undefined) ?? null,
+    chosenAt: (need.data?.chosen_at as string | undefined) ?? null,
+    shown: companies.flatMap((r) => {
+      const x = byId.get(r.item_id)
+      return x ? [{ id: r.item_id, name: x.name as string, service: x.service_key as string, area: x.area_code as string, website: x.website_url as string, firstShownAt: r.first_shown_at, state: x.hidden_at ? 'HIDDEN' as const : x.unlisted_at ? 'UNLISTED' as const : 'SHOWN' as const }] : []
+    }),
+    organizationIds: need.data ? rows.filter((r) => r.item_kind === 'ORGANIZATION').map((r) => r.item_id) : null,
+  }
 }
 
 // ---- 運営の画面(/admin/companies) ----
@@ -84,8 +153,8 @@ export async function listCompanies(filter: { state: CompanyState; service: stri
 }
 
 // 掲載をやめる(reason あり)・戻す(null)。同じ会社(法人番号)は、種類と地域がいくつあってもまとめて変える。
-// 変えた行の数を返す。その id の行がなければ null
-export async function setCompanyHidden(id: string, reason: string | null, actorUserId: string): Promise<number | null> {
+// changed = 変えた行の数。logged = 操作を audit_logs に残せたか(変えた行がなければ、残すことがないので true)。その id の行がなければ null
+export async function setCompanyHidden(id: string, reason: string | null, actorUserId: string): Promise<{ changed: number; logged: boolean } | null> {
   const { data: row, error } = await supabaseAdmin.from('company_listings').select('id, name, corporate_number').eq('id', id).maybeSingle()
   if (error) throw error
   if (!row) return null
@@ -94,10 +163,9 @@ export async function setCompanyHidden(id: string, reason: string | null, actorU
   const { data: changed, error: updateError } = await (reason === null ? update.not('hidden_at', 'is', null) : update.is('hidden_at', null)).select('id')
   if (updateError) throw updateError
   const count = (changed ?? []).length
-  // 先に止めてから記録する。記録に失敗しても、止めた・戻したことは変えない
-  if (count > 0) {
-    const { error: logError } = await supabaseAdmin.from('audit_logs').insert({ actor_user_id: actorUserId, action: reason === null ? 'admin.company_show' : 'admin.company_hide', target_table: 'company_listings', target_id: id, metadata: { corporate_number: row.corporate_number, name: row.name, rows: count, ...(reason !== null && { reason }) } })
-    if (logError) console.error('[companies] audit:', logError)
-  }
-  return count
+  if (count === 0) return { changed: 0, logged: true }
+  // 先に止めてから記録する。記録に失敗しても、止めた・戻したことは変えず、画面に知らせる
+  const { error: logError } = await supabaseAdmin.from('audit_logs').insert({ actor_user_id: actorUserId, action: reason === null ? 'admin.company_show' : 'admin.company_hide', target_table: 'company_listings', target_id: id, metadata: { corporate_number: row.corporate_number, name: row.name, rows: count, ...(reason !== null && { reason }) } })
+  if (logError) console.error('[companies] audit:', logError)
+  return { changed: count, logged: !logError }
 }

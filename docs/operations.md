@@ -357,6 +357,7 @@ SUPABASE_PROD_READONLY_DATABASE_URL=postgresql://app_prod_readonly:...
 | `recruitment_messages` | 参加が決まった人と団体のやりとり。読むコードは `src/lib/server/recruitmentThread.ts` だけ。手伝いの日から 90 日で、応募の写しと一緒に消える(`v2_46`) |
 | `company_listings` | 相談の提案に添える会社の一覧(#207、`v2_52`)。1 行 = 種類 × 地域(都道府県か全国)× 会社。出すのは `unlisted_at`(取り込んだ一覧から無くなった)と `hidden_at`(運営が掲載をやめた)がどちらも空の行だけ。支援団体・掲載台帳とは別の物 |
 | `case_company_needs` | 相談ごとに AI が選んだ、必要なサービスの種類(`v2_52`)。決まった相談だけに行がある。相談の中身と同じに扱う |
+| `case_shown_suggestions` | 種類が決まった相談で、相談者の画面に実際に出した支援団体と会社(`v2_52`)。一度出した団体を会社に替えないためと、苦情のときに追うため |
 
 - 保存場所: 非公開の `case-photos`(相談の写真)と `supporter-face-photos`(個人の支え手の顔写真、#178)、公開の `supporter-photos`(支援団体の写真)。顔写真のバケットは公開にせず、ポリシーも足さない(見てよい人かは API が確かめる)。
 - RLS は有効。アプリはサーバーから `service_role` で読み書きするので、**認可は API のコードで行う**(§7)。
@@ -832,7 +833,7 @@ console.log(JSON.stringify({ WEB_PUSH_VAPID_PUBLIC_KEY: Buffer.concat([Buffer.fr
 4. 運営の画面に「会社の一覧」が出て、件数が合えば動いている。会社が出るのは、このあとに提案を作った相談だけ
 
 - **一覧を新しくするとき**は 2 だけを流す。同じ一覧を何度流しても同じ結果。一覧から無くなった会社は消さずに出なくなり、運営が掲載をやめた会社は戻らない。新しく足した会社は、足したあとに提案を作った相談から出る
-- **間違いや苦情の報告を受けたとき**は、運営の「会社の一覧」で「掲載を停止する」。すぐに、その会社のすべての種類・地域で出なくなり、理由と操作した人が `audit_logs`(`admin.company_hide`・`admin.company_show`)に残る
+- **間違いや苦情の報告を受けたとき**は、運営の「会社の一覧」で「掲載を停止する」。すぐに、その会社のすべての種類・地域で出なくなり、理由と操作した人が `audit_logs`(`admin.company_hide`・`admin.company_show`)に残る(記録に失敗したときは、止めたうえで画面に出る)。どの会社を見せた相談かは、運営の相談の画面の「相談者の画面に表示した会社」で分かる
 - **まとめて止めるとき**は `npx wrangler secret delete COMPANY_LISTINGS_ENABLED --env production`。会社が消え、支援団体の提案は会社のなかったときと同じに戻る。止めるだけなら DB は触らない
 - 種類を足す・変えるときは、`src/lib/domain/companyServices.ts` を直して出してから、一覧を取り込む(知らない種類のある一覧は、取り込みが断る)
 

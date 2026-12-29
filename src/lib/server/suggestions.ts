@@ -34,7 +34,6 @@ import {
 import { askSuggestPicks } from '@/lib/ai/askSuggestPicks'
 import { SUGGEST_SCHEMA, buildSuggestPrompt } from '@/lib/ai/prompts/suggestOrganizations'
 import { companyListingsEnabled } from '@/lib/companyListingsEnabled'
-import { companyEligible } from '@/lib/domain/companySuggestion'
 import { AFTER_RESPONSE_AI_TIMEOUT_MS } from './caseAi'
 import { chooseCompanyService, saveCompanyNeed } from './companyListings'
 
@@ -84,6 +83,8 @@ type CaseRow = {
   intake_qna: { indicators?: string[]; since?: string | null; wish?: string | null } | null
   is_minor: boolean | null
   is_sensitive: boolean | null
+  owner_user_id: string | null
+  proxy_organization_id: string | null
   urgency: string | null
   description_free: string | null
   locale: string | null
@@ -256,7 +257,7 @@ export async function municipalityContextFor(code: string | null): Promise<Pick<
 export async function generateSuggestions(caseId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from('cases')
-    .select('id, status, subject_type, region_country, region_code, municipality_code, intake_qna, is_minor, is_sensitive, urgency, description_free, locale, suggestions_generated_at, consultee_withdrawn_at')
+    .select('id, status, subject_type, owner_user_id, proxy_organization_id, region_country, region_code, municipality_code, intake_qna, is_minor, is_sensitive, urgency, description_free, locale, suggestions_generated_at, consultee_withdrawn_at')
     .eq('id', caseId)
     .single()
   if (error) throw error
@@ -275,7 +276,7 @@ export async function generateSuggestions(caseId: string): Promise<boolean> {
       c.locale ?? 'ja',
     ),
     // 会社に頼めば片付く相談なら、その種類(#207)。会社を出さない相談では AI を呼ばない。選べなくても、支援団体の提案は止めない
-    withCompanies && companyEligible(c) ? chooseCompanyService(c.subject_type, body).catch((e) => { console.error('[suggestions] company service:', e); return null }) : null,
+    withCompanies ? chooseCompanyService(c, body).catch((e) => { console.error('[suggestions] company service:', e); return null }) : null,
   ])
 
   // 先に作り終えた印を付けた処理だけが書き込む(届けた直後の after と画面を開いたときが重なっても二重にしない)

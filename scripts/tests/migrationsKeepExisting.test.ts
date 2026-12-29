@@ -39,7 +39,7 @@ const INTENDED: Record<string, string[]> = {
     '足した constraint coordinator_contracts.coordinator_contracts_end_reason', '足した constraint coordinator_contracts.coordinator_contracts_trial_length',
     '足した index coordinator_contracts.idx_coordinator_contracts_one_trial',
   ],
-  // 会社の一覧と、相談ごとに選んだ種類の表を足す。相談の中身を消すときに、選んだ種類も消す(v2_30 の定義に 1 文を足した。下のテスト)
+  // 会社の一覧と、相談ごとに選んだ種類の表を足す。相談の中身を消すときに、選んだ種類と画面に出した提案も消す(v2_30 の定義に 2 文を足した。下のテスト)
   'v2_52_company_listings.sql': ['function erase_case_contents(uuid[])'],
 }
 
@@ -149,9 +149,9 @@ test('v2_50 の take_lead_notices は、v2_47 の定義に、鍵を取る 1 文�
   assert.equal(body('v2_50_notices_once.sql').replace(/  -- 同時に.*\n  PERFORM pg_advisory_xact_lock\(.*\);\n/, ''), body('v2_47_lead_notices.sql'))
 })
 
-test('v2_52 の erase_case_contents は、v2_30 の定義に、選んだ種類を消す 1 文を足しただけ', () => {
+test('v2_52 の erase_case_contents は、v2_30 の定義に、選んだ種類と、画面に出した提案を消す 2 文を足しただけ', () => {
   const body = (file: string) => readFileSync(join(process.cwd(), 'migrations', file), 'utf8').match(/^CREATE OR REPLACE FUNCTION erase_case_contents[\s\S]*?\n\$\$;/m)![0]
-  assert.equal(body('v2_52_company_listings.sql').replace('  DELETE FROM case_company_needs WHERE case_id = ANY (p_case_ids);\n', ''), body('v2_30_case_cancel_reason.sql'))
+  assert.equal(body('v2_52_company_listings.sql').replace('  DELETE FROM case_company_needs WHERE case_id = ANY (p_case_ids);\n  DELETE FROM case_shown_suggestions WHERE case_id = ANY (p_case_ids);\n', ''), body('v2_30_case_cancel_reason.sql'))
 })
 
 test('権限だけ・定義だけの変化も、前からある表に足した物・行の書き換えも見つける', { skip }, () => {

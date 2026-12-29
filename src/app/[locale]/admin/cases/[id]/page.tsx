@@ -9,6 +9,9 @@ import { Link } from '@/i18n/navigation'
 import { ReissueHandover } from '@/components/support/ReissueHandover'
 import { usePrivateImages } from '@/lib/client/usePrivateImages'
 import { FacePhoto } from '@/components/supporters/FacePhoto'
+import { COMPANY_STATE_TEXT } from '@/components/admin/companyState'
+import { COMPANY_SERVICES, isCompanyServiceKey } from '@/lib/domain/companyServices'
+import type { ShownCompany } from '@/lib/server/companyListings'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { Details, Inset } from '@/components/admin/parts'
 import { TELL_RULE, TELL_TIP } from '@/components/admin/tellCopy'
@@ -68,6 +71,8 @@ type Payload = {
   offers: { id: string; kind: string; name: string; status: string; hidden: boolean; acceptedOrder: number | null; createdAt: string; photoUserId: string | null }[]
   referrals: { id: string; status: string; consentedAt: string | null; toldAt: string | null; toldBy: string | null; name: string; phone: string | null; website: string | null; unlisted?: boolean; phoneUnchecked?: boolean }[]
   suggestions: { rank: number; reason: string | null; method: string; name: string; phone: string | null; website: string | null }[]
+  // 会社と関係のある相談にだけ付く(#207)。shown = 相談者の画面に実際に表示した会社
+  companies?: { service: string | null; chosenAt: string | null; shown: ShownCompany[] }
 }
 
 const STATUS: Record<string, string> = { OPEN: '受付中', MATCHED: '支援中', RESOLVED: '解決', CLOSED: '終了', CANCELLED: '取り消し' }
@@ -80,6 +85,8 @@ const REFERRAL_STATUS: Record<string, string> = { CONSENTED: '未連絡', CONTAC
 // 相談者の画面の選択肢(messages の consult.cancel.reasons)と同じ言葉
 const CANCEL_REASON: Record<CancelReason, string> = { SOLVED_ELSEWHERE: 'ほかの所で解決した', NO_MATCH: '合う支え手が見つからなかった', NO_REPLY: '返事が来なかった', NOT_NOW: '今は相談をやめておきたい', OTHER: 'その他' }
 const LOCALE: Record<string, string> = { ja: '日本語', en: '英語', es: 'スペイン語' }
+
+const serviceName = (key: string) => (isCompanyServiceKey(key) ? COMPANY_SERVICES[key] : key)
 
 function entryText(c: AdminCase) {
   if (c.entryChannel === 'SHOP_CODE') return `相談所のコード${c.entryCode ? `(${c.entryCode})` : ''}`
@@ -284,7 +291,7 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
         </Section>
 
         <Section title="相談者に提案した支援団体">
-          {data.suggestions.length === 0 ? <Lead>{gone ? 'ありません。' : '提案はまだありません。受付の直後に作成します。合う団体がないときは、表示されないままです。'}</Lead> : (
+          {data.suggestions.length === 0 ? <Lead>{gone ? 'ありません。' : data.companies?.service ? '相談者の画面に表示した支援団体はありません。' : '提案はまだありません。受付の直後に作成します。合う団体がないときは、表示されないままです。'}</Lead> : (
             <Rows>
               {data.suggestions.map((s) => (
                 <Line key={s.rank} title={`${s.rank}. ${s.name}`}>
@@ -296,6 +303,24 @@ function Inner({ id, onTold }: { id: string; onTold: () => void }) {
             </Rows>
           )}
         </Section>
+
+        {data.companies && (
+          <Section title="相談者の画面に表示した会社">
+            {data.companies.service && <Details rows={[['AI が選んだサービス', serviceName(data.companies.service)], ['選んだ日時', jst(data.companies.chosenAt)]]} />}
+            {data.companies.shown.length === 0 ? <Lead>表示した会社はありません。</Lead> : (
+              <Rows>
+                {data.companies.shown.map((x) => (
+                  <Line key={x.id} title={x.name}>
+                    <span>{serviceName(x.service)}</span>
+                    <span>{jst(x.firstShownAt)} に初めて表示</span>
+                    <a href={x.website} target="_blank" rel="noopener noreferrer nofollow" className="text-night">サイト</a>
+                    {x.state !== 'SHOWN' && <Chip color="coral">現在は掲載していません({COMPANY_STATE_TEXT[x.state]})</Chip>}
+                  </Line>
+                ))}
+              </Rows>
+            )}
+          </Section>
+        )}
 
         <Section title="相談者が「運営から伝えてもらう」を選んだ団体" tip={toTell && TELL_TIP}>
           {toTell && <Lead>{TELL_RULE}</Lead>}

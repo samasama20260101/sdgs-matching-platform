@@ -417,7 +417,7 @@ const READERS: Record<string, string> = {
 }
 test('中身のある表を読むファイルは、止め方をすべて決めてある', () => {
   const src = join(process.cwd(), 'src')
-  const tables = /from\('(cases|messages|message_translations|case_addenda|case_translations|case_suggestions|case_referrals|case_indicators|case_internal_notes|case_summaries|offers|ratings|coordinator_nudges|case_company_needs)'\)/
+  const tables = /from\('(cases|messages|message_translations|case_addenda|case_translations|case_suggestions|case_referrals|case_indicators|case_internal_notes|case_summaries|offers|ratings|coordinator_nudges|case_company_needs|case_shown_suggestions)'\)/
   const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && tables.test(readFileSync(join(src, f), 'utf8')))
   assert.deepEqual(files.sort(), Object.keys(READERS).sort())
   for (const [file, how] of Object.entries(READERS)) {

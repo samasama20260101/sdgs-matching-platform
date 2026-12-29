@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { COMPANY_SERVICES, COMPANY_SERVICE_KEYS, HIDE_REASON_MAX, NATIONWIDE, isCompanyServiceKey } from '@/lib/domain/companyServices'
 import { jstDay } from '@/lib/domain/jstDate'
+import { COMPANY_STATE_TEXT } from '@/components/admin/companyState'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminItem, AdminList, AdminTabs, Details, Inset } from '@/components/admin/parts'
 import { Button, ErrorNote, Lead, SelectField, Spinner, TextArea, TextField } from '@/components/app/ui'
@@ -13,9 +14,9 @@ import type { AdminCompany, CompanyState } from '@/lib/server/companyListings'
 
 type Page = { companies: AdminCompany[]; nextOffset: number | null }
 type Region = { code: string; name_local: string }
-const STATES: readonly { key: CompanyState; text: string }[] = [{ key: 'SHOWN', text: '掲載中' }, { key: 'HIDDEN', text: '運営が停止' }, { key: 'UNLISTED', text: '一覧の更新で外れた会社' }]
+const STATES = (['SHOWN', 'HIDDEN', 'UNLISTED'] as const).map((key) => ({ key, text: COMPANY_STATE_TEXT[key] }))
 
-function Company({ c, areaName, onChanged }: { c: AdminCompany; areaName: string; onChanged: () => Promise<void> }) {
+function Company({ c, areaName, onChanged }: { c: AdminCompany; areaName: string; onChanged: (unlogged: string | null) => Promise<void> }) {
   const [reason, setReason] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -23,9 +24,9 @@ function Company({ c, areaName, onChanged }: { c: AdminCompany; areaName: string
     setBusy(true)
     setError(null)
     try {
-      await apiFetch(`/api/admin/companies/${c.id}`, { method: 'PATCH', json })
+      const { logged } = await apiFetch<{ logged: boolean }>(`/api/admin/companies/${c.id}`, { method: 'PATCH', json })
       setReason(null)
-      await onChanged()
+      await onChanged(logged ? null : `「${c.name}」の掲載を${json.action === 'HIDE' ? '停止' : '再開'}しましたが、操作の記録を残せませんでした。会社名と、掲載を${json.action === 'HIDE' ? '停止した日時・理由' : '再開した日時'}を控えて、開発の担当に伝えてください。`)
     } catch {
       setError(json.action === 'HIDE' ? '掲載を停止できませんでした。もう一度お試しください。' : '掲載を再開できませんでした。もう一度お試しください。')
     } finally {
@@ -53,8 +54,8 @@ function Company({ c, areaName, onChanged }: { c: AdminCompany; areaName: string
         ['サイト', <a key="site" href={c.website_url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-night">{c.website_url}</a>],
         ['所在地', c.address],
         ['法人番号', c.corporate_number],
-        ['確認した日', jstDay(c.source_checked_at)],
-        ['確認したページ', <span key="evidence" className="flex flex-col">{c.evidence_urls.map((url) => <a key={url} href={url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-night">{url}</a>)}</span>],
+        ['AI がサイトを調べた日', jstDay(c.source_checked_at)],
+        ['サービスと地域の根拠にしたページ', <span key="evidence" className="flex flex-col">{c.evidence_urls.map((url) => <a key={url} href={url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-night">{url}</a>)}</span>],
       ]} />
     </AdminItem>
   )
@@ -67,6 +68,8 @@ function List() {
   const [typed, setTyped] = useState('')
   const [name, setName] = useState('')
   const [offset, setOffset] = useState(0)
+  // 掲載は変えられたが、操作の記録に失敗したとき。変えた会社はこの一覧から消えるので、上に出す
+  const [unlogged, setUnlogged] = useState<string | null>(null)
   const { data: regions } = useLoad(useCallback(() => apiFetch<{ regions: Region[] }>('/api/regions?country=JP&level=prefecture').then((d) => d.regions), []))
   const load = useCallback(() => apiFetch<Page>(`/api/admin/companies?${new URLSearchParams({ state, service, area, q: name, offset: String(offset) })}`), [state, service, area, name, offset])
   const { data, error, reload } = useLoad(load)
@@ -90,8 +93,9 @@ function List() {
         <TextField label="会社名" maxLength={100} value={typed} onChange={(e) => setTyped(e.target.value)} />
         <Button type="submit" variant="outline">検索</Button>
       </form>
+      <ErrorNote>{unlogged}</ErrorNote>
       {error ? <ErrorNote>読み込めませんでした。画面を開き直してください。</ErrorNote> : !data ? <Spinner /> : data.companies.length === 0 ? <Lead>該当する会社はありません。</Lead> : (
-        <div className="pt-6"><AdminList>{data.companies.map((c) => <Company key={c.id} c={c} areaName={areaName(c.area_code)} onChanged={reload} />)}</AdminList></div>
+        <div className="pt-6"><AdminList>{data.companies.map((c) => <Company key={c.id} c={c} areaName={areaName(c.area_code)} onChanged={async (message) => { setUnlogged(message); await reload() }} />)}</AdminList></div>
       )}
       <div className="flex gap-4">
         {offset > 0 && <Button variant="outline" onClick={() => setOffset(Math.max(0, offset - 50))}>前の50件</Button>}
@@ -102,5 +106,5 @@ function List() {
 }
 
 export default function AdminCompaniesPage() {
-  return <AdminShell title="会社の一覧" tip="相談の内容に合うサービスがあるときに、支援団体と一緒に表示する会社です。緊急の相談、機微(慎重な扱いが必要)の相談、18歳未満の人の相談には表示しません。"><List /></AdminShell>
+  return <AdminShell title="会社の一覧" tip="相談の内容に合うサービスがあるときに、相談者の画面で支援団体と一緒に表示する会社です。AI が会社の公開サイトを調べて一覧にし、会社名と所在地だけを国税庁のデータと照合しています。緊急の相談、慎重な扱いが必要な相談(機微)、18歳未満の人の相談には表示しません。"><List /></AdminShell>
 }

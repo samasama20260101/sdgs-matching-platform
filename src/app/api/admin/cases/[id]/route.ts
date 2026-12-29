@@ -16,6 +16,8 @@ import { withoutUnchoosable } from '@/lib/server/offerStanding'
 import { entryNotes, mayTell } from '@/lib/domain/tellReferral'
 import { loadAddenda, loadOutcome } from '@/lib/server/caseAddenda'
 import { logAdminCaseView } from '@/lib/server/caseViewLog'
+import { companyListingsEnabled } from '@/lib/companyListingsEnabled'
+import { loadCompanyRecord } from '@/lib/server/companyListings'
 import { sendLeadNoticesSoon } from '@/lib/server/leadNotices'
 import { escalateSoon } from '@/lib/server/unmatchedCases'
 
@@ -32,20 +34,22 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   if (!c) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const [indicators, offers, referrals, region, suggestions, municipality, addenda, outcome] = await Promise.all([
+  const [indicators, offers, referrals, region, suggestions, municipality, addenda, outcome, companies] = await Promise.all([
     supabaseAdmin.from('case_indicators').select('indicator_code, source, status, confidence, reason').eq('case_id', id).order('created_at', { ascending: true }),
     supabaseAdmin.from('offers').select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, created_at').eq('case_id', id).order('created_at', { ascending: true }),
     supabaseAdmin.from('case_referrals').select('id, status, consented_at, handled_at, handled_by_user_id, directory_entries(name, phone, kind, website_url, visibility, verification_status)').eq('case_id', id).order('consented_at', { ascending: true }),
     c.region_code ? supabaseAdmin.from('regions').select('name_local').eq('code', c.region_code).maybeSingle() : Promise.resolve({ data: null, error: null }),
     // 相談者に提案した支援団体(#138)
-    supabaseAdmin.from('case_suggestions').select('rank, reason, method, directory_entries(name, phone, website_url)').eq('case_id', id).order('rank', { ascending: true }),
+    supabaseAdmin.from('case_suggestions').select('directory_entry_id, rank, reason, method, directory_entries(name, phone, website_url)').eq('case_id', id).order('rank', { ascending: true }),
     c.municipality_code ? supabaseAdmin.from('municipalities').select('name').eq('code', c.municipality_code).maybeSingle() : Promise.resolve({ data: null, error: null }),
     // 届けたあとの書き足し(#193)
     loadAddenda(id).then((rows) => ({ data: rows, error: null }), (error: unknown) => ({ data: null, error })),
     // 解決のあとの経過(v2_49)
     loadOutcome(id).then((row) => ({ data: row, error: null }), (error: unknown) => ({ data: null, error })),
+    // 選んだサービスの種類と、相談者に見せた会社(#207)
+    companyListingsEnabled() ? loadCompanyRecord(id).then((row) => ({ data: row, error: null }), (error: unknown) => ({ data: null, error })) : { data: null, error: null },
   ])
-  const failed = indicators.error ?? offers.error ?? referrals.error ?? region.error ?? suggestions.error ?? municipality.error ?? addenda.error ?? outcome.error
+  const failed = indicators.error ?? offers.error ?? referrals.error ?? region.error ?? suggestions.error ?? municipality.error ?? addenda.error ?? outcome.error ?? companies.error
   if (failed) {
     console.error('[api/admin/cases/[id]]', failed)
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
@@ -140,10 +144,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       const teller = (users.data ?? []).find((u) => u.id === r.handled_by_user_id)
       return { id: r.id, status: r.status, consentedAt: r.consented_at, toldAt: r.handled_at, toldBy: teller?.display_name ?? null, name: e?.name ?? '—', phone: e?.phone ?? null, website: e?.website_url ?? null, ...(e && entryNotes(e)) }
     }),
-    suggestions: (suggestions.data ?? []).map((r) => {
+    // 会社を入れるために相談者に見せていない団体は、提案したものとして並べない
+    suggestions: (suggestions.data ?? []).filter((r) => companies.data?.organizationIds?.includes(r.directory_entry_id as string) ?? true).map((r) => {
       const e = r.directory_entries as unknown as { name: string; phone: string | null; website_url: string | null } | null
       return { rank: r.rank as number, reason: (r.reason as string | null) ?? null, method: r.method as string, name: e?.name ?? '—', phone: e?.phone ?? null, website: e?.website_url ?? null }
     }),
+    // 会社と関係のある相談にだけ付ける
+    ...(companies.data ? { companies: { service: companies.data.service, chosenAt: companies.data.chosenAt, shown: companies.data.shown } } : {}),
   })
 }
 

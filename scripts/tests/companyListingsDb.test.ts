@@ -3,7 +3,7 @@
 // 会社の名前はすべて架空。偽物は AI とログインだけ
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { recruitmentDb, id, P } from './recruitmentFixture'
+import { recruitmentDb, id, OTHER_ORG, P } from './recruitmentFixture'
 import { callApi, stubModules, supabaseOn } from './apiOnPostgres'
 import { importCompanies } from '../companyImport'
 import { companyListFile } from '../../src/lib/domain/companyImport'
@@ -16,6 +16,9 @@ const CASE = id(51)
 const ORGS = [id(71), id(72), id(73)]
 let tables: string[] = []
 let broken: string | null = null
+// 種類を選ぶ AI を待つあいだに起きること・操作の記録だけが失敗すること
+let whileChoosing = () => undefined as unknown
+let refuseAudit = false
 // 提案の候補を引く所と、提案と台帳をつなぐ所だけは、supabase-js の形を SQL に直せないので、ここで形を合わせる
 const client = {
   ...base,
@@ -24,8 +27,9 @@ const client = {
     tables.push(table)
     if (table === broken) throw new Error('つながらない')
     const q = base.from(table)
+    if (table === 'audit_logs' && refuseAudit) return { insert: async () => ({ error: { code: 'X', message: '断られた' } }) }
     if (table === 'directory_entries') return Object.assign(q, { or: () => q, overlaps: () => q })
-    if (table === 'case_suggestions') return Object.assign(q, { select: (columns?: string) => (columns?.includes('entry:') ? base.from('(SELECT s.*, to_json(d) AS entry FROM case_suggestions s JOIN directory_entries d ON d.id = s.directory_entry_id) saved') : q) })
+    if (table === 'case_suggestions') return Object.assign(q, { select: (columns?: string) => (columns?.includes('directory_entries(') ? base.from('(SELECT s.*, to_json(d) AS entry, to_json(d) AS directory_entries FROM case_suggestions s JOIN directory_entries d ON d.id = s.directory_entry_id) saved') : q) })
     return q
   },
 }
@@ -33,19 +37,24 @@ const reason = (n: number) => `この相談に合う見本の理由${n}`
 let ai: { task: string; user: string }[] = []
 let service: unknown = 'MOVING'
 let admin = true
+// 代理登録をした団体の人として開く
+let proxy = false
 const { runAfter } = stubModules({
   'server-only': {},
   '@/lib/supabase/server': { supabaseAdmin: client },
   '@/lib/api/auth': {
-    requireActiveAppUser: async () => ({ appUser: { id: P.相談者 }, aal: 'aal2', consents: { supporter: true } }),
+    requireActiveAppUser: async () => ({ appUser: { id: proxy ? P.他団体の管理者 : P.相談者 }, aal: 'aal2', consents: { supporter: true } }),
     requireAuthUser: async () => ({ authUser: { id: admin ? P.運営 : P.相談者, email: 'a@example.com' }, aal: 'aal2' }),
     requireAdmin: async () => (admin ? { appUser: { id: P.運営 } } : { response: Response.json({ error: 'Forbidden' }, { status: 403 }) }),
   },
+  // 代理登録をした団体の、承認済みのメンバー
+  '@/lib/faces': { canSupportNow: async () => true, loadFaces: async () => ({ organizations: proxy ? [{ kind: 'ORGANIZATION', organizationId: OTHER_ORG, supporter: true, canSupport: true, keepsOngoing: true }] : [], individual: null }) },
   '@/lib/ai/client': {
     isEmbeddingConfigured: () => false,
     generateJson: async (task: string, prompt: { user: string }) => {
       ai.push({ task, user: prompt.user })
       if (task === 'company_need') {
+        whileChoosing()
         if (service === 'THROW') throw new Error('落ちた')
         if (service instanceof Error) return { ok: false, code: 'TIMEOUT' }
         return { ok: true, provider: 'x', model: 'm', json: { service } }
@@ -80,15 +89,18 @@ beforeEach(async () => {
   db.people()
   setOn(true)
   admin = true
+  proxy = false
   broken = null
+  whileChoosing = () => undefined
+  refuseAudit = false
   service = 'MOVING'
   picked = [1, 2, 3]
   classified = {}
   // people() は団体の表を空にするので、団体につながる台帳の行も消える
-  ok(`TRUNCATE company_listings, case_company_needs;
+  ok(`TRUNCATE company_listings, case_company_needs, case_shown_suggestions;
     INSERT INTO directory_entries (id, entry_key, kind, categories, name, address_precision, service_scope, service_codes, prefecture_code, source_id, source_url, license, verification_status, accepts_consultation, consult_indicators, consult_subjects, consult_channels, consult_summary) VALUES
-      ${ORGS.map((x, i) => `('${x}', 'k${i}', 'ORGANIZATION', '{NPO}', '見本の団体${i + 1}', 'NONE', 'NATIONWIDE', '{}', 'JP-13', 's', 'https://source.example/', 'x', 'SOURCE_OFFICIAL', 'YES', '{11.1}', '{PERSON,COMPANY,COMMUNITY}', '{PHONE}', '要約')`).join(', ')};
-    INSERT INTO cases (id, title, description_free, owner_user_id, status, display_id, subject_type, region_country, region_code, urgency, is_sensitive, is_minor, intake_qna, locale, created_at) VALUES ('${CASE}', '題', '引っ越しの荷物を運べない。電話は 090-1234-5678', '${P.相談者}', 'OPEN', 'C-1', 'PERSON', 'JP', 'JP-13', 'Medium', false, false, '{"indicators":["11.1"],"indicator_source":"AI"}', 'ja', now() - interval '1 hour')`)
+      ${ORGS.map((x, i) => `('${x}', 'k${i}', 'ORGANIZATION', '{NPO}', '見本の団体${i + 1}', 'NONE', 'NATIONWIDE', '{}', 'JP-13', 's', 'https://source.example/', 'x', 'SOURCE_OFFICIAL', 'YES', '{17.6.1}', '{PERSON,COMPANY,COMMUNITY}', '{PHONE}', '要約')`).join(', ')};
+    INSERT INTO cases (id, title, description_free, owner_user_id, status, display_id, subject_type, region_country, region_code, urgency, is_sensitive, is_minor, intake_qna, locale, created_at) VALUES ('${CASE}', '題', '引っ越しの荷物を運べない。電話は 090-1234-5678', '${P.相談者}', 'OPEN', 'C-1', 'PERSON', 'JP', 'JP-13', 'Medium', false, false, '{"indicators":["17.6.1"],"indicator_source":"AI"}', 'ja', now() - interval '1 hour')`)
   await importAll([listing(1), listing(2), listing(3, { area: 'JP' }), listing(4, { area: 'JP-14' }), listing(5, { service: 'PRINTING' })])
   ai = []
   tables = []
@@ -99,8 +111,9 @@ const open = async () => (await callApi('cases/[id]/referrals', 'GET', { params:
 const shown = async () => { const b = await open(); return [...b.suggestions.map((s) => s.name.replace('見本の団体', '団体')), ...(b.companies ?? []).map(() => '会社')].join(' ') }
 const need = () => ok('SELECT string_agg(service_key, \',\') FROM case_company_needs')
 const set = (columns: string) => ok(`UPDATE cases SET ${columns} WHERE id = '${CASE}'`)
-const again = () => ok(`UPDATE cases SET suggestions_generated_at = NULL WHERE id = '${CASE}'; DELETE FROM case_suggestions`)
-const COMPANY_TABLES = ['company_listings', 'case_company_needs']
+// 提案を初めから作り直す(新しく届いた相談と同じにする)
+const again = () => ok(`UPDATE cases SET suggestions_generated_at = NULL WHERE id = '${CASE}'; DELETE FROM case_suggestions; DELETE FROM case_shown_suggestions`)
+const COMPANY_TABLES = ['company_listings', 'case_company_needs', 'case_shown_suggestions']
 
 test('設定が無い環境では、答え・AI の呼び出し・読み書きする表が、機能のなかったときと同じ。選んだ種類が残っていても出さない', { skip }, async () => {
   const card = (n: number) => ({ id: ORGS[n - 1], kind: 'ORGANIZATION', name: `見本の団体${n}`, reason: reason(n), channels: ['PHONE'], area: { kind: 'NATIONWIDE' }, phone: null, website: null, hours: null, unregistered: true, canShare: true, attribution: null, sourceUrl: 'https://source.example/' })
@@ -114,7 +127,7 @@ test('設定が無い環境では、答え・AI の呼び出し・読み書き�
     tables = []
     assert.deepEqual(await open(), before)
     assert.deepEqual(ai.map((a) => a.task), ['suggest'])
-    assert.deepEqual(tables.filter((t) => COMPANY_TABLES.includes(t) || t === 'case_referrals'), [])
+    assert.deepEqual(tables.filter((t) => COMPANY_TABLES.includes(t) || t === 'case_referrals' || t === 'case_indicators'), [])
   }
   setOn(false)
   // 運営の画面と API・/api/me にも出ない
@@ -163,7 +176,7 @@ test('種類が要らない・合う会社がない・AI が使えない・壊�
 })
 
 test('緊急・機微・18歳未満・海外・都道府県なしの相談と、病気やもめごとの個人の相談では、種類を選ぶ AI を呼ばない', { skip }, async () => {
-  for (const columns of ["urgency = 'High'", 'is_sensitive = true', 'is_minor = true', "region_country = 'US', region_code = NULL", 'region_code = NULL', `intake_qna = '{"indicators":["3.8"]}'`, `intake_qna = '{"indicators":["11.1","16.1"]}'`]) {
+  for (const columns of ["urgency = 'High'", 'is_sensitive = true', 'is_minor = true', "region_country = 'US', region_code = NULL", 'region_code = NULL', `intake_qna = '{"indicators":["3.8"]}'`, `intake_qna = '{"indicators":["17.6.1","16.3.3"]}'`]) {
     set("urgency = 'Medium', is_sensitive = false, is_minor = false, region_country = 'JP', region_code = 'JP-13', subject_type = 'PERSON'")
     set(columns)
     again()
@@ -175,13 +188,119 @@ test('緊急・機微・18歳未満・海外・都道府県なしの相談と、
   }
 })
 
+// 検証(2026-12-29)で見つかった抜け。種類を選ぶ AI が会社を選んでも、決まりで止まること
+test('個人の相談は、会社に頼めば片付くことがある困りごとだけが付いているときにだけ出す。外の番号が 1 つでもある・番号が無い相談には出さない', { skip }, async () => {
+  for (const codes of [['4.1.2'], ['4.2.1'], ['8.7.1'], ['11.7.2'], ['17.3.2'], ['11.1.1'], ['17.6.1', '4.1.2'], ['9.9.9'], []]) {
+    set(`intake_qna = '${JSON.stringify({ indicators: codes })}'`)
+    again()
+    ai = []
+    assert.equal((await open()).companies, undefined, codes.join())
+    assert.ok(!ai.some((a) => a.task === 'company_need'), codes.join())
+  }
+})
+
+test('運営が指標の仕分けで足した・確定した番号も、同じ判定にかける。運営が外した番号は数えない', { skip }, async () => {
+  const decide = (code: string, decision: string) => ok(`SELECT decide_case_indicator('${CASE}', '${code}', '${decision}', '${P.運営}')`, 'service_role')
+  ok(`INSERT INTO case_indicators (case_id, indicator_code, source) VALUES ('${CASE}', '17.6.1', 'AI')`)
+  assert.equal(await shown(), '団体1 団体2 会社')
+  decide('17.6.1', 'CONFIRM')
+  assert.equal(await shown(), '団体1 団体2 会社')
+  decide('4.1.2', 'ADD')
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  // 外の番号が、運営に外されていれば出す
+  ok('DELETE FROM case_indicators')
+  set(`intake_qna = '{"indicators":["17.6.1","4.1.2"]}'`)
+  ok(`INSERT INTO case_indicators (case_id, indicator_code, source) VALUES ('${CASE}', '17.6.1', 'AI'), ('${CASE}', '4.1.2', 'AI')`)
+  again()
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  decide('4.1.2', 'REJECT')
+  again()
+  assert.equal(await shown(), '団体1 団体2 会社')
+  // すべて外されたら、番号が無い相談と同じ
+  decide('17.6.1', 'REJECT')
+  assert.equal(await shown(), '団体1 団体2 団体3')
+})
+
+test('提案を作るのを待つあいだに機微に上がった相談には、その応答から会社を出さない', { skip }, async () => {
+  whileChoosing = () => set('is_sensitive = true')
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  assert.equal(need(), 'MOVING')
+})
+
+test('運営が掲載をやめた会社を戻しても・一覧に戻っても、そのあいだに出した 3 つ目の団体を会社に替えない', { skip }, async () => {
+  await importAll([listing(1)])
+  assert.equal(await shown(), '団体1 団体2 会社')
+  const [{ id: target }] = await list()
+  const change = (json: unknown) => callApi('admin/companies/[id]', 'PATCH', { params: { id: target }, json })
+  await change({ action: 'HIDE', reason: '苦情' })
+  await change({ action: 'SHOW' })
+  // だれも開いていないあいだに戻したなら、見え方は変わらない
+  assert.equal(await shown(), '団体1 団体2 会社')
+  await change({ action: 'HIDE', reason: '苦情' })
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  await change({ action: 'SHOW' })
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  again()
+  await importAll([listing(9, { service: 'PRINTING' })])
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  await importAll([listing(1)])
+  assert.equal(await shown(), '団体1 団体2 団体3')
+})
+
+type AdminView = { suggestions: { name: string }[]; companies?: { service: string | null; chosenAt: string; shown: { name: string; service: string; state: string; firstShownAt: string }[] } }
+const adminView = async () => (await callApi('admin/cases/[id]', 'GET', { params: { id: CASE } })).body as unknown as AdminView
+test('運営の相談の画面: 選んだ種類と、実際に見せた会社・団体だけが並ぶ。会社を止めたあとも、見せたことが分かる', { skip }, async () => {
+  await importAll([listing(1)])
+  const { generateSuggestions } = (await import('../../src/lib/server/suggestions')) as typeof import('../../src/lib/server/suggestions')
+  await generateSuggestions(CASE)
+  // 作っただけで、相談者はまだ開いていない
+  let view = await adminView()
+  assert.deepEqual([view.suggestions, view.companies!.service, view.companies!.shown], [[], 'MOVING', []])
+  await open()
+  view = await adminView()
+  assert.deepEqual(view.suggestions.map((s) => s.name), ['見本の団体1', '見本の団体2'])
+  assert.deepEqual(view.companies!.shown.map((x) => [x.name, x.service, x.state]), [['見本会社1', 'MOVING', 'SHOWN']])
+  await callApi('admin/companies/[id]', 'PATCH', { params: { id: (await list())[0].id }, json: { action: 'HIDE', reason: '苦情' } })
+  await open()
+  view = await adminView()
+  assert.deepEqual(view.suggestions.map((s) => s.name), ['見本の団体1', '見本の団体2', '見本の団体3'])
+  assert.deepEqual(view.companies!.shown.map((x) => [x.name, x.state]), [['見本会社1', 'HIDDEN']])
+  // 会社と関係のない相談と、設定が無い環境では、今までどおり
+  service = 'NONE'
+  again()
+  await open()
+  view = await adminView()
+  assert.deepEqual([view.suggestions.length, 'companies' in view], [3, false])
+  setOn(false)
+  tables = []
+  assert.ok(!('companies' in (await adminView())))
+  assert.deepEqual(tables.filter((t) => COMPANY_TABLES.includes(t)), [])
+})
+
+test('掲載をやめた記録を残せなかったときは、止めたうえで、残せなかったことを返す', { skip }, async () => {
+  const [{ id: target }] = await list()
+  refuseAudit = true
+  const r = await callApi('admin/companies/[id]', 'PATCH', { params: { id: target }, json: { action: 'HIDE', reason: '苦情' } })
+  assert.deepEqual([r.status, r.body], [200, { ok: true, changed: 1, logged: false }])
+  assert.equal(ok('SELECT count(hidden_at) FROM company_listings'), '1')
+})
+
+test('代理で登録し、本人がまだ引き継いでいない相談には出さない。種類を選ぶ AI も呼ばない', { skip }, async () => {
+  set(`owner_user_id = NULL, assignee_user_id = '${P.他団体の管理者}', proxy_organization_id = '${OTHER_ORG}', entry_channel = 'PROXY'`)
+  proxy = true
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  assert.deepEqual([need(), ai.map((a) => a.task)], ['', ['suggest']])
+})
+
 test('会社を出していた相談が、運営の操作などで緊急・機微・18歳未満に上がるか、受付中でなくなると、開いた画面から会社が消える', { skip }, async () => {
   assert.equal(await shown(), '団体1 団体2 会社')
-  for (const [up, down] of [['is_sensitive = true', 'is_sensitive = false'], ["urgency = 'High'", "urgency = 'Medium'"], ['is_minor = true', 'is_minor = false'], [`intake_qna = '{"indicators":["3.8"]}'`, `intake_qna = '{"indicators":["11.1"]}'`]]) {
+  for (const [up, down] of [['is_sensitive = true', 'is_sensitive = false'], ["urgency = 'High'", "urgency = 'Medium'"], ['is_minor = true', 'is_minor = false'], [`intake_qna = '{"indicators":["3.8.2"]}'`, `intake_qna = '{"indicators":["17.6.1"]}'`]]) {
     set(up)
-    // 会社のために出していなかった団体が戻る
+    // 会社のために出していなかった団体が戻る。一度出したら、条件が戻っても会社に替えない
     assert.equal(await shown(), '団体1 団体2 団体3', up)
     set(down)
+    assert.equal(await shown(), '団体1 団体2 団体3', down)
+    again()
     assert.equal(await shown(), '団体1 団体2 会社', down)
   }
   const { status } = await callApi('admin/cases/[id]', 'PATCH', { params: { id: CASE }, json: { sensitive: true } })
@@ -203,7 +322,6 @@ test('支援団体が 0 件で会社だけが出ていた相談に、命や暴�
 })
 
 test('「運営から伝えてもらう」を選んだ団体は、会社があっても必ず残る', { skip }, async () => {
-  assert.equal(await shown(), '団体1 団体2 会社')
   const ask = (n: number) => ok(`INSERT INTO case_referrals (case_id, directory_entry_id) VALUES ('${CASE}', '${ORGS[n - 1]}')`)
   ask(3)
   assert.equal(await shown(), '団体1 団体3 会社')
@@ -252,16 +370,16 @@ test('運営の画面: 種類・地域・名前で絞る。掲載をやめると
   for (const json of [{ action: 'HIDE' }, { action: 'HIDE', reason: '  ' }, { action: 'HIDE', reason: 'あ'.repeat(501) }, { action: 'DELETE' }, null]) assert.equal((await change(json)).status, 400)
   assert.equal((await change({ action: 'SHOW' }, id(99))).status, 404)
   assert.equal((await change({ action: 'SHOW' }, 'x')).status, 404)
-  assert.deepEqual((await change({ action: 'HIDE', reason: ' 苦情 ' })).body, { ok: true, changed: 2 })
+  assert.deepEqual((await change({ action: 'HIDE', reason: ' 苦情 ' })).body, { ok: true, changed: 2, logged: true })
   assert.deepEqual((await list('?state=HIDDEN')).map((c) => c.name), ['見本会社1', '見本会社1'])
   // 2 回押しても、記録は 1 回
-  assert.deepEqual((await change({ action: 'HIDE', reason: '別の理由' })).body, { ok: true, changed: 0 })
+  assert.deepEqual((await change({ action: 'HIDE', reason: '別の理由' })).body, { ok: true, changed: 0, logged: true })
   const logs = () => ok(`SELECT string_agg(concat_ws(' ', action, actor_user_id, metadata->>'reason', metadata->>'rows'), ',' ORDER BY created_at) FROM audit_logs`)
   assert.equal(logs(), `admin.company_hide ${P.運営} 苦情 2`)
   // 相談の画面からも、すぐ消える
   set("region_code = 'JP-13'")
   assert.equal((await open()).companies![0].name, '見本会社2')
-  assert.deepEqual((await change({ action: 'SHOW' })).body, { ok: true, changed: 2 })
+  assert.deepEqual((await change({ action: 'SHOW' })).body, { ok: true, changed: 2, logged: true })
   assert.equal(logs(), `admin.company_hide ${P.運営} 苦情 2,admin.company_show ${P.運営} 2`)
 })
 

@@ -235,7 +235,7 @@
     "companies": {
       "label": "Empresas que puedes contratar",
       "tipLabel": "Sobre estas empresas",
-      "tip": "La IA encontró estas empresas en sitios web públicos y samasama las revisó antes de incluirlas. No las recomendamos ni las garantizamos. No recibimos comisiones de estas empresas. Verificamos los nombres y las direcciones con datos de la Agencia Nacional de Impuestos de Japón.",
+      "tip": "La IA elaboró esta lista de empresas a partir de sus sitios web públicos. Esto no es una recomendación ni una garantía. No recibimos de ellas ninguna comisión por mostrarlas aquí. Solo verificamos los nombres y las direcciones, con datos de la Agencia Nacional de Impuestos de Japón.",
       "company": "Empresa",
       "paid": "Puede tener un costo",
       "nationwide": "Atiende en todo Japón",

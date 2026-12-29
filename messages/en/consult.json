@@ -235,7 +235,7 @@
     "companies": {
       "label": "Companies you can hire",
       "tipLabel": "About these companies",
-      "tip": "AI found these companies on public websites, and samasama checked them before listing them. We do not recommend or guarantee them. We receive no referral fees from them. We checked their names and addresses against data from Japan's National Tax Agency.",
+      "tip": "AI made this list of companies by looking at their public websites. This is not a recommendation or a guarantee. We receive no referral fees from these companies. We checked only their names and addresses, using data from Japan's National Tax Agency.",
       "company": "Company",
       "paid": "May charge a fee",
       "nationwide": "Serves all of Japan",

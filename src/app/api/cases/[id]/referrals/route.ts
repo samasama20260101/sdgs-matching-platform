@@ -18,8 +18,7 @@ import { loadAddenda } from '@/lib/server/caseAddenda'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { companyListingsEnabled } from '@/lib/companyListingsEnabled'
 import { NATIONWIDE } from '@/lib/domain/companyServices'
-import { placeCompanies } from '@/lib/domain/companySuggestion'
-import { companiesForCase, type CompanyListing } from '@/lib/server/companyListings'
+import { placeSuggestions, type CompanyListing } from '@/lib/server/companyListings'
 
 // 届けた直後・書き足した直後は応答のあとの処理が提案を作っているので、この間は画面に待ってもらう(その場で二重に AI を呼ばない)
 const PENDING_WINDOW_MS = 45_000
@@ -51,15 +50,10 @@ function presentSuggestion(s: Pick<SavedSuggestion, 'reason'>, e: NonNullable<Sa
 }
 
 // 相談に添える会社と、会社を入れるために出さない団体。会社を読めなくても、団体の提案はそのまま出す
-async function withCompanies(c: Parameters<typeof companiesForCase>[0], saved: SavedSuggestion[]): Promise<{ saved: SavedSuggestion[]; companies: CompanyListing[] }> {
+async function withCompanies(caseId: string, saved: SavedSuggestion[]): Promise<{ saved: SavedSuggestion[]; companies: CompanyListing[] }> {
   if (!companyListingsEnabled()) return { saved, companies: [] }
   try {
-    const ordered = await companiesForCase(c)
-    if (ordered.length === 0) return { saved, companies: [] }
-    const { data: asked, error } = await supabaseAdmin.from('case_referrals').select('directory_entry_id').eq('case_id', c.id).neq('status', 'WITHDRAWN')
-    if (error) throw error
-    const entries = saved.flatMap((s) => (s.entry ? [{ id: s.entry.id, s }] : []))
-    const placed = placeCompanies(entries, new Set((asked ?? []).map((r) => r.directory_entry_id as string)), ordered)
+    const placed = await placeSuggestions(caseId, saved.flatMap((s) => (s.entry ? [{ id: s.entry.id, s }] : [])))
     return { saved: placed.organizations.map((o) => o.s), companies: placed.companies }
   } catch (e) {
     console.error('[api/referrals] companies:', e)
@@ -111,7 +105,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     : null
   // 都道府県の名前は 2 回に分けて取る(AGENTS.md: regions は JOIN しない)
   const entries = [...saved.flatMap((s) => (s.entry ? [s.entry] : [])), ...(general ? [general.entry] : [])]
-  const { saved: shown, companies } = await withCompanies(c, saved)
+  const { saved: shown, companies } = await withCompanies(id, saved)
   const codes = [...new Set([...entries.flatMap((e) => (e.prefecture_code ? [e.prefecture_code] : [])), ...companies.map((x) => x.area_code).filter((code) => code !== NATIONWIDE)])]
   const { data: regionRows } = codes.length > 0 ? await supabaseAdmin.from('regions').select('code, name_local, name_en').in('code', codes) : { data: [] }
   const regionNames = new Map(((regionRows ?? []) as (RegionName & { code: string })[]).map((r) => [r.code, r]))

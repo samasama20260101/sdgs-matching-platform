@@ -1,5 +1,5 @@
 // 運営｜会社の掲載をやめる・戻す(#207)。PATCH { action: 'HIDE', reason } | { action: 'SHOW' }
-// 同じ会社は、種類と地域がいくつあってもまとめて変わる。止めた会社は、一覧を取り込み直しても戻らない。だれが・なぜは audit_logs に残す
+// 同じ会社は、種類と地域がいくつあってもまとめて変わる。止めた会社は、一覧を取り込み直しても戻らない。だれが・なぜは audit_logs に残す(残せなければ logged: false)
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/api/auth'
@@ -24,8 +24,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const body = schema.safeParse(await request.json().catch(() => null))
   if (!body.success) return NextResponse.json({ error: '入力内容を確認してください', code: 'INVALID' }, { status: 400 })
   try {
-    const changed = await setCompanyHidden(id, body.data.action === 'HIDE' ? body.data.reason : null, auth.appUser.id)
-    return changed === null ? notFound() : NextResponse.json({ ok: true, changed })
+    const result = await setCompanyHidden(id, body.data.action === 'HIDE' ? body.data.reason : null, auth.appUser.id)
+    return result === null ? notFound() : NextResponse.json({ ok: true, ...result })
   } catch (e) {
     console.error('[api/admin/companies/:id]', e)
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
