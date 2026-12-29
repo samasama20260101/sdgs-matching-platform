@@ -42,6 +42,25 @@ export function LinkRow({ href, note, children }: { href: string; note?: ReactNo
   )
 }
 
+// 押すと、その場で下に開く行(Rows の中)
+export function FoldRow({ title, summary, value, children }: { title: ReactNode; summary?: ReactNode; value?: ReactNode; children: ReactNode }) {
+  return (
+    <li>
+      <details className="group">
+        <summary className="flex min-h-[56px] cursor-pointer list-none items-center gap-4 py-2 text-body leading-[1.6] [&::-webkit-details-marker]:hidden">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span>{title}</span>
+            {summary && <span className="text-note text-mist">{summary}</span>}
+          </span>
+          {value}
+          <LineIcon name="down" size={20} className="shrink-0 group-open:rotate-180" />
+        </summary>
+        <div className="flex flex-col gap-4 pb-4">{children}</div>
+      </details>
+    </li>
+  )
+}
+
 // 前の画面へ戻るリンク
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return <Link href={href} className="-ml-1 inline-flex min-h-[44px] items-center gap-1 justify-self-start text-body text-mist no-underline hover:text-ink"><LineIcon name="back" size={20} />{children}</Link>

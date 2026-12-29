@@ -120,6 +120,9 @@ const USER_KEPT = [
   'must_change_password', 'is_featured', 'featured_order', 'parent_supporter_id', 'member_approved_at', 'is_legacy_supporter',
 ]
 
+// 退会すると trigger が空にし、空のままにする列(migrations/v2_53)
+const USER_CLEARED_BY_TRIGGER = ['contributions_seen_at']
+
 const setColumns = (sql: string) => [...sql.matchAll(/(?:^|,)\s*(\w+) = /g)].map((m) => m[1])
 
 test('相談の列は、残すか消すかをすべて決めてある', () => {
@@ -212,8 +215,11 @@ test('退会したあとの相談に、行を足させない表・申し出を�
 })
 
 test('利用者の列は、消すか残すかをすべて決めてある', () => {
-  assert.deepEqual([...columnsOf('users')].sort(), [...USER_ERASED, ...USER_KEPT].sort())
+  assert.deepEqual([...columnsOf('users')].sort(), [...USER_ERASED, ...USER_KEPT, ...USER_CLEARED_BY_TRIGGER].sort())
   for (const column of USER_ERASED) assert.ok(sets(updateOf(person, 'users'), column, 'NULL'), column)
+  const forget = v2.find((sql) => sql.includes('CREATE TRIGGER forget_contributions_seen'))!
+  assert.match(forget, /BEFORE UPDATE ON users\s+FOR EACH ROW WHEN \(NEW\.withdrawn_at IS NOT NULL\)/)
+  for (const column of USER_CLEARED_BY_TRIGGER) assert.match(forget, new RegExp(`NEW\\.${column} := NULL;`))
 })
 
 test('退会したあとに書き換えさせない trigger は、相談の中身と、消した利用者の列をすべて守る', () => {

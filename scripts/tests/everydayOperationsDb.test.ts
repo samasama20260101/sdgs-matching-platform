@@ -1,12 +1,12 @@
 // 移行(migrations/)をすべて流した DB で、アプリと同じ service_role として、いつもの操作を動かす。実行: npm run test:units
 // 一部の移行だけの DB や、持ち主(root)で動かすテストでは、あとの移行が権限を外したことに気づけない(#275 で見逃した)。
-// v2_45〜v2_52 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
+// v2_45〜v2_53 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { recruitmentDb, id, today, COORDINATOR, JOB, ORG, OTHER_ORG, P } from './recruitmentFixture'
-import { undoCompanyListings, undoContractEnd, undoLeadNotices, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
+import { undoCompanyListings, undoContractEnd, undoContributionsSeen, undoLeadNotices, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
 
 const db = recruitmentDb('everydayOperationsDb', 55452)
 const { skip, ok } = db
@@ -140,6 +140,15 @@ const COMPANY_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
   '種類を選んだ相談の人の退会(相談の内容も消す)': [`${PERSONAL}; ${need('MOVING')}; SELECT withdraw_person('${P.相談者}', '{}', true, false)`, needs, ''],
   '退会した相談には、あとから種類が入らない': [`${PERSONAL}; SELECT withdraw_person('${P.相談者}', '{}', false, false); ${need('MOVING')}`, needs, ''],
 }
+// 社会貢献の記録で、届いたことを見せた印を進める(v2_53)。列がある DB でだけ動かす。流す SQL は src/lib/server/contributions.ts の markContributionsSeen と同じ
+const seeUntil = (at: string) => `UPDATE users SET contributions_seen_at = '${at}' WHERE id = '${P.花子}' AND contributions_seen_at < '${at}'`
+const seenUntil = () => ok(`SELECT coalesce(to_char(contributions_seen_at AT TIME ZONE 'UTC', 'YYYY-MM-DD'), 'なし') FROM users WHERE id = '${P.花子}'`)
+const SEEN_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
+  '印は進むだけで、戻らない': [`${seeUntil('2099-01-02T00:00:00Z')}; ${seeUntil('2099-01-01T00:00:00Z')}`, seenUntil, '2099-01-02'],
+  '登録した人には、登録した時刻が入る': [`INSERT INTO users (id, auth_user_id, role, display_name) VALUES ('${id(90)}', '${id(90)}', 'PERSON', 'よびな')`, () => ok(`SELECT contributions_seen_at > now() - interval '1 minute' FROM users WHERE id = '${id(90)}'`), 't'],
+  '退会すると印も消え、あとから入らない(記録は残す)': [`SELECT withdraw_person('${P.花子}', '{}', false, false); UPDATE users SET contributions_seen_at = now() WHERE id = '${P.花子}'`, seenUntil, 'なし'],
+  '退会すると印も消える(記録も消す)': [`SELECT withdraw_person('${P.花子}')`, seenUntil, 'なし'],
+}
 function runAll(when: string) {
   for (const [name, [operation, state, expected]] of Object.entries(OPERATIONS)) {
     reset()
@@ -154,6 +163,12 @@ function runAll(when: string) {
     assert.deepEqual(state(), expected, `${when}: ${name}`)
   }
   if (ok("SELECT to_regprocedure('end_coordinator_contract(uuid, text, uuid)') IS NOT NULL") === 't') for (const [name, [operation, state, expected]] of Object.entries(CONTRACT_OPERATIONS)) {
+    reset()
+    const answer = db.sql(operation, 'service_role')
+    assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
+    assert.deepEqual(state(), expected, `${when}: ${name}`)
+  }
+  if (ok("SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'contributions_seen_at'") === '1') for (const [name, [operation, state, expected]] of Object.entries(SEEN_OPERATIONS)) {
     reset()
     const answer = db.sql(operation, 'service_role')
     assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
@@ -234,6 +249,15 @@ test('会社の一覧と、選んだ種類は、service_role だけが読み書�
   for (const [change, constraint] of [["website_url = 'http://example.com/'", 'website'], ["website_url = 'javascript:alert(1)'", 'website'], ["website_url = 'https://bank.example@example.com/'", 'website'], ["area_code = 'JP-48'", 'area'], ["area_code = 'US'", 'area'], ["corporate_number = '123'", 'number'], ['hidden_at = now()', 'hidden'], ["service_key = 'moving'", 'service']]) {
     assert.match(db.sql(`UPDATE company_listings SET ${change}`, 'service_role'), new RegExp(`company_listings_${constraint}`), change)
   }
+})
+
+test('v2_53 の戻し方を書いてあるとおりに流しても、いつもの操作が通る。流し直せる', { skip }, () => {
+  reset()
+  ok(undoContributionsSeen())
+  assert.equal(ok("SELECT count(*) FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'contributions_seen_at'"), '0')
+  runAll('v2_53 を戻したあと')
+  db.migrate('v2_53_contributions_seen.sql')
+  runAll('v2_53 を流し直したあと')
 })
 
 test('v2_52 の戻し方を書いてあるとおりに流しても、いつもの操作が通る。流し直せる', { skip }, () => {

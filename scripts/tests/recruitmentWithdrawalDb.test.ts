@@ -38,8 +38,8 @@ const OPERATIONS: Record<string, string> = {
 test('募集が 0 件のとき、どの操作も、この移行の前と同じ答え・同じ結果になる', { skip }, () => {
   // すべての表の中身(地域の一覧は除く)。時刻と、DB が付ける番号は、流すたびに変わるので伏せる
   const tables = old.ok(`SELECT string_agg(c.relname, ',' ORDER BY c.relname) FROM pg_class c WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname NOT IN ('municipalities', 'regions')`).split(',')
-  // v2_46 が contributions に足した列は、手伝いの記録のほかでは NULL。v2_47・v2_48 が足した知らせの印は、手伝いの募集とは関係がない(everydayOperationsDb.test.ts で見る)。v2_51 が契約に足した列は、ここの操作では NULL のまま(値が入れば、ここで落ちる)
-  const steady = (row: string) => row.replace(', "recruitment_application_id": null', '').replace(/, "(end_reason|terms_version|terms_url|terms_agreed_at|end_notice_sent_at)": null/g, '').replace(/, "(lead_handed_at|lead_notified_at|told_notified_at)": (null|"[^"]*")/g, '').replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d[.\d]*([+-]\d\d(:\d\d)?)?/g, '時刻').replace(/(USR|ADM|ORG)-\d+/g, '番号').replace(/(?!00000000)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'id')
+  // v2_46 が contributions に足した列は、手伝いの記録のほかでは NULL。v2_47・v2_48 が足した知らせの印は、手伝いの募集とは関係がない(everydayOperationsDb.test.ts で見る)。v2_53 が users に足した、記録を見せた印も同じ。v2_51 が契約に足した列は、ここの操作では NULL のまま(値が入れば、ここで落ちる)
+  const steady = (row: string) => row.replace(', "recruitment_application_id": null', '').replace(/, "(end_reason|terms_version|terms_url|terms_agreed_at|end_notice_sent_at)": null/g, '').replace(/, "(lead_handed_at|lead_notified_at|told_notified_at|contributions_seen_at)": (null|"[^"]*")/g, '').replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d[.\d]*([+-]\d\d(:\d\d)?)?/g, '時刻').replace(/(USR|ADM|ORG)-\d+/g, '番号').replace(/(?!00000000)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'id')
   const all = tables.map((t) => `SELECT '${t} ' || to_jsonb(r)::text FROM ${t} r`).join(' UNION ALL ')
   const dump = (d: typeof db) => d.ok(all).split('\n').map(steady).sort()
   for (const [name, operation] of Object.entries(OPERATIONS)) {

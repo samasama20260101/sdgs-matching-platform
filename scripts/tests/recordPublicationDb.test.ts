@@ -37,7 +37,8 @@ stubModules({
   'next-intl/server': { getTranslations: words },
   'next/navigation': { notFound: () => { throw new NotFound() } },
   '@/components/app/AppShell': { AppHeader: box }, '@/components/app/Footer': { Footer: box },
-  '@/components/app/ui': { Heading: box, Lead: box, Rows: box, Screen: box, SectionLabel: box },
+  '@/components/app/ui': { Disclosure: box, Heading: box, Lead: box, Rows: box, Screen: box, SectionLabel: box },
+  '@/components/support/record/PublicGlobe': { PublicGlobe: (props: object) => createElement('i', null, JSON.stringify(props)) },
 })
 
 type Page = { default: (p: { params: Promise<{ locale: string; token: string }> }) => Promise<ReactElement>; generateMetadata: (p: { params: Promise<{ locale: string; token: string }> }) => Promise<unknown> }
@@ -67,7 +68,7 @@ before(() => {
     CREATE ROLE anon LOGIN; CREATE ROLE authenticated LOGIN; CREATE ROLE service_role LOGIN BYPASSRLS;
     CREATE TABLE users (id uuid PRIMARY KEY, role text DEFAULT 'PERSON', display_name text, real_name text, is_suspended boolean DEFAULT false, withdrawn_at timestamptz, age_years integer DEFAULT 40, age_base_date date DEFAULT '2026-12-01');
     CREATE TABLE organizations (id uuid PRIMARY KEY, name text);
-    CREATE TABLE cases (id uuid PRIMARY KEY, is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false);
+    CREATE TABLE cases (id uuid PRIMARY KEY, is_sensitive boolean DEFAULT false, is_minor boolean DEFAULT false, consultee_withdrawn_at timestamptz);
     CREATE TABLE contributions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, case_id uuid, organization_id uuid, kind text, recruitment_application_id uuid, indicator_codes text[] DEFAULT '{}', created_at timestamptz DEFAULT now())`)
   // 2 回流しても同じ
   db.migrate('v2_40_record_publications.sql')
@@ -117,7 +118,9 @@ test('公開ページと API と URL に、本人・団体・相談・日付・�
   assert.deepEqual(await findPublishedRecord(token), { resolvedCases: 3, thanks: 1, helped: 0, indicators: [{ code: '4.4.1', count: 1 }] })
   const text = (await html(token))!
   const meta = JSON.stringify(await (await page()).generateMetadata({ params: Promise.resolve({ locale: 'ja', token }) }))
-  assert.match(text, /4\.4\.1/)
+  assert.match(text, /4_4_1/)
+  // 地球に渡すのは件数だけ
+  assert.match(text, /<i>\{&quot;count&quot;:3\}<\/i>/)
   assert.match(meta, /"index":false/)
   const api = JSON.stringify([await publish(), await state()])
   const secrets = [ME, ORG, ...CASES, 'よびな', '本名', '見本くらし', '2026', '10月', '16.2.1', '16_2_1', '11.7.2', '11_7_2', '6.1.1', '6_1_1', '7.1.1', '7_1_1']

@@ -404,34 +404,23 @@
   },
   "contrib": {
     "title": "Mis contribuciones",
-    "thanks": "Agradecimientos",
-    "byIndicator": "Indicadores en los que ayudaste",
-    "records": "Registros",
-    "keepLabel": "Cómo se guardan los registros",
+    "thanks": "Agradecimientos recibidos",
     "keep": "Estos registros no incluyen el contenido de las consultas. Se mantienen aunque cambies de organización o te des de baja. Después de tu baja, se conservan separados de tu nombre.",
-    "noRecords": "Todavía no hay registros.",
-    "thanksArrived": "Agradecimiento de quien consultó",
-    "resolvedRecord": "{count, plural, =0 {Se resolvió una consulta} one {Se resolvió una consulta (# indicador confirmado)} other {Se resolvió una consulta (# indicadores confirmados)}}",
     "asMemberOf": "Como miembro de {name}",
     "asIndividual": "A título individual",
-    "mLabel": "Consultas que ayudaste a resolver",
+    "mLabel": "Consultas que ayudaste a resolver (una luz por cada una)",
     "unit": "",
-    "growth": "+{month} en los últimos 30 días ・ +{year} en el último año",
-    "howCountedLabel": "Cómo contamos",
+    "growth": "{count} en los últimos 30 días",
     "howCounted": "Contamos una a una las consultas resueltas, incluidas las que se marcan como resueltas automáticamente 14 días después de que quien apoya informe de ello. Una consulta de una empresa o de una comunidad también cuenta como una. Solo cuentan los indicadores confirmados por samasama, y los agradecimientos se cuentan aparte. Los indicadores se basan en los indicadores globales de los ODS, pero esta forma de contar es propia de samasama y no la ha establecido ni avalado las Naciones Unidas ni nadie más.",
-    "worldHint": "Toca un indicador para ver cuántas personas en el mundo enfrentan ese problema",
     "perIndicator": "{count}",
     "loadFailed": "No se pudo cargar. Inténtalo de nuevo más tarde",
-    "hiddenIndicators": "En las consultas sobre peligro para la vida, violencia o situaciones similares, y en las de menores de 18 años, los indicadores aparecen cuando completas la verificación en dos pasos en «Mi página».",
-    "hiddenIndicatorsNoAccess": "Como no eres miembro de una organización de apoyo, no se muestran los indicadores de las consultas sobre peligro para la vida, violencia o situaciones similares, ni los de las consultas de menores de 18 años.",
     "share": {
-      "title": "Publicar o guardar tu registro",
-      "empty": "Cuando se resuelva una consulta y tengas un registro, podrás publicarlo o guardar un certificado.",
-      "certificate": "Guardar un certificado",
-      "certificateNote": "Reúne tu registro en un certificado A4 que puedes imprimir o guardar como PDF. Puedes usarlo sin publicar.",
-      "emptyRecruit": "Tendrás un registro cuando se resuelva una consulta en la que ayudaste o cuando una organización de apoyo confirme tu participación. Entonces podrás publicarlo o guardar un certificado."
+      "certificate": "Guardar un certificado"
     },
     "publication": {
+      "row": "Página pública",
+      "rowOff": "No publicada",
+      "rowOn": "Registro público",
       "shown": "En la página pública aparece",
       "shownCases": "El número de consultas que ayudaste a resolver",
       "shownThanks": "El número de agradecimientos",
@@ -465,7 +454,52 @@
     },
     "helped": "Voluntariado",
     "helpedTimes": "{count, plural, one {# vez} other {# veces}}",
-    "helpedRecord": "Se registró tu ayuda en {name}"
+    "times": "{count}",
+    "guide": {
+      "label": "Cómo leer las luces",
+      "yellow": "Las luces amarillas son consultas por las que recibiste un agradecimiento.",
+      "white": "Las luces blancas también son consultas resueltas.",
+      "place": "La posición de una luz no tiene relación con el lugar de la consulta."
+    },
+    "empty": "Cuando se resuelva una consulta en la que ayudaste, aquí se encenderá una luz.",
+    "find": "Buscar consultas",
+    "problems": "Problemas que ayudaste a resolver",
+    "plain": "{count, plural, one {Una consulta resuelta} other {Consultas resueltas}}",
+    "solved": "El problema que se resolvió",
+    "resolvedOn": "Resuelta el {date}",
+    "resolvedThanked": "Resuelta el {date}, con un agradecimiento recibido",
+    "more": "Ver {count} más",
+    "world": "Unos {people} de personas en el mundo viven esta situación ({year})",
+    "dot": "Cada punto azul del globo representa a 1 millón de ellas.",
+    "basis": {
+      "derived": "Calculado con estadísticas {source}.",
+      "counted": "Según estadísticas {source}."
+    },
+    "sources": {
+      "worldBank": "del Banco Mundial",
+      "fao": "de la FAO",
+      "who": "de la OMS",
+      "jmp": "de la OMS y UNICEF",
+      "itu": "de la UIT"
+    },
+    "toWorld": "Ver este problema en el mundo",
+    "about": "Cómo contamos y guardamos los registros",
+    "close": "Cerrar",
+    "globe": {
+      "label": "{count, plural, one {Un globo con # luz} other {Un globo con # luces}}",
+      "list": "Luces, una por cada consulta que ayudaste a resolver. Elige una con las flechas izquierda y derecha y abre su registro con Intro",
+      "left": "Girar el globo a la izquierda",
+      "right": "Girar el globo a la derecha"
+    },
+    "arrival": {
+      "resolved": "Se resolvió una consulta en la que ayudaste",
+      "late": "Recibiste un agradecimiento",
+      "sayThanked": "Se resolvió una consulta en la que ayudaste. Recibiste un agradecimiento.",
+      "from": "De la persona a la que ayudaste",
+      "thanks": "Gracias",
+      "view": "Ver mi registro",
+      "next": "Leer la siguiente carta ({now} / {all})"
+    }
   },
   "record": {
     "title": "Registro de contribuciones",
@@ -485,7 +519,9 @@
     "ownMethod": "Los indicadores se basan en los indicadores globales de los ODS, pero esta forma de contar es propia de {issuer} y no la han establecido ni avalado las Naciones Unidas ni otros organismos similares.",
     "helped": "Veces que participó como ayudante",
     "leadHelped": "Ashita mo samasama es un servicio que conecta a quienes piden ayuda con organizaciones de apoyo y otras personas. En esta página, alguien que ayudó en las actividades de una organización de apoyo comparte su propio registro. No se muestra ningún nombre.",
-    "helpedCounted": "Las veces que participó como ayudante son las que confirmó la organización de apoyo que pidió la ayuda."
+    "helpedCounted": "Las veces que participó como ayudante son las que confirmó la organización de apoyo que pidió la ayuda.",
+    "lights": "Consultas que ayudó a resolver (una luz por cada una)",
+    "problems": "Problemas que ayudó a resolver"
   },
   "certificate": {
     "title": "Guardar un certificado",

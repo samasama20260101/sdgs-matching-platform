@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { recruitmentDb, id, JOB, LIFE, NAME, ORG, P } from './recruitmentFixture'
-import { undoCompanyListings, undoContractEnd, undoLeadNotices, undoNoticesOnce, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
+import { undoCompanyListings, undoContractEnd, undoContributionsSeen, undoLeadNotices, undoNoticesOnce, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
 
 const FIRST = 'v2_45_recruitments.sql'
 // 移行のファイル名: 変えた物の名前。足した物は「足した 」、行の中身や数が変わった表は「行 」で始まる
@@ -41,6 +41,8 @@ const INTENDED: Record<string, string[]> = {
   ],
   // 会社の一覧と、相談ごとに選んだ種類の表を足す。相談の中身を消すときに、選んだ種類と画面に出した提案も消す(v2_30 の定義に 2 文を足した。下のテスト)
   'v2_52_company_listings.sql': ['function erase_case_contents(uuid[])'],
+  // 社会貢献の記録で、届いたことを最後に見せた記録の時刻。退会した人の値は、trigger が空にする
+  'v2_53_contributions_seen.sql': ['足した column users.contributions_seen_at', '足した trigger users.forget_contributions_seen'],
 }
 
 const db = recruitmentDb('migrationsKeepExisting', 55451, FIRST)
@@ -113,7 +115,7 @@ test('新しい移行は、前からある物の定義・権限・行を変え�
   seed()
   const files = readdirSync(join(process.cwd(), 'migrations')).filter((f) => f.startsWith('v2_') && f >= FIRST).sort()
   assert.equal(files[0], FIRST)
-  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords, 'v2_47_lead_notices.sql': undoLeadNotices, 'v2_48_referral_told_notice.sql': undoReferralNotice, 'v2_49_case_outcomes.sql': undoOutcomes, 'v2_50_notices_once.sql': undoNoticesOnce, 'v2_51_contract_end.sql': undoContractEnd, 'v2_52_company_listings.sql': undoCompanyListings }
+  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords, 'v2_47_lead_notices.sql': undoLeadNotices, 'v2_48_referral_told_notice.sql': undoReferralNotice, 'v2_49_case_outcomes.sql': undoOutcomes, 'v2_50_notices_once.sql': undoNoticesOnce, 'v2_51_contract_end.sql': undoContractEnd, 'v2_52_company_listings.sql': undoCompanyListings, 'v2_53_contributions_seen.sql': undoContributionsSeen }
   for (const file of files) {
     const then = shoot()
     assert.ok(Object.keys(then.state).length > 900, '比べる物が読めていない')

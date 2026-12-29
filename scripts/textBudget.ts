@@ -27,7 +27,7 @@ const STEP: Record<Locale, number> = { ja: 20, en: 50, es: 50 }
 // 中が、開かないと見えない・起きたあとに出る部品
 const LATER = new Set(['Tip', 'MoreMenu', 'ErrorNote'])
 // 開いて読む部品。最初から開いているもの(open・defaultOpen)は、いつも出ている文に数える
-const FOLDS = new Set(['details', 'Disclosure'])
+const FOLDS = new Set(['details', 'Disclosure', 'FoldRow'])
 // 題・ボタン・選択肢など、文でも説明ではないもの
 const NAMES = new Set(['Heading', 'SectionLabel', 'FieldName', 'Button', 'ButtonLink', 'ButtonAnchor', 'summary', 'button', 'option', 'title', 'h1', 'h2', 'h3'])
 const NAME_ATTRIBUTES = /^(aria-.*|placeholder|alt|label|title|action|legend)$/
@@ -89,11 +89,11 @@ function needsAction(condition: string, off: ReadonlySet<string>): boolean {
   return [...off].some((name) => new RegExp(`(^|[^!\\w.])${name}\\b(?!\\s*(===|==)\\s*(null|false))`).test(condition))
 }
 
-// 同意の欄(CheckRow)と、開いて読む行の要点(Disclosure の summary)。文の形でなくても、字数を数える
+// 同意の欄(CheckRow)と、開いて読む行の要点(Disclosure・FoldRow の summary)。文の形でなくても、字数を数える
 function isPoint(call: ts.Node, source: ts.SourceFile): boolean {
   const holder = ts.findAncestor(call.parent, (n) => ts.isJsxAttribute(n) || ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n))
   if (!holder) return false
-  if (ts.isJsxAttribute(holder)) return holder.name.getText(source) === 'summary' && tagOf(holder.parent.parent as ts.JsxOpeningElement | ts.JsxSelfClosingElement, source) === 'Disclosure'
+  if (ts.isJsxAttribute(holder)) return holder.name.getText(source) === 'summary' && FOLDS.has(tagOf(holder.parent.parent as ts.JsxOpeningElement | ts.JsxSelfClosingElement, source))
   return tagOf(holder as ts.JsxElement | ts.JsxSelfClosingElement, source) === 'CheckRow'
 }
 
@@ -112,7 +112,7 @@ function isAlwaysShown(call: ts.Node, source: ts.SourceFile, off: ReadonlySet<st
       const tag = tagOf(node, source)
       if (LATER.has(tag) || NAMES.has(tag)) return false
       const attributes = (ts.isJsxElement(node) ? node.openingElement : node).attributes.properties.filter(ts.isJsxAttribute)
-      // 閉じていても見えるのは、Disclosure の要点(summary)だけ
+      // 閉じていても見えるのは、Disclosure と FoldRow の要点(summary)だけ
       if (FOLDS.has(tag) && attribute !== 'summary' && !attributes.some((a) => /^(open|defaultOpen)$/.test(a.name.getText(source)))) return false
       attribute = ''
       const className = attributes.find((a) => a.name.getText(source) === 'className')
