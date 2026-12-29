@@ -36,7 +36,7 @@ stubModules({
     requireActiveAppUser: async (_: Request, o: { allowOutdatedConsent?: boolean } = {}) => (agreed || o.allowOutdatedConsent ? { appUser: { id: me } } : { response: Response.json({ code: 'TERMS_CONSENT_REQUIRED' }, { status: 403 }) }),
   },
   '@/lib/faces': { loadFaces: async () => ({ organizations: [], individual: null }) },
-  '@/lib/server/municipalities': { municipalityName: async () => null },
+  '@/lib/server/municipalities': { municipalityName: async () => null, regionName: async () => null },
   '@/lib/server/recruitmentNotices': { sendRecruitmentNoticesSoon: async () => undefined },
   '@opennextjs/cloudflare': { getCloudflareContext: async () => ({ env: { EMAIL: { send: async (m: { to: string; subject: string; text: string }) => { mails.push({ to: m.to, subject: m.subject, text: m.text }); return { messageId: '1' } } } } }) },
 })

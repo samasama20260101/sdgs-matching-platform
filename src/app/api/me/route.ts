@@ -19,7 +19,7 @@ import { consentStatus } from '@/lib/domain/consents'
 import { recordConsents, setTranslateConsent } from '@/lib/server/consents'
 import { sendRecruitmentNoticesSoon } from '@/lib/server/recruitmentNotices'
 import { retryDeadlock } from '@/lib/server/retryDeadlock'
-import { municipalityAllowed, municipalityName } from '@/lib/server/municipalities'
+import { municipalityAllowed, municipalityName, regionName } from '@/lib/server/municipalities'
 
 const USER_COLUMNS = 'id, display_id, role, display_name, age_years, age_base_date, region_country, region_code, municipality_code, locale, is_suspended, translate_consent_at'
 
@@ -68,9 +68,10 @@ export async function GET(request: Request) {
     const role = row.role === 'ADMIN' ? 'ADMIN' : 'PERSON'
     const age = currentAge(row.age_years, row.age_base_date, todayInTokyo())
     // 顔と同意の版は互いに関係しないので並べて読む(開くたびに呼ばれる API)
-    const [faces, consents, cityName] = await Promise.all([
+    const [faces, consents, region, cityName] = await Promise.all([
       role === 'ADMIN' ? Promise.resolve({ organizations: [], individual: null }) : loadFaces(row.id),
       loadConsents(row.id),
+      regionName(row.region_code),
       municipalityName(row.municipality_code),
     ])
     const factors = auth.authUser.factors ?? []
@@ -86,6 +87,7 @@ export async function GET(request: Request) {
         isMinor: isMinorAge(age),
         country: row.region_country ?? 'JP',
         regionCode: row.region_code,
+        regionName: region,
         municipalityCode: row.municipality_code,
         municipalityName: cityName,
         locale: row.locale,

@@ -30,6 +30,8 @@ export type MePerson = {
   isMinor: boolean
   country: string
   regionCode: string | null
+  // 都道府県・州の名前(現地の言葉と英語)
+  regionName: { local: string; en: string | null } | null
   // 市区町村の団体コードと名前(#173)
   municipalityCode: string | null
   municipalityName: string | null

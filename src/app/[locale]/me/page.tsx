@@ -10,7 +10,7 @@ import { apiFetch } from '@/lib/client/api'
 import { fetchRecordState } from '@/lib/client/contributions'
 import { useFormErrors } from '@/lib/client/formErrors'
 import { useLoad } from '@/lib/client/useLoad'
-import { countryName } from '@/lib/constants/countries'
+import { placeText } from '@/lib/domain/placeText'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useSession } from '@/components/app/SessionProvider'
@@ -74,6 +74,7 @@ function EntryRow({ href, note, children }: { href: string; note?: string; child
 
 function ProfileRow({ person, onSaved }: { person: MePerson; onSaved: () => Promise<void> }) {
   const t = useTranslations('app.me')
+  const locale = useLocale()
   const router = useRouter()
   const { formRef, showErrors, showFirstError, clearErrors } = useFormErrors<HTMLLIElement>()
   const [editing, setEditing] = useState(false)
@@ -132,13 +133,12 @@ function ProfileRow({ person, onSaved }: { person: MePerson; onSaved: () => Prom
     )
   }
 
-  const place = [countryName(person.country, person.locale), person.municipalityName].filter(Boolean).join(' ')
   return (
     <li className="flex items-center justify-between gap-4 py-4">
       <span className="flex min-w-0 flex-col gap-1">
         <span className="text-lead font-bold [overflow-wrap:anywhere]">{person.displayName}</span>
         <Facts>
-          <span>{place}</span>
+          <span>{placeText(person, locale)}</span>
           <span>{isAppLocale(person.locale) ? localeLabels[person.locale] : person.locale}</span>
           <span>{person.age === null ? t('ageUnknown') : t('ageYears', { age: person.age })}</span>
         </Facts>
