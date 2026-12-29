@@ -25,7 +25,7 @@
   "src/app/[locale]/support/coordinator/report/page.tsx": {"sentences":7,"ja":200,"en":500,"es":550,"why":"レポートの説明と、紙だけを読む人への注記(伏せた数・数え方)。読み手の確認で言い切った分 (2026-12-29)"},
   "src/app/[locale]/support/coordinator/settings/page.tsx": {"sentences":5,"ja":140,"en":250,"es":300},
   "src/app/[locale]/support/coordinator/stats/page.tsx": {"sentences":6,"ja":180,"en":450,"es":500},
-  "src/app/[locale]/support/find/page.tsx": {"sentences":3,"ja":80,"en":250,"es":300},
+  "src/app/[locale]/support/find/page.tsx": {"sentences":2,"ja":60,"en":150,"es":150},
   "src/app/[locale]/support/join/coordinator/page.tsx": {"sentences":18,"ja":400,"en":800,"es":850,"why":"サービス利用約款への同意と、お試しは 1 回までの案内を足した分 (2026-12-29)"},
   "src/app/[locale]/support/join/page.tsx": {"sentences":16,"ja":480,"en":1300,"es":1300,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
   "src/app/[locale]/support/org/[id]/page.tsx": {"sentences":26,"ja":620,"en":1400,"es":1550,"why":"不自然な日本語の見直し (#270) で、主語や目的語を補った分 (2026-12-29)"},
