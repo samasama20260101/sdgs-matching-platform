@@ -10,9 +10,10 @@ import { stubModules } from './apiOnPostgres'
 import { companyListingsEnabled } from '../../src/lib/companyListingsEnabled'
 import { COMPANY_SERVICE_KEYS, isCompanyArea, isPrefectureCode } from '../../src/lib/domain/companyServices'
 import { PERSON_COMPANY_INDICATORS, companyEligible, orderCompanies, placeCompanies, type CaseIndicator, type CompanyCase } from '../../src/lib/domain/companySuggestion'
+import { hasCompanyStopWord } from '../../src/lib/domain/companyWords'
 import { optionsFor } from '../../src/lib/domain/intake'
 import { companyListFile, planCompanyImport, type ExistingListing } from '../../src/lib/domain/companyImport'
-import { COMPANY_SERVICE_SCHEMA, buildCompanyServicePrompt, parseCompanyService } from '../../src/lib/ai/prompts/chooseCompanyService'
+import { COMPANY_CONCERNS, COMPANY_SERVICE_SCHEMA, buildCompanyServicePrompt, parseCompanyService } from '../../src/lib/ai/prompts/chooseCompanyService'
 
 test('動くのは「true」のときだけ。Staging は wrangler.jsonc で開け、本番の設定には書かない', () => {
   for (const [value, on] of [[undefined, false], ['', false], ['false', false], ['1', false], ['TRUE', false], ['true', true], [' true\n', true]] as const) assert.equal(companyListingsEnabled({ COMPANY_LISTINGS_ENABLED: value }), on, String(value))
@@ -30,9 +31,11 @@ test('会社の一覧を読むのは決まったファイルだけで、どこ�
   for (const [f, s] of users) assert.match(s, /companyListingsEnabled\(\)/, f)
 })
 
-const base: CompanyCase = { status: 'OPEN', subject_type: 'PERSON', owner_user_id: 'u', proxy_organization_id: null, region_country: 'JP', region_code: 'JP-13', urgency: 'Medium', is_sensitive: false, is_minor: false, consultee_withdrawn_at: null, intake_qna: { indicators: ['17.6.1'] } }
-const eligible = (c: Partial<CompanyCase> = {}, decided: CaseIndicator[] = []) => companyEligible({ ...base, ...c }, decided)
-const codes = (...indicators: string[]) => ({ intake_qna: { indicators } })
+// AI が相談を読み、挙げた番号の記録
+const classified = (indicators: string[] = [], o: Record<string, unknown> = {}) => ({ version: 4, kind: 'CLASSIFICATION', indicators, ...o })
+const base: CompanyCase = { status: 'OPEN', subject_type: 'PERSON', owner_user_id: 'u', proxy_organization_id: null, region_country: 'JP', region_code: 'JP-13', urgency: 'Medium', is_sensitive: false, is_minor: false, consultee_withdrawn_at: null, description_free: '家にインターネットの回線を引きたい', intake_qna: { indicators: ['17.6.1'] }, ai_sdg_suggestion: classified(['17.6.1']) }
+const eligible = (c: Partial<CompanyCase> = {}, decided: CaseIndicator[] = [], addenda: string[] = []) => companyEligible({ ...base, ...c }, decided, addenda)
+const codes = (...indicators: string[]) => ({ intake_qna: { indicators }, ai_sdg_suggestion: classified(indicators) })
 test('会社を出してよいのは、受付中で、緊急でも機微でも18歳未満でもない、日本の都道府県が分かる相談だけ。本人が引き継ぐ前の代理の相談には出さない', () => {
   for (const c of [{}, { region_country: null }, { urgency: null }, { proxy_organization_id: 'o' }, { subject_type: 'COMPANY', intake_qna: null }, { subject_type: 'COMMUNITY', owner_user_id: null, ...codes() }]) assert.equal(eligible(c), true, JSON.stringify(c))
   for (const c of [
@@ -43,12 +46,59 @@ test('会社を出してよいのは、受付中で、緊急でも機微でも18
   ]) assert.equal(eligible(c), false, JSON.stringify(c))
 })
 
-test('個人の相談: 選択肢のうち、出してよい番号だけが付いているときにだけ出す。番号が無い・知らない番号・外の番号が 1 つでもあれば出さない', () => {
+test('個人の相談: 番号が付いているなら、選択肢のうち出してよい番号だけのときに出す。知らない番号・外の番号が 1 つでもあれば出さない', () => {
   const options = optionsFor('PERSON').map((o) => o.id)
   assert.deepEqual(options.filter((code) => eligible(codes(code))), ['4.4.1', '6.1.1', '6.2.1', '9.1.1', '9.c.1', '11.2.1', '17.6.1', '17.8.1'])
   assert.deepEqual([...PERSON_COMPANY_INDICATORS].filter((code) => !options.includes(code)), [])
   for (const code of options.filter((x) => !PERSON_COMPANY_INDICATORS.has(x))) assert.equal(eligible(codes('17.6.1', code)), false, code)
-  for (const c of [codes(), { intake_qna: null }, { intake_qna: {} }, codes('99.1.1')]) assert.equal(eligible(c), false, JSON.stringify(c))
+  assert.equal(eligible(codes('99.1.1')), false)
+})
+
+test('番号が無い個人の相談: AI が読んで当てはまる物が無いと答えたときにだけ出す。分類の失敗・断り・まだ終わっていない・書き足しを合わせていない・運営が番号を外したときは出さない', () => {
+  const none = (ai_sdg_suggestion: unknown, intake_qna: CompanyCase['intake_qna'] = { indicators: [] }) => ({ intake_qna, ai_sdg_suggestion })
+  for (const c of [none(classified()), none(classified(), null), none(classified(), {})]) assert.equal(eligible(c), true, JSON.stringify(c))
+  const refused = { version: 4, kind: 'REFUSED' }
+  for (const record of [null, undefined, {}, refused, { ...refused, indicators: [] }, { summary_refused_at: 'x' }, { version: 4, kind: 'CLASSIFICATION' }, classified(['3.8.2']), 'CLASSIFICATION', []]) assert.equal(eligible(none(record)), false, JSON.stringify(record))
+  // 書き足し: 合わせて分類した記録(addenda は何回分か)のときだけ
+  for (const [record, addenda, expected] of [[classified(), 1, false], [classified([], { addenda: 1 }), 1, true], [classified([], { addenda: 1 }), 2, false], [classified([], { addenda: 2 }), 1, true]] as const) assert.equal(eligible(none(record), [], Array(addenda).fill('窓も直したい')), expected, JSON.stringify([record, addenda]))
+  const row = (indicator_code: string, status: string) => ({ indicator_code, status })
+  assert.equal(eligible(none(classified()), [row('17.6.1', 'REJECTED')]), false)
+  // あとから番号が付いたら、その番号で決まる
+  assert.equal(eligible(none(classified()), [row('4.1.2', 'CONFIRMED')]), false)
+  assert.equal(eligible(none(classified()), [row('17.6.1', 'CONFIRMED')]), true)
+})
+
+test('相談文・いつから・どうしたいか・書き足しのどこかに止める言葉があれば、番号によらず出さない', () => {
+  for (const c of [{}, codes(), { subject_type: 'COMPANY', ...codes() }]) {
+    const text = '修理の代金でもめています'
+    assert.equal(eligible(c), true)
+    assert.equal(eligible({ ...c, description_free: text }), false)
+    for (const key of ['since', 'wish']) assert.equal(eligible({ ...c, intake_qna: { indicators: [], [key]: text } }), false, key)
+    assert.equal(eligible({ ...c, ai_sdg_suggestion: classified([], { addenda: 1 }) }, [], [text]), false)
+  }
+})
+
+test('止める言葉: 個人の相談は、お金・病気・介護・暴力・もめごと・子ども・仕事・在留・差別の言葉で止まる(3 言語。書き分けでも抜けない)', () => {
+  const stops = (subject: Parameters<typeof hasCompanyStopWord>[0], texts: string[]) => texts.filter((t) => !hasCompanyStopWord(subject, t))
+  assert.deepEqual(stops('PERSON', [
+    '高い金額を請求された', 'だまされた', '業者を訴えると言われた', '弁護士に聞きたい', '借金がある', '家賃が払えない', '夫から逃げたい', '夫に殴られる', '母の介護', 'いじめで引っ越す', 'イジメ', 'お金がない', 'お金が ない', '払え\nない', 'パワハラ', 'ﾊﾟﾜﾊﾗ',
+    '眠れない', '片付けられない', '鍵を壊して入ってくる', '盗聴器', '元カレが来る', '仕事を失った', '在留カード', '差別された', '身寄りがない', 'ＤＶ', '直してくれないので困る',
+    "I can't pay rent", 'I can’t pay', 'He hit me', 'my ex-husband', 'I was SCAMMED', 'my mother has dementia', 'I lost my job', 'my visa expired',
+    'No puedo pagar el alquiler', 'mi marido me golpea', 'me estafaron', 'Tengo una enfermedad', 'mi exmarido', 'quiero huir', 'ENGAÑARON a mi madre', 'sufro discriminación',
+  ]), [])
+  // 会社・地域の相談では、業種や商品の話では止めず、人の命・差別・もめごと・借金の言葉では止める
+  const business = ['請求書のソフトを入れたい', '介護施設の空調を直したい', '児童の送迎のバス', '避難所の備蓄', 'factura electrónica', 'invoice software']
+  assert.deepEqual(business.filter((t) => hasCompanyStopWord('COMPANY', t)), [])
+  assert.deepEqual(stops('PERSON', business), [])
+  for (const subject of ['COMPANY', 'COMMUNITY'] as const) assert.deepEqual(stops(subject, ['取引先ともめている', '代金が未払い', '社員がハラスメントを受けた', '外国人への差別', '訴訟になりそう', '借金が返せない', 'we were sued', 'nos amenazan']), [])
+})
+
+test('止める言葉: 同じ字で意味の違う言葉と、ふつうの頼みごとでは止まらない', () => {
+  assert.deepEqual([
+    '来月引っ越します。荷物を運んでほしい', '蛇口の水漏れを直してくれませんか', '直してくれないでしょうか', 'だましだまし使っている洗濯機', '監視カメラを付けたい', '通信障害が続く', '障害物をどける', 'ドローンを直したい', 'DVDプレーヤーの修理', '他社と差別化したい',
+    'パソコンの診断をしてほしい', '部屋がいじめじめして', 'どんなぐらいかかりますか', '本棚をつなぐ', 'ネズミが侵入してくる', '廊下の電球',
+    'escape de agua en la cocina', 'Sin embargo, la lavadora no funciona', 'fiesta de despedida', 'My laptop is not charged', 'my hard drive died', 'poor signal at home', 'tennis court',
+  ].filter((t) => hasCompanyStopWord('PERSON', t)), [])
 })
 
 test('会社・地域の相談: 人の命と健康・暴力・差別・子ども・借金などの番号か、知らない番号があれば出さない', () => {
@@ -65,7 +115,6 @@ test('運営が指標の仕分けで足した・確定した番号も、確か�
   assert.equal(eligible({}, [row('4.1.2', 'REJECTED')]), true)
   assert.equal(eligible(codes('17.6.1', '4.1.2'), [row('4.1.2', 'REJECTED')]), true)
   assert.equal(eligible({}, [row('17.6.1', 'REJECTED')]), false)
-  assert.equal(eligible(codes(), [row('9.c.1', 'CONFIRMED')]), true)
   // AI の番号を外したあとに、運営が同じ番号を足した
   assert.equal(eligible({}, [row('4.1.2', 'REJECTED'), row('4.1.2', 'CONFIRMED')]), false)
 })
@@ -95,13 +144,19 @@ test('会社は 1 社まで(支援団体と窓口が 1 つ以下のときだけ 
   assert.deepEqual([place(3, 1, ['C']), place(3, 1, ['B', 'C']), place(3, 1, ['A', 'B', 'C'])], ['AC|1', 'BC|1', 'ABC|'])
 })
 
-test('種類を選ぶ AI の答えは、決まった一覧か NONE の 1 語だけ。ほかは会社を出さない', () => {
-  assert.deepEqual((COMPANY_SERVICE_SCHEMA as { properties: { service: { enum: string[] } } }).properties.service.enum, [...COMPANY_SERVICE_KEYS, 'NONE'])
-  assert.equal(parseCompanyService({ service: 'MOVING' }), 'MOVING')
-  for (const service of ['NONE', 'moving', '', 'constructor', 'toString', null, 1, ['MOVING']]) assert.equal(parseCompanyService({ service }), null, String(service))
+test('種類を選ぶ AI の答えは、事情(必ず答える)と、決まった一覧か NONE の 1 語。事情が 1 つでもある・欠けている・知らない値・壊れた答えでは会社を出さない', () => {
+  const schema = COMPANY_SERVICE_SCHEMA as { required: string[]; properties: { concerns: { items: { enum: string[] } }; service: { enum: string[] } } }
+  assert.deepEqual(schema.required, ['concerns', 'service'])
+  assert.deepEqual(schema.properties.concerns.items.enum, ['MONEY', 'HEALTH_CARE', 'VIOLENCE', 'DISPUTE', 'CHILDREN', 'LAW_RESIDENCE', 'WORK', 'DISCRIMINATION', 'OTHER_HELP'])
+  assert.deepEqual(schema.properties.service.enum, [...COMPANY_SERVICE_KEYS, 'NONE'])
+  assert.equal(parseCompanyService({ concerns: [], service: 'MOVING' }), 'MOVING')
+  for (const concerns of [undefined, null, '', 'NONE', {}, { length: 0 }, 0, ['UNKNOWN'], [null], ['MONEY', 'WORK'], ...Object.keys(COMPANY_CONCERNS).map((key) => [key])]) assert.equal(parseCompanyService({ concerns, service: 'MOVING' }), null, JSON.stringify(concerns))
+  assert.equal(parseCompanyService({ service: 'MOVING' }), null)
+  for (const service of ['NONE', 'moving', '', 'constructor', 'toString', null, 1, ['MOVING']]) assert.equal(parseCompanyService({ concerns: [], service }), null, String(service))
   assert.equal(parseCompanyService({}), null)
   const { system, user } = buildCompanyServicePrompt({ subject: 'COMPANY', fencedText: '<consultation>相談</consultation>' })
   assert.ok(user.endsWith('<consultation>相談</consultation>') && !system.includes('<consultation>相談'))
+  for (const [key, text] of Object.entries(COMPANY_CONCERNS)) assert.ok(system.includes(`${key}: ${text}`), key)
   for (const word of ['命', '暴力', '虐待', 'いじめ', '病気', '介護', '子育て', '借金', '法律']) assert.ok(system.includes(word), word)
 })
 

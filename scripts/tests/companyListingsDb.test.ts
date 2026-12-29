@@ -33,9 +33,13 @@ const client = {
     return q
   },
 }
+// AI が相談を読み、当てはまる困りごとが無いと答えた記録
+const NONE_FOUND = '{"version":4,"kind":"CLASSIFICATION","indicators":[]}'
 const reason = (n: number) => `この相談に合う見本の理由${n}`
 let ai: { task: string; user: string }[] = []
 let service: unknown = 'MOVING'
+// 種類と一緒に答える、相談の事情。undefined は、答えに欄が無い
+let concerns: unknown = []
 let admin = true
 // 代理登録をした団体の人として開く
 let proxy = false
@@ -57,7 +61,7 @@ const { runAfter } = stubModules({
         whileChoosing()
         if (service === 'THROW') throw new Error('落ちた')
         if (service instanceof Error) return { ok: false, code: 'TIMEOUT' }
-        return { ok: true, provider: 'x', model: 'm', json: { service } }
+        return { ok: true, provider: 'x', model: 'm', json: { concerns, service } }
       }
       if (task === 'suggest') return { ok: true, provider: 'x', model: 'm', json: { needs: ['困りごと'], drop: [], picks: picked.map((n) => ({ id: `c${n}`, reason: reason(n) })) } }
       return { ok: true, provider: 'x', model: 'm', json: classified }
@@ -94,13 +98,14 @@ beforeEach(async () => {
   whileChoosing = () => undefined
   refuseAudit = false
   service = 'MOVING'
+  concerns = []
   picked = [1, 2, 3]
   classified = {}
   // people() は団体の表を空にするので、団体につながる台帳の行も消える
   ok(`TRUNCATE company_listings, case_company_needs, case_shown_suggestions;
     INSERT INTO directory_entries (id, entry_key, kind, categories, name, address_precision, service_scope, service_codes, prefecture_code, source_id, source_url, license, verification_status, accepts_consultation, consult_indicators, consult_subjects, consult_channels, consult_summary) VALUES
       ${ORGS.map((x, i) => `('${x}', 'k${i}', 'ORGANIZATION', '{NPO}', '見本の団体${i + 1}', 'NONE', 'NATIONWIDE', '{}', 'JP-13', 's', 'https://source.example/', 'x', 'SOURCE_OFFICIAL', 'YES', '{17.6.1}', '{PERSON,COMPANY,COMMUNITY}', '{PHONE}', '要約')`).join(', ')};
-    INSERT INTO cases (id, title, description_free, owner_user_id, status, display_id, subject_type, region_country, region_code, urgency, is_sensitive, is_minor, intake_qna, locale, created_at) VALUES ('${CASE}', '題', '引っ越しの荷物を運べない。電話は 090-1234-5678', '${P.相談者}', 'OPEN', 'C-1', 'PERSON', 'JP', 'JP-13', 'Medium', false, false, '{"indicators":["17.6.1"],"indicator_source":"AI"}', 'ja', now() - interval '1 hour')`)
+    INSERT INTO cases (id, title, description_free, owner_user_id, status, display_id, subject_type, region_country, region_code, urgency, is_sensitive, is_minor, intake_qna, ai_sdg_suggestion, locale, created_at) VALUES ('${CASE}', '題', '引っ越しの荷物を運べない。電話は 090-1234-5678', '${P.相談者}', 'OPEN', 'C-1', 'PERSON', 'JP', 'JP-13', 'Medium', false, false, '{"indicators":["17.6.1"],"indicator_source":"AI"}', '{"version":4,"kind":"CLASSIFICATION","indicators":["17.6.1"]}', 'ja', now() - interval '1 hour')`)
   await importAll([listing(1), listing(2), listing(3, { area: 'JP' }), listing(4, { area: 'JP-14' }), listing(5, { service: 'PRINTING' })])
   ai = []
   tables = []
@@ -175,6 +180,62 @@ test('種類が要らない・合う会社がない・AI が使えない・壊�
   }
 })
 
+test('種類を選んでも、事情が 1 つでもある・事情の答えが欠けている・知らない値のときは、会社を出さない', { skip }, async () => {
+  // 番号が無い相談では、手元のテストの候補(指標で引く)が 0 件になり、支援団体は出ない
+  for (const answer of [['MONEY'], ['VIOLENCE', 'CHILDREN'], ['UNKNOWN'], undefined, null, 'NONE']) {
+    set(`intake_qna = '{"indicators":[]}', ai_sdg_suggestion = '${NONE_FOUND}'`)
+    again()
+    concerns = answer
+    assert.equal(await shown(), '', JSON.stringify(answer))
+    assert.equal(need(), '')
+    again()
+    concerns = []
+    assert.equal(await shown(), '会社 会社')
+  }
+})
+
+test('番号が無い個人の相談: 分類が成功しているときだけ出す。増える AI の呼び出しは 1 回だけで、分類の失敗・断り・未完了では呼ばない。運営が番号を足すと消える', { skip }, async () => {
+  set(`intake_qna = '{"indicators":[]}'`)
+  for (const record of ['NULL', `'{"version":4,"kind":"REFUSED"}'`, `'{"version":4,"kind":"CLASSIFICATION","indicators":["3.8.2"]}'`]) {
+    set(`ai_sdg_suggestion = ${record}`)
+    again()
+    ai = []
+    assert.equal(await shown(), '', record)
+    assert.deepEqual([need(), ai.map((a) => a.task)], ['', []], record)
+  }
+  set(`ai_sdg_suggestion = '${NONE_FOUND}'`)
+  again()
+  ai = []
+  for (let i = 0; i < 2; i += 1) assert.equal(await shown(), '会社 会社')
+  assert.deepEqual(ai.map((a) => a.task), ['company_need'])
+  ok(`SELECT decide_case_indicator('${CASE}', '4.1.2', 'ADD', '${P.運営}')`, 'service_role')
+  assert.equal(await shown(), '')
+})
+
+test('止める言葉がある相談では、種類を選ぶ AI を呼ばない。種類を選んだあとの書き足しに事情があっても、会社は出ない', { skip }, async () => {
+  for (const columns of ["description_free = '修理で10倍の料金を請求された'", `description_free = '引っ越したい', intake_qna = '{"indicators":["17.6.1"],"wish":"夫から逃げたい"}'`]) {
+    set(columns)
+    again()
+    ai = []
+    assert.equal(await shown(), '団体1 団体2 団体3', columns)
+    assert.deepEqual([need(), ai.map((a) => a.task)], ['', ['suggest']], columns)
+  }
+  set(`description_free = '引っ越したい', intake_qna = '{"indicators":["17.6.1"]}'`)
+  const addendum = (at: string, body: string) => ok(`DELETE FROM case_addenda; INSERT INTO case_addenda (case_id, seq, body, created_by_user_id, created_at) VALUES ('${CASE}', 1, '${body}', '${P.相談者}', ${at})`)
+  // 種類を選ぶのを待つあいだに、書き足しが入った(選んだ AI は、その文を見ていない)
+  again()
+  whileChoosing = () => addendum("clock_timestamp() + interval '1 second'", '荷物は少ない')
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  assert.equal(need(), 'MOVING')
+  // 書き足しも読んで選んだ
+  whileChoosing = () => undefined
+  addendum("now() - interval '1 minute'", '荷物は少ない')
+  again()
+  assert.equal(await shown(), '団体1 団体2 会社')
+  addendum("now() - interval '1 minute'", '家賃を滞納している')
+  assert.equal(await shown(), '団体1 団体2 団体3')
+})
+
 test('緊急・機微・18歳未満・海外・都道府県なしの相談と、病気やもめごとの個人の相談では、種類を選ぶ AI を呼ばない', { skip }, async () => {
   for (const columns of ["urgency = 'High'", 'is_sensitive = true', 'is_minor = true', "region_country = 'US', region_code = NULL", 'region_code = NULL', `intake_qna = '{"indicators":["3.8"]}'`, `intake_qna = '{"indicators":["17.6.1","16.3.3"]}'`]) {
     set("urgency = 'Medium', is_sensitive = false, is_minor = false, region_country = 'JP', region_code = 'JP-13', subject_type = 'PERSON'")
@@ -189,8 +250,8 @@ test('緊急・機微・18歳未満・海外・都道府県なしの相談と、
 })
 
 // 検証(2026-12-29)で見つかった抜け。種類を選ぶ AI が会社を選んでも、決まりで止まること
-test('個人の相談は、会社に頼めば片付くことがある困りごとだけが付いているときにだけ出す。外の番号が 1 つでもある・番号が無い相談には出さない', { skip }, async () => {
-  for (const codes of [['4.1.2'], ['4.2.1'], ['8.7.1'], ['11.7.2'], ['17.3.2'], ['11.1.1'], ['17.6.1', '4.1.2'], ['9.9.9'], []]) {
+test('個人の相談は、会社に頼めば片付くことがある困りごとだけが付いているときにだけ出す。外の番号が 1 つでもあれば出さない', { skip }, async () => {
+  for (const codes of [['4.1.2'], ['4.2.1'], ['8.7.1'], ['11.7.2'], ['17.3.2'], ['11.1.1'], ['17.6.1', '4.1.2'], ['9.9.9']]) {
     set(`intake_qna = '${JSON.stringify({ indicators: codes })}'`)
     again()
     ai = []
@@ -216,7 +277,7 @@ test('運営が指標の仕分けで足した・確定した番号も、同じ�
   decide('4.1.2', 'REJECT')
   again()
   assert.equal(await shown(), '団体1 団体2 会社')
-  // すべて外されたら、番号が無い相談と同じ
+  // すべて外されたら出さない(AI が困りごとを挙げた相談で、当てはまる物が無かった相談とは違う)
   decide('17.6.1', 'REJECT')
   assert.equal(await shown(), '団体1 団体2 団体3')
 })

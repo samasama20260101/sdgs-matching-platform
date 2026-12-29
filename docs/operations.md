@@ -835,6 +835,7 @@ console.log(JSON.stringify({ WEB_PUSH_VAPID_PUBLIC_KEY: Buffer.concat([Buffer.fr
 - **一覧を新しくするとき**は 2 だけを流す。同じ一覧を何度流しても同じ結果。一覧から無くなった会社は消さずに出なくなり、運営が掲載をやめた会社は戻らない。新しく足した会社は、足したあとに提案を作った相談から出る
 - **間違いや苦情の報告を受けたとき**は、運営の「会社の一覧」で「掲載を停止する」。すぐに、その会社のすべての種類・地域で出なくなり、理由と操作した人が `audit_logs`(`admin.company_hide`・`admin.company_show`)に残る(記録に失敗したときは、止めたうえで画面に出る)。どの会社を見せた相談かは、運営の相談の画面の「相談者の画面に表示した会社」で分かる
 - **まとめて止めるとき**は `npx wrangler secret delete COMPANY_LISTINGS_ENABLED --env production`。会社が消え、支援団体の提案は会社のなかったときと同じに戻る。止めるだけなら DB は触らない
+- **出てはいけない相談に会社が出たとき**は、`src/lib/domain/companyWords.ts` に言葉を足す(デプロイすると、もう出ていた相談からも、次に開いたときに消える)。言葉で分けられないときは、種類を選ぶ AI の指示(`chooseCompanyService.ts`)を直す。こちらは、直したあとに提案を作った相談から変わる
 - 種類を足す・変えるときは、`src/lib/domain/companyServices.ts` を直して出してから、一覧を取り込む(知らない種類のある一覧は、取り込みが断る)
 
 ---

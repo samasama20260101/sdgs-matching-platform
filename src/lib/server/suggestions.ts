@@ -91,6 +91,7 @@ type CaseRow = {
   municipality_code: string | null
   suggestions_generated_at: string | null
   consultee_withdrawn_at: string | null
+  ai_sdg_suggestion: unknown
 }
 
 function toCandidate(r: CandidateRow): SuggestCandidate {
@@ -257,7 +258,7 @@ export async function municipalityContextFor(code: string | null): Promise<Pick<
 export async function generateSuggestions(caseId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from('cases')
-    .select('id, status, subject_type, owner_user_id, proxy_organization_id, region_country, region_code, municipality_code, intake_qna, is_minor, is_sensitive, urgency, description_free, locale, suggestions_generated_at, consultee_withdrawn_at')
+    .select('id, status, subject_type, owner_user_id, proxy_organization_id, region_country, region_code, municipality_code, intake_qna, is_minor, is_sensitive, urgency, description_free, locale, suggestions_generated_at, consultee_withdrawn_at, ai_sdg_suggestion')
     .eq('id', caseId)
     .single()
   if (error) throw error
@@ -266,9 +267,12 @@ export async function generateSuggestions(caseId: string): Promise<boolean> {
   if (c.suggestions_generated_at || c.status !== 'OPEN' || consulteeWithdrew(c)) return false
 
   // 書き足し(#193)も合わせて AI に見せる
+  const startedAt = Date.now()
   const [context, addenda] = await Promise.all([municipalityContextFor(c.municipality_code), loadAddenda(caseId)])
   const body = caseBodyForAi({ description: c.description_free ?? '', since: c.intake_qna?.since, wish: c.intake_qna?.wish, addenda: addenda.map((a) => a.body) })
   const withCompanies = companyListingsEnabled()
+  // この相談文を読んだとき。DB の時計とずれても、いま読んだ書き足しより前にはしない
+  const readAt = new Date(Math.max(startedAt, ...addenda.map((a) => Date.parse(a.createdAt))))
   const [{ picks }, service] = await Promise.all([
     computeSuggestions(
       { subject: c.subject_type, regionCountry: c.region_country, regionCode: c.region_code, ...context, indicators: c.intake_qna?.indicators ?? [], isMinor: c.is_minor === true, urgent: c.urgency === 'High' },
@@ -276,7 +280,7 @@ export async function generateSuggestions(caseId: string): Promise<boolean> {
       c.locale ?? 'ja',
     ),
     // 会社に頼めば片付く相談なら、その種類(#207)。会社を出さない相談では AI を呼ばない。選べなくても、支援団体の提案は止めない
-    withCompanies ? chooseCompanyService(c, body).catch((e) => { console.error('[suggestions] company service:', e); return null }) : null,
+    withCompanies ? chooseCompanyService(c, addenda.map((a) => a.body)).catch((e) => { console.error('[suggestions] company service:', e); return null }) : null,
   ])
 
   // 先に作り終えた印を付けた処理だけが書き込む(届けた直後の after と画面を開いたときが重なっても二重にしない)
@@ -290,7 +294,7 @@ export async function generateSuggestions(caseId: string): Promise<boolean> {
   if (claimError) throw claimError
   if (!claimed) return false
   // 種類を残せなくても、支援団体の提案は残す(会社が出ないだけ)
-  if (withCompanies) await saveCompanyNeed(caseId, service).catch((e) => console.error('[suggestions] company need:', e))
+  if (withCompanies) await saveCompanyNeed(caseId, service, readAt).catch((e) => console.error('[suggestions] company need:', e))
   if (picks.length > 0) {
     const { error: insertError } = await supabaseAdmin.from('case_suggestions').insert(
       picks.map((p) => ({ case_id: caseId, directory_entry_id: p.id, rank: p.rank, reason: p.reason, method: p.method })),

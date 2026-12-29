@@ -8,13 +8,14 @@ import { COMPANY_SERVICE_SCHEMA, buildCompanyServicePrompt, parseCompanyService 
 import { fenceConsultation } from '@/lib/aiSafety'
 import { NATIONWIDE, type CompanyServiceKey } from '@/lib/domain/companyServices'
 import { companyEligible, orderCompanies, placeCompanies, type CaseIndicator, type CompanyCase } from '@/lib/domain/companySuggestion'
-import type { SubjectType } from '@/lib/domain/intake'
+import { caseBodyForAi, type SubjectType } from '@/lib/domain/intake'
 import { maskPii } from '@/lib/pii'
 import { supabaseAdmin } from '@/lib/supabase/server'
+import { loadAddenda } from './caseAddenda'
 
 // 支援団体の提案(埋め込み 8 秒 + AI 20 秒)と並べて呼ぶ。提案づくりを遅らせず、Workers の 30 秒の打ち切りにも収まる長さ
 const CHOOSE_TIMEOUT_MS = 10_000
-// 出力の上限(考える分を含む。答えは 1 語)
+// 出力の上限(考える分を含む。答えは事情と種類の key だけ)
 const CHOOSE_MAX_TOKENS = 2048
 
 // 相談に付いている指標の記録。運営が指標の仕分けで足した・外したものも、会社を出してよいかの判定に入れる
@@ -25,24 +26,26 @@ async function loadIndicators(caseId: string): Promise<CaseIndicator[]> {
 }
 
 // 相談に要るサービスの種類。会社を出さない相談では AI を呼ばない。要らない・AI が使えない・壊れた答えは null(会社を出さない)
-export async function chooseCompanyService(c: CompanyCase & { id: string }, body: string): Promise<CompanyServiceKey | null> {
-  if (!companyEligible(c, await loadIndicators(c.id))) return null
+export async function chooseCompanyService(c: CompanyCase & { id: string }, addenda: readonly string[]): Promise<CompanyServiceKey | null> {
+  if (!companyEligible(c, await loadIndicators(c.id), addenda)) return null
+  const body = caseBodyForAi({ description: c.description_free, since: c.intake_qna?.since, wish: c.intake_qna?.wish, addenda })
   const prompt = buildCompanyServicePrompt({ subject: c.subject_type as SubjectType, fencedText: fenceConsultation(maskPii(body)) })
   const result = await generateJson('company_need', prompt, { schema: COMPANY_SERVICE_SCHEMA, maxTokens: CHOOSE_MAX_TOKENS, timeoutMs: CHOOSE_TIMEOUT_MS })
   return result.ok ? parseCompanyService(result.json) : null
 }
 
-// 選んだ種類を残す。書き足しで選び直して要らなくなったときは、前に選んだ種類を消す
-export async function saveCompanyNeed(caseId: string, service: CompanyServiceKey | null): Promise<void> {
+// 選んだ種類を残す。書き足しで選び直して要らなくなったときは、前に選んだ種類を消す。
+// readAt は AI に見せる相談文を読んだときで、選んだ時刻として残す: これよりあとの書き足しは、AI がまだ見ていない(placeSuggestions)
+export async function saveCompanyNeed(caseId: string, service: CompanyServiceKey | null, readAt: Date): Promise<void> {
   const { error } = service
-    ? await supabaseAdmin.from('case_company_needs').upsert({ case_id: caseId, service_key: service, chosen_at: new Date().toISOString() }, { onConflict: 'case_id' })
+    ? await supabaseAdmin.from('case_company_needs').upsert({ case_id: caseId, service_key: service, chosen_at: readAt.toISOString() }, { onConflict: 'case_id' })
     : await supabaseAdmin.from('case_company_needs').delete().eq('case_id', caseId)
   if (error) throw error
 }
 
 export type CompanyListing = { id: string; name: string; area_code: string; corporate_number: string; website_url: string; registry_date: string }
 
-const COMPANY_CASE_COLUMNS = 'id, status, subject_type, owner_user_id, proxy_organization_id, region_country, region_code, urgency, is_sensitive, is_minor, consultee_withdrawn_at, intake_qna'
+const COMPANY_CASE_COLUMNS = 'id, status, subject_type, owner_user_id, proxy_organization_id, region_country, region_code, urgency, is_sensitive, is_minor, consultee_withdrawn_at, description_free, intake_qna, ai_sdg_suggestion'
 
 // この種類の会社を、出す順に返す。種類を選んだあとに一覧へ足された会社は出さない(もう見せた団体を、あとから会社に替えないため)
 async function companiesFor(c: { id: string; region_code: string | null }, need: { service_key: string; chosen_at: string }): Promise<CompanyListing[]> {
@@ -59,16 +62,17 @@ async function companiesFor(c: { id: string; region_code: string | null }, need:
 }
 
 // 相談者の画面に出す支援団体・窓口と会社。必要なサービスの種類が決まっていない相談では、団体をそのまま返す。
-// 会社を出してよいかは、ここで相談と指標を読み直して決める(提案を作るのを待つあいだにも、緊急・機微に上がったり、運営が仕分けたりするため)。
+// 会社を出してよいかは、ここで相談・指標・書き足しを読み直して決める(提案を作るのを待つあいだにも、緊急・機微に上がったり、運営が仕分けたりするため)。
 // 出したものは記録する(case_shown_suggestions): 苦情のときに追えるように。前に出した団体は、会社を戻しても・指標を直しても、会社に替えない。
 // 記録できなければ投げる(呼ぶ側は会社を出さない)
 export async function placeSuggestions<T extends { id: string }>(caseId: string, organizations: readonly T[]): Promise<{ organizations: T[]; companies: CompanyListing[] }> {
   const { data: need, error: needError } = await supabaseAdmin.from('case_company_needs').select('service_key, chosen_at').eq('case_id', caseId).maybeSingle()
   if (needError) throw needError
   if (!need) return { organizations: [...organizations], companies: [] }
-  const [current, indicators, asked, seen] = await Promise.all([
+  const [current, indicators, addenda, asked, seen] = await Promise.all([
     supabaseAdmin.from('cases').select(COMPANY_CASE_COLUMNS).eq('id', caseId).single(),
     loadIndicators(caseId),
+    loadAddenda(caseId),
     supabaseAdmin.from('case_referrals').select('directory_entry_id').eq('case_id', caseId).neq('status', 'WITHDRAWN'),
     supabaseAdmin.from('case_shown_suggestions').select('item_kind, item_id').eq('case_id', caseId),
   ])
@@ -80,7 +84,10 @@ export async function placeSuggestions<T extends { id: string }>(caseId: string,
     ...(asked.data ?? []).map((r) => r.directory_entry_id as string),
     ...(seen.data ?? []).filter((r) => r.item_kind === 'ORGANIZATION').map((r) => r.item_id as string),
   ])
-  const placed = placeCompanies(organizations, kept, companyEligible(c, indicators) ? await companiesFor(c, need as { service_key: string; chosen_at: string }) : [])
+  // 種類を選んだあとの書き足しがあれば(書き足しと提案づくりが重なったとき)、AI はその文の事情を見ていないので出さない
+  const unread = addenda.some((a) => Date.parse(a.createdAt) > Date.parse(need.chosen_at as string))
+  const allowed = !unread && companyEligible(c, indicators, addenda.map((a) => a.body))
+  const placed = placeCompanies(organizations, kept, allowed ? await companiesFor(c, need as { service_key: string; chosen_at: string }) : [])
   const added = [
     ...placed.organizations.map((o) => ({ case_id: caseId, item_kind: 'ORGANIZATION', item_id: o.id })),
     ...placed.companies.map((x) => ({ case_id: caseId, item_kind: 'COMPANY', item_id: x.id })),

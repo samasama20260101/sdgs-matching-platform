@@ -2,9 +2,11 @@
 // 会社は推薦ではない。命・暴力・病気・介護・子ども・借金・法律の困りごとには出さない。
 // AI が間違えても出ないように、決まり(companyEligible)で止める。種類を選ぶ前と、画面を開くたびの両方で見るので、
 // あとから緊急・機微に上がった相談や、運営が指標の仕分けで困りごとを足した相談からは、出ていた会社も消える。
-// このほかに、種類を選ぶ AI が NONE を選ぶ(chooseCompanyService.ts)・そうした種類を一覧に持たない(companyServices.ts)でも止まる
+// 決まりは 3 つ: 相談の状態(緊急・機微など)・付いている指標の番号・相談文の言葉(companyWords.ts)。
+// このほかに、種類を選ぶ AI が事情を挙げるか NONE を選ぶ(chooseCompanyService.ts)・そうした種類を一覧に持たない(companyServices.ts)でも止まる
 import { createHash } from 'node:crypto'
-import { optionsFor, type SubjectType } from './intake'
+import { hasCompanyStopWord } from './companyWords'
+import { caseBodyForAi, optionsFor, type SubjectType } from './intake'
 import { SUGGESTION_COUNT } from './suggestions'
 import { consulteeWithdrew } from './visibility'
 import { NATIONWIDE, isPrefectureCode } from './companyServices'
@@ -20,10 +22,13 @@ export type CompanyCase = {
   is_sensitive: boolean | null
   is_minor: boolean | null
   consultee_withdrawn_at: string | null
-  intake_qna: { indicators?: string[] } | null
+  description_free: string | null
+  intake_qna: { indicators?: string[]; since?: string | null; wish?: string | null } | null
+  // 相談を届けたとき・書き足したときの AI の分類の記録(classifyCase.ts の classificationRecordFor)
+  ai_sdg_suggestion: unknown
 }
 
-// 個人の相談で、会社に頼めば片付くことがある困りごと。付いている番号がすべてこの中にあるときだけ、会社を出す。
+// 個人の相談で、会社に頼めば片付くことがある困りごと。番号が付いているなら、すべてこの中にあるときだけ会社を出す。
 // お金・食べ物・健康・子ども・仕事・差別・暴力・法律がからむ番号は入れない。言葉は当てはまりそうでも、裏にそうした事情があることの多い
 // 7.1.1(電気が使えない)・11.1.1(安全に暮らせる住まいがない)・3.9.1(家の中の空気)・5.b.1(自分の携帯電話がない)・16.1.4(危険な地域)も入れない
 export const PERSON_COMPANY_INDICATORS: ReadonlySet<string> = new Set([
@@ -69,15 +74,30 @@ export function attachedIndicators(classified: readonly string[], decided: reado
   return [...new Set([...kept, ...classified.filter((code) => !rejected.has(code))])]
 }
 
-function indicatorsAllow(subject: SubjectType, codes: readonly string[]): boolean {
+// 番号が無いのは、AI が相談を読み、困りごとの一覧に当てはまる物が無いと答えたからか(引っ越し・水漏れ・家電の修理など)。
+// 分類の失敗・時間切れ・断り・まだ終わっていないために番号が無い相談、書き足しをまだ合わせていない相談、
+// AI が挙げた番号を運営が外した相談は、そうとは言えないので false
+function classifiedAsNone(c: CompanyCase, decided: readonly CaseIndicator[], addenda: number): boolean {
+  const record = c.ai_sdg_suggestion as { kind?: unknown; indicators?: unknown; addenda?: unknown } | null | undefined
+  return record?.kind === 'CLASSIFICATION'
+    && Array.isArray(record.indicators) && record.indicators.length === 0
+    && (typeof record.addenda === 'number' ? record.addenda : 0) >= addenda
+    && (c.intake_qna?.indicators ?? []).length === 0
+    && decided.length === 0
+}
+
+function indicatorsAllow(c: CompanyCase, decided: readonly CaseIndicator[], addenda: number): boolean {
+  const subject = c.subject_type as SubjectType
+  const codes = attachedIndicators(c.intake_qna?.indicators ?? [], decided)
   if (subject === 'NATION') return false
-  if (subject === 'PERSON') return codes.length > 0 && codes.every((code) => PERSON_COMPANY_INDICATORS.has(code))
+  if (subject === 'PERSON') return codes.length > 0 ? codes.every((code) => PERSON_COMPANY_INDICATORS.has(code)) : classifiedAsNone(c, decided, addenda)
   // 会社・地域の相談は、当てはまる困りごとの無いもの(ホームページを作りたいなど)が多いので、番号が無くても出す。知らない番号が付いていれば出さない
   const known = new Set(optionsFor(subject).map((o) => o.id))
   return codes.every((code) => known.has(code) && !NO_COMPANY_INDICATORS[subject].has(code))
 }
 
-export function companyEligible(c: CompanyCase, decided: readonly CaseIndicator[]): boolean {
+// addenda は、相談者の書き足し(古い順の本文)。言葉は、届けた文と書き足しのすべてを見る
+export function companyEligible(c: CompanyCase, decided: readonly CaseIndicator[], addenda: readonly string[]): boolean {
   return c.status === 'OPEN'
     && ['PERSON', 'COMPANY', 'COMMUNITY'].includes(c.subject_type)
     && (c.region_country ?? 'JP') === 'JP'
@@ -88,7 +108,8 @@ export function companyEligible(c: CompanyCase, decided: readonly CaseIndicator[
     && !consulteeWithdrew(c)
     // 代理で登録し、本人がまだ引き継いでいない相談。画面を開くのは代理の団体の人なので出さない
     && !(c.proxy_organization_id !== null && c.owner_user_id === null)
-    && indicatorsAllow(c.subject_type as SubjectType, attachedIndicators(c.intake_qna?.indicators ?? [], decided))
+    && indicatorsAllow(c, decided, addenda.length)
+    && !hasCompanyStopWord(c.subject_type as SubjectType, caseBodyForAi({ description: c.description_free, since: c.intake_qna?.since, wish: c.intake_qna?.wish, addenda }))
 }
 
 // 都道府県の会社を先、全国の会社をあとにする。その中の順は、相談と会社の組み合わせから決まる。
