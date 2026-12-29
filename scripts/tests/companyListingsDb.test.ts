@@ -1,0 +1,292 @@
+// 会社も相談の提案に入れる(#207)を、移行をすべて流した使い捨ての DB に、本物の API を service_role でつないで確かめる。実行: npm run test:units
+// いちばん大事なこと: COMPANY_LISTINGS_ENABLED が無い環境では、API の答え・AI の呼び出し・読み書きする表が、機能のなかったときと同じ。
+// 会社の名前はすべて架空。偽物は AI とログインだけ
+import { test, before, after, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { recruitmentDb, id, P } from './recruitmentFixture'
+import { callApi, stubModules, supabaseOn } from './apiOnPostgres'
+import { importCompanies } from '../companyImport'
+import { companyListFile } from '../../src/lib/domain/companyImport'
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+const db = recruitmentDb('companyListingsDb', 55463)
+const { skip, ok } = db
+const base = supabaseOn({ ...db, args: () => db.args('service_role') })
+const CASE = id(51)
+const ORGS = [id(71), id(72), id(73)]
+let tables: string[] = []
+let broken: string | null = null
+// 提案の候補を引く所と、提案と台帳をつなぐ所だけは、supabase-js の形を SQL に直せないので、ここで形を合わせる
+const client = {
+  ...base,
+  rpc: (name: string, args: Record<string, unknown>) => (name === 'match_directory_by_indicators' ? Promise.resolve({ data: ORGS.map((x) => ({ id: x })), error: null }) : base.rpc(name, args)),
+  from(table: string) {
+    tables.push(table)
+    if (table === broken) throw new Error('つながらない')
+    const q = base.from(table)
+    if (table === 'directory_entries') return Object.assign(q, { or: () => q, overlaps: () => q })
+    if (table === 'case_suggestions') return Object.assign(q, { select: (columns?: string) => (columns?.includes('entry:') ? base.from('(SELECT s.*, to_json(d) AS entry FROM case_suggestions s JOIN directory_entries d ON d.id = s.directory_entry_id) saved') : q) })
+    return q
+  },
+}
+const reason = (n: number) => `この相談に合う見本の理由${n}`
+let ai: { task: string; user: string }[] = []
+let service: unknown = 'MOVING'
+let admin = true
+const { runAfter } = stubModules({
+  'server-only': {},
+  '@/lib/supabase/server': { supabaseAdmin: client },
+  '@/lib/api/auth': {
+    requireActiveAppUser: async () => ({ appUser: { id: P.相談者 }, aal: 'aal2', consents: { supporter: true } }),
+    requireAuthUser: async () => ({ authUser: { id: admin ? P.運営 : P.相談者, email: 'a@example.com' }, aal: 'aal2' }),
+    requireAdmin: async () => (admin ? { appUser: { id: P.運営 } } : { response: Response.json({ error: 'Forbidden' }, { status: 403 }) }),
+  },
+  '@/lib/ai/client': {
+    isEmbeddingConfigured: () => false,
+    generateJson: async (task: string, prompt: { user: string }) => {
+      ai.push({ task, user: prompt.user })
+      if (task === 'company_need') {
+        if (service === 'THROW') throw new Error('落ちた')
+        if (service instanceof Error) return { ok: false, code: 'TIMEOUT' }
+        return { ok: true, provider: 'x', model: 'm', json: { service } }
+      }
+      if (task === 'suggest') return { ok: true, provider: 'x', model: 'm', json: { needs: ['困りごと'], drop: [], picks: picked.map((n) => ({ id: `c${n}`, reason: reason(n) })) } }
+      return { ok: true, provider: 'x', model: 'm', json: classified }
+    },
+  },
+  '@/lib/server/opsNotify': { notifyOps: async () => undefined },
+})
+let picked = [1, 2, 3]
+let classified: Record<string, unknown> = {}
+process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'test'
+const setOn = (on: boolean) => { if (on) process.env.COMPANY_LISTINGS_ENABLED = 'true'; else delete process.env.COMPANY_LISTINGS_ENABLED }
+
+before(() => {
+  if (skip) return
+  db.start()
+  ok(`INSERT INTO regions (code, country, level, name_local, name_en) VALUES ('JP-13', 'JP', 'prefecture', '東京都', 'Tokyo'), ('JP-14', 'JP', 'prefecture', '神奈川県', 'Kanagawa')`)
+})
+after(() => { if (!skip) db.stop() })
+
+const number = (n: number) => String(n).padStart(13, '0')
+const listing = (n: number, o: Record<string, unknown> = {}) => ({ service: 'MOVING', area: 'JP-13', name: `見本会社${n}`, address: '東京都', website_url: `https://c${n}.example/`, checked_at: '2026-12-28T00:00:00Z', evidence_urls: [`https://c${n}.example/area`], corporate_number: number(n), ...o })
+const importAll = (listings: unknown[], apply = true) => {
+  const lines: string[] = []
+  return importCompanies(client as unknown as SupabaseClient, companyListFile.parse({ corporate_number_source: { data_date: '2026-12-28' }, listings }), apply, (l) => lines.push(l)).then(() => lines.join('\n'))
+}
+beforeEach(async () => {
+  if (skip) return
+  await runAfter()
+  db.people()
+  setOn(true)
+  admin = true
+  broken = null
+  service = 'MOVING'
+  picked = [1, 2, 3]
+  classified = {}
+  // people() は団体の表を空にするので、団体につながる台帳の行も消える
+  ok(`TRUNCATE company_listings, case_company_needs;
+    INSERT INTO directory_entries (id, entry_key, kind, categories, name, address_precision, service_scope, service_codes, prefecture_code, source_id, source_url, license, verification_status, accepts_consultation, consult_indicators, consult_subjects, consult_channels, consult_summary) VALUES
+      ${ORGS.map((x, i) => `('${x}', 'k${i}', 'ORGANIZATION', '{NPO}', '見本の団体${i + 1}', 'NONE', 'NATIONWIDE', '{}', 'JP-13', 's', 'https://source.example/', 'x', 'SOURCE_OFFICIAL', 'YES', '{11.1}', '{PERSON,COMPANY,COMMUNITY}', '{PHONE}', '要約')`).join(', ')};
+    INSERT INTO cases (id, title, description_free, owner_user_id, status, display_id, subject_type, region_country, region_code, urgency, is_sensitive, is_minor, intake_qna, locale, created_at) VALUES ('${CASE}', '題', '引っ越しの荷物を運べない。電話は 090-1234-5678', '${P.相談者}', 'OPEN', 'C-1', 'PERSON', 'JP', 'JP-13', 'Medium', false, false, '{"indicators":["11.1"],"indicator_source":"AI"}', 'ja', now() - interval '1 hour')`)
+  await importAll([listing(1), listing(2), listing(3, { area: 'JP' }), listing(4, { area: 'JP-14' }), listing(5, { service: 'PRINTING' })])
+  ai = []
+  tables = []
+})
+
+type Shown = { suggestions: { name: string }[]; companies?: { id: string; name: string; website: string; area: unknown }[]; registryDate?: string; general: unknown; addendum: unknown; pending: boolean }
+const open = async () => (await callApi('cases/[id]/referrals', 'GET', { params: { id: CASE } })).body as Shown
+const shown = async () => { const b = await open(); return [...b.suggestions.map((s) => s.name.replace('見本の団体', '団体')), ...(b.companies ?? []).map(() => '会社')].join(' ') }
+const need = () => ok('SELECT string_agg(service_key, \',\') FROM case_company_needs')
+const set = (columns: string) => ok(`UPDATE cases SET ${columns} WHERE id = '${CASE}'`)
+const again = () => ok(`UPDATE cases SET suggestions_generated_at = NULL WHERE id = '${CASE}'; DELETE FROM case_suggestions`)
+const COMPANY_TABLES = ['company_listings', 'case_company_needs']
+
+test('設定が無い環境では、答え・AI の呼び出し・読み書きする表が、機能のなかったときと同じ。選んだ種類が残っていても出さない', { skip }, async () => {
+  const card = (n: number) => ({ id: ORGS[n - 1], kind: 'ORGANIZATION', name: `見本の団体${n}`, reason: reason(n), channels: ['PHONE'], area: { kind: 'NATIONWIDE' }, phone: null, website: null, hours: null, unregistered: true, canShare: true, attribution: null, sourceUrl: 'https://source.example/' })
+  const before = { pending: false, suggestions: [1, 2, 3].map(card), general: null, addendum: null }
+  for (const value of [undefined, 'false', '']) {
+    again()
+    setOn(false)
+    if (value !== undefined) process.env.COMPANY_LISTINGS_ENABLED = value
+    ok(`INSERT INTO case_company_needs (case_id, service_key, chosen_at) VALUES ('${CASE}', 'MOVING', now()) ON CONFLICT DO NOTHING`)
+    ai = []
+    tables = []
+    assert.deepEqual(await open(), before)
+    assert.deepEqual(ai.map((a) => a.task), ['suggest'])
+    assert.deepEqual(tables.filter((t) => COMPANY_TABLES.includes(t) || t === 'case_referrals'), [])
+  }
+  setOn(false)
+  // 運営の画面と API・/api/me にも出ない
+  assert.equal((await callApi('admin/companies', 'GET')).status, 404)
+  assert.equal((await callApi('admin/companies/[id]', 'PATCH', { params: { id: id(1) }, json: { action: 'SHOW' } })).status, 404)
+  assert.ok(!('companyListings' in (await callApi('me', 'GET')).body))
+})
+
+test('設定がある環境では、運営の /api/me にだけ印が付く', { skip }, async () => {
+  assert.equal((await callApi('me', 'GET')).body.companyListings, true)
+  admin = false
+  assert.ok(!('companyListings' in (await callApi('me', 'GET')).body))
+})
+
+test('必要なサービスがある相談では、支援団体のあとに会社を 1 社出す。開き直しても同じ会社で、AI を呼び直さない', { skip }, async () => {
+  const first = await open()
+  assert.deepEqual([first.suggestions.map((s) => s.name), first.companies?.length, first.registryDate], [['見本の団体1', '見本の団体2'], 1, '2026-12-28'])
+  assert.match(first.companies![0].name, /^見本会社[12]$/)
+  assert.deepEqual(first.companies![0].area, { kind: 'PREFECTURE', name: '東京都' })
+  // 画面に渡すのは 4 つだけ(法人番号・所在地・種類は渡さない)
+  assert.deepEqual(Object.keys(first.companies![0]).sort(), ['area', 'id', 'name', 'website'])
+  assert.deepEqual(ai.map((a) => a.task).sort(), ['company_need', 'suggest'])
+  // AI に渡す相談文は、連絡先を伏せて囲んである
+  const asked = ai.find((a) => a.task === 'company_need')!.user
+  assert.ok(asked.includes('<consultation>') && !asked.includes('1234'))
+  for (let i = 0; i < 3; i += 1) assert.deepEqual(await open(), first)
+  assert.equal(ai.length, 2)
+  assert.equal(need(), 'MOVING')
+})
+
+test('支援団体が 1 つ以下のときは 2 社まで。合わせて 3 つを超えない', { skip }, async () => {
+  for (const [picks, expected] of [[[1, 2], '団体1 団体2 会社'], [[1], '団体1 会社 会社'], [[], '会社 会社']] as const) {
+    again()
+    picked = [...picks]
+    assert.equal(await shown(), expected)
+  }
+})
+
+test('種類が要らない・合う会社がない・AI が使えない・壊れた答えのときは、支援団体だけを出す', { skip }, async () => {
+  for (const [answer, saved] of [['NONE', ''], ['SOLAR', 'SOLAR'], [new Error('時間切れ'), ''], ['THROW', ''], ['NURSING', ''], [null, '']] as const) {
+    again()
+    service = answer
+    assert.equal(await shown(), '団体1 団体2 団体3', String(answer))
+    assert.equal(need(), saved, String(answer))
+  }
+})
+
+test('緊急・機微・18歳未満・海外・都道府県なしの相談と、病気やもめごとの個人の相談では、種類を選ぶ AI を呼ばない', { skip }, async () => {
+  for (const columns of ["urgency = 'High'", 'is_sensitive = true', 'is_minor = true', "region_country = 'US', region_code = NULL", 'region_code = NULL', `intake_qna = '{"indicators":["3.8"]}'`, `intake_qna = '{"indicators":["11.1","16.1"]}'`]) {
+    set("urgency = 'Medium', is_sensitive = false, is_minor = false, region_country = 'JP', region_code = 'JP-13', subject_type = 'PERSON'")
+    set(columns)
+    again()
+    ai = []
+    const body = await open()
+    assert.equal(body.companies, undefined, columns)
+    assert.ok(!ai.some((a) => a.task === 'company_need'), columns)
+    assert.equal(need(), '', columns)
+  }
+})
+
+test('会社を出していた相談が、運営の操作などで緊急・機微・18歳未満に上がるか、受付中でなくなると、開いた画面から会社が消える', { skip }, async () => {
+  assert.equal(await shown(), '団体1 団体2 会社')
+  for (const [up, down] of [['is_sensitive = true', 'is_sensitive = false'], ["urgency = 'High'", "urgency = 'Medium'"], ['is_minor = true', 'is_minor = false'], [`intake_qna = '{"indicators":["3.8"]}'`, `intake_qna = '{"indicators":["11.1"]}'`]]) {
+    set(up)
+    // 会社のために出していなかった団体が戻る
+    assert.equal(await shown(), '団体1 団体2 団体3', up)
+    set(down)
+    assert.equal(await shown(), '団体1 団体2 会社', down)
+  }
+  const { status } = await callApi('admin/cases/[id]', 'PATCH', { params: { id: CASE }, json: { sensitive: true } })
+  assert.equal(status, 200)
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  set("is_sensitive = false, status = 'MATCHED'")
+  assert.equal(await shown(), '')
+})
+
+test('支援団体が 0 件で会社だけが出ていた相談に、命や暴力のことを書き足すと、会社が消え、選んだ種類も消える', { skip }, async () => {
+  picked = []
+  assert.equal(await shown(), '会社 会社')
+  const r = await callApi('cases/[id]/addenda', 'POST', { params: { id: CASE }, json: { body: '夫に殴られていて、死にたい' } })
+  assert.equal(r.status, 200, JSON.stringify(r.body))
+  await runAfter()
+  assert.equal(ok(`SELECT is_sensitive FROM cases WHERE id = '${CASE}'`), 't')
+  assert.equal(await shown(), '')
+  assert.equal(need(), '')
+})
+
+test('「運営から伝えてもらう」を選んだ団体は、会社があっても必ず残る', { skip }, async () => {
+  assert.equal(await shown(), '団体1 団体2 会社')
+  const ask = (n: number) => ok(`INSERT INTO case_referrals (case_id, directory_entry_id) VALUES ('${CASE}', '${ORGS[n - 1]}')`)
+  ask(3)
+  assert.equal(await shown(), '団体1 団体3 会社')
+  ask(1)
+  ask(2)
+  assert.equal(await shown(), '団体1 団体2 団体3')
+})
+
+test('種類を選んだあとに一覧へ足された会社は、その相談には出さない(見せた団体を、あとから会社に替えない)', { skip }, async () => {
+  service = 'DESIGN'
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  await importAll([listing(1), listing(6, { service: 'DESIGN' })])
+  assert.equal(await shown(), '団体1 団体2 団体3')
+  // あとで届いた相談(作り直した提案)には出る
+  again()
+  assert.equal(await shown(), '団体1 団体2 会社')
+})
+
+test('会社の表が使えないときも、支援団体の提案はこれまでどおり作り、出す', { skip }, async () => {
+  for (const table of COMPANY_TABLES) {
+    again()
+    broken = table
+    assert.equal(await shown(), '団体1 団体2 団体3', table)
+    broken = null
+  }
+})
+
+test('会社は「運営から伝えてもらう」の相手にできない', { skip }, async () => {
+  const { companies } = await open()
+  const r = await callApi('cases/[id]/referrals', 'POST', { params: { id: CASE }, json: { entryId: companies![0].id } })
+  assert.notEqual(r.status, 200)
+  assert.equal(ok('SELECT count(*) FROM case_referrals'), '0')
+})
+
+const list = async (query = '') => ((await callApi('admin/companies', 'GET', { query })).body.companies as { id: string; name: string; area_code: string }[])
+test('運営の画面: 種類・地域・名前で絞る。掲載をやめると、同じ会社のほかの種類でも出なくなり、理由と人が記録に残る。戻せる', { skip }, async () => {
+  await importAll([listing(1), listing(1, { service: 'PRINTING' }), listing(2), listing(3, { area: 'JP' })])
+  assert.equal((await list()).length, 4)
+  assert.deepEqual((await list('?service=PRINTING')).map((c) => c.name), ['見本会社1'])
+  assert.deepEqual((await list('?area=JP')).map((c) => c.name), ['見本会社3'])
+  assert.deepEqual((await list('?q=社2')).map((c) => c.name), ['見本会社2'])
+  assert.deepEqual([(await list('?q=%25')).length, (await list('?state=UNLISTED')).length, (await list('?state=HIDDEN')).length], [0, 2, 0])
+
+  const target = (await list('?service=PRINTING'))[0].id
+  const change = (json: unknown, companyId = target) => callApi('admin/companies/[id]', 'PATCH', { params: { id: companyId }, json })
+  for (const json of [{ action: 'HIDE' }, { action: 'HIDE', reason: '  ' }, { action: 'HIDE', reason: 'あ'.repeat(501) }, { action: 'DELETE' }, null]) assert.equal((await change(json)).status, 400)
+  assert.equal((await change({ action: 'SHOW' }, id(99))).status, 404)
+  assert.equal((await change({ action: 'SHOW' }, 'x')).status, 404)
+  assert.deepEqual((await change({ action: 'HIDE', reason: ' 苦情 ' })).body, { ok: true, changed: 2 })
+  assert.deepEqual((await list('?state=HIDDEN')).map((c) => c.name), ['見本会社1', '見本会社1'])
+  // 2 回押しても、記録は 1 回
+  assert.deepEqual((await change({ action: 'HIDE', reason: '別の理由' })).body, { ok: true, changed: 0 })
+  const logs = () => ok(`SELECT string_agg(concat_ws(' ', action, actor_user_id, metadata->>'reason', metadata->>'rows'), ',' ORDER BY created_at) FROM audit_logs`)
+  assert.equal(logs(), `admin.company_hide ${P.運営} 苦情 2`)
+  // 相談の画面からも、すぐ消える
+  set("region_code = 'JP-13'")
+  assert.equal((await open()).companies![0].name, '見本会社2')
+  assert.deepEqual((await change({ action: 'SHOW' })).body, { ok: true, changed: 2 })
+  assert.equal(logs(), `admin.company_hide ${P.運営} 苦情 2,admin.company_show ${P.運営} 2`)
+})
+
+test('運営でない人は、会社の一覧を見ることも変えることもできない', { skip }, async () => {
+  const [{ id: target }] = await list()
+  admin = false
+  assert.equal((await callApi('admin/companies', 'GET')).status, 403)
+  assert.equal((await callApi('admin/companies/[id]', 'PATCH', { params: { id: target }, json: { action: 'HIDE', reason: 'x' } })).status, 403)
+  assert.equal(ok('SELECT count(hidden_at) FROM company_listings'), '0')
+})
+
+test('取り込み: 2 回流しても同じ。ドライランは書かない。無くなった会社は出さず、運営が掲載をやめた会社は新しい種類で載っていても戻さない', { skip }, async () => {
+  const rows = () => ok(`SELECT string_agg(concat_ws(' ', id, service_key, area_code, name, unlisted_at IS NULL, hidden_reason, created_at), E'\\n' ORDER BY id) FROM company_listings`)
+  const all = [listing(1), listing(2), listing(3, { area: 'JP' }), listing(4, { area: 'JP-14' }), listing(5, { service: 'PRINTING' })]
+  const before = rows()
+  assert.match(await importAll(all), /新規 0.*更新 5.*無くなった 0[\s\S]*いま出せる会社 5 件/)
+  assert.equal(rows(), before)
+  assert.match(await importAll([listing(9)], false), /新規 1[\s\S]*無くなった 5[\s\S]*ドライラン/)
+  assert.equal(rows(), before)
+
+  const [{ id: target }] = await list('?q=会社1')
+  await callApi('admin/companies/[id]', 'PATCH', { params: { id: target }, json: { action: 'HIDE', reason: '苦情' } })
+  await importAll([listing(1, { name: '見本会社1 改' }), listing(1, { service: 'WEBSITE' }), listing(2)])
+  const state = () => ok(`SELECT string_agg(concat_ws(' ', name, service_key, CASE WHEN hidden_at IS NOT NULL THEN '停止' || hidden_reason WHEN unlisted_at IS NOT NULL THEN '一覧から外れた' ELSE '掲載中' END), ',' ORDER BY corporate_number, service_key) FROM company_listings`)
+  assert.equal(state(), '見本会社1 改 MOVING 停止苦情,見本会社1 WEBSITE 停止苦情,見本会社2 MOVING 掲載中,見本会社3 MOVING 一覧から外れた,見本会社4 MOVING 一覧から外れた,見本会社5 PRINTING 一覧から外れた')
+  assert.match(await importAll([listing(1), listing(3, { area: 'JP' })]), /一覧に戻った 1/)
+  assert.match(state(), /見本会社3 MOVING 掲載中/)
+})

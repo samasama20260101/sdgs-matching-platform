@@ -12,7 +12,7 @@
 // 埋め込み(#148)は Cloudflare Workers AI(#198 の 5)。モデルは resolveEmbeddingModel、入力と答えの形は src/lib/ai/embedding.ts。
 export type AiProvider = 'anthropic'
 // 記録と知らせに出す用途の名前
-export type AiTask = 'classify' | 'suggest' | 'translate' | 'summarize' | 'news'
+export type AiTask = 'classify' | 'suggest' | 'translate' | 'summarize' | 'news' | 'company_need'
 
 export const AI_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 export type AiEffort = (typeof AI_EFFORTS)[number]

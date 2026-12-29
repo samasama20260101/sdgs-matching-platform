@@ -1,6 +1,7 @@
 // 相談に合う支援団体の提案(#138、盤 13 の置き換え)。
 // GET: 提案した支援団体(3 つまで。緊急と判定した相談では全国の電話窓口が入ることがある) / POST: 「運営から伝えてもらう」を選ぶ
 // 運営の担当者が支援団体の受付(電話や問い合わせフォーム)から伝える。自動のメールにはしない(2026-11-19 定例)
+// 会社に頼めば片付く相談では、支援団体のあとに会社を添える(#207。COMPANY_LISTINGS_ENABLED が true の環境だけ。会社は「運営から伝えてもらう」の対象にしない)
 // 提案が 0 件のときは、分野を問わない窓口(提案ではない。「運営から伝えてもらう」は出さない)と、書き足せるかも返す(#193)
 import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
@@ -15,6 +16,10 @@ import { generalWindowMessageKey } from '@/lib/domain/generalWindows'
 import { generateSuggestions, loadGeneralWindow, loadSuggestions, type SavedSuggestion } from '@/lib/server/suggestions'
 import { loadAddenda } from '@/lib/server/caseAddenda'
 import { notifyOps } from '@/lib/server/opsNotify'
+import { companyListingsEnabled } from '@/lib/companyListingsEnabled'
+import { NATIONWIDE } from '@/lib/domain/companyServices'
+import { placeCompanies } from '@/lib/domain/companySuggestion'
+import { companiesForCase, type CompanyListing } from '@/lib/server/companyListings'
 
 // 届けた直後・書き足した直後は応答のあとの処理が提案を作っているので、この間は画面に待ってもらう(その場で二重に AI を呼ばない)
 const PENDING_WINDOW_MS = 45_000
@@ -42,6 +47,23 @@ function presentSuggestion(s: Pick<SavedSuggestion, 'reason'>, e: NonNullable<Sa
     canShare: e.kind !== 'NATIONAL_HOTLINE',
     attribution: e.attribution,
     sourceUrl: e.source_url,
+  }
+}
+
+// 相談に添える会社と、会社を入れるために出さない団体。会社を読めなくても、団体の提案はそのまま出す
+async function withCompanies(c: Parameters<typeof companiesForCase>[0], saved: SavedSuggestion[]): Promise<{ saved: SavedSuggestion[]; companies: CompanyListing[] }> {
+  if (!companyListingsEnabled()) return { saved, companies: [] }
+  try {
+    const ordered = await companiesForCase(c)
+    if (ordered.length === 0) return { saved, companies: [] }
+    const { data: asked, error } = await supabaseAdmin.from('case_referrals').select('directory_entry_id').eq('case_id', c.id).neq('status', 'WITHDRAWN')
+    if (error) throw error
+    const entries = saved.flatMap((s) => (s.entry ? [{ id: s.entry.id, s }] : []))
+    const placed = placeCompanies(entries, new Set((asked ?? []).map((r) => r.directory_entry_id as string)), ordered)
+    return { saved: placed.organizations.map((o) => o.s), companies: placed.companies }
+  } catch (e) {
+    console.error('[api/referrals] companies:', e)
+    return { saved, companies: [] }
   }
 }
 
@@ -89,19 +111,30 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     : null
   // 都道府県の名前は 2 回に分けて取る(AGENTS.md: regions は JOIN しない)
   const entries = [...saved.flatMap((s) => (s.entry ? [s.entry] : [])), ...(general ? [general.entry] : [])]
-  const codes = [...new Set(entries.flatMap((e) => (e.prefecture_code ? [e.prefecture_code] : [])))]
+  const { saved: shown, companies } = await withCompanies(c, saved)
+  const codes = [...new Set([...entries.flatMap((e) => (e.prefecture_code ? [e.prefecture_code] : [])), ...companies.map((x) => x.area_code).filter((code) => code !== NATIONWIDE)])]
   const { data: regionRows } = codes.length > 0 ? await supabaseAdmin.from('regions').select('code, name_local, name_en').in('code', codes) : { data: [] }
   const regionNames = new Map(((regionRows ?? []) as (RegionName & { code: string })[]).map((r) => [r.code, r]))
   const blocker = addendumBlocker({ canDecide: access.canDecide, status: c.status, suggestionsGenerated: generated, suggestionCount: saved.length, addendumCount: addenda.length })
   return NextResponse.json({
     pending: false,
-    suggestions: saved.flatMap((s) => (s.entry ? [presentSuggestion(s, s.entry, locale, c.region_code, regionNames)] : [])),
+    suggestions: shown.flatMap((s) => (s.entry ? [presentSuggestion(s, s.entry, locale, c.region_code, regionNames)] : [])),
     // 分野を問わない窓口は提案ではないので、「運営から伝えてもらう」を出さない。説明は窓口の種類ごとの文言(理由は AI が書いていない)
     general: general
       ? { ...presentSuggestion({ reason: null }, general.entry, locale, c.region_code, regionNames), reason: null, canShare: false, descriptionKey: generalWindowMessageKey(c.subject_type, general.type) }
       : null,
     // 提案が 0 件のときに書き足せるか(#193)。書き足せない理由(上限・相談を決められる人でない)なら allowed: false
     addendum: saved.length === 0 ? { allowed: blocker === null, maxChars: ADDENDUM_MAX_CHARS } : null,
+    // 会社を出すときだけ付ける。registryDate は、会社名の照合に使った国税庁のデータの日付(出典の表記に使う)
+    ...(companies.length > 0
+      ? {
+        companies: companies.map((x) => {
+          const prefecture = regionNames.get(x.area_code)
+          return { id: x.id, name: x.name, website: x.website_url, area: x.area_code === NATIONWIDE ? { kind: 'NATIONWIDE' as const } : { kind: 'PREFECTURE' as const, name: prefecture ? (locale === 'ja' ? prefecture.name_local : prefecture.name_en) : null } }
+        }),
+        registryDate: companies.map((x) => x.registry_date).sort()[0],
+      }
+      : {}),
   })
 }
 

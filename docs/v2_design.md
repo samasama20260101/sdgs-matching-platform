@@ -100,6 +100,7 @@
 | `v2_49_case_outcomes.sql` | 解決のときか解決のあとに、相談者が書く「講じた対策とその後の経過」(利用規約 第4条3項)。`case_addenda` に種類 `kind` を足し、追記(`ADDENDUM`、`seq` 1〜3)と経過(`OUTCOME`、`seq` 4)を 1 つの CHECK で分ける。`case_summaries.includes_outcome` は、経過を使った要約か。**アプリより先に流す**(2026-12-29) |
 | `v2_50_notices_once.sql` | 同じ知らせが重ならないようにする。`take_lead_notices` の初めに鍵を取り、同時に 2 つ動いても、同じ団体への引き継ぎが 2 通に分かれない。`case_addenda.other_text_told_at` は、経過がもうある相談に命・暴力の言葉がある別の文が送られたことを、運営に知らせた時刻(相談ごとに 1 回だけ)。**アプリより先に流す。`v2_47` を流し直したら、これも流す**(2026-12-29) |
 | `v2_51_contract_end.sql` | コーディネーターの契約の終わりと申し込み。`coordinator_contracts` に終えた理由・同意した約款・終わりを知らせた時刻を足し、契約を終える `end_coordinator_contract`(違反なら、支援中の相談の支援の終わり・相談者への知らせ・利用の停止も)を作る。お試しは 1 つの団体に 1 回・6 か月まで(合わない行があれば付けずに WARNING)。`offer_is_active` を `v2_41` の定義から、違反で解除した契約の 1 か所だけを変えて作り直す。**アプリより先に流す。`v2_41` を流し直したら、これも流す**(2026-12-29) |
+| `v2_52_company_listings.sql` | 相談の提案に添える会社の一覧 `company_listings` と、相談ごとに AI が選んだ種類 `case_company_needs`(#207)。退会で相談の内容を消すときに種類も消すよう、`erase_case_contents` に 1 文を足す(ほかは `v2_30` と同じ)。どちらの表も読み書きは service_role だけ。流しただけでは何も変わらない(`COMPANY_LISTINGS_ENABLED`。`docs/operations.md` §5.12)(2026-12-29) |
 | `v2_90_drop_pii.sql`(未作成) | 規約とポリシーの施行のあとで、相談者の氏名・電話・住所・性別・生年月日の列を消す |
 
 Staging には 2026-11-05 に v2_01〜03 を流し、つなぎ先 13,506 件を取り込んだ(`scripts/import-directory-entries.mts`、データは directory-data の出力)。

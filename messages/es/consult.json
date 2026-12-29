@@ -232,6 +232,17 @@
         "YOROZU_SUPPORT_CENTER": "Centro gratuito de asesoría empresarial que el gobierno nacional tiene en cada prefectura para pequeñas y medianas empresas. Puedes consultar sobre cualquier tema, desde ventas y flujo de caja hasta personal e informática."
       }
     },
+    "companies": {
+      "label": "Empresas que puedes contratar",
+      "tipLabel": "Sobre estas empresas",
+      "tip": "La IA encontró estas empresas en sitios web públicos y samasama las revisó antes de incluirlas. No las recomendamos ni las garantizamos. No recibimos comisiones de estas empresas. Verificamos los nombres y las direcciones con datos de la Agencia Nacional de Impuestos de Japón.",
+      "company": "Empresa",
+      "paid": "Puede tener un costo",
+      "nationwide": "Atiende en todo Japón",
+      "prefecture": "Atiende en {name}",
+      "note": "Consulta directamente con la empresa el costo y las zonas que atiende.",
+      "registry": "Fuente: sitio de publicación de números de empresas de la Agencia Nacional de Impuestos de Japón. Datos del {date}, procesados por samasama."
+    },
     "titleCount": "Organizaciones de apoyo que pueden ayudarte ({count})",
     "share": {
       "lead": "Nuestro equipo dará tu apodo y lo que escribiste a la recepción de la organización (teléfono o formulario). No compartimos tus datos de contacto.",

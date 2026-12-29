@@ -51,6 +51,8 @@ export type MeResponse =
       coordinatorApplicationsOpen: boolean
       // 手伝いの募集の入口を開けているか(#242)
       recruitmentsOpen: boolean
+      // 会社を提案に入れる環境の、運営にだけ付く(src/lib/companyListingsEnabled.ts)
+      companyListings?: true
       // 解決したあとの経過を書ける環境のときだけ付く(src/lib/caseOutcomeOpen.ts)
       caseOutcomeOpen?: true
       // スマホへの通知を使える環境のときだけ付く(src/lib/webPushKeys.ts)
