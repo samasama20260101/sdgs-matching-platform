@@ -7,6 +7,8 @@ import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
 import { jstTime } from '@/lib/domain/jstDate'
 import { AdminShell } from '@/components/admin/AdminShell'
+import { ButtonLink } from '@/components/app/ButtonLink'
+import { useReadyMe } from '@/components/app/SessionProvider'
 import { AdminItem, AdminList, Details, Inset } from '@/components/admin/parts'
 import { Button, ErrorNote, Lead, Spinner, TextArea } from '@/components/app/ui'
 import { STOP_REASON_MAX } from '@/lib/domain/recruitment'
@@ -80,6 +82,12 @@ function List() {
   )
 }
 
+// 入口を閉じているあいだは、一覧を読みにいかない(API は 403 を返す)
+function Gate() {
+  if (useReadyMe()?.recruitmentsOpen) return <List />
+  return <><Lead>手伝いの募集は準備中です。</Lead><ButtonLink href="/admin" variant="outline" className="self-start">運営のホームへ</ButtonLink></>
+}
+
 export default function AdminRecruitmentsPage() {
-  return <AdminShell title="手伝いの募集" tip="応募した人の名前と応募の内容は、この画面には表示されません。"><List /></AdminShell>
+  return <AdminShell title="手伝いの募集" tip="応募した人の名前と応募の内容は、この画面には表示されません。"><Gate /></AdminShell>
 }

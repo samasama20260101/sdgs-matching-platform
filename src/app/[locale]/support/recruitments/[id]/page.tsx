@@ -7,13 +7,12 @@ import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { apiFetch, ApiError } from '@/lib/client/api'
 import { useLoad } from '@/lib/client/useLoad'
-import { AppFrame } from '@/components/app/AppShell'
 import { ButtonLink } from '@/components/app/ButtonLink'
-import { RequireMe } from '@/components/app/RequireMe'
 import { useReadyMe } from '@/components/app/SessionProvider'
 import { Button, Chip, ErrorNote, Heading, SectionLabel, Spinner, TextArea, Tip } from '@/components/app/ui'
 import { BackLink, Check } from '@/components/support/formParts'
 import { RecruitmentFacts, useHomeRegionText, useSkillText } from '@/components/support/recruit'
+import { RecruitmentGate } from '@/components/support/recruitTeam'
 import { APPLICATION_NOTE_MAX, type ApplicationStatus } from '@/lib/domain/recruitment'
 import type { RecruitmentItem, RegionName } from '@/lib/server/recruitments'
 
@@ -108,5 +107,5 @@ function Detail({ id }: { id: string }) {
 export default function RecruitmentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const t = useTranslations('support.recruit')
-  return <RequireMe>{() => <AppFrame tone="support"><BackLink href="/support/find?tab=recruitments">{t('title')}</BackLink><Detail id={id} /></AppFrame>}</RequireMe>
+  return <RecruitmentGate><BackLink href="/support/find?tab=recruitments">{t('title')}</BackLink><Detail id={id} /></RecruitmentGate>
 }

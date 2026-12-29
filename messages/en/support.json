@@ -1369,6 +1369,10 @@
       "sendFailed": "Couldn't send. Please try again.",
       "tooMany": "You've reached the hourly limit for messages. Please try again later.",
       "paused": "Messages can't be sent right now."
+    },
+    "notOpen": {
+      "title": "Volunteer opportunities are not open yet",
+      "back": "Back to Home"
     }
   }
 }
