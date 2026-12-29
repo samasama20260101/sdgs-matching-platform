@@ -138,7 +138,8 @@ export function ConsentPanel() {
           <ButtonLink href="/me/withdraw" variant="quiet" className="text-left">{t('withdraw')}</ButtonLink>
           <MyApplicationsLink />
         </div>
-        <StopPublication />
+        {/* 運営は社会貢献の記録を持たない(記録の API が断るので、出すと「確認できませんでした」になる) */}
+        {me?.person.role !== 'ADMIN' && <StopPublication />}
         <StopShowing />
       </div>
     </Screen>
