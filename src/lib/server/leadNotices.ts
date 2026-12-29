@@ -9,6 +9,7 @@ import { mayBeNotified } from '@/lib/domain/notifiable'
 import { notifyUsers } from './notifyUser'
 import { notifyWithContact } from './organizationContact'
 import { byIds } from './readAll'
+import { pushesLast } from './webPush'
 
 // 1 回に取り出す数。印を付けてから送るので、Workers が応答のあとの処理を打ち切ると(30 秒)、取り出した分は届かない。少しずつ取り出して送る
 const TAKE = 20
@@ -35,8 +36,11 @@ async function membersToTell(handovers: readonly Handover[]): Promise<Map<string
 }
 
 // 引き継ぎがなくなるまで、少しずつ取り出して送る。返すのは、取り出した引き継ぎの数。
+// スマホへの通知は、全部の団体のメールのあとにまとめて送る(1 団体ずつ待つと、打ち切られた分のメールが届かない)。
 // 同じ団体・同じ人が一度にいくつも引き継いでも、メールは 1 通(中身はどれも「新しい通知があります」)
-export async function sendLeadNotices(): Promise<number> {
+export const sendLeadNotices = (): Promise<number> => pushesLast(sendAll)
+
+async function sendAll(): Promise<number> {
   const told = new Map<string | null, Set<string>>()
   for (let taken = 0; ;) {
     const { data, error } = await supabaseAdmin.rpc('take_lead_notices', { p_limit: TAKE })

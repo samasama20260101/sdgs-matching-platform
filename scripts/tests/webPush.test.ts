@@ -25,10 +25,12 @@ const root = supabaseOn({ ...db, args: () => db.args('service_role') })
 let read: string[] = []
 let me: string = P.花子
 let agreed = true
+// 主担当を引き継いだ印(DB から取り出したもの)
+let handovers: unknown[] = []
 let mails: { to: string; subject: string; text: string }[] = []
 stubModules({
   'server-only': {},
-  '@/lib/supabase/server': { supabaseAdmin: { ...root, from: (table: string) => { read.push(table); return root.from(table) }, auth: { admin: { getUserById: async (u: string) => ({ data: { user: { email: `${u}@example.com` } }, error: null }) } } } },
+  '@/lib/supabase/server': { supabaseAdmin: { ...root, rpc: (name: string, args: Record<string, unknown>) => (name === 'take_lead_notices' ? Promise.resolve({ data: handovers, error: null }) : root.rpc(name, args)), from: (table: string) => { read.push(table); return root.from(table) }, auth: { admin: { getUserById: async (u: string) => ({ data: { user: { email: `${u}@example.com` } }, error: null }) } } } },
   '@/lib/api/auth': {
     requireAuthUser: async () => ({ authUser: { id: me, email: 'me@example.com', identities: [{ provider: 'email' }] }, aal: 'aal1' }),
     requireActiveAppUser: async (_: Request, o: { allowOutdatedConsent?: boolean } = {}) => (agreed || o.allowOutdatedConsent ? { appUser: { id: me } } : { response: Response.json({ code: 'TERMS_CONSENT_REQUIRED' }, { status: 403 }) }),
@@ -42,14 +44,16 @@ stubModules({
 // 通知のサーバーの代わり
 type Sent = { url: string; headers: Headers; body: Buffer; redirect: string | undefined }
 let sent: Sent[] = []
-let answer: (url: string) => Response | Promise<Response> = () => new Response(null, { status: 201 })
+let answer: (url: string, signal: AbortSignal) => Response | Promise<Response> = () => new Response(null, { status: 201 })
 mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
   assert.equal(init.method, 'POST')
   assert.ok(init.signal instanceof AbortSignal)
   sent.push({ url, headers: new Headers(init.headers), body: Buffer.from(init.body as Uint8Array), redirect: init.redirect })
-  return answer(url)
+  return answer(url, init.signal)
 })
 let logs: string[] = []
+let warnings: string[] = []
+mock.method(console, 'warn', (...a: unknown[]) => { warnings.push(a.map(String).join(' ')) })
 mock.method(console, 'error', (...a: unknown[]) => { logs.push(a.map(String).join(' ')) })
 
 before(() => { if (!skip) db.start() })
@@ -96,6 +100,19 @@ test('鍵は、3 つが正しい形でそろったときだけ使う', () => {
   assert.ok(webPushKeys(Object.fromEntries(Object.entries(KEYS).map(([k, v]) => [k, ` ${v}\n`]))))
   assert.equal(webPushKeys({}), null)
   for (const k of Object.keys(KEYS)) for (const bad of [undefined, '', '  ', 'x', `${KEYS[k as keyof typeof KEYS]} x`]) assert.equal(webPushKeys({ ...KEYS, [k]: bad }), null, `${k}=${bad}`)
+  // 組違い(別の鍵の公開鍵)と、曲線の上にない点・0 の秘密鍵。警告は 1 行だけで、値は書かない
+  const other = createECDH('prime256v1').generateKeys('base64url')
+  const offCurve = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString('base64url')
+  for (const bad of [{ WEB_PUSH_VAPID_PUBLIC_KEY: other }, { WEB_PUSH_VAPID_PUBLIC_KEY: offCurve }, { WEB_PUSH_VAPID_PRIVATE_KEY: 'A'.repeat(43) }]) {
+    warnings = []
+    for (let i = 0; i < 3; i++) assert.equal(webPushKeys({ ...KEYS, ...bad }), null)
+    assert.equal(warnings.length, 1)
+    for (const value of [...Object.values(KEYS), ...Object.values(bad)]) assert.equal(warnings[0].includes(value), false)
+  }
+  // 鍵を入れていない環境では、何も書かない
+  warnings = []
+  webPushKeys({})
+  assert.deepEqual(warnings, [])
   // 公開鍵と秘密鍵の取り違え
   assert.equal(webPushKeys({ ...KEYS, WEB_PUSH_VAPID_PUBLIC_KEY: KEYS.WEB_PUSH_VAPID_PRIVATE_KEY, WEB_PUSH_VAPID_PRIVATE_KEY: KEYS.WEB_PUSH_VAPID_PUBLIC_KEY }), null)
 })
@@ -276,6 +293,59 @@ test('時間切れになった通知のサーバーには、同じ回の残り�
   await (await notify()).notifyUsers([P.花子, P.次郎], 'CHOSEN')
   const hosts = sent.map((s) => new URL(s.url).hostname)
   assert.deepEqual([hosts.filter((h) => h === 'fcm.googleapis.com').length <= 5, hosts.filter((h) => h === 'web.push.apple.com').length, rows().split(',').length], [true, 1, 8])
+})
+
+// 通知のサーバーが返事をしないまま。中断の合図でだけ終わる
+const hang = (signal: AbortSignal) => new Promise<Response>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason as Error)))
+
+test('通知のサーバーが返事をしなくても、7 団体の全員に先にメールが届き、待つのは全部で 1 回だけ', { skip }, async () => {
+  const orgs = Array.from({ length: 7 }, (_, i) => ({ organization: id(701 + i), user: id(801 + i) }))
+  ok(orgs.map((o, i) => `INSERT INTO users (id, auth_user_id, role, display_name, age_years, age_base_date) VALUES ('${o.user}', '${o.user}', 'PERSON', '支え手${i}', 40, '2026-12-01')`).join(';'))
+  for (const [i, o] of orgs.entries()) await register(o.user, device(i, i % 2 ? 'fcm.googleapis.com' : 'web.push.apple.com'))
+  ok(orgs.map((o) => `UPDATE notification_prefs SET email_enabled = true WHERE user_id = '${o.user}'`).join(';'))
+  handovers = orgs.map((o) => ({ supporter_user_id: null, created_by_user_id: o.user, supporter_organization_id: o.organization }))
+  const { sendLeadNotices } = await import('../../src/lib/server/leadNotices')
+  let mailsAtFirstPush = -1
+  answer = (_, signal) => { if (mailsAtFirstPush < 0) mailsAtFirstPush = mails.length; return hang(signal) }
+  const started = Date.now()
+  assert.equal(await sendLeadNotices(), 7)
+  const took = Date.now() - started
+  assert.deepEqual([mailsAtFirstPush, mails.length], [7, 7])
+  // 1 団体ずつ待つと 35 秒。5 台ずつ並べて送り、時間切れのサーバーの記録は全体で共有する
+  assert.ok(took < 8000, `${took} ms`)
+  assert.equal(sent.length, 5)
+})
+
+test('1 回の送信は、全体で 10 秒まで。過ぎたら残りを送らない', { skip }, async () => {
+  for (const [user, from] of [[P.花子, 0], [P.次郎, 10], [P.三郎, 20]] as const) for (let n = from; n < from + 10; n++) await register(user, device(n))
+  // 1 台ごとの 5 秒には掛からないが、遅い
+  answer = async () => { await new Promise((resolve) => setTimeout(resolve, 4000)); return new Response(null, { status: 201 }) }
+  const started = Date.now()
+  await (await notify()).notifyUsers([P.花子, P.次郎, P.三郎], 'CHOSEN')
+  assert.ok(Date.now() - started < 13_000)
+  assert.equal(sent.length, 15)
+  assert.deepEqual(logs, ['[webPush] 時間の上限で打ち切った'])
+})
+
+test('まとめて送るとき、同じ人に同じ画面を開く通知は 1 回だけ。重ねて呼んでも、いちばん外側で 1 度に送る。途中で失敗しても、頼まれた分は送る', { skip }, async () => {
+  const d = device(1)
+  await register(P.花子, d)
+  const { notifyUsers } = await notify()
+  const { pushesLast } = await import('../../src/lib/server/webPush')
+  await assert.rejects(pushesLast(async () => {
+    await pushesLast(async () => { await notifyUsers([P.花子], 'LEAD'); await notifyUsers([P.花子], 'LEAD') })
+    await Promise.all([notifyUsers([P.花子], 'RECRUIT_CANCELLED'), notifyUsers([P.花子], 'NEW_MESSAGE')])
+    assert.equal(sent.length, 0)
+    throw new Error('x')
+  }), /x/)
+  assert.deepEqual(sent.map((s) => decrypt(d, s.body).path).sort(), ['/support', '/talk'])
+})
+
+test('メールを続けて送る処理は、通知を最後にまとめる', () => {
+  for (const [file, wrapped] of [
+    ['src/lib/server/leadNotices.ts', 1], ['src/lib/server/recruitmentNotices.ts', 2], ['src/lib/server/contractEnd.ts', 1], ['src/lib/server/organizationContact.ts', 1],
+    ['src/lib/server/withdraw.ts', 1], ['src/app/api/admin/orgs/[id]/route.ts', 1], ['src/app/api/admin/coordinators/[id]/route.ts', 1],
+  ] as const) assert.equal(readFileSync(file, 'utf8').split('pushesLast(').length - 1, wrapped, file)
 })
 
 test('DB に許していない宛先が入っていても、そこへは送らない', { skip }, async () => {

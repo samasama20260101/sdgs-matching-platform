@@ -8,7 +8,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { senderForBinding, type Mailbox } from '@/lib/domain/mailbox'
 import { buildNewOwnerEmail, buildNoticeEmail, buildNudgeEmail, buildCoordinatorMorningEmail, noticePath, nudgePath, type MorningSection, type Nudge } from './noticeEmail'
-import { sendPushes } from './webPush'
+import { pushesLast, requestPush } from './webPush'
 import { buildMatchEmail, buildReplyReminderEmail } from './buttonEmail'
 import type { ReplyCounts } from '@/lib/domain/replyReminder'
 import { mapInBatches } from '@/lib/concurrency'
@@ -110,20 +110,18 @@ async function deliverMails(mailer: Mailer, targets: readonly MailTarget[], buil
   return sent.filter((to): to is string => to !== null)
 }
 
-// スマホへの通知を、メールと並べて送る。メールをオフにしている人・メールの送り口がない環境にも届く。
-// 返すのはメールの結果だけ(onFail も、メールを送れなかったときだけ)
-async function withPushes(mails: Promise<string[]>, userIds: string[], path: string): Promise<string[]> {
-  const pushes = sendPushes(userIds, path)
-  try {
-    return await mails
-  } finally {
-    await pushes
-  }
+// メールを送り、スマホへの通知を頼む。通知は、メールをオフにしている人・メールの送り口がない環境にも届く。
+// 返すのはメールの結果だけ(onFail も、メールを送れなかったときだけ)。通知を送るのはメールのあと(pushesLast)
+function withPush(userIds: string[], path: string, mails: () => Promise<string[]>): Promise<string[]> {
+  return pushesLast(() => {
+    requestPush(userIds, path)
+    return mails()
+  })
 }
 
 // path: 開く先。渡さなければ、種類ごとの決まった画面
 export async function notifyUsers(userIds: string[], kind: NoticeKind, path: string = noticePath(kind), onFail?: () => void): Promise<string[]> {
-  return withPushes(sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin, undefined, path), undefined, onFail), userIds, path)
+  return withPush(userIds, path, () => sendMails(userIds, true, (locale, origin) => buildNoticeEmail(locale, kind, origin, undefined, path), undefined, onFail))
 }
 
 // 返事のリマインド(#241)。本人が「メール」をオンにしている支え手だけ。送ってよいかと記録は gate(replyReminders.ts)が持つ
@@ -141,7 +139,7 @@ export async function notifyMatches(mailer: Mailer, targets: readonly (MailTarge
 
 // コーディネーターから声がかかった支援団体のメンバーへ(#212)。相談の番号とコーディネーターの団体名だけで、相談の内容は書かない(スマホへの通知には、番号と団体名も書かない)
 export async function notifyNudged(userIds: string[], nudge: Nudge): Promise<string[]> {
-  return withPushes(sendMails(userIds, true, (locale, origin) => buildNudgeEmail(locale, nudge, origin)), userIds, nudgePath(nudge))
+  return withPush(userIds, nudgePath(nudge), () => sendMails(userIds, true, (locale, origin) => buildNudgeEmail(locale, nudge, origin)))
 }
 
 // ただ 1 人の管理者が退会し、次の管理者に選ばれた人へ(#224)。役割が変わる知らせなので、メールをオンにしていなくても送る

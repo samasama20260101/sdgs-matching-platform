@@ -12,6 +12,7 @@ import { isSupporterPurpose } from '@/lib/domain/publicSupporter'
 import { organizationsToSettle, type OrganizationToLeave, type Successors, type WithdrawErasure, type WithdrawOrganization } from '@/lib/domain/withdraw'
 import { sendLeadNotices } from '@/lib/server/leadNotices'
 import { notifyNewOwner } from '@/lib/server/notifyUser'
+import { pushesLast } from '@/lib/server/webPush'
 import { notifyOps } from '@/lib/server/opsNotify'
 import { removePendingFiles } from '@/lib/server/pendingFiles'
 import { sendRecruitmentNotices } from '@/lib/server/recruitmentNotices'
@@ -97,14 +98,15 @@ export async function finishWithdraw(appUserId: string, authUserId: string, meta
   if (error) console.error('[withdraw] audit:', error.code)
   await deleteAuthAccount(appUserId, authUserId)
   after(async () => {
-    const results = await Promise.allSettled([
+    // スマホへの通知は、メールがすべて済んでから
+    const results = await pushesLast(() => Promise.allSettled([
       removePendingFiles(),
       tellNewOwners(followUp.newOwners),
       escalateLeftCases(appUserId),
       sendRecruitmentNotices(),
       sendLeadNotices(),
       followUp.orphanedCases.length > 0 ? notifyOps({ kind: 'PROXY_ORG_CLOSED', cases: followUp.orphanedCases }) : undefined,
-    ])
+    ]))
     for (const r of results) if (r.status === 'rejected') console.error('[withdraw] follow-up:', r.reason)
   })
 }
