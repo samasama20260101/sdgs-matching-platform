@@ -4,6 +4,7 @@
 import { use, useCallback, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
+import { useFormErrors } from '@/lib/client/formErrors'
 import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
@@ -206,6 +207,7 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
   const coordinatorOpen = useReadyMe()?.coordinatorApplicationsOpen === true
   const [social, setSocial] = useState(() => socialForm(o.social_links))
   const [socialError, setSocialError] = useState<string | null>(null)
+  const { formRef, showFirstError } = useFormErrors()
   const [bio, setBio] = useState(o.bio ?? '')
   const [contactEmail, setContactEmail] = useState(o.contact_email ?? '')
   const [population, setPopulation] = useState(o.population === null ? '' : String(o.population))
@@ -224,8 +226,10 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
       await onSaved()
       setMessage(t('saved'))
     } catch (e) {
-      if (e instanceof ApiError && e.code?.startsWith('SOCIAL_')) setSocialError(e.code)
-      else setMessage(t('saveFailed'))
+      if (e instanceof ApiError && e.code?.startsWith('SOCIAL_')) {
+        setSocialError(e.code)
+        showFirstError()
+      } else setMessage(t('saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -235,7 +239,7 @@ function Profile({ id, o, onSaved }: { id: string; o: Payload['organization']; o
       <TextArea label={t('bio')} value={bio} maxLength={1000} rows={3} onChange={(e) => setBio(e.target.value)} />
       <TextField label={o.supporter ? <span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip', { coordinator: coordinatorOpen ? 'yes' : 'no' })}</Tip></span> : t('contactEmail')} hint={o.supporter ? t('contactEmailHint') : t('contactEmailHintConsult')} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       <TextField label={t('population')} hint={t('populationHint')} inputMode="numeric" value={population} onChange={(e) => setPopulation(e.target.value.replace(/[^0-9]/g, ''))} />
-      {o.supporter && <SocialFields value={social} errorCode={socialError} onChange={setSocial} />}
+      {o.supporter && <div ref={formRef}><SocialFields value={social} errorCode={socialError} onChange={setSocial} /></div>}
       <Button tone="support" variant="night" disabled={busy} onClick={() => void save()}>{t('save')}</Button>
       {message && <span className="text-body text-ink-soft">{message}</span>}
     </FormSection>

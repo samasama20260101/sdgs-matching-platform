@@ -8,6 +8,7 @@ import { Link, useRouter } from '@/i18n/navigation'
 import { isAppLocale, localeLabels, withLocalePath } from '@/i18n/routing'
 import { apiFetch } from '@/lib/client/api'
 import { fetchRecordState } from '@/lib/client/contributions'
+import { useFormErrors } from '@/lib/client/formErrors'
 import { useLoad } from '@/lib/client/useLoad'
 import { countryName } from '@/lib/constants/countries'
 import { AppFrame } from '@/components/app/AppShell'
@@ -74,6 +75,7 @@ function EntryRow({ href, note, children }: { href: string; note?: string; child
 function ProfileRow({ person, onSaved }: { person: MePerson; onSaved: () => Promise<void> }) {
   const t = useTranslations('app.me')
   const router = useRouter()
+  const { formRef, showErrors, showFirstError, clearErrors } = useFormErrors<HTMLLIElement>()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<ProfileDraft | null>(null)
   const [busy, setBusy] = useState(false)
@@ -88,6 +90,8 @@ function ProfileRow({ person, onSaved }: { person: MePerson; onSaved: () => Prom
       municipalityCode: person.municipalityCode ?? '',
       locale: isAppLocale(person.locale) ? person.locale : 'ja',
     })
+    setError(null)
+    clearErrors()
     setEditing(true)
   }
 
@@ -95,7 +99,7 @@ function ProfileRow({ person, onSaved }: { person: MePerson; onSaved: () => Prom
     if (!draft) return
     const errs = profileDraftErrors(draft)
     if (errs.displayName || errs.age || errs.country) {
-      setError(t('checkInput'))
+      showFirstError()
       return
     }
     setBusy(true)
@@ -117,8 +121,8 @@ function ProfileRow({ person, onSaved }: { person: MePerson; onSaved: () => Prom
 
   if (editing && draft) {
     return (
-      <li className="flex flex-col gap-6 py-6">
-        <ProfileFields draft={draft} onChange={setDraft} showErrors={Boolean(error)} />
+      <li ref={formRef} className="flex flex-col gap-6 py-6">
+        <ProfileFields draft={draft} onChange={setDraft} showErrors={showErrors} />
         <ErrorNote>{error}</ErrorNote>
         <div className="flex gap-2">
           <Button variant="night" disabled={busy} onClick={() => void save()} className="flex-1">{t('save')}</Button>

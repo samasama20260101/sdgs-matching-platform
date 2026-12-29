@@ -25,7 +25,9 @@ export const NEW_FILE: Budget = { sentences: 1, ja: 40, en: 100, es: 110 }
 const STEP: Record<Locale, number> = { ja: 20, en: 50, es: 50 }
 
 // 中が、開かないと見えない・起きたあとに出る部品
-const LATER = new Set(['Tip', 'MoreMenu', 'ErrorNote'])
+const LATER = new Set(['Tip', 'MoreMenu', 'ErrorNote', 'FieldError'])
+// 部品に渡す誤りの文。入力に誤りがあるまま送ろうとしたあとにだけ出る
+const ERROR_ATTRIBUTES = /^(error|countryError)$/
 // 開いて読む部品。最初から開いているもの(open・defaultOpen)は、いつも出ている文に数える
 const FOLDS = new Set(['details', 'Disclosure', 'FoldRow'])
 // 題・ボタン・選択肢など、文でも説明ではないもの
@@ -105,6 +107,7 @@ function isAlwaysShown(call: ts.Node, source: ts.SourceFile, off: ReadonlySet<st
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && node.right === child && needsAction(node.left.getText(source), off)) return false
     if (ts.isConditionalExpression(node) && node.whenTrue === child && needsAction(node.condition.getText(source), off)) return false
     if (ts.isJsxAttribute(node) && NAME_ATTRIBUTES.test(node.name.getText(source))) return false
+    if (ts.isJsxAttribute(node) && ERROR_ATTRIBUTES.test(node.name.getText(source))) return false
     if (ts.isJsxAttribute(node) && /^on[A-Z]/.test(node.name.getText(source))) return false
     if (ts.isJsxAttribute(node)) attribute = node.name.getText(source)
     if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {

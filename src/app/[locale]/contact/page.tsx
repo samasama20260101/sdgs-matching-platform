@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { ApiError, apiFetch } from '@/lib/client/api'
+import { useFormErrors } from '@/lib/client/formErrors'
 import { useSubmission } from '@/lib/client/submission'
 import { useGoogleLoginMode } from '@/lib/client/googleLogin'
 import { useOfferLineLogin } from '@/lib/client/lineLogin'
@@ -43,9 +44,17 @@ export default function ContactPage() {
   const { turnstileRef, getToken } = useTurnstile()
   const submitOnce = useSubmission()
 
+  const wrong = {
+    name: !loggedIn && !name.trim(),
+    email: needsReplyEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()),
+    category: !category,
+    message: !message.trim(),
+  }
+  const { formRef, showErrors, showFirstError } = useFormErrors()
   const submit = async () => {
-    if (!category || !message.trim() || (!loggedIn && !name.trim()) || (needsReplyEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
-      setError(t('required'))
+    if (Object.values(wrong).some(Boolean)) {
+      setError(null)
+      showFirstError()
       return
     }
     setBusy(true)
@@ -82,22 +91,22 @@ export default function ContactPage() {
           <ButtonLink href={loggedIn ? '/home' : '/'} variant="outline">{t('back')}</ButtonLink>
         </Card>
       ) : (
-        <div className="flex flex-col gap-6">
+        <div ref={formRef} className="flex flex-col gap-6">
           {loggedIn && needsReplyEmail && (
-            <TextField label={t('replyEmail')} hint={t('replyEmailHint')} type="email" autoComplete="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
+            <TextField label={t('replyEmail')} hint={t('replyEmailHint')} error={showErrors && wrong.email ? t('errors.email') : null} type="email" autoComplete="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
           )}
           {!loggedIn && (
             <>
-              <TextField label={t('name')} value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
-              <TextField label={t('email')} type="email" autoComplete="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
+              <TextField label={t('name')} error={showErrors && wrong.name ? t('errors.name') : null} value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
+              <TextField label={t('email')} error={showErrors && wrong.email ? t('errors.email') : null} type="email" autoComplete="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />
             </>
           )}
-          <SelectField label={t('category')} value={category} onChange={(e) => setCategory(e.target.value)}>
+          <SelectField label={t('category')} error={showErrors && wrong.category ? t('errors.category') : null} value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">{t('choose')}</option>
             {categories.map((c) => <option key={c.id} value={c.ja}>{t(`categories.${c.id}`)}</option>)}
           </SelectField>
           <div className="flex flex-col gap-2">
-            <TextArea label={t('message')} value={message} maxLength={MESSAGE_MAX} onChange={(e) => setMessage(e.target.value)} />
+            <TextArea label={t('message')} error={showErrors && wrong.message ? t('errors.message') : null} value={message} maxLength={MESSAGE_MAX} onChange={(e) => setMessage(e.target.value)} />
             <span className="self-end text-note text-mist">{message.length} / {MESSAGE_MAX}</span>
           </div>
           {!loggedIn && <TextField label={t('organization')} hint={t('optional')} value={organization} maxLength={64} onChange={(e) => setOrganization(e.target.value)} />}

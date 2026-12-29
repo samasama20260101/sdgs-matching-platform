@@ -7,18 +7,19 @@
 //   会社・地域として相談するために登録した団体(相談のための団体)の管理の人は、その団体のまま申し込める(#131)
 //   活動地域(全国か地域)は必ず選ぶ。前もって載せている団体(掲載台帳)に名前の近い団体があれば「この団体でしょうか」と出し、
 //   選ばれたら申し込みに残す。運営が承認したときに、載せていた情報を申し込みの内容に合わせる(#140)
-import { Suspense, useState } from 'react'
+import { Suspense, useId, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { supabase } from '@/lib/supabase/client'
 import { normalizePhone, phoneChangeError } from '@/lib/domain/accountEmail'
 import { apiFetch, ApiError } from '@/lib/client/api'
+import { useFormErrors } from '@/lib/client/formErrors'
 import { useRouter } from '@/i18n/navigation'
 import { localeLabels, locales, type AppLocale } from '@/i18n/routing'
 import { AppFrame } from '@/components/app/AppShell'
 import { RequireMe } from '@/components/app/RequireMe'
 import { useReadyMe, useSession } from '@/components/app/SessionProvider'
-import { Button, choiceOff, choiceOn, cx, DoneNote, ErrorNote, FieldName, Heading, Lead, Rows, SectionLabel, Segmented, SelectField, Spinner, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
+import { Button, choiceOff, choiceOn, cx, DoneNote, ErrorNote, FieldError, FieldName, Heading, Lead, Rows, SectionLabel, Segmented, SelectField, Spinner, TextArea, TextField, Tip, Toggle } from '@/components/app/ui'
 import type { MeOrganizationFace, MePerson, MeResponse } from '@/lib/client/meTypes'
 import { areaSubjectsForFace } from '@/lib/domain/supportAreas'
 import { canSupportAtAge } from '@/lib/domain/age'
@@ -116,9 +117,11 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
   const [consent, setConsent] = useState(NO_SUPPORTER_CONSENT)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { formRef, showErrors, showFirstError } = useFormErrors()
   const submit = async () => {
     if (!realName.trim() || !supporterConsentDone(consent)) {
-      setError(!realName.trim() ? t('realNameRequired') : t('agreeRequired'))
+      setError(null)
+      showFirstError()
       return
     }
     setBusy(true)
@@ -136,11 +139,11 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
     }
   }
   return (
-    <div className="flex flex-col gap-8">
+    <div ref={formRef} className="flex flex-col gap-8">
       <div className="flex flex-col gap-6">
         {/* 読める相談の範囲は、個人で登録するかを決める材料なので 1 行で見せ、残りを i に置く */}
         <p className="m-0 text-pretty text-body leading-[1.7] text-ink-soft">{t('individualLimit')} <span className="ml-1 inline-flex align-middle"><Tip label={t('individualLimitTipLabel')}>{t('individualLimitTip')}</Tip></span></p>
-        <TextField label={<span className="inline-flex items-center gap-2">{t('realName')} <Tip label={t('realNameTipLabel')}>{t('realNameTip')}{recruitmentsOpen && ` ${t('realNameTipRecruit')}`}</Tip></span>} hint={t('realNameHint')} value={realName} maxLength={100} autoComplete="name" onChange={(e) => setRealName(e.target.value)} />
+        <TextField label={<span className="inline-flex items-center gap-2">{t('realName')} <Tip label={t('realNameTipLabel')}>{t('realNameTip')}{recruitmentsOpen && ` ${t('realNameTipRecruit')}`}</Tip></span>} hint={t('realNameHint')} error={showErrors && !realName.trim() ? t('realNameRequired') : null} value={realName} maxLength={100} autoComplete="name" onChange={(e) => setRealName(e.target.value)} />
         {/* 得意なことは相談した人の種類ごとに選ぶ(大項目の名前が種類で違う。個人の支え手は会社と地域の相談だけ) */}
         <div className="flex flex-col gap-2">
           <span className="inline-flex items-center gap-2"><FieldName>{t('skills')}</FieldName><Tip label={t('skills')}>{t('skillsNote')}</Tip></span>
@@ -163,20 +166,24 @@ function IndividualForm({ person, onDone }: { person: MePerson; onDone: () => vo
         </div>
         <TextArea compact label={t('intro')} value={intro} maxLength={500} onChange={(e) => setIntro(e.target.value)} />
       </div>
-      <SupporterConsentFields value={consent} onChange={setConsent} />
+      <SupporterConsentFields value={consent} onChange={setConsent} error={showErrors && !supporterConsentDone(consent) ? t('agreeRequired') : null} />
       <ErrorNote>{error}</ErrorNote>
       <Button tone="support" variant="night" disabled={busy || languages.length === 0} onClick={() => void submit()}>{t('registerIndividual')}</Button>
     </div>
   )
 }
 
-function SelfChecks({ choices, notes, onChoice, onNote }: {
+// showErrors: 答えていない点に誤りの文を出す
+function SelfChecks({ choices, notes, showErrors, onChoice, onNote }: {
+  showErrors: boolean
   choices: Partial<Record<SupporterCheck, SelfCheck>>
   notes: Partial<Record<SupporterCheck, string>>
   onChoice: (check: SupporterCheck, value: SelfCheck) => void
   onNote: (check: SupporterCheck, value: string) => void
 }) {
   const t = useTranslations('support.join')
+  const errorId = useId()
+  const missing = (check: SupporterCheck) => showErrors && choices[check] === undefined
   return (
     <FormSection label={t('checksTitle')} tip={{ label: t('checksTipLabel'), text: t('checksTip') }}>
       <ol className="m-0 flex list-none flex-col divide-y divide-line border-t border-line p-0">
@@ -187,13 +194,14 @@ function SelfChecks({ choices, notes, onChoice, onNote }: {
               <span className="flex-1 text-body font-bold leading-[1.7]">{t(`checks.${check}.statement`)}</span>
               <Tip label={t('checksNoteLabel')}>{t(`checks.${check}.note`)}</Tip>
             </div>
-            <div role="radiogroup" aria-label={t(`checks.${check}.statement`)} className="grid grid-cols-2 gap-4">
+            <div role="radiogroup" aria-label={t(`checks.${check}.statement`)} aria-invalid={missing(check) ? true : undefined} aria-describedby={missing(check) ? `${errorId}${check}` : undefined} className="grid grid-cols-2 gap-4">
               {SELF_CHECKS.map((v) => (
                 <button key={v} type="button" role="radio" aria-checked={choices[check] === v} onClick={() => onChoice(check, v)} className={cx('min-h-[48px] rounded-tool px-2 text-body font-bold', choices[check] === v ? choiceOn : choiceOff)}>
                   {t(`selfCheck.${v}`)}
                 </button>
               ))}
             </div>
+            <FieldError id={`${errorId}${check}`}>{missing(check) && t('checkRequired')}</FieldError>
             <TextArea compact label={t(`checks.${check}.prompt`)} value={notes[check] ?? ''} maxLength={2000} rows={2} onChange={(e) => onNote(check, e.target.value)} />
           </li>
         ))}
@@ -248,18 +256,15 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
   const { candidates, reload: reloadCandidates } = useClaimCandidates(existing ? existing.organizationName : name, corporate)
   // 名前を直して候補から外れた団体は、選んでいないものとして扱う
   const directoryEntryId = candidates.some((c) => c.id === pickedEntry) ? pickedEntry : null
+  const { formRef, showErrors, showFirstError } = useFormErrors()
+  const nameMissing = !existing && !name.trim()
+  const corporateInvalid = !existing && corporateNumber.trim() !== '' && corporate === null
+  const areasMissing = !isAreaChoiceComplete(areas)
   const submit = async () => {
     const checks = checkAnswers(choices, notes)
-    const missing = missingChecks(checks)
-    const nameMissing = !existing && !name.trim()
-    const corporateInvalid = !existing && corporateNumber.trim() !== '' && corporate === null
-    const areasMissing = !isAreaChoiceComplete(areas)
-    if (nameMissing || corporateInvalid || areasMissing || missing.length > 0 || !supporterConsentDone(consent)) {
-      setError(nameMissing ? t('orgNameRequired')
-        : corporateInvalid ? t('corporateNumberInvalid')
-          : areasMissing ? t('areasRequired')
-            : missing.length > 0 ? t('checksRequired', { numbers: missing.map((c) => SUPPORTER_CHECKS.indexOf(c) + 1).join('・') })
-              : t('agreeRequired'))
+    if (nameMissing || corporateInvalid || areasMissing || missingChecks(checks).length > 0 || !supporterConsentDone(consent)) {
+      setError(null)
+      showFirstError()
       return
     }
     setBusy(true)
@@ -318,7 +323,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
     )
   }
   return (
-    <div className="flex flex-col gap-8">
+    <div ref={formRef} className="flex flex-col gap-8">
       <section className="flex flex-col gap-4">
         <SectionLabel>{t('flowTitle')}</SectionLabel>
         <ol className="m-0 flex list-none flex-col divide-y divide-line border-y border-line p-0 text-body leading-[1.7]">
@@ -331,9 +336,10 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
       {orgChoices.length > 0 && <OrgChoice candidates={orgChoices} target={target} onChange={setTarget} />}
       {!existing && (
         <div className="flex flex-col gap-6">
-          <TextField label={t('orgName')} hint={t('orgNameHint')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+          <TextField label={t('orgName')} hint={t('orgNameHint')} error={showErrors && nameMissing ? t('orgNameRequired') : null} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
           <TextField
             label={<span className="inline-flex items-center gap-2">{t('corporateNumber')} <Tip label={t('corporateNumberTipLabel')}>{t('corporateNumberTip')}</Tip></span>}
+            error={showErrors && corporateInvalid ? t('corporateNumberInvalid') : null}
             inputMode="numeric" autoComplete="off" maxLength={20} value={corporateNumber} onChange={(e) => setCorporateNumber(e.target.value)}
           />
         </div>
@@ -347,7 +353,7 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
         )}
         <div className="flex flex-col gap-2">
           <span className="inline-flex items-center gap-2"><FieldName>{t('areas')}</FieldName><Tip label={t('areasTipLabel')}>{t('areasTip')}</Tip></span>
-          <ServiceAreaPicker country={person.country} value={areas} onChange={setAreas} label={t('areas')} />
+          <ServiceAreaPicker country={person.country} value={areas} onChange={setAreas} label={t('areas')} error={showErrors && areasMissing ? t('areasRequired') : null} />
         </div>
         <div className="flex flex-col gap-2">
           <span className="inline-flex items-center gap-2"><FieldName>{t('issueAreas')}</FieldName><Tip label={t('issueAreas')}>{t('issueAreasTip')}</Tip></span>
@@ -355,13 +361,13 @@ function OrganizationForm({ person, orgChoices, inviteToken }: { person: MePerso
         </div>
         <TextField label={<span className="inline-flex items-center gap-2">{t('contactEmail')} <Tip label={t('contactEmailTipLabel')}>{t('contactEmailTip')}</Tip></span>} type="email" value={contactEmail} maxLength={254} onChange={(e) => setContactEmail(e.target.value)} />
       </FormSection>
-      <SelfChecks choices={choices} notes={notes} onChoice={(c, v) => setChoices({ ...choices, [c]: v })} onNote={(c, v) => setNotes({ ...notes, [c]: v })} />
+      <SelfChecks choices={choices} notes={notes} showErrors={showErrors} onChoice={(c, v) => setChoices({ ...choices, [c]: v })} onNote={(c, v) => setNotes({ ...notes, [c]: v })} />
       <FormSection className="gap-6">
         {APPLICATION_ITEMS.map((k) => (
           <TextArea compact key={k} label={t(`application.${k}`)} value={answers[k] ?? ''} maxLength={2000} rows={3} onChange={(e) => setAnswers({ ...answers, [k]: e.target.value })} />
         ))}
       </FormSection>
-      <SupporterConsentFields value={consent} onChange={setConsent} />
+      <SupporterConsentFields value={consent} onChange={setConsent} error={showErrors && !supporterConsentDone(consent) ? t('agreeRequired') : null} />
       <ErrorNote>{error}</ErrorNote>
       <Button tone="support" variant="night" disabled={busy} onClick={() => void submit()}>{t('apply')}</Button>
     </div>

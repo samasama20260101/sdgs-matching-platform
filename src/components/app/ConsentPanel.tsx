@@ -7,7 +7,7 @@
 //   - 含まれうる情報と、だれが読むか(要点の 1 行)
 //   - 日本の外の会社に渡すこと(国の名前と、その国の制度のページへのリンク)
 //   - やりとりの訳(ほかの同意と分けて聞く。選ばなくても使える)
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/client/api'
 import { needsGuardianConsent } from '@/lib/domain/age'
@@ -15,7 +15,7 @@ import { ABROAD_DETAILS_OPEN } from '@/lib/domain/consents'
 import { GuardianConsentNote } from './GuardianConsentNote'
 import { LineIcon } from './LineIcon'
 import { useReadyMe, useSession } from './SessionProvider'
-import { Button, CheckRow, Chip, Disclosure, ErrorNote, Heading, Lead, Screen } from './ui'
+import { Button, CheckRow, Chip, Disclosure, ErrorNote, FieldError, Heading, Lead, Screen } from './ui'
 import { StopPublication } from '@/components/support/RecordPublication'
 import { MyApplicationsLink, StopShowing } from '@/components/support/StopShowing'
 import { ButtonAnchor, ButtonLink } from '@/components/app/ButtonLink'
@@ -83,9 +83,10 @@ function CompaniesAbroad() {
 export type ConsentChoice = { agreed: boolean; translate: boolean }
 export const NO_CONSENT: ConsentChoice = { agreed: false, translate: false }
 
-// changed: 規約が変わったあとの画面。変わった要点に印を付ける
-export function ConsentFields({ value, onChange, changed = false }: { value: ConsentChoice; onChange: (v: ConsentChoice) => void; changed?: boolean }) {
+// changed: 規約が変わったあとの画面。変わった要点に印を付ける / error: 同意の印がないまま進もうとしたときの文
+export function ConsentFields({ value, onChange, changed = false, error = null }: { value: ConsentChoice; onChange: (v: ConsentChoice) => void; changed?: boolean; error?: string | null }) {
   const t = useTranslations('app.consent')
+  const errorId = useId()
   return (
     <div className="flex flex-col gap-4">
       <ConsentPoints changed={changed} />
@@ -94,7 +95,10 @@ export function ConsentFields({ value, onChange, changed = false }: { value: Con
         <ButtonLink href="/privacy" variant="quiet">{t('privacy')}</ButtonLink>
         <ButtonAnchor href={FOREIGN_LAW_URL} variant="quiet" className="text-left">{t('abroad.law')}</ButtonAnchor>
       </div>
-      <CheckRow checked={value.agreed} onChange={(agreed) => onChange({ ...value, agreed })}>{t('agree')}</CheckRow>
+      <div className="flex flex-col gap-2">
+        <CheckRow checked={value.agreed} onChange={(agreed) => onChange({ ...value, agreed })} errorId={error ? errorId : undefined}>{t('agree')}</CheckRow>
+        <FieldError id={errorId}>{error}</FieldError>
+      </div>
       <div>
         <CheckRow checked={value.translate} onChange={(translate) => onChange({ ...value, translate })}>{t('translate.agree')}</CheckRow>
         <Disclosure title={t('translate.title')} mark={changed && <Chip color="night">{t('changed')}</Chip>}>

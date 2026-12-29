@@ -129,7 +129,7 @@
     "or": "o",
     "email": "Correo electrónico",
     "sendCode": "Enviarme un código",
-    "emailInvalid": "Revisa tu correo electrónico",
+    "emailInvalid": "Escribe un correo electrónico válido",
     "tooMany": "Demasiados intentos. Espera un poco y vuelve a intentarlo.",
     "sendFailed": "No pudimos enviarlo. Espera un poco y vuelve a intentarlo.",
     "sentTo": "Enviamos un código a {email}.",
@@ -255,7 +255,6 @@
   },
   "me": {
     "title": "Mi página",
-    "checkInput": "Revisa lo que escribiste",
     "saveFailed": "No pudimos guardarlo",
     "save": "Guardar",
     "cancel": "Cancelar",
@@ -458,7 +457,12 @@
     },
     "message": "Mensaje",
     "loggedInNote": "Responderemos al correo de la cuenta con la que has entrado.",
-    "required": "Completa los campos necesarios",
+    "errors": {
+      "name": "Escribe tu nombre",
+      "email": "Escribe un correo electrónico válido",
+      "category": "Elige un tema",
+      "message": "Escribe tu mensaje"
+    },
     "failed": "No pudimos enviarlo. Inténtalo de nuevo.",
     "tooMany": "Se ha alcanzado el límite de envíos, así que ahora mismo no se puede enviar tu mensaje. Inténtalo más tarde. Si quieres enviarlo enseguida, copia primero tu mensaje y después entra en tu cuenta. Al entrar se borra lo que escribiste.",
     "submit": "Enviar",

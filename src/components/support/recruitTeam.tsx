@@ -2,13 +2,14 @@
 
 // 手伝いの募集(#242)の、募集する団体の側で使う部品: 枠・募集を出す/編集する入力。
 // 値の決まりは src/lib/domain/recruitment.ts(API と同じ物)
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ApiError } from '@/lib/client/api'
+import { useFormErrors } from '@/lib/client/formErrors'
 import { AppFrame } from '@/components/app/AppShell'
 import { ButtonLink } from '@/components/app/ButtonLink'
 import { RequireMe } from '@/components/app/RequireMe'
-import { Button, ErrorNote, Heading, SelectField, TextArea, TextField } from '@/components/app/ui'
+import { Button, ErrorNote, FieldError, Heading, SelectField, TextArea, TextField } from '@/components/app/ui'
 import { BackLink, Check, Choices } from '@/components/support/formParts'
 import { useRegions } from '@/components/support/ServiceAreaPicker'
 import { todayInTokyo } from '@/lib/domain/age'
@@ -66,6 +67,9 @@ export function RecruitmentForm({ saved, locked = false, regionCode = '', submit
   const [wrong, setWrong] = useState<RecruitmentField[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { formRef, showFirstError } = useFormErrors<HTMLFormElement>()
+  const paymentErrorId = useId()
+  const insuranceErrorId = useId()
   const today = todayInTokyo()
   const lastDay = addDays(today, RECRUITMENT_DAYS_AHEAD)
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }))
@@ -75,7 +79,7 @@ export function RecruitmentForm({ saved, locked = false, regionCode = '', submit
     const parsed = parseRecruitment({ ...rest, capacity: /^\d+$/.test(draft.capacity) ? Number(draft.capacity) : null, payment: paid === null ? undefined : paid === 'NO' ? null : draft.payment }, today, saved)
     setWrong(parsed.ok ? null : parsed.fields)
     setError(parsed.ok ? null : t('wrongSome'))
-    if (!parsed.ok) return
+    if (!parsed.ok) return showFirstError()
     setBusy(true)
     try {
       await onSubmit(parsed.value)
@@ -85,7 +89,7 @@ export function RecruitmentForm({ saved, locked = false, regionCode = '', submit
     }
   }
   return (
-    <form noValidate className="flex flex-col gap-6" onSubmit={(e) => { e.preventDefault(); void submit() }}>
+    <form ref={formRef} noValidate className="flex flex-col gap-6" onSubmit={(e) => { e.preventDefault(); void submit() }}>
       {!locked && (
         <>
           <TextField label={t('field.title')} value={draft.title} maxLength={RECRUITMENT_TITLE_MAX} error={errorOf('title')} onChange={(e) => set({ title: e.target.value })} />
@@ -107,22 +111,21 @@ export function RecruitmentForm({ saved, locked = false, regionCode = '', submit
         <>
           <div className="flex flex-col gap-2">
             <Check checked={draft.remoteOk} onChange={(remoteOk) => set({ remoteOk })}>{t('field.remoteOk')}</Check>
-            <SelectField label={t('field.region')} hint={draft.remoteOk ? t('optional') : undefined} value={draft.regionCode} onChange={(e) => set({ regionCode: e.target.value })}>
+            <SelectField label={t('field.region')} error={errorOf('regionCode')} hint={draft.remoteOk ? t('optional') : undefined} value={draft.regionCode} onChange={(e) => set({ regionCode: e.target.value })}>
               <option value="">{t('choose')}</option>
               {(regions ?? []).map((r) => <option key={r.code} value={r.code}>{locale === 'ja' ? r.name_local : r.name_en}</option>)}
             </SelectField>
-            {errorOf('regionCode') && <span role="alert" className="text-note text-coral">{errorOf('regionCode')}</span>}
           </div>
           <TextField label={t('field.place')} hint={draft.remoteOk ? t('optional') : undefined} value={draft.place} maxLength={RECRUITMENT_PLACE_MAX} error={errorOf('place')} onChange={(e) => set({ place: e.target.value })} />
           <TextArea label={t('field.body')} value={draft.body} maxLength={RECRUITMENT_BODY_MAX} error={errorOf('body')} onChange={(e) => set({ body: e.target.value })} />
           <div className="flex flex-col gap-2">
-            <Choices bold name="paid" legend={t('field.payment')} value={draft.paid} onChange={(paid) => set({ paid })} options={[{ key: 'NO', text: t('noPayment') }, { key: 'YES', text: t('paid') }]} />
+            <Choices bold name="paid" legend={t('field.payment')} errorId={errorOf('payment') ? paymentErrorId : undefined} value={draft.paid} onChange={(paid) => set({ paid })} options={[{ key: 'NO', text: t('noPayment') }, { key: 'YES', text: t('paid') }]} />
             {draft.paid === 'YES' && <TextField label={t('field.paymentDetail')} value={draft.payment} maxLength={RECRUITMENT_PAYMENT_MAX} onChange={(e) => set({ payment: e.target.value })} />}
-            {errorOf('payment') && <span role="alert" className="text-note text-coral">{errorOf('payment')}</span>}
+            <FieldError id={paymentErrorId}>{errorOf('payment')}</FieldError>
           </div>
           <div className="flex flex-col gap-2">
-            <Choices bold name="insurance" legend={t('field.insuranceForm')} value={draft.insurance} onChange={(insurance) => set({ insurance })} options={[{ key: 'COVERED', text: t('insurance.COVERED') }, { key: 'NONE', text: t('insurance.NONE') }]} />
-            {errorOf('insurance') && <span role="alert" className="text-note text-coral">{errorOf('insurance')}</span>}
+            <Choices bold name="insurance" legend={t('field.insuranceForm')} errorId={errorOf('insurance') ? insuranceErrorId : undefined} value={draft.insurance} onChange={(insurance) => set({ insurance })} options={[{ key: 'COVERED', text: t('insurance.COVERED') }, { key: 'NONE', text: t('insurance.NONE') }]} />
+            <FieldError id={insuranceErrorId}>{errorOf('insurance')}</FieldError>
           </div>
         </>
       )}

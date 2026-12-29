@@ -7,6 +7,7 @@ import { Suspense, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { apiFetch } from '@/lib/client/api'
+import { useFormErrors } from '@/lib/client/formErrors'
 import { canConsultAs, type SubjectType } from '@/lib/domain/intake'
 import { canConsultAsOrganization } from '@/lib/domain/orgVetting'
 import { AppFrame } from '@/components/app/AppShell'
@@ -24,9 +25,11 @@ function RegisterOrg({ subject, country, regionCode, sending, onDone }: { subjec
   const [corporateNumber, setCorporateNumber] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { formRef, showErrors, showFirstError } = useFormErrors()
   const submit = async () => {
     if (!name.trim()) {
-      setError(t('nameRequired'))
+      setError(null)
+      showFirstError()
       return
     }
     setBusy(true)
@@ -55,12 +58,12 @@ function RegisterOrg({ subject, country, regionCode, sending, onDone }: { subjec
     await onDone(created.id)
   }
   return (
-    <section className="flex flex-col gap-6 border-t border-line pt-6">
+    <section ref={formRef} className="flex flex-col gap-6 border-t border-line pt-6">
       <div className="flex items-center gap-2">
         <SectionLabel>{subject === 'COMPANY' ? t('registerTitleCompany') : t('registerTitleCommunity')}</SectionLabel>
         <Tip label={t('registerTipLabel')}>{t('registerTip')}</Tip>
       </div>
-      <TextField label={subject === 'COMPANY' ? t('companyName') : t('communityName')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+      <TextField label={subject === 'COMPANY' ? t('companyName') : t('communityName')} error={showErrors && !name.trim() ? t('nameRequired') : null} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
       {subject === 'COMMUNITY' && (
         <SelectField label={t('communityType')} value={orgType} onChange={(e) => setOrgType(e.target.value)}>
           <option value="MUNICIPALITY">{t('municipality')}</option>

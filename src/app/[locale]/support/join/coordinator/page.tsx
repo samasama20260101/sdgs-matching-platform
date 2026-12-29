@@ -5,6 +5,7 @@
 import { useCallback, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiFetch, ApiError } from '@/lib/client/api'
+import { useFormErrors } from '@/lib/client/formErrors'
 import { useLoad } from '@/lib/client/useLoad'
 import { AppFrame } from '@/components/app/AppShell'
 import { NO_SUPPORTER_CONSENT, SUPPORTER_CONSENT_JSON, SupporterConsentChecks, supporterConsentDone } from '@/components/support/SupporterConsent'
@@ -43,6 +44,7 @@ function Choice({ on, title, note, disabled = false, onClick }: { on: boolean; t
 
 function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }) {
   const t = useTranslations('support.coordinator')
+  const tStart = useTranslations('app.start')
   const locale = useLocale()
   const { refresh } = useSession()
   const [target, setTarget] = useState<string>(info.organizations.find((o) => o.state === 'NONE')?.id ?? info.organizations[0]?.id ?? NEW)
@@ -68,6 +70,8 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
   // 政令市の区は自治体でないので出さない(市を選ぶと、区の相談も入る)
   const cities = useMunicipalities('JP', prefecture).filter((m) => m.kind !== 'WARD')
 
+  const { formRef, showErrors, showFirstError } = useFormErrors()
+
   if (done) {
     return (
       <section className="flex flex-col items-start gap-4 border-t border-line pt-6">
@@ -78,13 +82,24 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
     )
   }
   const municipality = orgType === 'MUNICIPALITY'
+  // 送る前に直してもらう所
+  const wrong = {
+    name: !existing && !name.trim(),
+    prefecture: municipality && !prefecture,
+    city: municipality && prefecture !== '' && !city,
+    areas: !municipality && !isAreaChoiceComplete(areas),
+    department: !contact.department.trim(),
+    person: !contact.name.trim(),
+    email: !EMAIL.test(contact.email.trim()),
+    consent: !supporterConsentDone(consent),
+    agreed: !agreed,
+  }
   const submit = async () => {
-    const problem = !existing && !name.trim() ? t('apply.requiredName')
-      : municipality && !city ? t('apply.requiredMunicipality')
-        : !municipality && !isAreaChoiceComplete(areas) ? t('settings.assignmentRequired')
-          : !contact.department.trim() || !contact.name.trim() || !EMAIL.test(contact.email.trim()) ? t('apply.requiredContact')
-            : !supporterConsentDone(consent) ? t('apply.requiredTerms') : !agreed ? t('terms.required') : null
-    if (problem) return setError(problem)
+    if (Object.values(wrong).some(Boolean)) {
+      setError(null)
+      showFirstError()
+      return
+    }
     setBusy(true)
     setError(null)
     const nationwide = !municipality && areas.nationwide === true
@@ -122,7 +137,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
   }
   const blocked = existing && existing.state !== 'NONE' ? existing.state : null
   return (
-    <div className="flex flex-col gap-8">
+    <div ref={formRef} className="flex flex-col gap-8">
       {info.organizations.length > 0 && (
         <SelectField label={t('apply.org')} value={target} onChange={(e) => { setTarget(e.target.value); setError(null) }}>
           {info.organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -140,18 +155,18 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
                     {COORDINATOR_ORG_TYPES.map((k) => <Choice key={k} on={newType === k} title={t(`apply.kind${k}`)} onClick={() => setNewType(k)} />)}
                   </div>
                 </div>
-                <TextField label={t('apply.name')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+                <TextField label={t('apply.name')} error={showErrors && wrong.name ? t('apply.requiredName') : null} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
               </>
             )}
             {municipality ? (
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
                 <legend className="p-0 pb-2 text-body font-bold">{t('apply.municipality')}</legend>
                 <div className="grid grid-cols-2 gap-4">
-                  <SelectField hideLabel label={t('apply.prefecture')} value={prefecture} onChange={(e) => { setPrefecture(e.target.value); setCity('') }}>
+                  <SelectField hideLabel label={t('apply.prefecture')} error={showErrors && wrong.prefecture ? t('apply.requiredMunicipality') : null} value={prefecture} onChange={(e) => { setPrefecture(e.target.value); setCity('') }}>
                     <option value="">{t('apply.prefecture')}</option>
                     {(regions ?? []).map((r) => <option key={r.code} value={r.code}>{locale === 'ja' ? r.name_local : r.name_en}</option>)}
                   </SelectField>
-                  <SelectField hideLabel label={t('apply.city')} value={city} disabled={cities.length === 0} onChange={(e) => setCity(e.target.value)}>
+                  <SelectField hideLabel label={t('apply.city')} error={showErrors && wrong.city ? t('apply.requiredMunicipality') : null} value={city} disabled={cities.length === 0} onChange={(e) => setCity(e.target.value)}>
                     <option value="">{t('apply.city')}</option>
                     {cities.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
                   </SelectField>
@@ -161,7 +176,7 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
               <>
                 <div className="flex flex-col gap-2">
                   <FieldName>{t('apply.region')}</FieldName>
-                  <ServiceAreaPicker country="JP" value={areas} onChange={setAreas} label={t('apply.region')} />
+                  <ServiceAreaPicker country="JP" value={areas} onChange={setAreas} label={t('apply.region')} error={showErrors && wrong.areas ? t('settings.assignmentRequired') : null} />
                 </div>
                 <div className="flex flex-col gap-2">
                   <FieldName>{t('apply.issues')}</FieldName>
@@ -177,14 +192,14 @@ function ApplyForm({ info, reload }: { info: Info; reload: () => Promise<void> }
             </div>
           </FormSection>
           <FormSection label={t('apply.contact')}>
-            <TextField label={t('contract.department')} value={contact.department} maxLength={100} onChange={(e) => setContact({ ...contact, department: e.target.value })} />
-            <TextField label={t('contract.person')} value={contact.name} maxLength={100} autoComplete="name" onChange={(e) => setContact({ ...contact, name: e.target.value })} />
-            <TextField label={t('contract.email')} hint={t('contract.emailNote')} type="email" autoComplete="email" value={contact.email} maxLength={254} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
+            <TextField label={t('contract.department')} error={showErrors && wrong.department ? t('apply.requiredDepartment') : null} value={contact.department} maxLength={100} onChange={(e) => setContact({ ...contact, department: e.target.value })} />
+            <TextField label={t('contract.person')} error={showErrors && wrong.person ? t('apply.requiredPerson') : null} value={contact.name} maxLength={100} autoComplete="name" onChange={(e) => setContact({ ...contact, name: e.target.value })} />
+            <TextField label={t('contract.email')} error={showErrors && wrong.email ? tStart('emailInvalid') : null} hint={t('contract.emailNote')} type="email" autoComplete="email" value={contact.email} maxLength={254} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
           </FormSection>
           <FormSection className="gap-2">
-            <SupporterConsentChecks value={consent} onChange={setConsent} />
+            <SupporterConsentChecks value={consent} onChange={setConsent} error={showErrors && wrong.consent ? t('apply.requiredTerms') : null} />
             <ButtonLink href="/supporter-terms" target="_blank" variant="quiet" className="self-start">{t('apply.termsLink')}</ButtonLink>
-            <TermsCheck url={info.terms.url} checked={agreed} onChange={setAgreed} />
+            <TermsCheck url={info.terms.url} checked={agreed} onChange={setAgreed} error={showErrors && wrong.agreed ? t('terms.required') : null} />
           </FormSection>
           <ErrorNote>{error}</ErrorNote>
           <Button tone="support" variant="night" disabled={busy} onClick={() => void submit()}>{t('apply.submit')}</Button>

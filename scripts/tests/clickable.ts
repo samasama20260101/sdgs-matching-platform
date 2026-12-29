@@ -1,5 +1,5 @@
 // 画面の部品を、押したり書いたりしながら確かめるための小さな描画(テストだけで使う)。
-// ブラウザの代わりなので、大きさ・フォーカス・CSS は見ない。使えるのは下の hooks だけ(ほかを使う部品は stubModules で差し替える)。
+// ブラウザの代わりなので、大きさ・CSS は見ない。フォーカスは、ref から .focus() を呼んだ物だけを focused() で見られる。使えるのは下の hooks だけ(ほかを使う部品は stubModules で差し替える)。
 // 部品より先に読み込む(React の hooks を差し替える)
 import React, { Fragment, isValidElement, type ReactNode } from 'react'
 
@@ -46,12 +46,42 @@ Object.assign(React, {
   use: (p: { value?: unknown }) => p.value,
 })
 
+// ref に渡す、要素の代わり。探せるのは「タグの名前」と「[属性="値"]」を「,」でつないだ物だけ
+const matches = (h: Host, selector: string) => selector.split(',').some((one) => {
+  const attribute = one.trim().match(/^\[([a-z-]+)="([^"]*)"\]$/)
+  return attribute ? String(h.props[attribute[1]]) === attribute[2] : h.tag === one.trim()
+})
+const findIn = (h: Host, selector: string): Host | null => {
+  for (const c of h.children) {
+    if (typeof c === 'string') continue
+    if (matches(c, selector)) return c
+    const inside = findIn(c, selector)
+    if (inside) return inside
+  }
+  return null
+}
+
 const textOf = (node: Host | string): string => (typeof node === 'string' ? node : node.children.map(textOf).join(''))
 
 export function mount(element: ReactNode) {
   let instances = new Map<string, Instance>()
   let tree: (Host | string)[] = []
   let dirty = true
+  let focused: Host | null = null
+  let scrolledTo: Host | null = null
+  const elementOf = (h: Host): object => ({
+    matches: (selector: string) => matches(h, selector),
+    querySelector: (selector: string) => { const found = findIn(h, selector); return found && elementOf(found) },
+    focus: () => { focused = h },
+    scrollIntoView: () => { scrolledTo = h },
+    contains: () => false,
+  })
+  const setRefs = (n: Host | string) => {
+    if (typeof n === 'string') return
+    const ref = n.props.ref as { current: unknown } | null | undefined
+    if (ref && typeof ref === 'object') ref.current = elementOf(n)
+    n.children.forEach(setRefs)
+  }
   const walk = (node: ReactNode, path: string, used: Map<string, Instance>): (Host | string)[] => {
     if (node === null || node === undefined || typeof node === 'boolean') return []
     if (typeof node === 'string' || typeof node === 'number') return [String(node)]
@@ -80,6 +110,7 @@ export function mount(element: ReactNode) {
       tree = walk(element, '', used)
       for (const [id, x] of instances) if (used.get(id) !== x) x.effects.forEach((e) => { if (e.cleanup) e.cleanup() })
       instances = used
+      tree.forEach(setRefs)
       for (const x of used.values()) for (const e of x.effects) {
         if (!e.run) continue
         if (e.cleanup) e.cleanup()
@@ -103,6 +134,8 @@ export function mount(element: ReactNode) {
     settle,
     all,
     text: () => tree.map(textOf).join('|'),
+    focused: () => focused,
+    scrolledTo: () => scrolledTo,
     // 読み上げで知らせる欄に入っている文
     announced: () => all((h) => h.props.role === 'status').map(textOf).filter(Boolean),
     press: async (label: string) => {

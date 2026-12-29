@@ -76,6 +76,7 @@
 - 2〜3 個から選ぶ切り替えは `Segmented`、多いときは `SelectField`
 - 開いて読む説明は `Disclosure`、題の横の補足は `Tip`、ふだん使わない操作は `MoreMenu`
 - 済むと押した欄や行が消える操作では、その場所に `DoneNote` で済んだことを 1 行出す (「申し出を取り下げました」)。読み上げにも 1 回だけ伝わる。欄は文がないときも置いておき、文だけを出し入れする。済んだと出すのは、API が通ったあとだけ
+- 入力の誤りは、送るボタンのそばにまとめず、誤りのある欄に付ける (`TextField`・`SelectField` などの `error`、ボタンの並びとチェック欄は `FieldError`)。送ろうとしたら `useFormErrors` (`src/lib/client/formErrors.ts`) で最初の誤りの欄まで動かす。`ErrorNote` は、送ったあとの失敗に使う
 - 支援団体の種類は 6 つ (行政・公的機関・NPO/NGO・弁護士・民間企業・その他)。コーポレートサイトの申し込みと同じ言葉で、`src/lib/domain/orgKind.ts` から出す
 
 ## 画面の枠

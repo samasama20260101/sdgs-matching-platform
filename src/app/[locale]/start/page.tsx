@@ -24,6 +24,7 @@ import { normalizePhone } from '@/lib/domain/accountEmail'
 import { isLineOnly, LINE_PROVIDER } from '@/lib/domain/lineLogin'
 import { lineLoginParams, useOfferLineLogin } from '@/lib/client/lineLogin'
 import { clearPendingCode, readPendingCode, savePendingCode } from '@/lib/client/pendingCode'
+import { useFormErrors } from '@/lib/client/formErrors'
 import { resendWait } from '@/lib/domain/pendingCode'
 import { isIosHomeScreenApp } from '@/lib/client/homeScreen'
 import { startOAuthLogin } from '@/lib/client/oauthLogin'
@@ -347,15 +348,14 @@ function ProfileStep({ onDone, onRestartWithEmail }: { onDone: () => void; onRes
   const lineOnly = isLineOnly((session?.user.identities ?? []).map((i) => i.provider))
   const [draft, setDraft] = useState<ProfileDraft>(() => emptyProfileDraft(isAppLocale(locale) ? locale : 'ja'))
   const [consent, setConsent] = useState(NO_CONSENT)
-  const [showErrors, setShowErrors] = useState(false)
+  const { formRef, showErrors, showFirstError } = useFormErrors()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const submit = async () => {
     const errs = profileDraftErrors(draft)
     if (errs.displayName || errs.age || errs.country || !consent.agreed) {
-      setShowErrors(true)
-      if (!consent.agreed) setError(t('agreeRequired'))
+      showFirstError()
       return
     }
     setBusy(true)
@@ -372,14 +372,14 @@ function ProfileStep({ onDone, onRestartWithEmail }: { onDone: () => void; onRes
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div ref={formRef} className="flex flex-col gap-6">
       <div className="flex items-center gap-2">
         <Heading size={2} className="text-balance [word-break:auto-phrase]">{t('profileTitle')}</Heading>
         <Tip label={t('profileTipLabel')}>{t('profileTip')}</Tip>
       </div>
       {lineOnly && <ReturningEmailUser onRestart={onRestartWithEmail} />}
       <ProfileFields draft={draft} onChange={setDraft} showErrors={showErrors} />
-      <ConsentFields value={consent} onChange={setConsent} />
+      <ConsentFields value={consent} onChange={setConsent} error={showErrors && !consent.agreed ? t('agreeRequired') : null} />
       <ErrorNote>{error}</ErrorNote>
       <Button variant="night" disabled={busy} onClick={() => void submit()}>{t('finish')}</Button>
       <Button variant="quiet" className="self-start" onClick={() => void signOut({ keepDraft: true })}>{t('useAnotherAccount')}</Button>
