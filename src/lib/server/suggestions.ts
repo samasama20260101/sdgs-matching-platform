@@ -33,7 +33,9 @@ import {
 } from '@/lib/domain/suggestions'
 import { askSuggestPicks } from '@/lib/ai/askSuggestPicks'
 import { SUGGEST_SCHEMA, buildSuggestPrompt } from '@/lib/ai/prompts/suggestOrganizations'
+import { companyListingsEnabled } from '@/lib/companyListingsEnabled'
 import { AFTER_RESPONSE_AI_TIMEOUT_MS } from './caseAi'
+import { chooseCompanyService, saveCompanyNeed } from './companyListings'
 
 const CANDIDATE_COLUMNS = 'id, kind, categories, name, prefecture_code, local_gov_code, service_scope, service_codes, accepts_consultation, claim_status, org_type, consult_indicators, sdgs_goals, consult_targets, consult_subjects, consult_channels, consult_summary'
 // 指標の重なりで拾う候補の数と、意味の近さで拾う候補の数(決まりで並べ直す前)
@@ -80,12 +82,16 @@ type CaseRow = {
   region_code: string | null
   intake_qna: { indicators?: string[]; since?: string | null; wish?: string | null } | null
   is_minor: boolean | null
+  is_sensitive: boolean | null
+  owner_user_id: string | null
+  proxy_organization_id: string | null
   urgency: string | null
   description_free: string | null
   locale: string | null
   municipality_code: string | null
   suggestions_generated_at: string | null
   consultee_withdrawn_at: string | null
+  ai_sdg_suggestion: unknown
 }
 
 function toCandidate(r: CandidateRow): SuggestCandidate {
@@ -252,7 +258,7 @@ export async function municipalityContextFor(code: string | null): Promise<Pick<
 export async function generateSuggestions(caseId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin
     .from('cases')
-    .select('id, status, subject_type, region_country, region_code, municipality_code, intake_qna, is_minor, urgency, description_free, locale, suggestions_generated_at, consultee_withdrawn_at')
+    .select('id, status, subject_type, owner_user_id, proxy_organization_id, region_country, region_code, municipality_code, intake_qna, is_minor, is_sensitive, urgency, description_free, locale, suggestions_generated_at, consultee_withdrawn_at, ai_sdg_suggestion')
     .eq('id', caseId)
     .single()
   if (error) throw error
@@ -261,12 +267,21 @@ export async function generateSuggestions(caseId: string): Promise<boolean> {
   if (c.suggestions_generated_at || c.status !== 'OPEN' || consulteeWithdrew(c)) return false
 
   // 書き足し(#193)も合わせて AI に見せる
+  const startedAt = Date.now()
   const [context, addenda] = await Promise.all([municipalityContextFor(c.municipality_code), loadAddenda(caseId)])
-  const { picks } = await computeSuggestions(
-    { subject: c.subject_type, regionCountry: c.region_country, regionCode: c.region_code, ...context, indicators: c.intake_qna?.indicators ?? [], isMinor: c.is_minor === true, urgent: c.urgency === 'High' },
-    caseBodyForAi({ description: c.description_free ?? '', since: c.intake_qna?.since, wish: c.intake_qna?.wish, addenda: addenda.map((a) => a.body) }),
-    c.locale ?? 'ja',
-  )
+  const body = caseBodyForAi({ description: c.description_free ?? '', since: c.intake_qna?.since, wish: c.intake_qna?.wish, addenda: addenda.map((a) => a.body) })
+  const withCompanies = companyListingsEnabled()
+  // この相談文を読んだとき。DB の時計とずれても、いま読んだ書き足しより前にはしない
+  const readAt = new Date(Math.max(startedAt, ...addenda.map((a) => Date.parse(a.createdAt))))
+  const [{ picks }, service] = await Promise.all([
+    computeSuggestions(
+      { subject: c.subject_type, regionCountry: c.region_country, regionCode: c.region_code, ...context, indicators: c.intake_qna?.indicators ?? [], isMinor: c.is_minor === true, urgent: c.urgency === 'High' },
+      body,
+      c.locale ?? 'ja',
+    ),
+    // 会社に頼めば片付く相談なら、その種類(#207)。会社を出さない相談では AI を呼ばない。選べなくても、支援団体の提案は止めない
+    withCompanies ? chooseCompanyService(c, addenda.map((a) => a.body)).catch((e) => { console.error('[suggestions] company service:', e); return null }) : null,
+  ])
 
   // 先に作り終えた印を付けた処理だけが書き込む(届けた直後の after と画面を開いたときが重なっても二重にしない)
   const { data: claimed, error: claimError } = await supabaseAdmin
@@ -284,6 +299,8 @@ export async function generateSuggestions(caseId: string): Promise<boolean> {
     )
     if (insertError) throw insertError
   }
+  // 種類は団体のあとに残す(先に残すと、団体がまだ無いあいだに画面を開いた人に、会社だけが出る)。残せなくても、団体の提案は残る
+  if (withCompanies) await saveCompanyNeed(caseId, service, readAt).catch((e) => console.error('[suggestions] company need:', e))
   return true
 }
 

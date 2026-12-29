@@ -12,6 +12,9 @@ import { consulteeWithdrew, offerBlock, proxyCaseAccess, supporterCaseAccess, ty
 import { HANDOVER_CODE_LENGTH } from '../../src/lib/domain/handover'
 import { CURRENT_PRIVACY_VERSION, CURRENT_SUPPORTER_TERMS_VERSION, CURRENT_TERMS_VERSION } from '../../src/lib/validation/person'
 
+// 経過を書く入口(src/lib/caseOutcomeOpen.ts)は、開けている環境で見る
+process.env.CASE_OUTCOME_OPEN = 'true'
+
 const STATUSES = ['OPEN', 'MATCHED', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const
 const GONE_AT = '2026-12-25T00:00:00Z'
 
@@ -402,6 +405,8 @@ const READERS: Record<string, string> = {
   'app/api/support/cases/[id]/report/route.ts': 'loadSupportCase', 'app/api/support/coordinator/cases/[id]/recruit/route.ts': 'loadSupportCase。返すのは番号だけ',
   // consulteeWithdrew で先に除く・呼ぶ側が見せてよい相談の id だけを渡す
   'lib/server/myCases.ts': 'consulteeWithdrew', 'lib/server/caseAddenda.ts': '呼ぶ側が絞る', 'lib/server/suggestions.ts': 'consulteeWithdrew・呼ぶ側が絞る',
+  // companyEligible の中の consulteeWithdrew で止める(#207)
+  'lib/server/companyListings.ts': 'companyEligible',
   // AI に送る前に consulteeWithdrew で止める
   'lib/server/caseAi.ts': 'consulteeWithdrew', 'lib/server/caseKnowledge.ts': 'consulteeWithdrew',
   // 中身を返さない(件数・番号・宛先・状態だけ)
@@ -412,7 +417,7 @@ const READERS: Record<string, string> = {
 }
 test('中身のある表を読むファイルは、止め方をすべて決めてある', () => {
   const src = join(process.cwd(), 'src')
-  const tables = /from\('(cases|messages|message_translations|case_addenda|case_translations|case_suggestions|case_referrals|case_indicators|case_internal_notes|case_summaries|offers|ratings|coordinator_nudges)'\)/
+  const tables = /from\('(cases|messages|message_translations|case_addenda|case_translations|case_suggestions|case_referrals|case_indicators|case_internal_notes|case_summaries|offers|ratings|coordinator_nudges|case_company_needs|case_shown_suggestions)'\)/
   const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && tables.test(readFileSync(join(src, f), 'utf8')))
   assert.deepEqual(files.sort(), Object.keys(READERS).sort())
   for (const [file, how] of Object.entries(READERS)) {

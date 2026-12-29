@@ -13,7 +13,7 @@ const db = disposablePostgres('withdrawalEraseDb', 55441)
 const { skip, ok } = db
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ERASED = id(21), KEPT = id(22), ME = id(1)
-const TABLES = ['cases', 'case_indicators', 'case_addenda', 'case_translations', 'case_suggestions', 'ratings', 'messages', 'offers', 'coordinator_nudges', 'case_referrals', 'case_handover_codes', 'case_internal_notes']
+const TABLES = ['cases', 'case_indicators', 'case_addenda', 'case_translations', 'case_suggestions', 'ratings', 'messages', 'offers', 'coordinator_nudges', 'case_referrals', 'case_handover_codes', 'case_internal_notes', 'case_company_needs', 'case_shown_suggestions']
 
 const DIR = join(process.cwd(), 'migrations')
 const v2 = readdirSync(DIR).filter((f) => f.startsWith('v2_')).sort().map((f) => readFileSync(join(DIR, f), 'utf8'))
@@ -30,7 +30,7 @@ before(() => {
     CREATE TABLE ratings (case_id uuid, score int, comment text); CREATE TABLE messages (case_id uuid, content text);
     CREATE TABLE offers (case_id uuid, message text, withdrawal_reason text, status text, declined_at timestamptz, declined_by_user_id uuid, updated_at timestamptz);
     CREATE TABLE coordinator_nudges (case_id uuid, message text); CREATE TABLE case_referrals (case_id uuid, note text, status text);
-    CREATE TABLE case_handover_codes (case_id uuid, code text); CREATE TABLE case_internal_notes (case_id uuid, body text); CREATE TABLE pending_file_deletions (bucket text, path text);
+    CREATE TABLE case_handover_codes (case_id uuid, code text); CREATE TABLE case_internal_notes (case_id uuid, body text); CREATE TABLE pending_file_deletions (bucket text, path text); CREATE TABLE case_company_needs (case_id uuid, service_key text); CREATE TABLE case_shown_suggestions (case_id uuid, item_kind text);
     ${latest('erase_case_contents')} ${latest('withdraw_consultations')}
   `)
 })
@@ -49,7 +49,7 @@ test('「相談の内容も消す」を選んでも分類は残り、書いた�
       INSERT INTO case_addenda VALUES ('${caseId}', 'ひみつの書き足し'); INSERT INTO case_translations VALUES ('${caseId}', 'ひみつの訳'); INSERT INTO case_suggestions VALUES ('${caseId}', 'ひみつの理由');
       INSERT INTO ratings VALUES ('${caseId}', 5, 'ひみつの評価'); INSERT INTO messages VALUES ('${caseId}', 'ひみつのやりとり'); INSERT INTO offers VALUES ('${caseId}', 'ひみつの申し出', 'ひみつの理由', 'ACCEPTED');
       INSERT INTO coordinator_nudges VALUES ('${caseId}', 'ひみつの声かけ'); INSERT INTO case_referrals VALUES ('${caseId}', 'ひみつのメモ', 'CONTACTED');
-      INSERT INTO case_handover_codes VALUES ('${caseId}', 'ひみつ'); INSERT INTO case_internal_notes VALUES ('${caseId}', 'ひみつのメモ')`)
+      INSERT INTO case_handover_codes VALUES ('${caseId}', 'ひみつ'); INSERT INTO case_internal_notes VALUES ('${caseId}', 'ひみつのメモ'); INSERT INTO case_company_needs VALUES ('${caseId}', 'ひみつの種類'); INSERT INTO case_shown_suggestions VALUES ('${caseId}', 'ひみつの会社')`)
     ok(`SELECT withdraw_consultations(ARRAY['${caseId}']::uuid[], '${ME}', ${caseId === ERASED})`)
   }
   const left = (caseId: string) => TABLES.map((t) => ok(`SELECT coalesce(json_agg(t), '[]') FROM ${t} t WHERE ${t === 'cases' ? 'id' : 'case_id'} = '${caseId}'`)).join('\n')

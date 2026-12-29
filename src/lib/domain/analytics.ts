@@ -6,6 +6,11 @@ import { stripLocalePrefix } from '@/i18n/routing'
 
 export const ANALYTICS_ID = 'G-8S5GP8P7EZ'
 
+// 送るのは本番のアドレスで開いたときだけ。手元(localhost)・Staging・切り替えの前の確かめのアドレス(workers.dev)で開いた分を、本番の数字に混ぜない
+const ANALYTICS_HOST = 'app.samasama.site'
+
+export const isAnalyticsHost = (hostname: string): boolean => hostname === ANALYTICS_HOST
+
 const ANALYTICS_PATHS: readonly string[] = ['/', '/story', '/learn', '/news', '/namia', '/trial', '/contact']
 
 // pathname は言語の接頭辞(/en・/es)が付いたままでよい

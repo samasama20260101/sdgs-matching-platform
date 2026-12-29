@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { recruitmentDb, id, JOB, LIFE, NAME, ORG, P } from './recruitmentFixture'
-import { undoContractEnd, undoLeadNotices, undoNoticesOnce, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
+import { undoCompanyListings, undoContractEnd, undoLeadNotices, undoNoticesOnce, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
 
 const FIRST = 'v2_45_recruitments.sql'
 // 移行のファイル名: 変えた物の名前。足した物は「足した 」、行の中身や数が変わった表は「行 」で始まる
@@ -39,6 +39,8 @@ const INTENDED: Record<string, string[]> = {
     '足した constraint coordinator_contracts.coordinator_contracts_end_reason', '足した constraint coordinator_contracts.coordinator_contracts_trial_length',
     '足した index coordinator_contracts.idx_coordinator_contracts_one_trial',
   ],
+  // 会社の一覧と、相談ごとに選んだ種類の表を足す。相談の中身を消すときに、選んだ種類と画面に出した提案も消す(v2_30 の定義に 2 文を足した。下のテスト)
+  'v2_52_company_listings.sql': ['function erase_case_contents(uuid[])'],
 }
 
 const db = recruitmentDb('migrationsKeepExisting', 55451, FIRST)
@@ -111,7 +113,7 @@ test('新しい移行は、前からある物の定義・権限・行を変え�
   seed()
   const files = readdirSync(join(process.cwd(), 'migrations')).filter((f) => f.startsWith('v2_') && f >= FIRST).sort()
   assert.equal(files[0], FIRST)
-  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords, 'v2_47_lead_notices.sql': undoLeadNotices, 'v2_48_referral_told_notice.sql': undoReferralNotice, 'v2_49_case_outcomes.sql': undoOutcomes, 'v2_50_notices_once.sql': undoNoticesOnce, 'v2_51_contract_end.sql': undoContractEnd }
+  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords, 'v2_47_lead_notices.sql': undoLeadNotices, 'v2_48_referral_told_notice.sql': undoReferralNotice, 'v2_49_case_outcomes.sql': undoOutcomes, 'v2_50_notices_once.sql': undoNoticesOnce, 'v2_51_contract_end.sql': undoContractEnd, 'v2_52_company_listings.sql': undoCompanyListings }
   for (const file of files) {
     const then = shoot()
     assert.ok(Object.keys(then.state).length > 900, '比べる物が読めていない')
@@ -145,6 +147,11 @@ test('v2_47 の settle_case_leads は、v2_41 の定義と、主担当にする 
 test('v2_50 の take_lead_notices は、v2_47 の定義に、鍵を取る 1 文を足しただけ', () => {
   const body = (file: string) => readFileSync(join(process.cwd(), 'migrations', file), 'utf8').match(/^CREATE OR REPLACE FUNCTION take_lead_notices[\s\S]*?\n\$\$;/m)![0]
   assert.equal(body('v2_50_notices_once.sql').replace(/  -- 同時に.*\n  PERFORM pg_advisory_xact_lock\(.*\);\n/, ''), body('v2_47_lead_notices.sql'))
+})
+
+test('v2_52 の erase_case_contents は、v2_30 の定義に、選んだ種類と、画面に出した提案を消す 2 文を足しただけ', () => {
+  const body = (file: string) => readFileSync(join(process.cwd(), 'migrations', file), 'utf8').match(/^CREATE OR REPLACE FUNCTION erase_case_contents[\s\S]*?\n\$\$;/m)![0]
+  assert.equal(body('v2_52_company_listings.sql').replace('  DELETE FROM case_company_needs WHERE case_id = ANY (p_case_ids);\n  DELETE FROM case_shown_suggestions WHERE case_id = ANY (p_case_ids);\n', ''), body('v2_30_case_cancel_reason.sql'))
 })
 
 test('権限だけ・定義だけの変化も、前からある表に足した物・行の書き換えも見つける', { skip }, () => {

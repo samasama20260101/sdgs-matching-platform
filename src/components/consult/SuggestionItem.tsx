@@ -14,7 +14,8 @@ type Contact = string | (() => void) | null
 export function SuggestionItem({ kind, name, facts, reason, hours, call, website, share, foldable = false, children }: {
   kind: string
   name: ReactNode
-  // 種類の右に並べる短い事実(地域・相談の手段など)
+  // ORGANIZATION = 支援団体 / COMPANY = 会社(#207。審査も推薦もしていないので、サイトのリンクに nofollow を付ける) / ほか = 公的な窓口
+  // facts: 種類の右に並べる短い事実(地域・相談の手段など)
   facts: readonly string[]
   reason: string | null
   hours: string | null
@@ -32,7 +33,7 @@ export function SuggestionItem({ kind, name, facts, reason, hours, call, website
     <span className="flex flex-col gap-1">
       <span className="text-lead font-bold leading-[1.6]">{name}</span>
       <Facts className="font-normal">
-        <span>{kind === 'ORGANIZATION' ? t('organization') : t('public')}</span>
+        <span>{kind === 'COMPANY' ? t('companies.company') : kind === 'ORGANIZATION' ? t('organization') : t('public')}</span>
         {facts.map((fact) => <span key={fact}>{fact}</span>)}
       </Facts>
     </span>
@@ -46,7 +47,7 @@ export function SuggestionItem({ kind, name, facts, reason, hours, call, website
           ? <ButtonAnchor href={call} variant="quiet">{t('call')}</ButtonAnchor>
           : <Button variant="quiet" onClick={call}>{t('call')}</Button>)}
         {website && (typeof website === 'string'
-          ? <ButtonAnchor href={website} target="_blank" rel="noopener noreferrer" variant="quiet">{t('website')}</ButtonAnchor>
+          ? <ButtonAnchor href={website} target="_blank" rel={kind === 'COMPANY' ? 'noopener noreferrer nofollow' : 'noopener noreferrer'} variant="quiet">{t('website')}</ButtonAnchor>
           : <Button variant="quiet" onClick={website}>{t('website')}</Button>)}
         {share}
       </span>

@@ -41,6 +41,7 @@ export function supabaseOn(db: Db, onInsert: (table: string) => void = () => und
     // jsonb の項目(ai_sdg_suggestion->>key)は、SQL では項目の名前を引用符で囲む
     is(k: string, v: null) { this.where.push(`${k.replace(/->>(\w+)$/, "->>'$1'")} IS ${lit(v)}`); return this }
     not(k: string, op: 'is', v: null) { this.where.push(`${k} ${op.toUpperCase()} NOT ${lit(v)}`); return this }
+    ilike(k: string, v: string) { this.where.push(`${k} ILIKE ${lit(v)}`); return this }
     in(k: string, v: unknown[]) { this.where.push(v.length ? `${k} IN (${v.map(lit).join(', ')})` : 'false'); return this }
     order(k: string, o: { ascending: boolean } = { ascending: true }) { this.tail += `${this.tail ? ',' : ' ORDER BY'} ${k} ${o.ascending ? 'ASC' : 'DESC'}`; return this }
     limit(n: number) { this.tail += ` LIMIT ${n}`; return this }

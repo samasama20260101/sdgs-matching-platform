@@ -26,6 +26,7 @@ const { runAfter } = stubModules({
   '@/lib/server/consents': { withCurrentConsent: async (rows: unknown[]) => rows },
 })
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'test'
+const setOpen = (open: boolean) => { if (open) process.env.CASE_OUTCOME_OPEN = 'true'; else delete process.env.CASE_OUTCOME_OPEN }
 
 before(() => { if (!skip) db.start() })
 after(() => { if (!skip) db.stop() })
@@ -39,6 +40,7 @@ beforeEach(async () => {
   ai = []
   ops = []
   answer = () => good
+  setOpen(true)
   ok(`INSERT INTO cases (id, title, description_free, owner_user_id, assignee_user_id, status, display_id, subject_type, supporter_resolved_at) VALUES ('${CASE}', '題', '家賃が払えない', '${P.相談者}', '${P.相談者}', 'MATCHED', 'C-1', 'PERSON', now());
     INSERT INTO offers (case_id, supporter_kind, supporter_user_id, supporter_organization_id, created_by_user_id, message, status, accepted_order, accepted_at) VALUES ('${CASE}', 'ORGANIZATION', '${P.管理者}', '${ORG}', '${P.管理者}', '手伝います', 'ACCEPTED', 1, now())`)
 })
@@ -334,4 +336,24 @@ test('経過つきの要約を断られた・失敗したら、経過なしの�
     await runAfter()
     assert.deepEqual([ai.length, summary()], [calls, left])
   }
+})
+
+test('入口を閉じている環境では、経過が送られてきても、保存・要約への利用・運営への知らせが動かず、書かなかったときと同じに解決する', { skip }, async () => {
+  setOpen(false)
+  assert.deepEqual((await confirm(HEAVY)).body, { ok: true })
+  await runAfter()
+  assert.deepEqual([resolution(), written(), summary(), ops, ai.length], [RESOLUTION, '', PLAIN, [], 1])
+  assert.ok(!`${ai[0].user}${ai[0].system}`.includes('今も'))
+  const refused = await act({ action: 'outcome', outcome: HEAVY })
+  assert.deepEqual([refused.status, refused.body.code], [403, 'OUTCOME_CLOSED'])
+  await runAfter()
+  assert.deepEqual([written(), ops, ai.length], ['', [], 1])
+  // 開けていたあいだに書かれた経過も、閉じたあとは要約に使わない。毎日の処理も拾わない
+  const { summarizeResolvedCase, summarizeMissedCases } = (await import('../../src/lib/server/caseKnowledge')) as typeof import('../../src/lib/server/caseKnowledge')
+  ok(`INSERT INTO case_addenda (case_id, kind, seq, body) VALUES ('${CASE}', 'OUTCOME', 4, '経過')`)
+  const later = new Date(Date.now() + 60 * 60 * 1000)
+  assert.deepEqual([await summarizeResolvedCase(CASE), await summarizeMissedCases(later), ai.length], [false, 0, 1])
+  ok('TRUNCATE case_summaries')
+  assert.equal(await summarizeResolvedCase(CASE), true)
+  assert.deepEqual([summary(), ai.at(-1)!.user.includes('その後の経過')], [PLAIN, false])
 })

@@ -13,6 +13,7 @@ import { offerMemberUserId } from '@/lib/domain/caseMember'
 import { parseCancelReason } from '@/lib/domain/cancelReason'
 import { OUTCOME_SEQ, isBlankText, outcomeNeedsCheck, sanitizeAddendum } from '@/lib/domain/caseAddenda'
 import { loadOutcome } from '@/lib/server/caseAddenda'
+import { caseOutcomeOpen } from '@/lib/caseOutcomeOpen'
 import { notifyOps } from '@/lib/server/opsNotify'
 
 const schema = z.object({
@@ -107,6 +108,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isUuid(id)) return fail(404, 'Not found')
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return fail(400, '入力を確かめてください', 'INVALID')
+  if (parsed.data.action === 'outcome' && !caseOutcomeOpen()) return fail(403, 'いまは経過を書けません', 'OUTCOME_CLOSED')
 
   const access = await resolveCaseAccess(auth, id).catch(() => null)
   if (access?.role === 'BLOCKED') return caseBlockedResponse(access)
@@ -184,7 +186,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   await giveThanks(id, userId, sanitizeThanks(parsed.data.thanks))
 
   await postSystemMessage(id, userId, 'resolvedConfirmed')
-  const { outcome } = parsed.data
+  // 入口が閉じていれば、送られてきた経過は読まない(書かなかったときと同じに進む)
+  const outcome = caseOutcomeOpen() ? parsed.data.outcome : undefined
   const written = outcome !== undefined && outcome !== null && !(typeof outcome === 'string' && isBlankText(outcome))
   const body = sanitizeAddendum(outcome)
   const saving = written ? (body ? storeOutcome(id, userId, body) : Promise.resolve<Stored>('FAILED')) : null

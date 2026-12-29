@@ -1,4 +1,4 @@
-// migrations/v2_45〜v2_51 の冒頭に書いた戻し方の SQL を、書いてあるとおりに取り出す
+// migrations/v2_45〜v2_52 の冒頭に書いた戻し方の SQL を、書いてあるとおりに取り出す
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -28,7 +28,8 @@ function undoBlock(file: string): string {
   if (!steps) throw new Error(`${file} の戻し方が読めない`)
   return steps.replace(/^--(?: {5})?/gm, '')
 }
-// v2_47(主担当の引き継ぎの知らせ)・v2_50(知らせが重ならないようにする)・v2_51(契約の終わりと申し込み)の戻し方
+// v2_47(主担当の引き継ぎの知らせ)・v2_50(知らせが重ならないようにする)・v2_51(契約の終わりと申し込み)・v2_52(会社の一覧)の戻し方
+export const undoCompanyListings = () => undoBlock('v2_52_company_listings.sql')
 export const undoLeadNotices = () => undoBlock('v2_47_lead_notices.sql')
 export const undoNoticesOnce = () => undoBlock('v2_50_notices_once.sql')
 export const undoContractEnd = () => undoBlock('v2_51_contract_end.sql')

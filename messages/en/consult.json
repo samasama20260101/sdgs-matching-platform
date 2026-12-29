@@ -232,6 +232,17 @@
         "YOROZU_SUPPORT_CENTER": "A free business consultation center that the national government runs in each prefecture for small and medium-sized businesses. You can ask about anything, from sales and cash flow to staffing and IT."
       }
     },
+    "companies": {
+      "label": "Companies you can hire",
+      "tipLabel": "About these companies",
+      "tip": "AI made this list of companies by looking at their public websites. This is not a recommendation or a guarantee. We receive no referral fees from these companies. We checked only their names and addresses, using data from Japan's National Tax Agency.",
+      "company": "Company",
+      "paid": "May charge a fee",
+      "nationwide": "Serves all of Japan",
+      "prefecture": "Serves {name}",
+      "note": "Please ask the company directly about its fees and the areas it covers.",
+      "registry": "Source: Corporate Number Publication Site, National Tax Agency of Japan. Data as of {date}, processed by samasama."
+    },
     "titleCount": "Support organizations that may fit your request ({count})",
     "share": {
       "lead": "Our team will give your nickname and what you wrote to the organization’s reception (phone or form). We do not share your contact details.",

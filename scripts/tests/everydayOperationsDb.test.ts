@@ -1,12 +1,12 @@
 // 移行(migrations/)をすべて流した DB で、アプリと同じ service_role として、いつもの操作を動かす。実行: npm run test:units
 // 一部の移行だけの DB や、持ち主(root)で動かすテストでは、あとの移行が権限を外したことに気づけない(#275 で見逃した)。
-// v2_45〜v2_51 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
+// v2_45〜v2_52 の戻し方を流したあとでも、同じ操作がすべて通ることも見る
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { recruitmentDb, id, today, COORDINATOR, JOB, ORG, OTHER_ORG, P } from './recruitmentFixture'
-import { undoContractEnd, undoLeadNotices, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
+import { undoCompanyListings, undoContractEnd, undoLeadNotices, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
 
 const db = recruitmentDb('everydayOperationsDb', 55452)
 const { skip, ok } = db
@@ -119,6 +119,27 @@ const CONTRACT_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
   契約の終わりを知らせた印: [`UPDATE coordinator_contracts SET end_notice_sent_at = now() WHERE end_notice_sent_at IS NULL`, () => ok('SELECT count(end_notice_sent_at) FROM coordinator_contracts'), '1'],
   引き継ぎコードを再発行する: [`INSERT INTO case_handover_codes (case_id, code_hash, expires_at, created_by_user_id) VALUES ('${OPEN}', 'a', now(), '${P.管理者}'); UPDATE case_handover_codes SET code_hash = 'b', failed_attempts = 0 WHERE case_id = '${OPEN}' AND used_at IS NULL`, () => ok('SELECT code_hash FROM case_handover_codes'), 'b'],
 }
+// 会社を提案に入れる(v2_52)。表がある DB でだけ動かす。流す SQL は src/lib/server/companyListings.ts・scripts/companyImport.ts と同じ
+const COMPANY = id(81)
+const need = (service: string, caseId = OPEN) => `INSERT INTO case_company_needs (case_id, service_key, chosen_at) VALUES ('${caseId}', '${service}', now()) ON CONFLICT (case_id) DO UPDATE SET service_key = EXCLUDED.service_key, chosen_at = EXCLUDED.chosen_at`
+const needs = () => ok("SELECT string_agg(service_key, ',') FROM case_company_needs")
+const company = `INSERT INTO company_listings (id, service_key, area_code, corporate_number, name, address, website_url, source_checked_at, registry_date) VALUES ('${COMPANY}', 'MOVING', 'JP-13', '0000000000001', '見本運送', '東京都', 'https://example.com/', now(), '2026-12-28')`
+const again = `INSERT INTO company_listings (service_key, area_code, corporate_number, name, address, website_url, source_checked_at, registry_date, unlisted_at) VALUES ('MOVING', 'JP-13', '0000000000001', '見本運送 2', '東京都', 'https://example.com/', now(), '2026-12-28', NULL) ON CONFLICT (service_key, area_code, corporate_number) DO UPDATE SET name = EXCLUDED.name, unlisted_at = EXCLUDED.unlisted_at`
+const hide = `UPDATE company_listings SET hidden_at = now(), hidden_reason = '報告' WHERE corporate_number = '0000000000001' AND hidden_at IS NULL`
+const PERSONAL = `UPDATE cases SET subject_type = 'PERSON', subject_organization_id = NULL WHERE id = '${OPEN}'`
+const SHOW = `INSERT INTO case_shown_suggestions (case_id, item_kind, item_id) VALUES ('${OPEN}', 'ORGANIZATION', '${id(82)}'), ('${OPEN}', 'COMPANY', '${COMPANY}') ON CONFLICT (case_id, item_kind, item_id) DO NOTHING`
+const seen = () => ok('SELECT count(*) FROM case_shown_suggestions')
+const COMPANY_OPERATIONS: Record<string, [string, () => unknown, unknown]> = {
+  '必要なサービスの種類を残し、選び直す': [`${need('MOVING')}; ${need('PRINTING')}`, needs, 'PRINTING'],
+  '画面に出した団体と会社を残す。2 回開いても 1 件ずつ': [`${SHOW}; ${SHOW}`, seen, '2'],
+  '画面に出した記録は、相談の内容も消す退会で消える': [`${PERSONAL}; ${SHOW}; SELECT withdraw_person('${P.相談者}', '{}', true, false)`, seen, '0'],
+  種類が要らなくなったら消す: [`${need('MOVING')}; DELETE FROM case_company_needs WHERE case_id = '${OPEN}'`, needs, ''],
+  '会社を取り込み、一覧から外し、また載せる': [`${company}; UPDATE company_listings SET unlisted_at = now() WHERE id = '${COMPANY}'; ${again}`, () => ok("SELECT string_agg(id || name || (unlisted_at IS NULL), ',') FROM company_listings"), `${COMPANY}見本運送 2true`],
+  '掲載をやめた会社は、取り込み直しても戻らない': [`${company}; ${hide}; ${again}`, () => ok('SELECT count(hidden_at) FROM company_listings'), '1'],
+  '種類を選んだ相談の人の退会(相談の内容は残す)': [`${PERSONAL}; ${need('MOVING')}; SELECT withdraw_person('${P.相談者}', '{}', false, false)`, needs, 'MOVING'],
+  '種類を選んだ相談の人の退会(相談の内容も消す)': [`${PERSONAL}; ${need('MOVING')}; SELECT withdraw_person('${P.相談者}', '{}', true, false)`, needs, ''],
+  '退会した相談には、あとから種類が入らない': [`${PERSONAL}; SELECT withdraw_person('${P.相談者}', '{}', false, false); ${need('MOVING')}`, needs, ''],
+}
 function runAll(when: string) {
   for (const [name, [operation, state, expected]] of Object.entries(OPERATIONS)) {
     reset()
@@ -134,6 +155,13 @@ function runAll(when: string) {
   }
   if (ok("SELECT to_regprocedure('end_coordinator_contract(uuid, text, uuid)') IS NOT NULL") === 't') for (const [name, [operation, state, expected]] of Object.entries(CONTRACT_OPERATIONS)) {
     reset()
+    const answer = db.sql(operation, 'service_role')
+    assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
+    assert.deepEqual(state(), expected, `${when}: ${name}`)
+  }
+  if (ok("SELECT to_regclass('public.company_listings') IS NOT NULL") === 't') for (const [name, [operation, state, expected]] of Object.entries(COMPANY_OPERATIONS)) {
+    reset()
+    ok('TRUNCATE company_listings, case_company_needs, case_shown_suggestions')
     const answer = db.sql(operation, 'service_role')
     assert.doesNotMatch(answer, /ERROR|"error"/, `${when}: ${name} ${answer.split("\n")[0]}`)
     assert.deepEqual(state(), expected, `${when}: ${name}`)
@@ -196,6 +224,27 @@ test('v2_47・v2_48 の戻し方を書いてあるとおりに流しても、選
     for (const file of [...from, 'v2_48_referral_told_notice.sql', 'v2_50_notices_once.sql', 'v2_51_contract_end.sql']) db.migrate(file)
     runAll(`${from[0]} から流し直したあと`)
   }
+})
+
+test('会社の一覧と、選んだ種類は、service_role だけが読み書きできる。一覧の行は消せない', { skip }, () => {
+  ok('TRUNCATE company_listings, case_company_needs, case_shown_suggestions')
+  ok(company, 'service_role')
+  for (const role of ['anon', 'authenticated']) for (const table of ['company_listings', 'case_company_needs', 'case_shown_suggestions']) assert.match(db.sql(`SELECT * FROM ${table}`, role), /permission denied/, `${role} ${table}`)
+  assert.match(db.sql('DELETE FROM company_listings', 'service_role'), /permission denied/)
+  for (const [change, constraint] of [["website_url = 'http://example.com/'", 'website'], ["website_url = 'javascript:alert(1)'", 'website'], ["website_url = 'https://bank.example@example.com/'", 'website'], ["area_code = 'JP-48'", 'area'], ["area_code = 'US'", 'area'], ["corporate_number = '123'", 'number'], ['hidden_at = now()', 'hidden'], ["service_key = 'moving'", 'service']]) {
+    assert.match(db.sql(`UPDATE company_listings SET ${change}`, 'service_role'), new RegExp(`company_listings_${constraint}`), change)
+  }
+})
+
+test('v2_52 の戻し方を書いてあるとおりに流しても、いつもの操作が通る。流し直せる', { skip }, () => {
+  reset()
+  ok('TRUNCATE company_listings, case_company_needs, case_shown_suggestions')
+  ok(`${company}; ${need('MOVING')}`, 'service_role')
+  ok(undoCompanyListings())
+  assert.equal(ok("SELECT to_regclass('public.company_listings') IS NULL AND to_regclass('public.case_company_needs') IS NULL"), 't')
+  runAll('v2_52 を戻したあと')
+  db.migrate('v2_52_company_listings.sql')
+  runAll('v2_52 を流し直したあと')
 })
 
 test('v2_51 の戻し方を書いてあるとおりに流しても、いつもの操作が通る。違反で解除した契約があっても戻せ、流し直せる', { skip }, () => {

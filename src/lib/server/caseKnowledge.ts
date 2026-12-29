@@ -1,14 +1,16 @@
 import 'server-only'
 
 // 解決した相談の要約を作って残す(運営だけが見る。プライバシーポリシーに書く)。相談文と、相談者が書いた経過は、伏せて囲んでから AI へ。
+// 経過を使うのは、入口を開けている環境だけ(caseOutcomeOpen)。閉じていれば、前に書かれた経過も読まず、相談の内容だけから作る。
 // 相談者と支え手のやりとり(messages)は読まない・AI に渡さない(利用者どうしの通信。通信の秘密。prompts/caseKnowledge.ts)
 import { generateJson } from '@/lib/ai/client'
 import { AFTER_RESPONSE_AI_TIMEOUT_MS } from './caseAi'
 import { fenceConsultation } from '@/lib/aiSafety'
 import { maskPii } from '@/lib/pii'
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { KNOWLEDGE_SCHEMA, SUMMARY_REFUSED_KEY, buildKnowledgePrompt, isSummaryRefused, parseKnowledge, withSummaryRefusal } from '@/lib/ai/prompts/caseKnowledge'
+import { SUMMARY_REFUSED_KEY, buildKnowledgePrompt, isSummaryRefused, knowledgeSchema, parseKnowledge, withSummaryRefusal } from '@/lib/ai/prompts/caseKnowledge'
 import { summaryRetryWindow } from '@/lib/domain/schedule'
+import { caseOutcomeOpen } from '@/lib/caseOutcomeOpen'
 import { mapInBatches } from '@/lib/concurrency'
 import { loadOutcome } from './caseAddenda'
 import { withCurrentConsent } from './consents'
@@ -39,7 +41,7 @@ const mayRedo = (s: Summary) => s.source === 'AI' && s.reviewed_at === null && !
 export async function summarizeResolvedCase(caseId: string): Promise<boolean> {
   const [{ data: existing, error: sErr }, outcome] = await Promise.all([
     supabaseAdmin.from('case_summaries').select('case_id, source, reviewed_at, includes_outcome').eq('case_id', caseId).maybeSingle<Summary>(),
-    loadOutcome(caseId),
+    caseOutcomeOpen() ? loadOutcome(caseId) : null,
   ])
   if (sErr) throw sErr
   if (existing && !(outcome && mayRedo(existing))) return false
@@ -53,7 +55,7 @@ export async function summarizeResolvedCase(caseId: string): Promise<boolean> {
   if (!caseText.trim()) return false
   const startedAt = Date.now()
   const ask = async (used: typeof outcome, timeoutMs: number) => {
-    const result = await generateJson('summarize', buildKnowledgePrompt(fenced(caseText), used && fenced(used.body)), { schema: KNOWLEDGE_SCHEMA, maxTokens: SUMMARY_MAX_TOKENS, timeoutMs })
+    const result = await generateJson('summarize', buildKnowledgePrompt(fenced(caseText), used && fenced(used.body)), { schema: knowledgeSchema(used !== null), maxTokens: SUMMARY_MAX_TOKENS, timeoutMs })
     if (!result.ok) {
       // 断られた相談には印を残し、次の日から送らない。ほかの失敗(時間切れなど)は、毎日の処理がもう一度作る
       if (result.code === 'REFUSED') {
@@ -101,7 +103,9 @@ export async function summarizeMissedCases(now: Date): Promise<number> {
       .limit(DAILY_FETCH_MAX),
     // 要約は解決のあとに作るので、同じ期間の要約だけを見れば足りる
     supabaseAdmin.from('case_summaries').select('case_id').gt('created_at', window.after).limit(DAILY_FETCH_MAX),
-    supabaseAdmin.from('case_addenda').select('case_id').eq('kind', 'OUTCOME').gt('created_at', window.after).lt('created_at', window.before).order('created_at', { ascending: true }).limit(DAILY_FETCH_MAX),
+    caseOutcomeOpen()
+      ? supabaseAdmin.from('case_addenda').select('case_id').eq('kind', 'OUTCOME').gt('created_at', window.after).lt('created_at', window.before).order('created_at', { ascending: true }).limit(DAILY_FETCH_MAX)
+      : { data: [], error: null },
   ])
   const failed = cases.error ?? summaries.error ?? outcomes.error
   if (failed) throw failed

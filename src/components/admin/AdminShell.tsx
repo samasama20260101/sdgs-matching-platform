@@ -28,16 +28,18 @@ export const ADMIN_TASKS: readonly (AdminTool & { countKey: keyof AdminCounts })
 const ADMIN_TOOLS: readonly AdminTool[] = [
   { href: '/admin/news', title: 'お知らせ', note: '作成・公開・AI の下書き' },
   { href: '/admin/recruitments', title: '手伝いの募集', note: '支援団体が出した募集の確認・停止' },
+  { href: '/admin/companies', title: '会社の一覧', note: '相談の提案に出す会社の確認・掲載の停止' },
   { href: '/admin/stats', title: '分析', note: '今月の相談・解決の割合・受付中の相談' },
   { href: '/admin/summaries', title: '解決の要約', note: '内容・対応・その後の記録' },
   { href: '/admin/ledger', title: '指標の台帳', note: '指標の一覧と緊急・機微の区分(閲覧のみ)' },
   { href: '/admin/accounts', title: 'メールアドレスの変更', note: 'ログインできなくなった支援団体のメンバー' },
 ]
 
-// 手伝いの募集(#242)の入口が閉じているあいだは、その道具を出さない
+// 手伝いの募集(#242)・会社の一覧(#207)は、その機能を開けている環境でだけ出す
 export const useAdminTools = (): readonly AdminTool[] => {
-  const open = useReadyMe()?.recruitmentsOpen === true
-  return ADMIN_TOOLS.filter((tool) => open || tool.href !== '/admin/recruitments')
+  const me = useReadyMe()
+  const closed = [me?.recruitmentsOpen !== true && '/admin/recruitments', me?.companyListings !== true && '/admin/companies']
+  return ADMIN_TOOLS.filter((tool) => !closed.includes(tool.href))
 }
 
 type Guard = (e: MouseEvent<HTMLAnchorElement>) => void

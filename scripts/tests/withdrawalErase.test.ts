@@ -101,10 +101,14 @@ const CASE_TABLES: Record<string, Rule> = {
   case_summaries: 'KEEP', contributions: 'KEEP', supporter_badges: 'KEEP', coordinator_recruits: 'KEEP', contact_disclosures: 'KEEP',
   // 知らせの処理が通ったかだけで、だれに何件送ったかは持たない
   case_match_notices: 'KEEP',
+  // AI が選んだ、必要なサービスの種類(#207)。提案と同じに扱う
+  case_company_needs: 'KEEP',
+  // 相談者の画面に実際に出した団体と会社の番号(#207)
+  case_shown_suggestions: 'KEEP',
 }
 // p_erase_contents のときに、いつもの分に加えて消すもの。社会貢献の記録とありがとうは、退会した本人の分を withdraw_person が消す
 const CASE_TABLES_ERASED: Record<string, Rule> = {
-  case_addenda: 'DELETE', case_translations: 'DELETE', case_suggestions: 'DELETE', case_indicators: ['reason'], ratings: ['comment'],
+  case_addenda: 'DELETE', case_translations: 'DELETE', case_suggestions: 'DELETE', case_company_needs: 'DELETE', case_shown_suggestions: 'DELETE', case_indicators: ['reason'], ratings: ['comment'],
 }
 const USER_ERASED = [
   'supporter_type', 'real_name', 'email', 'phone', 'organization_name', 'region_country', 'postal_code', 'prefecture', 'address_structured', 'bio', 'social_links',
@@ -198,7 +202,10 @@ test('退会したあとの相談に、行を足させない表・申し出を�
   const guarded = withdrawal.match(/FOREACH t IN ARRAY ARRAY\[([^\]]*)\] LOOP\s+EXECUTE format\('DROP TRIGGER IF EXISTS refuse_writes_to_erased_case/)![1].match(/\w+/g)!
   // 評価・記録・連絡先の開示・要約・知らせの印は、相談の中身を書き込まないか、別の所で止めている
   const open = ['ratings', 'contributions', 'supporter_badges', 'case_summaries', 'coordinator_recruits', 'contact_disclosures', 'case_match_notices']
-  assert.deepEqual([...guarded, ...open].sort(), Object.keys(CASE_TABLES).sort())
+  // あとから足した表は、足した移行が同じ trigger を付ける
+  const later = v2.flatMap((sql) => [...sql.matchAll(/CREATE TRIGGER refuse_writes_to_withdrawn_case BEFORE INSERT ON (\w+)\s+FOR EACH ROW EXECUTE/g)].map((m) => m[1]))
+  assert.deepEqual(later, ['case_company_needs', 'case_shown_suggestions'])
+  assert.deepEqual([...guarded, ...later, ...open].sort(), Object.keys(CASE_TABLES).sort())
   const offerGuard = functionBody('keep_withdrawn_offer_closed')
   assert.match(offerGuard, /NEW\.message := '';\s+NEW\.withdrawal_reason := NULL;\s+NEW\.status := OLD\.status;/)
   assert.match(withdrawal, /CREATE TRIGGER refuse_withdrawn_owner BEFORE UPDATE OF owner_user_id ON cases/)
