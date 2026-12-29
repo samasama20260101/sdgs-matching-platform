@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { routing, stripLocalePrefix } from './i18n/routing'
 import { GOOGLE_RECEIVER_PATH } from './lib/domain/googleLogin'
 import { isStaticFilePath } from './lib/domain/staticFile'
+import { v1Destination } from './lib/domain/v1Paths'
 
 const handleI18nRouting = createIntlMiddleware(routing)
 
@@ -70,6 +71,15 @@ export async function proxy(request: NextRequest) {
 
     if (logicalPathname.startsWith('/api/')) {
         return NextResponse.next()
+    }
+
+    // v1 にだけあった画面の URL(ブックマーク・前に送ったリンク)は、いちばん近い v2 の画面へ
+    const moved = v1Destination(pathname)
+    if (moved) {
+        const url = request.nextUrl.clone()
+        url.pathname = moved
+        url.search = ''
+        return NextResponse.redirect(url, 307)
     }
 
     return handleI18nRouting(request)

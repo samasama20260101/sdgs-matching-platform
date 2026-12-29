@@ -19,5 +19,18 @@
     "noteTitle": "If you are in the middle of a request",
     "noteBody": "Your saved requests and account information will not be deleted by this maintenance. Please try again after a while.",
     "brand": "明日もsamasama | SDGs MATCH"
+  },
+  "trouble": {
+    "notFound": {
+      "metaTitle": "Page not found | 明日もsamasama",
+      "title": "Page not found",
+      "lead": "The URL may be wrong, or the page may no longer exist."
+    },
+    "error": {
+      "title": "We couldn't show this page",
+      "lead": "Please wait a moment and try again.",
+      "retry": "Try again"
+    },
+    "toTop": "Go to the Ashita mo samasama home page"
   }
 }

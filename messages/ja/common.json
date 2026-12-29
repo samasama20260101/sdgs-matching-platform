@@ -19,5 +19,18 @@
     "noteTitle": "相談中の方へ",
     "noteBody": "入力済みの相談内容やアカウント情報が、メンテナンスで消えることはありません。時間をおいて、もう一度開いてください。",
     "brand": "明日もsamasama | SDGs MATCH"
+  },
+  "trouble": {
+    "notFound": {
+      "metaTitle": "ページが見つかりません | 明日もsamasama",
+      "title": "ページが見つかりません",
+      "lead": "URL が違うか、ページがなくなっています。"
+    },
+    "error": {
+      "title": "ページを表示できませんでした",
+      "lead": "少し待ってから、もう一度お試しください。",
+      "retry": "もう一度試す"
+    },
+    "toTop": "「明日もsamasama」のトップへ"
   }
 }
