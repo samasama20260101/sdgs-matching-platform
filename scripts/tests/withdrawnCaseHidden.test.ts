@@ -100,7 +100,7 @@ function buildDb(o: { status: string; subject: 'PERSON' | 'COMPANY'; proxy: bool
       { ...offer(id(5), 'chosen', 'ACCEPTED'), supporter_kind: 'INDIVIDUAL', supporter_user_id: USER.individual, supporter_organization_id: null, accepted_order: 2 }],
     messages: [{ id: id(31), case_id: CASE, sender_user_id: USER.consultee, content: 'ひみつのやりとり', message_type: 'USER', sender_role_snapshot: 'CONSULTEE', sender_display_name_snapshot: 'ひみつの呼び名', original_language: 'es', created_at: '2026-12-03T00:00:00Z' }],
     message_translations: [{ message_id: id(31), language: 'ja', content: 'ひみつの訳' }],
-    case_addenda: [{ id: id(32), case_id: CASE, seq: 1, body: 'ひみつの書き足し', created_at: '2026-12-01T00:00:00Z' }],
+    case_addenda: [{ id: id(32), case_id: CASE, kind: 'ADDENDUM', seq: 1, body: 'ひみつの書き足し', created_at: '2026-12-01T00:00:00Z' }, { id: id(33), case_id: CASE, kind: 'OUTCOME', seq: 4, body: 'ひみつの経過', created_at: '2026-12-04T00:00:00Z' }],
     case_translations: [{ case_id: CASE, language: 'en', title: 'ひみつ', description: 'ひみつ' }],
     case_suggestions: [{ case_id: CASE, rank: 1, reason: 'ひみつの理由', method: 'AI', entry }],
     case_referrals: [{ case_id: CASE, status: 'CONSENTED', directory_entry_id: ENTRY, directory_entries: entry }],
@@ -173,9 +173,9 @@ loader._load = function (request, parent, isMain) {
 }
 
 type Handler = (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response>
-async function call(path: string, method: string, as: keyof typeof USER, o: { query?: string; json?: unknown } = {}) {
+async function call(path: string, method: string, as: keyof typeof USER, o: { query?: string; json?: unknown; aal?: 'aal1' } = {}) {
   const route = (await import(join(process.cwd(), 'src/app/api', path, 'route.ts'))) as Record<string, Handler>
-  const token = `x.${Buffer.from(JSON.stringify({ sub: USER[as], aal: 'aal2' })).toString('base64')}.y`
+  const token = `x.${Buffer.from(JSON.stringify({ sub: USER[as], aal: o.aal ?? 'aal2' })).toString('base64')}.y`
   const request = new Request(`https://example.invalid/api/${path}?${o.query ?? ''}`, { method, headers: { Authorization: `Bearer ${token}` }, body: o.json === undefined ? undefined : JSON.stringify(o.json) })
   const response = await route[method](request, { params: Promise.resolve({ id: CASE, offerId: OFFER_B, code: '1.2.1' }) })
   return { status: response.status, text: await response.text() }
@@ -212,6 +212,8 @@ test('支え手・団体のメンバー・コーディネーター・代理の�
       await post('cases/[id]/messages/translate', { lang: 'ja' })
       await post('cases/[id]/addenda', { body: '書き足し' })
       await post('cases/[id]/actions', { action: 'cancel', reason: 'OTHER', note: '取り消します' })
+      await post('cases/[id]/actions', { action: 'confirmResolved', outcome: '経過' })
+      await post('cases/[id]/actions', { action: 'outcome', outcome: '経過' })
       await post('cases/[id]/referrals', { entryId: ENTRY })
       await post('cases/[id]/offers/[offerId]', { action: 'accept' })
       await post('support/cases/[id]/offer', { face, message: '手伝います' })
@@ -225,7 +227,7 @@ test('支え手・団体のメンバー・コーディネーター・代理の�
       assert.equal(aiCalls, 0, `${label} ${as}: AI に送った`)
     }
   }
-  assert.equal(answers, 5 * 3 * 7 * 24)
+  assert.equal(answers, 5 * 3 * 7 * 26)
 })
 
 test('関わっていた支え手には、退会したことだけを返す', async () => {
@@ -260,6 +262,23 @@ test('印のない同じ相談では中身が返る(上のテストが空振り�
   db.offers = []
   await has('support/coordinator', 'coordinator', 'ひみつの県')
   await has('support/cases', 'pending', 'ひみつの題')
+})
+
+test('解決のあとの経過は、相談者・選ばれた支え手にだけ返す。声をかけられた人・選ばれなかった支え手・コーディネーター・一覧には返さない', async () => {
+  const PATHS = ['cases', 'cases/[id]', 'cases/[id]/messages', 'cases/[id]/referrals', 'support/cases', 'support/cases/[id]', 'support/involved', 'support/nudges', 'support/contributions', 'support/coordinator', 'support/coordinator/cases/[id]']
+  for (const subject of ['PERSON', 'COMPANY'] as const) {
+    const seen: string[] = []
+    for (const { as, face } of [...VIEWERS, { as: 'corp' as const, face: orgFace('corp') }, { as: 'consultee' as const, face: '' }]) {
+      buildDb({ status: 'RESOLVED', subject, proxy: false, withdrawn: false })
+      for (const path of PATHS) if ((await call(path, 'GET', as, { query: `face=${face}&lang=ja&scope=all&involvement=all` })).text.includes('ひみつの経過')) seen.push(`${as} ${path}`)
+    }
+    assert.deepEqual(seen, subject === 'PERSON' ? ['chosen support/cases/[id]', 'consultee cases/[id]'] : ['chosen support/cases/[id]', 'individual support/cases/[id]', 'corp cases/[id]'])
+  }
+  // 機微な相談は、2段階認証を通っていない支え手には返さない
+  buildDb({ status: 'RESOLVED', subject: 'PERSON', proxy: false, withdrawn: false })
+  db.cases[0].is_sensitive = true
+  const locked = await call('support/cases/[id]', 'GET', 'chosen', { query: `face=${orgFace('chosen')}`, aal: 'aal1' })
+  assert.deepEqual([JSON.parse(locked.text).locked, locked.text.includes('ひみつ')], [true, false])
 })
 
 // 取り消した理由(#241)は、退会していない相談でも、運営のほかには返さない。偽の DB は列を選ばず行ごと返すので、行をそのまま返す API があればここで分かる

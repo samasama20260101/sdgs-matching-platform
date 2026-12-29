@@ -5,6 +5,7 @@
 //     書き足したあとも 0 件なら、上限の回数までまた書き足せる
 //   - 書き足したら、元の文と合わせて分類し直し(緊急・機微は上げる方向だけ。intake.ts の raiseWithAddendum)、提案を作り直す
 //   - 書き足しは、相談の本文と同じく、相談を見られる支え手と運営に見える
+import { detectUrgency } from '@/lib/urgency'
 import { EXTRA_MAX } from './intake'
 
 // 1 回に書き足せる字数。届ける画面の「いつから」「どうしたいか」(書き足しの例に挙げる中身と同じ補足の欄)の上限 EXTRA_MAX と同じ。
@@ -14,6 +15,10 @@ export const ADDENDUM_MAX_CHARS = EXTRA_MAX
 // 全部書き足しても、AI に渡す相談文は 本文 2000 + いつから 500 + どうしたいか 500 + 書き足し 500 × 3 = 4500 字までに収まる。
 // 書き足すたびに分類と提案で AI を 2 回呼ぶので、回数で上限を置く。DB(case_addenda.seq の CHECK)も同じ数で止める
 export const ADDENDUM_MAX_COUNT = 3
+
+// 解決のときか解決のあとに、相談者が書く「講じた対策とその後の経過」(利用規約 第4条3項)。同じ表に種類を分けて入れる(migrations/v2_49)。
+// 1 つの相談に 1 件で、追記の回数に数えない。字数と文の確かめ方は追記と同じ(sanitizeAddendum)
+export const OUTCOME_SEQ = ADDENDUM_MAX_COUNT + 1
 
 export type AddendumBlocker =
   // 相談を決められる人でない(会社・地域の相談の担当者でないメンバー・代理の相談で登録した人でない人)
@@ -43,14 +48,28 @@ export function addendumBlocker(input: {
   return null
 }
 
-// 書き足しの文を確かめる。前後の空白を除いて 1 字以上・ADDENDUM_MAX_CHARS 字まで。だめなら null。
+// 見える字がないか(空白と、ゼロ幅の空白などの見えない文字だけ)
+const INVISIBLE = /[\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu
+export const isBlankText = (text: string): boolean => text.replace(INVISIBLE, '') === ''
+
+// 書き足しの文を確かめる。見える字があり、前後の空白を除いて 1 字以上・ADDENDUM_MAX_CHARS 字まで。だめなら null。
 // 字数は JavaScript の length(UTF-16 の単位)で数える。DB の char_length(文字の数)はこれ以下になるので、ここを通れば DB の CHECK も通る
 export function sanitizeAddendum(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const text = value.trim()
-  if (text.length === 0 || text.length > ADDENDUM_MAX_CHARS) return null
+  if (isBlankText(text) || text.length > ADDENDUM_MAX_CHARS) return null
   return text
 }
+
+// 解決のあとの経過に、運営が中身を確かめたほうがよい言葉があるか。言葉の一覧は相談の本文と同じ(detectUrgency)で、次の 2 つだけを外す。
+// 経過にはお礼と、困っていたころの話が多いため(「助けていただき」「もう限界でしたが、立て直せました」)
+//   - 「限界」
+//   - 「助けて」に、もらう・いただく・くれる・くださるの、助かったことを言う形が続くもの。
+//     頼む形(助けてください・助けてくれませんか)と、助からなかった形(助けてもらえない・助けてくれる人がいない)は外さない
+// 当たっても、相談を緊急・機微には上げない(手伝った個人の支え手が、相談を開けなくなるため)。上げるかは、知らせを受けた運営が決める
+const HELPED = /助けて(?:(?:もら|貰)(?:い(?!た)|った|って|えた|えて|えまし)|(?:いただ|頂)(?:き(?!た)|いた|いて|けた|けて|けまし)|くれ(?:た|て|まし|ます(?!か))|(?:くださ|下さ)(?:り|った|って|いまし|います(?!か)))(?!ら|い?(?:な[いかくけ]|ませ)|おりませ)/g
+const HELPS = /助けて(?:もらう|貰う|もらえる|貰える|いただく|頂く|いただける|頂ける|くれる|くださる|下さる)(?![^。！？!?\n]{0,12}(?:ない|いな|なく|ませ|ますか|ですか))/g
+export const outcomeNeedsCheck = (text: string): boolean => detectUrgency(text.replace(HELPED, '').replace(HELPS, '').replaceAll('限界', ''))
 
 // 提案を作っている途中として画面に待ってもらうか。作り終えていない(suggestions_generated_at が空)うち、
 // 届けてから・最後に書き足してから windowMs の間は、応答のあとの処理(after)が作っているので、その場で二重に AI を呼ばない。

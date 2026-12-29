@@ -1,23 +1,28 @@
-// 相談する側の操作: 取り消す / 解決を確定する(ありがとうを贈る) / まだ解決していないと返す / 解決のあとでありがとうを贈る
+// 相談する側の操作: 取り消す / 解決を確定する(ありがとうを贈る・その後の経過を書く) / まだ解決していないと返す / 解決のあとでありがとうを贈る・経過を書く
 import { NextResponse, after } from 'next/server'
 import { z } from 'zod'
 import { requireActiveAppUser } from '@/lib/api/auth'
 import { isUuid } from '@/lib/api/validation'
 import { supabaseAdmin } from '@/lib/supabase/server'
-import { resolveCaseAccess } from '@/lib/server/caseAccess'
+import { resolveCaseAccess, type CaseRow } from '@/lib/server/caseAccess'
 import { caseBlockedResponse } from '@/lib/server/supportAuth'
 import { postSystemMessage } from '@/lib/server/systemMessages'
 import { sanitizeThanks, type ThanksWord } from '@/lib/domain/offers'
 import { summarizeResolvedCase } from '@/lib/server/caseKnowledge'
 import { offerMemberUserId } from '@/lib/domain/caseMember'
 import { parseCancelReason } from '@/lib/domain/cancelReason'
+import { OUTCOME_SEQ, isBlankText, outcomeNeedsCheck, sanitizeAddendum } from '@/lib/domain/caseAddenda'
+import { loadOutcome } from '@/lib/server/caseAddenda'
+import { notifyOps } from '@/lib/server/opsNotify'
 
 const schema = z.object({
-  action: z.enum(['cancel', 'confirmResolved', 'notYet', 'thanks']),
+  action: z.enum(['cancel', 'confirmResolved', 'notYet', 'thanks', 'outcome']),
   thanks: z.array(z.string()).optional(),
   // 取り消す理由(cancel のときは必須)と、書かなくてもよい文章。parseCancelReason で確かめる
   reason: z.unknown().optional(),
   note: z.unknown().optional(),
+  // 講じた対策とその後の経過(confirmResolved では任意、outcome では必須)。形が違っても解決は止めないので、ここでは確かめない
+  outcome: z.unknown().optional(),
 })
 
 function fail(status: number, error: string, code?: string) {
@@ -49,6 +54,42 @@ async function giveThanks(caseId: string, userId: string, thanks: ThanksWord[]) 
     points: 0,
   }))
   if (thanksRows.length > 0) await supabaseAdmin.from('contributions').insert(thanksRows)
+}
+
+// 経過の行。直せない・消せない(届けた相談への追記と同じ)
+const outcomeRow = (caseId: string, userId: string, body: string) => ({ case_id: caseId, kind: 'OUTCOME', seq: OUTCOME_SEQ, body, created_by_user_id: userId })
+
+const summarize = (caseId: string) => summarizeResolvedCase(caseId).then(() => undefined).catch((e) => console.error('[api/cases/actions] knowledge:', e))
+
+// 経過の保存を待つ上限。過ぎたら、保存できていないものとして先へ進む(あとから保存されていても、同じ文の押し直しは保存済みとして扱う)
+const SAVE_WAIT_MS = 5_000
+
+// SAVED = 保存した / SAME = 同じ文がもう保存してある / OTHER = 別の経過がもうある / FAILED = 保存できていない
+type Stored = 'SAVED' | 'SAME' | 'OTHER' | 'FAILED'
+
+// 経過を 1 回だけ保存する。例外にせず、返ってこなくても SAVE_WAIT_MS で FAILED を返す
+async function storeOutcome(caseId: string, userId: string, body: string): Promise<Stored> {
+  const already = async (): Promise<Stored | null> => {
+    const outcome = await loadOutcome(caseId)
+    return outcome && (outcome.body === body ? 'SAME' : 'OTHER')
+  }
+  const store = async (): Promise<Stored> => {
+    const { error } = await supabaseAdmin.from('case_addenda').insert(outcomeRow(caseId, userId, body)).select('id').single()
+    if (!error) return 'SAVED'
+    const found = error.code === '23505' ? await already() : null
+    if (!found) throw error
+    return found
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<Stored>((resolve) => { timer = setTimeout(() => { console.error('[api/cases/actions] outcome: timeout'); resolve('FAILED') }, SAVE_WAIT_MS) })
+  const stored = store().catch((e: unknown): Stored => { console.error('[api/cases/actions] outcome:', (e as { code?: string }).code ?? 'unknown'); return 'FAILED' })
+  return Promise.race([stored, late]).finally(() => clearTimeout(timer))
+}
+
+// 経過に命・暴力にかかわる言葉があれば、保存できなくても運営に知らせる(文は載せない。相談の判定は変えない)
+async function alertOutcome(c: CaseRow, outcome: unknown, stored: Stored): Promise<void> {
+  if (stored === 'SAME' || typeof outcome !== 'string' || !outcomeNeedsCheck(outcome)) return
+  await notifyOps({ kind: 'OUTCOME_WORDS', caseId: c.id, displayId: c.display_id, urgent: c.urgency === 'High', sensitive: c.is_sensitive, saved: stored === 'SAVED' })
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -99,6 +140,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: true })
   }
 
+  // 解決のあとで経過を書く: 確定のときに書かなかった人と、自動で解決になった相談のため。1 回だけ
+  if (parsed.data.action === 'outcome') {
+    if (c.status !== 'RESOLVED') return fail(409, 'まだ解決していません', 'NOT_RESOLVED')
+    const body = sanitizeAddendum(parsed.data.outcome)
+    if (!body) return fail(400, '入力を確かめてください', 'INVALID')
+    const storing = storeOutcome(id, userId, body)
+    // 保存を待つ前に after に渡す(端末との接続が切れても、続きまで進む)
+    after(async () => {
+      const stored = await storing
+      await Promise.all([alertOutcome(c, body, stored), stored === 'SAVED' && summarize(id)])
+    })
+    const stored = await storing
+    if (stored === 'OTHER') return fail(409, 'もう経過を書いています', 'ALREADY')
+    if (stored === 'FAILED') return fail(500, 'サーバーエラーが発生しました')
+    return NextResponse.json({ ok: true })
+  }
+
   // 解決を確定する: 支え手が解決を報告してから(相談した人が確定したものだけを社会貢献に数える)
   if (c.status !== 'MATCHED' || !c.supporter_resolved_at) return fail(409, '解決の報告がありません', 'NO_REPORT')
   const now = new Date().toISOString()
@@ -118,6 +176,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   await giveThanks(id, userId, sanitizeThanks(parsed.data.thanks))
 
   await postSystemMessage(id, userId, 'resolvedConfirmed')
-  after(() => summarizeResolvedCase(id).then(() => undefined).catch((e) => console.error('[api/cases/actions] knowledge:', e)))
-  return NextResponse.json({ ok: true })
+  const { outcome } = parsed.data
+  const written = outcome !== undefined && outcome !== null && !(typeof outcome === 'string' && isBlankText(outcome))
+  const body = sanitizeAddendum(outcome)
+  const saving = written ? (body ? storeOutcome(id, userId, body) : Promise.resolve<Stored>('FAILED')) : null
+  // 要約には経過も使うので、保存が終わってから作る(保存できなくても作る)。知らせと要約はどちらも待つので、並べて流す(Workers は応答のあとを 30 秒で打ち切る)
+  after(async () => {
+    const stored = await saving
+    await Promise.all([stored && alertOutcome(c, outcome, stored), summarize(id)])
+  })
+  const stored = await saving
+  return NextResponse.json({ ok: true, ...(stored && { outcomeSaved: stored === 'SAVED' || stored === 'SAME' }) })
 }

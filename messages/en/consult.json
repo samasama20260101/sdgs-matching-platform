@@ -160,6 +160,19 @@
     "thanksLaterLead": "Choose the words that fit (any number). They will be sent to your supporters.",
     "thanksSend": "Send thanks"
   },
+  "outcome": {
+    "title": "What happened next",
+    "write": "Write how it was solved",
+    "label": "How was it solved, and what happened next?",
+    "writeOptional": "Write how it was solved (optional)",
+    "placeholder": "e.g. I got rent support at the city office and could stay in my home",
+    "note": "The supporters who helped you and the samasama team will read this. The team summarizes it with AI to improve future support. You can write this only once and can't change it later.",
+    "stillNeedHelp": "If you still need help, press “Not solved yet” and the support will continue.",
+    "askAgain": "If you still need help, you can send a new request from “Ask for help” on Home.",
+    "save": "Save",
+    "failed": "We couldn't save this. Please try again.",
+    "failedAfterResolve": "Your request is marked as solved, but we couldn't save what you wrote. Please press “Save”."
+  },
   "referrals": {
     "title": "Support organizations that may fit your request",
     "tipLabel": "About these suggestions",

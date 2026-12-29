@@ -55,7 +55,7 @@ function Home() {
   // どの立場の声かけかと一緒に持つ(立場を切り替えたら、前の団体の分を出さない)
   const [received, setReceived] = useState<{ face: string; nudges: ReceivedNudge[] } | null>(null)
   const [waiting, setWaiting] = useState<{ face: string; count: number } | null>(null)
-  const [mailSetup, setMailSetup] = useState<{ face: string; matchable: boolean; email: boolean } | null>(null)
+  const [mailSetup, setMailSetup] = useState<{ face: string; matchable: boolean; email: boolean; regionsListed: boolean } | null>(null)
   // 顔の key(文字列)で読み直す。/api/me を読み直すたびに顔の中身が作り直されても、同じ顔なら読み直さない
   const faceKey = current?.key ?? null
   const coordinator = current?.coordinator === true
@@ -69,7 +69,7 @@ function Home() {
     // コーディネーターから声がかかった相談(#212)。個人の支え手には空で返る
     apiFetch<{ nudges: ReceivedNudge[] }>(`/api/support/nudges?face=${face}`).then((d) => setReceived({ face: faceKey, nudges: d.nudges })).catch(() => setReceived(null))
     // 合う相談を知らせるメールの案内。読めなければ出さない
-    apiFetch<{ matchable: boolean; email: boolean }>(`/api/support/match-mail?face=${face}`).then((d) => setMailSetup({ face: faceKey, ...d })).catch(() => setMailSetup(null))
+    apiFetch<{ matchable: boolean; email: boolean; regionsListed: boolean }>(`/api/support/match-mail?face=${face}`).then((d) => setMailSetup({ face: faceKey, ...d })).catch(() => setMailSetup(null))
     // コーディネーターの札に出す、担当の申し出のない相談の件数。読めなくても札は出す
     if (coordinator) apiFetch<{ counts: { mine: number } }>(`/api/support/coordinator?face=${face}`).then((d) => setWaiting({ face: faceKey, count: d.counts.mine })).catch(() => setWaiting(null))
   }, [faceKey, coordinator])
@@ -80,6 +80,8 @@ function Home() {
   const nudges = received?.face === faceKey ? received.nudges : []
   const nudgedIds = new Set(nudges.map((n) => n.item.id))
   const visible = sortTalks((involved ?? []).filter((c) => !c.locked), 'SUPPORTER')
+  // 関わっているのに、2段階認証がまだで中身を出せない相談。あることだけを伝える
+  const lockedInvolved = (involved ?? []).some((c) => c.locked && (c.status === 'OPEN' || c.status === 'MATCHED'))
   const isTurn = (c: SupportCaseItem) => c.myOfferStatus === 'INVITED' || (c.status === 'MATCHED' && talkTurn(c.lastMessage, 'SUPPORTER') === 'mine')
   // 返事の目安を過ぎた相談を先に出す
   const turn = visible.filter(isTurn).sort((a, b) => Number(b.replyWait?.overdue ?? false) - Number(a.replyWait?.overdue ?? false))
@@ -130,6 +132,7 @@ function Home() {
         </section>
       )}
       {hero && <CaseHero item={hero} face={face} />}
+      {lockedInvolved && <Rows><EntryRow href="/me">{t('lockedInvolved')}</EntryRow></Rows>}
       <Invitations />
       <FacePicker options={options} current={current} onChoose={choose} />
       {turnItems.length === 0 && (

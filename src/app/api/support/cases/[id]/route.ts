@@ -8,7 +8,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { myOrgRole } from '@/lib/server/orgAccess'
 import { canChangeCaseMember, isMemberChangeableOffer } from '@/lib/domain/caseMember'
 import { leadHandedAt } from '@/lib/domain/offers'
-import { loadAddenda } from '@/lib/server/caseAddenda'
+import { loadAddenda, loadOutcome } from '@/lib/server/caseAddenda'
 
 // 団体の申し出を受け持つメンバー(#118)。替えられる人には、替える相手(団体の今いるメンバー)も返す
 async function caseMember(rf: ResolvedFace, userId: string, mine: OfferRow | null) {
@@ -47,12 +47,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const c = loaded.caseRow
     const mine = loaded.mine
     // 書き足し(#193)は本文と同じく、本文を見られる人にだけ渡す(locked の相談には渡さない)
-    const [addenda, member] = await Promise.all([loadAddenda(c.id), caseMember(auth.rf, auth.userId, mine)])
+    // 経過(v2_49)は、選ばれた支え手にだけ渡す
+    const [addenda, outcome, member] = await Promise.all([loadAddenda(c.id), mine?.status === 'ACCEPTED' ? loadOutcome(c.id) : null, caseMember(auth.rf, auth.userId, mine)])
     return NextResponse.json({
       case: {
         ...loaded.item,
         description: c.description_free,
         addenda,
+        outcome,
         since: c.intake_qna?.since ?? null,
         wish: c.intake_qna?.wish ?? null,
         supporterResolvedAt: c.supporter_resolved_at,

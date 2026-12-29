@@ -38,6 +38,9 @@ export type OpsEvent =
   // 相談者の書き足しで判定が上がった相談(#193)。urgent = 緊急でなかった相談が緊急に、sensitive = 機微でなかった相談が機微に。
   // aiUnavailable = 書き足しを AI で分類できなかった(機微に上がったのがそのためなら、運営が確かめて外せるように書き添える)
   | (OpsCaseRef & { kind: 'CASE_RAISED'; urgent: boolean; sensitive: boolean; aiUnavailable: boolean })
+  // 相談者が解決のあとに書いた経過に、命・暴力にかかわる言葉があった相談(v2_49)。urgent・sensitive は相談の今の判定で、この言葉では上げない。
+  // saved = 経過を保存できた(false は、できなかったか、まだ分からない)
+  | (OpsCaseRef & { kind: 'OUTCOME_WORDS'; urgent: boolean; sensitive: boolean; saved: boolean })
   | {
       kind: 'ORG_APPLICATION'
       organizationId: string
@@ -145,6 +148,15 @@ export function formatOpsEvent(event: OpsEvent, origin: string): string {
         `相談者の書き足しで判定が上がった相談 ${event.displayId}`,
         `上がった判定: ${raised}`,
         ...(event.sensitive && event.aiUnavailable ? ['書き足しを AI で分類できなかったので、機微として扱っています。毎日自動で分類し直しますが、分類できたあとも、機微としての扱いは変わりません'] : []),
+        adminCaseUrl(origin, event.caseId),
+      ].join('\n')
+    }
+    case 'OUTCOME_WORDS': {
+      const marks = [event.urgent ? '緊急' : null, event.sensitive ? '機微' : null].filter(Boolean).join('・')
+      return [
+        `相談 ${event.displayId} で、解決のあとに相談者が書いた文に、命や暴力にかかわる言葉がありました。内容を確かめて、機微に上げるかを決めてください`,
+        `いまの判定: ${marks || '緊急でも機微でもない'}(自動では変えていません)`,
+        ...(event.saved ? [] : ['相談者が書いた文を保存できなかったため、相談の画面で読めないことがあります。読めないときは、もとの相談の内容から決めてください']),
         adminCaseUrl(origin, event.caseId),
       ].join('\n')
     }

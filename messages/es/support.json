@@ -61,6 +61,7 @@
     "replyTo": "Responder a {name}",
     "reply": "Escribir una respuesta",
     "overdue": "Lleva esperando más de 3 días hábiles, el plazo orientativo",
+    "lockedInvolved": "Hay consultas que podrás ver tras la verificación en dos pasos",
     "newLead": "Ahora diriges el apoyo",
     "messageFrom": "Mensaje de {name} · {time}",
     "messageOnly": "Mensaje de quien consulta · {time}",

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { recruitmentDb, id, JOB, LIFE, NAME, ORG, P } from './recruitmentFixture'
-import { undoLeadNotices, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
+import { undoLeadNotices, undoOutcomes, undoRecords, undoReferralNotice, undoSteps } from './recruitmentUndo'
 
 const FIRST = 'v2_45_recruitments.sql'
 // 移行のファイル名: 変えた物の名前。足した物は「足した 」、行の中身や数が変わった表は「行 」で始まる
@@ -28,6 +28,8 @@ const INTENDED: Record<string, string[]> = {
   'v2_47_lead_notices.sql': ['function settle_case_leads(uuid[])', '足した column offers.lead_handed_at', '足した column offers.lead_notified_at', '足した index offers.idx_offers_lead_notice_due'],
   // 運営が団体に伝えたことを、相談者に知らせた時刻
   'v2_48_referral_told_notice.sql': ['足した column case_referrals.told_notified_at'],
+  // 解決のあとの経過を、追記と同じ表に種類を分けて入れる。追記の回数(1〜3)の CHECK は、種類ごとの CHECK に替える
+  'v2_49_case_outcomes.sql': ['constraint case_addenda.case_addenda_seq_check', '足した column case_addenda.kind', '足した constraint case_addenda.case_addenda_kind_seq', '足した column case_summaries.includes_outcome'],
 }
 
 const db = recruitmentDb('migrationsKeepExisting', 55451, FIRST)
@@ -74,12 +76,14 @@ function changed(then: Shot, now: Shot): string[] {
 }
 
 // 行の書き換えに気づけるように、おもな表に見本の行を入れておく
-const SEEDED = ['users', 'user_consents', 'supporter_profiles', 'organizations', 'organization_memberships', 'coordinator_contracts', 'cases', 'case_indicators', 'offers', 'messages', 'contributions', 'supporter_badges', 'record_publications', 'notification_prefs', 'audit_logs']
+const SEEDED = ['users', 'user_consents', 'supporter_profiles', 'organizations', 'organization_memberships', 'coordinator_contracts', 'cases', 'case_addenda', 'case_summaries', 'case_indicators', 'offers', 'messages', 'contributions', 'supporter_badges', 'record_publications', 'notification_prefs', 'audit_logs']
 function seed() {
   db.people()
   ok(LIFE)
   ok(`INSERT INTO user_consents (user_id, document, version) VALUES ('${P.花子}', 'TERMS', '1');
     INSERT INTO case_indicators (case_id, indicator_code, status, source) VALUES ('${id(51)}', 'COMPANY:4', 'CONFIRMED', 'ADMIN');
+    INSERT INTO case_addenda (case_id, seq, body, created_by_user_id) VALUES ('${id(51)}', 1, '追記', '${P.相談者}'), ('${id(51)}', 3, '3 回目の追記', '${P.相談者}');
+    INSERT INTO case_summaries (case_id, content, actions, aftermath, source) VALUES ('${id(51)}', '要約', '', '', 'AI');
     INSERT INTO contributions (user_id, case_id, organization_id, kind, points, indicator_codes, note) VALUES ('${P.花子}', '${id(51)}', NULL, 'THANKS', 0, '{}', NULL), ('${P.管理者}', '${id(51)}', '${ORG}', 'RESOLVED', 5, '{4.4.1}', NULL), ('${P.管理者}', '${id(51)}', '${ORG}', 'CORRECTION', -5, '{}', '訂正');
     INSERT INTO supporter_badges (case_id, supporter_user_id, given_by_user_id, badge_key) VALUES ('${id(51)}', '${P.花子}', '${P.相談者}', 'x');
     INSERT INTO notification_prefs (user_id, email_enabled) VALUES ('${P.花子}', true);
@@ -98,7 +102,7 @@ test('新しい移行は、前からある物の定義・権限・行を変え�
   seed()
   const files = readdirSync(join(process.cwd(), 'migrations')).filter((f) => f.startsWith('v2_') && f >= FIRST).sort()
   assert.equal(files[0], FIRST)
-  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords, 'v2_47_lead_notices.sql': undoLeadNotices, 'v2_48_referral_told_notice.sql': undoReferralNotice }
+  const undo: Record<string, () => string> = { [FIRST]: () => Object.values(undoSteps()).join(' '), 'v2_46_recruitment_records.sql': undoRecords, 'v2_47_lead_notices.sql': undoLeadNotices, 'v2_48_referral_told_notice.sql': undoReferralNotice, 'v2_49_case_outcomes.sql': undoOutcomes }
   for (const file of files) {
     const then = shoot()
     assert.ok(Object.keys(then.state).length > 900, '比べる物が読めていない')

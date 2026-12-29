@@ -1,4 +1,4 @@
-// migrations/v2_45〜v2_48 の冒頭に書いた戻し方の SQL を、書いてあるとおりに取り出す
+// migrations/v2_45〜v2_49 の冒頭に書いた戻し方の SQL を、書いてあるとおりに取り出す
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -34,4 +34,11 @@ export function undoReferralNotice(): string {
   const steps = headOf('v2_48_referral_told_notice.sql').filter((l) => /^ALTER TABLE .*;$/.test(l))
   if (steps.length !== 1) throw new Error('v2_48 の戻し方が読めない')
   return steps[0]
+}
+
+// v2_49(解決のあとの経過)の戻し方
+export function undoOutcomes(): string {
+  const steps = headOf('v2_49_case_outcomes.sql').filter((l) => /^(DELETE FROM|ALTER TABLE) .*;$/.test(l))
+  if (steps.length !== 3) throw new Error('v2_49 の戻し方が読めない')
+  return steps.join('\n')
 }

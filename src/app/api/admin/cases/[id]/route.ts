@@ -12,7 +12,7 @@ import { normalizeReasons, markSensitiveByAdmin } from '@/lib/domain/sensitivity
 import { areaLabels } from '@/lib/server/opsNotifyFormat'
 import { withoutUnchoosable } from '@/lib/server/offerStanding'
 import { entryNotes, mayTell } from '@/lib/domain/tellReferral'
-import { loadAddenda } from '@/lib/server/caseAddenda'
+import { loadAddenda, loadOutcome } from '@/lib/server/caseAddenda'
 import { logAdminCaseView } from '@/lib/server/caseViewLog'
 import { sendLeadNoticesSoon } from '@/lib/server/leadNotices'
 import { escalateSoon } from '@/lib/server/unmatchedCases'
@@ -30,7 +30,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (error) return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   if (!c) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const [indicators, offers, referrals, region, suggestions, municipality, addenda] = await Promise.all([
+  const [indicators, offers, referrals, region, suggestions, municipality, addenda, outcome] = await Promise.all([
     supabaseAdmin.from('case_indicators').select('indicator_code, source, status, confidence, reason').eq('case_id', id).order('created_at', { ascending: true }),
     supabaseAdmin.from('offers').select('id, case_id, supporter_kind, supporter_user_id, supporter_organization_id, status, accepted_order, created_at').eq('case_id', id).order('created_at', { ascending: true }),
     supabaseAdmin.from('case_referrals').select('id, status, consented_at, handled_at, handled_by_user_id, directory_entries(name, phone, kind, website_url, visibility, verification_status)').eq('case_id', id).order('consented_at', { ascending: true }),
@@ -40,8 +40,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     c.municipality_code ? supabaseAdmin.from('municipalities').select('name').eq('code', c.municipality_code).maybeSingle() : Promise.resolve({ data: null, error: null }),
     // 届けたあとの書き足し(#193)
     loadAddenda(id).then((rows) => ({ data: rows, error: null }), (error: unknown) => ({ data: null, error })),
+    // 解決のあとの経過(v2_49)
+    loadOutcome(id).then((row) => ({ data: row, error: null }), (error: unknown) => ({ data: null, error })),
   ])
-  const failed = indicators.error ?? offers.error ?? referrals.error ?? region.error ?? suggestions.error ?? municipality.error ?? addenda.error
+  const failed = indicators.error ?? offers.error ?? referrals.error ?? region.error ?? suggestions.error ?? municipality.error ?? addenda.error ?? outcome.error
   if (failed) {
     console.error('[api/admin/cases/[id]]', failed)
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
@@ -98,6 +100,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       classification,
       description: c.description_free,
       addenda: addenda.data ?? [],
+      outcome: outcome.data,
       since: intake.since ?? null,
       wish: intake.wish ?? null,
       entryChannel: c.entry_channel,

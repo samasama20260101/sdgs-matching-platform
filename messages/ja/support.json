@@ -61,6 +61,7 @@
     "replyTo": "{name}さんに返事を書く",
     "reply": "返事を書く",
     "overdue": "返事の目安の3営業日を過ぎています",
+    "lockedInvolved": "2段階認証を済ませると見られる相談があります",
     "newLead": "主担当になりました",
     "messageFrom": "{name}さんのメッセージ・{time}",
     "messageOnly": "相談者のメッセージ・{time}",

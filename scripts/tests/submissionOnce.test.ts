@@ -53,7 +53,7 @@ before(() => {
     CREATE TABLE case_indicators (case_id uuid REFERENCES cases(id), indicator_code text, source text, status text, confidence real, reason text, UNIQUE (case_id, indicator_code, source));
     CREATE TABLE case_handover_codes (case_id uuid NOT NULL UNIQUE REFERENCES cases(id), code_hash text NOT NULL UNIQUE, expires_at timestamptz, created_by_user_id uuid);
     CREATE TABLE case_suggestions (case_id uuid);
-    CREATE TABLE case_addenda (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), seq smallint CHECK (seq BETWEEN 1 AND 3), body text, created_by_user_id uuid, created_at timestamptz DEFAULT now(), UNIQUE (case_id, seq));
+    CREATE TABLE case_addenda (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), kind text DEFAULT 'ADDENDUM', seq smallint CHECK (seq BETWEEN 1 AND 3), body text, created_by_user_id uuid, created_at timestamptz DEFAULT now(), UNIQUE (case_id, seq));
     CREATE TABLE messages (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), case_id uuid REFERENCES cases(id), sender_user_id uuid, sender_organization_id uuid, sender_display_name_snapshot text, sender_organization_name_snapshot text,
       sender_role_snapshot text, content text, message_type text, original_language text, created_at timestamptz DEFAULT now());
     CREATE TABLE inquiries (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_id text, user_id uuid, role text, name text, email text, organization text, phone text, category text, message text);
