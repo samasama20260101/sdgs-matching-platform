@@ -88,7 +88,7 @@ function EntryInner() {
       <header className="relative flex flex-col overflow-hidden bg-night px-6 pb-36 text-white max-[22.5rem]:px-4 desk:px-16 desk:pb-16 desk:pt-8">
         <Light />
         <div className="relative flex h-14 items-center justify-between">
-          <span className="flex items-center gap-2"><Mark onNight /><span className="whitespace-nowrap font-logo text-lead font-[700] desk:text-head">{tShell('brand')}</span></span>
+          <span className="flex items-center gap-2"><Mark onNight /><span className="whitespace-nowrap font-logo text-[clamp(0.875rem,4.3vw,1.125rem)] font-[700] desk:text-head">{tShell('brand')}</span></span>
           <div className="desk:hidden">{tools(true)}</div>
         </div>
         <div className="relative flex flex-col gap-4 pt-12 desk:gap-6 desk:pt-32">
