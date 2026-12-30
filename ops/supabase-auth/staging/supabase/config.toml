@@ -1,0 +1,111 @@
+# Staging(fzawgdmqewmwdqjsqjwt)の Auth のうち、v2.0 で決めて持つ項目だけ(#72)。
+# ここに書いた項目だけが書き換わり、書いていない項目(site_url など)はそのまま残る。
+#   npx supabase config diff --workdir ops/supabase-auth/staging --remote=fzawgdmqewmwdqjsqjwt
+#   npx supabase config push --workdir ops/supabase-auth/staging --remote=fzawgdmqewmwdqjsqjwt --yes
+# push の前に [auth.captcha] の enabled を必ず見る(画面がサイトキーつきで動く前に true で流すと、だれもメールと SMS でログインできない)。
+# push するときは下の env() をすべて環境変数で渡す(1 つでも欠けると、その項目が壊れる)。
+# diff の出力は JSON 1 行なので解析して見る。push の反映は数十秒遅れる。
+project_id = "sdgs-staging"
+
+[auth]
+# Workers の Staging(切り替えたら)と Vercel の Staging、手元の開発に戻れるようにする
+additional_redirect_urls = [
+  "https://sdgs-matching-platform-git-dev-samasama.vercel.app/**",
+  "https://samasama-app-staging.samasama.workers.dev/**",
+  "http://localhost:3000/**",
+]
+# 「マイページ」で LINE をつなぐ・外す(#181。linkIdentity・identities の削除)。LINE の連携先 custom:line は
+# config push では扱えないので ops/supabase-auth/line-provider.mjs で入れる
+enable_manual_linking = true
+
+[auth.captcha]
+# ボットよけ(Cloudflare Turnstile、#225)。true にすると、印のない「コードの送信」(メール・SMS)を Auth が断る。
+# 公開キーがあれば Auth の口を直接たたけるので、アプリの API でなくここで断る。
+# Auth のコード(verifyCaptcha)で対象になるのは /signup /recover /resend /magiclink /otp /token(パスワード)など。
+# コードの確かめ(/verify)・Google と LINE(/authorize)・アドレスと電話番号の変更(/user)・管理 API(generateLink)は対象外。
+# true にするのは、サイトキーを入れた画面を出して印が送られるのを見てから(手順は docs/operations.md §2.3)。
+# 逆の順にすると、だれもログインできなくなる。止めるときは false に戻して push する。
+# 秘密の鍵は手元の .env.workers-staging.local の TURNSTILE_SECRET_KEY を環境変数で渡す(Worker の Secret と同じ値)
+# true にしたあとは、ほかの項目だけを直す push でも必ず渡す(欠けると鍵が壊れ、だれもメールと SMS でログインできない)
+enabled = true
+provider = "turnstile"
+secret = "env(TURNSTILE_SECRET_KEY)"
+
+[auth.rate_limit]
+# Auth が 1 時間に送るメールの数(全員の合計)。enable_confirmations = true で働く。書かないと CLI の既定の 2 通が流れ、
+# だれもログインのコードを受け取れなくなる。いたずらの送信はボットよけ(#225)が止める
+email_sent = 300
+
+[auth.email]
+# パスワードを持たず、メールに届く 6 けたのコードで入る(キャンバス盤 11)
+otp_length = 6
+otp_expiry = 600
+# メールアドレスの変更は、今のアドレスと新しいアドレスの両方に届くコードがそろって確定する(2026-12-25 の会議、#241。それまでは新しいアドレスだけ、#155)。
+# 確かめるのは画面でなく Auth。ほかの守りは docs/operations.md §2.5。
+# メールアドレスがまだない人(LINE だけ)が登録するときは、true でも新しいアドレスのコードだけ。変わったことは今までのアドレスに知らせる。
+# 両方のコードを聞く画面(#241)を出してから true で流す(順番は docs/operations.md §2.5)。前の画面のまま流すと、変わっていないのに「変えました」と出る
+double_confirm_changes = true
+# double_confirm_changes は、これも true のときだけ働く。書かないと CLI の既定の false が流れる。
+# 初めての人には、確かめのメール(template.confirmation。ログインのコードと同じ文面)が届き、同じ画面でコードを入れて入る
+enable_confirmations = true
+
+[auth.email.smtp]
+# ログインのコードなど Auth のメールを、Cloudflare Email Sending の SMTP から samasama.site の名前で送る(#166、2026-11-26。
+# それまでは Resend のチーム ocn)。Cloudflare の SMTP は 465 の暗黙の TLS だけで、ユーザー名は文字どおり api_token。
+# パスワードは samasama のアカウントの Email Sending: Edit だけの API トークン(Staging 用。本番とは分ける)。
+# 手元の .env.workers-staging.local の CF_EMAIL_SMTP_TOKEN_STAGING を環境変数で渡して push する
+enabled = true
+host = "smtp.mx.cloudflare.net"
+port = 465
+user = "api_token"
+pass = "env(CF_EMAIL_SMTP_TOKEN_STAGING)"
+admin_email = "no-reply@samasama.site"
+sender_name = "明日もsamasama"
+
+[auth.email.template.magic_link]
+subject = "明日もsamasama のログインコード / Sign-in code"
+content_path = "./supabase/templates/login-code.html"
+
+[auth.email.template.confirmation]
+subject = "明日もsamasama のログインコード / Sign-in code"
+content_path = "./supabase/templates/login-code.html"
+
+[auth.email.template.email_change]
+# v1 の件名と文面が残っていたので、コードだけの文面にする。画面は updateUser({ email }) → verifyOtp(type=email_change)を、
+# 今のアドレスと新しいアドレスで 1 回ずつ。2 通とも同じひな形で、届いた先で文を分ける(文面の中身は config diff に出ない)
+subject = "明日もsamasama のメールアドレス変更用コード / Code to change your email"
+content_path = "./supabase/templates/email-change-code.html"
+
+[auth.email.notification.email_changed]
+enabled = true
+subject = "明日もsamasama のメールアドレスが変更されました / Your sign-in email was changed"
+content_path = "./supabase/templates/email-changed-notification.html"
+
+[auth.external.google]
+# 「Google で続ける」(2026-11-10)。GCP のプロジェクト samasama-app の OAuth クライアント samasama-app-staging。
+# 同意画面はテスト中で、入れるのはテストユーザーに足した人だけ。クライアント ID は秘密ではないので直接書く。
+# 自分のドメインの画面から入る方式(#183)では、画面の NEXT_PUBLIC_GOOGLE_CLIENT_ID をこの client_id と同じにする(違うと Supabase が断る)。
+# skip_nonce_check は false のままにする(使い回しのトークンを断るため)。
+# シークレットは手元の .env.workers-staging.local の GOOGLE_OAUTH_CLIENT_SECRET を環境変数で渡して push する
+enabled = true
+client_id = "493145134511-fkfmfdr4pcpjgota0o1550h7pbvaihkm.apps.googleusercontent.com"
+secret = "env(GOOGLE_OAUTH_CLIENT_SECRET)"
+skip_nonce_check = false
+
+[auth.sms]
+# 個人の支え手の電話番号の確認(2026-11-12 定例で Twilio に決定)。画面は updateUser({ phone }) → verifyOtp(type=phone_change)。
+# コードは Twilio Verify が作って送る(6 けた。文面の名前は Verify の Service の Friendly name「明日もsamasama」)。
+# enabled は電話の入口そのものの有効化で、切ると電話番号の確認も動かない。
+# 確認済みの電話番号では SMS のコードでログインもできる(メールが使えなくなった個人の支え手の入口、#155)。
+# 電話番号での新規登録は画面が shouldCreateUser: false で断る
+enabled = true
+enable_confirmations = true
+
+[auth.sms.twilio_verify]
+# Twilio のアカウント「My First Twilio Account」(代表が作成、岡本は Administrator)の Verify の Service「明日もsamasama」。
+# リポは公開で、GitHub の push 保護が Account SID を止めるので、SID も Auth Token も手元の .env.workers-staging.local から環境変数で渡して push する
+# (TWILIO_ACCOUNT_SID・TWILIO_VERIFY_SERVICE_SID・TWILIO_AUTH_TOKEN)
+enabled = true
+account_sid = "env(TWILIO_ACCOUNT_SID)"
+message_service_sid = "env(TWILIO_VERIFY_SERVICE_SID)"
+auth_token = "env(TWILIO_AUTH_TOKEN)"

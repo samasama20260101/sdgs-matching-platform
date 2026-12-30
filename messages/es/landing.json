@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "title": "明日もsamasama | SDGs Match",
+    "description": "An AI-powered matching platform that analyzes your troubles and connects you with specialized NPOs, support organizations, companies, and government agencies."
+  },
+  "news": {
+    "listTitle": "News",
+    "listLead": "Announcements from the team, introductions of support organizations, and interviews.",
+    "empty": "There are no news posts at the moment.",
+    "backToList": "← Back to news",
+    "external": "Read more (opens an external site)",
+    "externalHost": "Destination: {host}",
+    "metaTitle": "News | 明日もsamasama",
+    "category": {
+      "NOTICE": "Notice",
+      "MAINTENANCE": "Maintenance",
+      "SUPPORTER_JOINED": "Support organization",
+      "INTERVIEW": "Interview",
+      "TOPIC": "Topics"
+    },
+    "more": "Show the next {count}"
+  }
+}

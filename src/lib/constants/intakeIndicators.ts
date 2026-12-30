@@ -27,7 +27,7 @@ export const INTAKE_CATEGORIES: Record<number, string> = {
     14: '海・漁業',
     15: '森・農地',
     16: '権利・暴力',
-    17: '連携',
+    17: '送金・インターネット',
     18: 'SDGsの隣のお困りごと',
 };
 
@@ -44,30 +44,30 @@ export const INTAKE_INDICATORS: IntakeIndicator[] = [
     { id: '1.2.2', category: 1, text: '最低賃金より低い賃金で働いている' },
     { id: '1.3.1', category: 1, text: '給付や手当を申請したいが、書類や手続きが難しい' },
     { id: '1.4.2', category: 1, text: '暮らしている土地の名義や権利が分からず、住み続けられるか不安' },
-    { id: '1.5.1', category: 1, text: '災害でけがをしたが、治療や生活の支援につながれていない' },
-    { id: '1.a.2', category: 1, text: '教育、健康、社会保護の公共サービスが、自己負担額を支払えないため利用できない' },
+    { id: '1.5.1', category: 1, text: '災害でけがをしたが、治療や生活の支援を受けられていない' },
+    { id: '1.a.2', category: 1, text: '自己負担分を払えず、教育・医療・福祉の公的サービスを利用できない' },
     { id: '1.b.1', category: 1, text: '生活に困っているのに、公的な支援を利用できない' },
     { id: '2.1.1', category: 2, text: '食べ物が足りない' },
     { id: '2.1.2', category: 2, text: '食費が足りず、食事の回数や量を減らしている' },
-    { id: '2.2.1', category: 2, text: '5歳未満の子どもの身長の伸びを指摘されたが、相談先が分からない' },
+    { id: '2.2.1', category: 2, text: '5歳未満の子どもの身長の伸びが遅いと指摘されたが、相談先が分からない' },
     { id: '2.2.2', category: 2, text: '5歳未満の子どもの体重に関して悩んでいる' },
-    { id: '2.2.3', category: 2, text: '貧血である' },
+    { id: '2.2.3', category: 2, text: '貧血がある' },
     { id: '2.2.4', category: 2, text: '食事に偏りがある' },
     { id: '2.3.1', category: 2, text: '農業・牧畜・林業を営んでいるが、生産性が上がらない' },
-    { id: '2.3.2', category: 2, text: '小規模で農業をしているが、生活費をまかなえていない' },
-    { id: '2.4.1', category: 2, text: '農業を営んでいるが、持続可能な運営ができていない' },
-    { id: '3.1.1', category: 3, text: '妊娠・出産前後に必要な医療を受けたいが、受けられていない' },
+    { id: '2.3.2', category: 2, text: '小規模な農業を営んでいるが、生活費をまかなえていない' },
+    { id: '2.4.1', category: 2, text: '農業を営んでいるが、この先も続けていける見通しが立たない' },
+    { id: '3.1.1', category: 3, text: '妊娠・出産前後のケアを受けたいが、受けられていない' },
     { id: '3.1.2', category: 3, text: '出産が近いのに、医師や助産師など診てもらう人が決まっていない' },
     { id: '3.2.1', category: 3, text: '5歳未満の子どもに、必要な医療を受けさせられていない' },
     { id: '3.2.2', category: 3, text: '生まれたばかりの赤ちゃんに必要な診察やケアを受けさせられていない' },
     { id: '3.3.1', category: 3, text: 'HIVの検査を受けたいが、相談先や受け方が分からない' },
-    { id: '3.3.2', category: 3, text: '結核の検査や受診を勧められたが、何かの理由で病院に行けないままでいる' },
+    { id: '3.3.2', category: 3, text: '結核の検査や受診を勧められたが、事情があって病院に行けていない' },
     { id: '3.3.3', category: 3, text: 'マラリアのような症状が出ているが、受診先が見つからない' },
     { id: '3.3.4', category: 3, text: 'B型肝炎と診断されたが、定期的な受診や治療を続けられない' },
     { id: '3.3.5', category: 3, text: 'デング熱などの熱帯病と診断されたが、必要な治療を受けられない' },
-    { id: '3.4.1', category: 3, text: 'がん・糖尿病・心臓や肺の病気の治療を続けたいが、お金などの問題で困っている' },
+    { id: '3.4.1', category: 3, text: 'がん・糖尿病・心臓や肺の病気の治療を、お金などの理由で続けるのが難しい' },
     { id: '3.4.2', category: 3, text: '自殺の方法を真剣に考えたことがある', urgent: true },
-    { id: '3.5.1', category: 3, text: 'お酒や薬物の依存症を改善したいが、治療や相談につながれていない' },
+    { id: '3.5.1', category: 3, text: 'お酒や薬物の依存症を治したいが、治療や相談を受けられていない' },
     { id: '3.5.2', category: 3, text: '飲酒で家計や仕事に支障が出ているが、どう見直せばよいか分からない' },
     { id: '3.6.1', category: 3, text: '交通事故のけがや後遺症で、通院や生活に困っている' },
     { id: '3.7.1', category: 3, text: '妊娠を望んでいないのに、パートナーが避妊に協力してくれない' },
@@ -76,10 +76,10 @@ export const INTAKE_INDICATORS: IntakeIndicator[] = [
     { id: '3.9.1', category: 3, text: '家の中の煙や空気の悪さがつらいが、換気や設備を改善できない' },
     { id: '3.9.2', category: 3, text: '安全な飲み水を確保できていない' },
     { id: '3.9.3', category: 3, text: '農薬や洗浄剤などで体調を崩した' },
-    { id: '3.a.1', category: 3, text: 'たばこの煙による受動喫煙がつらい' },
+    { id: '3.a.1', category: 3, text: '他の人のたばこの煙(受動喫煙)がつらい' },
     { id: '3.b.1', category: 3, text: '必要な予防接種を受けられない' },
-    { id: '3.b.3', category: 3, text: '病気の治療で必要な医療機関や薬局が近くにない' },
-    { id: '3.c.1', category: 3, text: '近くに診察が行える病院がない' },
+    { id: '3.b.3', category: 3, text: '病気の治療に必要な医療機関や薬局が近くにない' },
+    { id: '3.c.1', category: 3, text: '近くに診察を受けられる病院がない' },
     { id: '3.d.2', category: 3, text: '薬が効きにくい感染症にかかっている' },
     { id: '4.1.1', category: 4, text: '学校の授業で使われる文章や問題文を理解することが難しい' },
     { id: '4.1.2', category: 4, text: '学校に通うことができない' },
@@ -99,11 +99,11 @@ export const INTAKE_INDICATORS: IntakeIndicator[] = [
     { id: '5.3.2', category: 5, text: '慣習や儀式を理由に、性器を傷つける処置を受けるよう求められている', urgent: true },
     { id: '5.4.1', category: 5, text: '介護・家事・育児を一人で担っている' },
     { id: '5.5.1', category: 5, text: '女性が政治に参加するための環境が整わず、立候補や議員活動が難しい' },
-    { id: '5.6.1', category: 5, text: '性行為を望んでいないのに、相手に断ることができない', urgent: true },
+    { id: '5.6.1', category: 5, text: '望まない性行為を断ることができない', urgent: true },
     { id: '5.a.1', category: 5, text: '農地の所有権や利用権を証明できず、農業の継続に不安がある' },
     { id: '5.b.1', category: 5, text: '自分専用の携帯電話がなく、連絡や各種手続き等に支障がある' },
     { id: '6.1.1', category: 6, text: '家の水道や井戸の水が安全ではない' },
-    { id: '6.2.1', category: 6, text: '自宅のトイレがない・故障しているなどの状態で、衛生的な排泄環境を確保できない' },
+    { id: '6.2.1', category: 6, text: '自宅にトイレがない、または壊れていて、清潔なトイレを使えない' },
     { id: '6.b.1', category: 6, text: '地域の水道や排水の問題について、住民の意見を伝える機会がない' },
     { id: '7.1.1', category: 7, text: '電気が使えない' },
     { id: '7.1.2', category: 7, text: '薪や炭を使った調理で室内に煙がこもり、安全な調理環境を確保できない' },
@@ -116,13 +116,13 @@ export const INTAKE_INDICATORS: IntakeIndicator[] = [
     { id: '8.8.2', category: 8, text: '労働組合への加入によって、職場から不利益な扱いを受ける可能性が高い' },
     { id: '8.10.1', category: 8, text: '銀行やATMが遠く、現金を引き出したり窓口に行ったりすることができない' },
     { id: '8.10.2', category: 8, text: '自分名義の銀行口座を持っていない' },
-    { id: '9.1.1', category: 9, text: '年間を通じて利用できる道路が近くになく、日常の移動に支障がある' },
-    { id: '9.5.2', category: 9, text: '研究資金や雇用継続が難しく、研究活動を続けられない' },
+    { id: '9.1.1', category: 9, text: '近くに一年中通れる道路がなく、日常の移動に支障がある' },
+    { id: '9.5.2', category: 9, text: '研究資金の確保や雇用の継続が難しく、研究活動を続けられない' },
     { id: '9.c.1', category: 9, text: '自宅が携帯電話の通信圏外' },
     { id: '10.1.1', category: 10, text: '家族の失業や就労困難によって世帯収入が減少し、生活の立て直しが難しい' },
     { id: '10.2.1', category: 10, text: '周囲と比べて経済的に余裕がない' },
     { id: '10.3.1', category: 10, text: 'いじめや嫌がらせを受けている' },
-    { id: '10.4.1', category: 10, text: '所得が向上しない' },
+    { id: '10.4.1', category: 10, text: '収入が増えない' },
     { id: '10.7.1', category: 10, text: '海外での就労に伴う借金の返済負担が大きく、生活費を十分に確保できない' },
     { id: '10.7.3', category: 10, text: '海外への移住途中に、仲介者などから監禁や脅迫を受けている', urgent: true },
     { id: '10.7.4', category: 10, text: '迫害や紛争を逃れて国外に避難しているが、安全な生活環境を確保できない' },
@@ -130,7 +130,7 @@ export const INTAKE_INDICATORS: IntakeIndicator[] = [
     { id: '11.1.1', category: 11, text: '安全に暮らせる住まいがない' },
     { id: '11.2.1', category: 11, text: '近くに公共交通機関がない' },
     { id: '11.6.1', category: 11, text: 'ごみが適切に収集されず、衛生的な生活環境が確保できない' },
-    { id: '11.7.1', category: 11, text: '安全な公共空間がないと感じる' },
+    { id: '11.7.1', category: 11, text: '安心して過ごせる公園や広場などがない' },
     { id: '11.7.2', category: 11, text: '職場や学校等で、望まない性的な言動を受けている' },
     { id: '12.3.1', category: 12, text: '食品ロスを減らすための具体的な方法や助言がほしい' },
     { id: '12.5.1', category: 12, text: 'ごみの分別やリサイクルを行う環境が整っていない' },
@@ -153,6 +153,7 @@ export const INTAKE_INDICATORS: IntakeIndicator[] = [
     { id: '16.10.1', category: 16, text: '人権を守る活動を理由に、暴力や不当な拘束を受けている', urgent: true },
     { id: '17.3.2', category: 17, text: '海外で働く家族からの仕送りを受け取れず、生活費を確保できない' },
     { id: '17.6.1', category: 17, text: '自宅でインターネットを利用できない' },
+    { id: '17.8.1', category: 17, text: 'インターネットが使えない' },
 ];
 
 const INDICATOR_BY_ID = new Map(INTAKE_INDICATORS.map((indicator) => [indicator.id, indicator]));
@@ -161,43 +162,7 @@ export function findIndicator(id: string): IntakeIndicator | undefined {
     return INDICATOR_BY_ID.get(id);
 }
 
-// 大項目ごとの選択肢(表示順は表の順)
-export function indicatorsInCategory(category: number): IntakeIndicator[] {
-    return INTAKE_INDICATORS.filter((indicator) => indicator.category === category);
-}
-
-// 選択肢を持つ大項目(相談フォームとサポーターのフィルターに出す順)
-export const SELECTABLE_CATEGORIES: number[] = [...new Set(INTAKE_INDICATORS.map((indicator) => indicator.category))];
-
-export function intakeCategoryLabel(category: number): string {
-    return INTAKE_CATEGORIES[category] ?? `SDG ${category}`;
-}
-
 // next-intl はキーの「.」を入れ子として扱うので、メッセージキーは「_」区切りにする
 export function indicatorMessageKey(id: string): string {
     return id.replace(/\./g, '_');
-}
-
-// 不正な ID・重複を落とし、上限で切る(API とフォームの両方で使う)
-export function sanitizeIndicatorIds(value: unknown): string[] {
-    if (!Array.isArray(value)) return [];
-    const ids = value.filter((id): id is string => typeof id === 'string' && INDICATOR_BY_ID.has(id));
-    return [...new Set(ids)].slice(0, MAX_INDICATOR_SELECTIONS);
-}
-
-// 選んだ選択肢から大項目を決める(重複なし・選んだ順)。0 個なら「SDGsの隣のお困りごと」
-export function categoriesFromIndicators(ids: string[]): number[] {
-    const categories = [...new Set(ids.map((id) => findIndicator(id)?.category).filter((c): c is number => c !== undefined))];
-    return categories.length > 0 ? categories : [NEIGHBOR_CATEGORY];
-}
-
-export function hasUrgentIndicator(ids: string[]): boolean {
-    return ids.some((id) => findIndicator(id)?.urgent);
-}
-
-// AI に渡す文の組み立て(本番の gemini/analyze と体験ページ /trial で同じ並びにする):
-// 「選んだ困りごと: A、B」→ 空行 → 自由記述。選択 0 個なら自由記述だけ
-export function buildIntakeTextForAi(heading: string, indicatorTexts: string[], description: string): string {
-    const selectedLine = indicatorTexts.length > 0 ? `${heading}: ${indicatorTexts.join('、')}` : '';
-    return [selectedLine, description.trim()].filter(Boolean).join('\n\n');
 }

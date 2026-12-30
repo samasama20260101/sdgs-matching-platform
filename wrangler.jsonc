@@ -1,0 +1,94 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 明日もsamasama のアプリ(Next.js)を Cloudflare Workers で動かす設定。
+  // OpenNext が `.open-next/worker.js` を作り、worker/index.ts がそれを包んで毎日の自動処理(Cron Triggers)を足す。
+  //
+  // 環境は staging(dev ブランチ)と production(main ブランチ)。named environment は vars と binding を
+  // 引き継がないので、それぞれに書く。秘密の値は `wrangler secret put <名前> --env <環境>` で入れる
+  // (一覧は docs/operations.md の「環境変数」)。ここには秘密でない値だけを書く。
+  "account_id": "cfafb5269cd2d82e97713fdbdd3676bf",
+  "main": "worker/index.ts",
+  "name": "samasama-app",
+  "compatibility_date": "2026-10-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": { "enabled": true },
+  "env": {
+    "staging": {
+      "name": "samasama-app-staging",
+      "vars": {
+        "APP_ENV": "staging",
+        // 知らせのメールに書くアプリの URL(既定は本番の https://app.samasama.site)
+        "APP_ORIGIN": "https://samasama-app-staging.samasama.workers.dev",
+        // 知らせのメールの差出人。送信は下の send_email(Cloudflare Email Sending、#166)で、同じアドレスに限定している
+        "NOTIFY_FROM_EMAIL": "明日もsamasama <no-reply@samasama.site>",
+        // AI(#198、2026-12-09 岡本さん・代表)。提供元は Anthropic だけで、鍵は Secret の ANTHROPIC_API_KEY(なければ AI を使わない)。
+        // モデルは系統だけを書き、版は Models API からその系統の最新を選ぶ(読めないときだけ claude-haiku-5-5。src/lib/ai/config.ts)
+        "AI_ANTHROPIC_MODEL_FAMILY": "haiku",
+        // 支援団体の提案を選ぶところだけの系統(#193、2026-12-23 岡本さん)。haiku より合わない提案が少ない。替えるときは同じ相談で測ってから
+        "AI_ANTHROPIC_SUGGEST_MODEL_FAMILY": "sonnet",
+        // 考える量(low〜max、none は考えない)。12-09 の試験は low。low か none かは #198 の 6 の試験で待ち時間と精度を見て決める
+        "AI_ANTHROPIC_EFFORT": "low",
+        // 支援団体の提案の候補を相談の意味で引く埋め込み(#148、2026-11-19)。Cloudflare Workers AI の bge-m3(1024 次元、#198 の 5)を
+        // 下の ai の binding で呼ぶ(鍵は要らない)。保存したベクトルと同じモデルで検索するのでモデルを明示する。
+        // 替えるときは scripts/embed-directory-entries.mts で全件を作り直してから、ここを替える(次元が変わるなら DB の移行も要る。migrations/v2_23)
+        "AI_EMBEDDING_MODEL": "@cf/baai/bge-m3",
+        // LINE でログイン(#181)。Staging のチャネル「明日もsamasama 開発用」(開発中のまま)。シークレットは Secret の LINE_LOGIN_CHANNEL_SECRET
+        "LINE_LOGIN_CHANNEL_ID": "2013064961",
+        // コーディネーターの新しい申し込みを受け付ける(#212)。Staging だけ、動きを確かめられるように開けておく。
+        // 本番は既定で閉じていて、開くときは Secret で入れる(docs/operations.md §5.3.1)。production の vars には書かない
+        "COORDINATOR_APPLICATIONS_OPEN": "true",
+        // 申し込みのときに同意してもらう約款。2 つともそろわないと、申し込みは開かない。約款はまだないので、Staging は試しの値で、
+        // 開く先はこのアプリの別の規約のページ。本番は、約款が決まってから Secret で入れる(production の vars には書かない)
+        "COORDINATOR_TERMS_URL": "https://samasama-app-staging.samasama.workers.dev/supporter-terms",
+        "COORDINATOR_TERMS_VERSION": "staging-test",
+        // 手伝いの募集と応募(#242)。Staging だけ開けておく。本番は既定で閉じていて、開くときは Secret で入れる(docs/operations.md §5.9)。
+        // production の vars には書かない(同じ名前の Secret とぶつかる)
+        "RECRUITMENTS_OPEN": "true",
+        // 解決したあとの経過の記入。Staging だけ開けておく。本番は、プライバシーポリシーを直したあとに Secret で開ける(docs/operations.md §5.11)。
+        // production の vars には書かない
+        "CASE_OUTCOME_OPEN": "true",
+        // 会社も相談の提案に入れる(#207)。Staging だけ。本番は、一覧を取り込んだあとに Secret で入れる(docs/operations.md §5.12)。
+        // production の vars には書かない
+        "COMPANY_LISTINGS_ENABLED": "true"
+      },
+      "images": { "binding": "IMAGES" },
+      // 埋め込み(#198 の 5)。Workers AI を呼ぶ binding。呼ぶのは src/lib/ai/client.ts の generateEmbeddings だけ
+      "ai": { "binding": "AI" },
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "samasama-app-staging" }],
+      // 知らせのメール(#166)。samasama.site は 2026-11-26 に Email Sending を有効化した。差出人を限定する
+      "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@samasama.site"] }],
+      // 毎日 JST 2:00(UTC 17:00)と 8:00(UTC 23:00)、JST 8:00〜20:00 の毎時。式を変えるときは worker/index.ts の CRON_ROUTES も直す
+      "triggers": { "crons": ["0 17 * * *", "0 23 * * *", "0 23,0-11 * * *"] }
+    },
+    "production": {
+      "name": "samasama-app-production",
+      // 本番のアドレス(#191)。app の DNS が Vercel 向きの CNAME(DNS only)のあいだは、ルートがあっても通らない。
+      // CNAME が残るホスト名にはカスタムドメインを付けられないので、ルートで受けて、当日に DNS だけを替える(docs/operations.md §5.6)
+      "routes": [{ "pattern": "app.samasama.site/*", "zone_name": "samasama.site" }],
+      // DNS を替える前の確かめに使う(routes を書くと既定で止まるので、明示する)。切り替えが済んだら false にする
+      "workers_dev": true,
+      "vars": {
+        "APP_ENV": "production",
+        "APP_ORIGIN": "https://app.samasama.site",
+        // staging と同じ値にそろえる
+        "NOTIFY_FROM_EMAIL": "明日もsamasama <no-reply@samasama.site>",
+        "AI_ANTHROPIC_MODEL_FAMILY": "haiku",
+        "AI_ANTHROPIC_SUGGEST_MODEL_FAMILY": "sonnet",
+        "AI_ANTHROPIC_EFFORT": "low",
+        "AI_EMBEDDING_MODEL": "@cf/baai/bge-m3",
+        // LINE でログイン(#181)。本番のチャネル「明日もsamasama」。シークレットは Secret の LINE_LOGIN_CHANNEL_SECRET(切り替えの日に入れる)
+        "LINE_LOGIN_CHANNEL_ID": "2013448738"
+      },
+      "images": { "binding": "IMAGES" },
+      "ai": { "binding": "AI" },
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "samasama-app-production" }],
+      // 知らせのメール(#166)。samasama.site は 2026-11-26 に Email Sending を有効化した。差出人を限定する
+      "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@samasama.site"] }],
+      "triggers": { "crons": ["0 17 * * *", "0 23 * * *", "0 23,0-11 * * *"] }
+    }
+  }
+}

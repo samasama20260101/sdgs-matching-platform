@@ -1,260 +1,333 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* v2.0 の見た目(配色B「深い海」。ナミアの絵から取った色、11/12 定例で決定。#72)。色・角・書体は名前で持ち、画面は名前だけを使う。
+   使い方の決まり(紺の面は 1 画面に 1 つ・文字の大きさは 6 種類・余白・角)は docs/ui_rules.md(#219)。 */
+@theme {
+  --color-night: #062F5E;       /* 夜: 主ボタンと見出しの面。白文字で 13.3:1 */
+  --color-night-deep: #041F40;
+  --color-night-soft: #14497F;
+  --breakpoint-desk: 67.5rem;   /* 1080px。コーディネーターの画面を、パソコン向けの横並びにする幅(src/lib/client/useDesk.ts と同じ) */
+  --color-lamp: #30CCE4;        /* 水色: 紺の面の上の短い文字(6.9:1)と、件数の帯。ボタンには使わない(#219)。名前は 11 月までの「灯」のまま */
+  --color-lamp-faint: #E6F8FB;
+  /* 灯(ロゴの灯の黄色、#171・2026-11-27 岡本さん): 「あなたの番」に使う(#219)。支える側は紺の面の上の点と進み具合の帯、
+     相談する側は枠と帯(Frame の turn。2026-12-23 代表「注意喚起のしやすい色で境界を明示」)。
+     白の上では見えにくい(1.4:1)ので、文字の色には使わない。枠だけで伝えず、帯に墨の文字を載せる(13:1) */
+  --color-tomoshibi: #FFD21F;
+  --color-kinari: #F2F7FA;      /* 地: 白い画面の中で一段下げる面(絞り込み・一覧の段・伝言)。名前は 10 月案の「生成り」のまま */
+  --color-kinari-deep: #E4EDF3;
+  --color-paper: #FFFFFF;
+  --color-line: #D5E0EA;        /* 線: 区切りと枠 */
+  --color-line-strong: #AFC0D0;
+  --color-field: #6B7F95;       /* 入力欄と、まとまりを囲む枠。白の上で 4.1:1(操作する所の枠は 3:1 以上。WCAG 1.4.11) */
+  --color-on-night: #C9D6E6;    /* 紺の面の上の補足の文字(9.0:1) */
+  --color-night-line: #3B5F88;  /* 紺の面の上の区切りと枠 */
+  --color-ink: #081428;         /* 墨: 本文の文字 */
+  --color-ink-soft: #2C3A4D;
+  --color-mist: #4B5B6E;        /* 夜霧: 補足の文字(地の上で 6.4:1) */
+  --color-mist-light: #7E90A6;
+  --color-dawn: #0078C8;        /* 夜明け: 進んでいる(ナミアのからだの青) */
+  --color-dawn-ink: #004A7C;
+  --color-dawn-soft: #DDEFFC;
+  --color-leaf: #0B7F72;        /* 若葉: 解決した */
+  --color-leaf-ink: #075A51;
+  --color-leaf-soft: #DAF2EE;
+  --color-coral: #9E2D18;       /* 珊瑚: 緊急。相談する側では窓口の案内にだけ使う */
+  --color-coral-ink: #751906;
+  --color-coral-soft: #FEE9E5;
+  --color-steel: #E6EEF6;       /* 支える側・団体・運営の淡い面 */
+  --color-steel-faint: #F3F7FB;
+  --color-heat-1: #DDEBF7;      /* コーディネーターの集計のヒートマップ。1 色の濃淡で、4 だけ白い文字を載せる */
+  --color-heat-2: #B5D4EE;
+  --color-heat-3: #7FB2DC;
+  --color-heat-4: #14497F;
+  --color-line-green: #06C755;  /* LINE の緑: 「LINEでログイン」のボタンだけに使う(LINE のボタンのガイドラインの色。白文字) */
 
+  --radius-tool: 8px;
+
+  /* 太字は 600 の 1 種類。題と、押す所だけに使う(#219) */
+  --font-weight-bold: 600;
+
+  /* 見出しも本文も同じゴシック(#219。丸ゴシックは 11/27 の #171 から 12/22 まで)。明朝はロゴの文字(明日もsamasama)だけ */
+  --font-body: var(--font-v2-body), 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', system-ui, sans-serif;
+  --font-heading: var(--font-body);
+  --font-logo: var(--font-v2-logo), 'Hiragino Mincho ProN', 'Noto Serif', serif;
+}
+
+/* 文字の大きさ(引き続き考えることの 19、11/12 定例。役割の名前にしたのは #219)。画面は text-body のように、役割の名前で書く。
+   note 補足 / body 本文とボタン / lead まとまりの名前と読ませる文 / head 題 / title 画面の題 / hero 入口の題。画面が使うのはこの 6 つだけ(単体テストが見る)。
+   大きさは場所で変える(--size-*)。相談する側と公開の画面は、差を小さく、全体を大きくする(16・18・20px。2026-12-23 代表)。
+   支える側と運営は、一覧や表を 1 画面で見比べるので小さくする(data-side="support"。support/layout.tsx と admin/layout.tsx が付ける)。
+   「マイページ」で「大きい」を選ぶと <html data-text-size="large"> になり、文字だけが 1.2 倍になる(余白・幅・ボタンの高さは変えない)。
+   inline にして、大きさと倍率は使う要素の側で読む */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --text-note: calc(var(--size-note) * var(--text-scale, 1));
+  --text-body: calc(var(--size-body) * var(--text-scale, 1));
+  --text-lead: calc(var(--size-lead) * var(--text-scale, 1));
+  --text-head: calc(var(--size-head) * var(--text-scale, 1));
+  --text-title: calc(var(--size-title) * var(--text-scale, 1));
+  --text-hero: calc(var(--size-hero) * var(--text-scale, 1));
+}
+
+[data-side="consult"],
+:root {
+  --size-note: 16px;
+  --size-body: 18px;
+  --size-lead: 18px;
+  --size-head: 20px;
+  --size-title: 20px;
+  --size-hero: 28px;
+  /* 区切りの線も、相談する側では濃くする(境界をはっきり見せる。2026-12-23 代表) */
+  --color-line: #AFC0D0;
+}
+/* 運営の画面の中で、公開したときの見え方を出す所(お知らせのプレビュー)は data-side="consult" を付ける。
+   吹き出し(Tip)は body の直下に出るので、支える側の画面が開いているかを <html> から見る */
+:root:has([data-side="support"]) {
+  --size-note: 12px;
+  --size-body: 14px;
+  --size-lead: 16px;
+  --size-head: 20px;
+  --size-title: 28px;
+  --size-hero: 40px;
+  --color-line: #D5E0EA;
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --sdgs-1: #e5243b;
-  /* No Poverty */
-  --sdgs-2: #dda63a;
-  /* Zero Hunger */
-  --sdgs-3: #4c9f38;
-  /* Good Health */
-  --sdgs-4: #c5192d;
-  /* Quality Education */
-  --sdgs-5: #ff3a21;
-  /* Gender Equality */
-  --sdgs-6: #26bde2;
-  /* Clean Water */
-  --sdgs-7: #fcc30b;
-  /* Affordable Energy */
-  --sdgs-8: #a21942;
-  /* Decent Work */
-  --sdgs-9: #fd6925;
-  /* Industry Innovation */
-  --sdgs-10: #dd1367;
-  /* Reduced Inequalities */
-  --sdgs-11: #fd9d24;
-  /* Sustainable Cities */
-  --sdgs-12: #bf8b2e;
-  /* Responsible Consumption */
-  --sdgs-13: #3f7e44;
-  /* Climate Action */
-  --sdgs-14: #0a97d9;
-  /* Life Below Water */
-  --sdgs-15: #56c02b;
-  /* Life on Land */
-  --sdgs-16: #00689d;
-  /* Peace Justice */
-  --sdgs-17: #19486a;
-  /* Partnerships */
-
-  /* ── ブランドカラー（ティール×ブルー） ── */
-  --brand-teal: #0BC5A4;
-  --brand-blue: #0A8FD4;
-  --brand-dark: #0A1628;
+  --text-scale: 1;
+}
+:root[data-text-size="large"] {
+  --text-scale: 1.2;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+@theme inline {
+  --font-sans: var(--font-body);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* 色を書かない枠線は「線」の色にする(Tailwind の既定は文字の色)。地と文字の色は各画面の Screen が持つ */
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-line);
   }
 
   body {
-    @apply bg-background text-foreground;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
   }
 }
 
-/* 🆕 カスタムアニメーション */
-@keyframes slide-in-right {
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
+/* 日本語の画面のときだけ */
+@custom-variant lang-ja (&:lang(ja));
 
-  to {
-    transform: translateX(0);
-    opacity: 1;
+/* 短い文字の字間。どちらを使うかは文字数で決める(src/lib/domain/labelSpacing.ts)。8 字まで 2 割(11/12 定例)、12 字まで 1 割 */
+@utility tracking-few {
+  &:lang(ja) {
+    letter-spacing: 0.2em;
+  }
+}
+@utility tracking-some {
+  &:lang(ja) {
+    letter-spacing: 0.1em;
   }
 }
 
-@keyframes fade-in {
-  from {
-    opacity: 0;
+/* 画面の段組み(#219)。左右の余白と本文の段を 1 つの格子で持ち、紺の面だけを画面の端まで広げる。
+   app-frame: 画面の一番外。直下の物は本文の段に入る / app-page: main。直下の物を縦に並べる
+   app-bleed: 端まで塗る面。中身は本文の段にそろう / app-full: 端まで使う物(中身の余白は自分で持つ)
+   本文の段の幅は --frame-width で変える(既定は 1 列の 640px) */
+@utility app-frame {
+  --frame-pad: 24px;
+  display: grid;
+  grid-template-columns: minmax(var(--frame-pad), 1fr) minmax(0, var(--frame-width, 640px)) minmax(var(--frame-pad), 1fr);
+  align-content: start;
+  @media (width < 22.5rem) {
+    --frame-pad: 16px;
   }
+  @media (width >= 67.5rem) {
+    --frame-pad: 32px;
+  }
+  :where(& > *) {
+    grid-column: 2;
+    min-width: 0;
+  }
+}
+@utility app-page {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+  align-content: start;
+  row-gap: 24px;
+  :where(& > *) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  & > :first-child:not(.app-bleed):not(.app-full) {
+    margin-top: 24px;
+  }
+}
+@utility app-bleed {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+  :where(& > *) {
+    grid-column: 2;
+    min-width: 0;
+  }
+}
+@utility app-full {
+  grid-column: 1 / -1;
+}
 
-  to {
-    opacity: 1;
+/* data-print-only のある画面を印刷すると、その部分だけを紙に出す(代理登録の、本人に渡す説明)。
+   外側の枠は残すので、画面のための高さと下の余白を外して、白い紙が余分に出ないようにする */
+@media print {
+  body:has([data-print-only]) *:not(:has([data-print-only]), [data-print-only], [data-print-only] *) {
+    display: none !important;
+  }
+  body:has([data-print-only]) *:has([data-print-only]) {
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding-block: 0 !important;
+    border: 0 !important;
   }
 }
 
-@keyframes scale-in {
-  from {
-    transform: scale(0.9);
-    opacity: 0;
+/* A4 の紙(src/components/support/PrintSheet.tsx。証明書とコーディネーターのレポート)。794 × 1123 px の紙なので、画面の文字の大きさの設定を掛けず、px で持つ。
+   画面では、この紙を縮めて見本にする。印刷では縮めずに紙の幅いっぱいに出し、余白は紙の側でなくここで付ける
+   (紙の余白を 0 にすると、ブラウザが日付と URL を刷らない)。2 枚目からも上下の余白が付くように clone にする */
+.print-sheet {
+  width: 794px;
+  min-height: 1123px;
+  box-sizing: border-box;
+  padding: 52px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: #fff;
+  color: var(--color-ink);
+  font-size: 15px;
+  line-height: 1.7;
+  transform-origin: 0 0;
+}
+.print-sheet :is(h2, h3, p, ul, table) { margin: 0; }
+.print-sheet :is(h2, h3) { font-weight: 600; }
+.print-sheet .print-sheet-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+.print-sheet .print-sheet-brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-logo); font-size: 18px; font-weight: 700; }
+.print-sheet h2 { font-size: 32px; line-height: 1.5; text-align: center; }
+.print-sheet h2:lang(ja) { letter-spacing: 0.1em; }
+.print-sheet h3 { font-size: 16px; break-after: avoid; }
+.print-sheet .certificate-name { display: flex; align-items: baseline; gap: 24px; padding-bottom: 8px; border-bottom: 1px solid var(--color-ink); font-size: 14px; color: var(--color-ink-soft); }
+.print-sheet .certificate-name strong { min-width: 0; min-height: 40px; font-size: 24px; font-weight: 600; color: var(--color-ink); overflow-wrap: anywhere; }
+.print-sheet section { display: flex; flex-direction: column; gap: 6px; }
+.print-sheet table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--color-ink); line-height: 1.6; }
+.print-sheet tr { break-inside: avoid; }
+.print-sheet :is(th, td) { padding: 6px 0; border-bottom: 1px solid var(--color-line-strong); vertical-align: baseline; text-align: left; font-weight: 400; }
+.print-sheet .certificate-part th { padding-left: 24px; color: var(--color-ink-soft); overflow-wrap: anywhere; }
+.print-sheet .certificate-code { width: 64px; color: var(--color-mist); }
+.print-sheet .certificate-label { padding-right: 24px; }
+.print-sheet td:last-child { text-align: right; white-space: nowrap; }
+.print-sheet .certificate-total td { font-size: 20px; font-weight: 600; }
+.print-sheet ul { padding: 0 0 0 18px; list-style: disc; font-size: 12px; line-height: 1.6; color: var(--color-ink-soft); overflow-wrap: anywhere; }
+.print-sheet .certificate-foot { flex: 1; display: flex; flex-direction: column; gap: 16px; break-inside: avoid; }
+.print-sheet .certificate-issuer { margin-top: auto; align-self: flex-end; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--color-ink-soft); }
+.print-sheet .certificate-issuer strong { font-size: 18px; font-weight: 600; color: var(--color-ink); }
+/* コーディネーターのレポート(src/components/coordinator/ReportSheet.tsx)の表 */
+/* 表が多いので、証明書より上下を詰めて 1 枚に収める */
+.print-sheet:has(.report-counts) { gap: 12px; padding-block: 44px; }
+.print-sheet .report-intro { text-wrap: pretty; }
+.print-sheet .report-facts { font-size: 14px; }
+.print-sheet .report-facts :is(th, td) { padding: 4px 0; }
+.print-sheet .report-facts th { width: 160px; padding-right: 16px; color: var(--color-ink-soft); }
+.print-sheet .report-facts td:last-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.print-sheet .report-counts { table-layout: fixed; font-size: 14px; font-variant-numeric: tabular-nums; }
+.print-sheet .report-counts :is(th, td) { padding: 4px; text-align: right; }
+.print-sheet .report-counts thead th { font-size: 12px; line-height: 1.4; vertical-align: bottom; text-wrap: balance; color: var(--color-ink-soft); }
+.print-sheet .report-named :is(th, td):first-child { width: 34%; padding-left: 0; text-align: left; }
+.print-sheet .report-counts .report-total { font-weight: 600; }
+.print-sheet .report-issues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 24px; font-size: 13px; }
+.print-sheet .report-issues :is(th, td) { padding: 3px 0; }
+.print-sheet .report-issues thead th { font-weight: 600; }
+.print-sheet .report-issues td { padding-left: 8px; font-variant-numeric: tabular-nums; }
+.print-sheet .report-issues .report-others { padding-left: 0; text-align: left; white-space: normal; color: var(--color-ink-soft); }
+.print-sheet .report-notes { break-inside: avoid; }
+@media print {
+  body:has(.print-sheet) *:has(.print-sheet) {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
   }
-
-  to {
-    transform: scale(1);
-    opacity: 1;
+  .print-sheet {
+    width: auto;
+    /* 紙ちょうどにすると、端数で白い 2 枚目が出ることがある */
+    min-height: 296mm;
+    transform: none !important;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 }
 
-@keyframes bounce-in {
-  0% {
-    transform: scale(0);
-    opacity: 0;
-  }
-
-  50% {
-    transform: scale(1.1);
-  }
-
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
+/* ナミアのおなかの光ときらきら(src/components/app/NamiaGlow.tsx。コーポレートサイトと同じ動き) */
+.namia {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  flex-shrink: 0;
+}
+.namia-glow {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 250, 210, 1) 0%, rgba(255, 225, 120, 0.85) 30%, rgba(255, 200, 80, 0.4) 55%, rgba(255, 190, 60, 0) 72%);
+  mix-blend-mode: screen;
+  filter: blur(2px);
+  pointer-events: none;
+  animation: namia-glow 1.5s ease-in-out infinite;
+}
+.namia-spark {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px rgba(255, 185, 45, 0.95));
+  animation: namia-spark 1.8s ease-in-out infinite;
+}
+.namia-spark::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle, #fff6c8 25%, #ffc23c 100%);
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+}
+@keyframes namia-glow {
+  0%, 100% { opacity: 0.25; transform: translate(-50%, -50%) scale(0.85); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+}
+@keyframes namia-spark {
+  0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(0deg); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(45deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .namia-glow,
+  .namia-spark { animation: none; }
+  .namia-glow { opacity: 0.6; }
+  .namia-spark { opacity: 0.8; transform: translate(-50%, -50%) scale(1); }
 }
 
-@keyframes shake {
-
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-
-  10%,
-  30%,
-  50%,
-  70%,
-  90% {
-    transform: translateX(-4px);
-  }
-
-  20%,
-  40%,
-  60%,
-  80% {
-    transform: translateX(4px);
-  }
+/* 読み込み中の灯(src/components/app/ui.tsx の Spinner)。しずくの中の灯がゆっくり明るくなる。動きを減らす設定では止めて灯したまま */
+.tomoshibi-pulse {
+  animation: tomoshibi-pulse 1.6s ease-in-out infinite;
 }
-
-.animate-slide-in-right {
-  animation: slide-in-right 0.3s ease-out;
+@keyframes tomoshibi-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
 }
-
-.animate-fade-in {
-  animation: fade-in 0.2s ease-out;
-}
-
-.animate-scale-in {
-  animation: scale-in 0.2s ease-out;
-}
-
-.animate-bounce-in {
-  animation: bounce-in 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-}
-
-.animate-shake {
-  animation: shake 0.5s ease-in-out;
+@media (prefers-reduced-motion: reduce) {
+  .tomoshibi-pulse { animation: none; }
 }

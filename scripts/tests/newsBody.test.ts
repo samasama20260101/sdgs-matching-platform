@@ -21,6 +21,10 @@ assert.equal(hasUnresolvedPlaceholder('ABC団体は[要確認: 団体の種別]�
 assert.equal(hasUnresolvedPlaceholder('タイトル', '［要確認：日時］'), true)
 assert.equal(hasUnresolvedPlaceholder('【要確認】団体名'), true)
 assert.equal(hasUnresolvedPlaceholder('(要確認: 日時)'), true)
+// 連絡先などを伏せた印も、残ったままでは公開できない
+assert.equal(hasUnresolvedPlaceholder('題', 'お問い合わせは【電話番号】まで'), true)
+assert.equal(hasUnresolvedPlaceholder('【住所】で開催', '本文'), true)
+assert.equal(hasUnresolvedPlaceholder('【会場】は公民館、【日時】は12月30日'), false)
 assert.equal(hasUnresolvedPlaceholder('確認済みの文章です', '要確認という言葉だけ'), false)
 
 console.log('newsBody: ok')

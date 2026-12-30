@@ -3,12 +3,12 @@ import type { Metadata } from 'next'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
-import { Link } from '@/i18n/navigation'
-import { Logo } from '@/components/icons/Logo'
-import { JaOnlyNotice } from '@/components/i18n/JaOnlyNotice'
+import { DocShell } from '@/components/app/DocShell'
+import { LineIcon } from '@/components/app/LineIcon'
+import { ButtonLink, ButtonAnchor } from '@/components/app/ButtonLink'
+import { Facts, Heading } from '@/components/app/ui'
 import { NewsBody } from '@/components/news/NewsBody'
 import { LinkPreviewCard } from '@/components/news/LinkPreviewCard'
-import { NewsCategoryChip } from '@/components/news/NewsCategoryChip'
 import { isUuid } from '@/lib/api/validation'
 import { formatNewsDate } from '@/lib/news/format'
 import { getPublishedNewsById } from '@/lib/news/queries'
@@ -67,50 +67,33 @@ export default async function NewsArticlePage({ params }: PageProps) {
   const t = await getTranslations({ locale, namespace: 'landing.news' })
 
   return (
-    <div className="min-h-screen bg-white">
-      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-gray-100">
-        <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between">
-          <Link href="/"><Logo variant="default" size="sm" showText={true} /></Link>
-          <Link href="/news" className="text-sm text-gray-400 hover:text-teal-600 transition-colors">{t('backToList')}</Link>
+    <DocShell jaOnly>
+      <article className="flex flex-col gap-8">
+        <div className="flex flex-col gap-2">
+          <ButtonLink href="/news" variant="quiet" className="self-start">{t('backToList')}</ButtonLink>
+          <Heading className="wrap-anywhere">{post.title}</Heading>
+          <Facts>
+            <time dateTime={post.published_at}>{formatNewsDate(post.published_at, locale)}</time>
+            <span>{t(`category.${post.category}`)}</span>
+          </Facts>
         </div>
-      </header>
 
-      <JaOnlyNotice />
+        {post.body && <NewsBody body={post.body} postId={post.id} />}
 
-      <main className="max-w-3xl mx-auto px-6 py-14">
-        <article>
-          <div className="mb-8">
-            <div className="flex items-center gap-3 text-xs text-gray-400">
-              <time dateTime={post.published_at}>{formatNewsDate(post.published_at, locale)}</time>
-              <NewsCategoryChip category={post.category} label={t(`category.${post.category}`)} />
-            </div>
-            <h1 className="mt-3 text-2xl sm:text-3xl font-black text-gray-900 leading-snug">{post.title}</h1>
-          </div>
-
-          {post.body && <NewsBody body={post.body} />}
-
-          {post.external_url && (
-            <div className="mt-10 space-y-4">
-              {/* 飛び先の OGP カード(画像・タイトル)を先に見せて、ボタンで外へ出る */}
-              <LinkPreviewCard url={post.external_url} />
-              <a
-                href={post.external_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-2xl bg-teal-500 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-teal-600"
-              >
-                {t('external')} <span aria-hidden="true">↗</span>
-              </a>
+        {post.external_url && (
+          <div className="flex flex-col gap-4">
+            {/* 飛び先の OGP カード(画像・タイトル)を先に見せて、ボタンで外へ出る */}
+            <LinkPreviewCard url={post.external_url} postId={post.id} />
+            <div className="flex flex-col gap-2">
+              <ButtonAnchor href={post.external_url} target="_blank" rel="noopener noreferrer">
+                {t('external')}<LineIcon name="external" size={20} className="shrink-0" />
+              </ButtonAnchor>
               {/* 飛び先のドメインを添えて、どこへ行くのか分かるようにする(見知らぬサイトへ突然飛ばさない) */}
-              <p className="mt-2 text-xs text-gray-400">{t('externalHost', { host: hostnameOf(post.external_url) })}</p>
+              <span className="wrap-anywhere text-note text-mist">{t('externalHost', { host: hostnameOf(post.external_url) })}</span>
             </div>
-          )}
-        </article>
-
-        <div className="mt-14 border-t border-gray-100 pt-6">
-          <Link href="/news" className="text-sm text-gray-400 hover:text-teal-600 transition-colors">{t('backToList')}</Link>
-        </div>
-      </main>
-    </div>
+          </div>
+        )}
+      </article>
+    </DocShell>
   )
 }

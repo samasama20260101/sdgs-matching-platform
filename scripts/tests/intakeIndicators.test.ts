@@ -1,5 +1,5 @@
 // 相談フォームの選択肢(指標)の検査。実行: npm run test:units
-// 正本の docs/intake_indicators.md・定数・messages/ja の文言がそろっていること、選択と大項目の決め方を見る
+// 正本の docs/intake_indicators.md・定数・messages/ja の文言がそろっていることを見る(選び方の決まりは domain.test.ts)
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
@@ -7,12 +7,11 @@ import {
   INTAKE_INDICATORS,
   MAX_INDICATOR_SELECTIONS,
   NEIGHBOR_CATEGORY,
-  buildIntakeTextForAi,
-  categoriesFromIndicators,
-  hasUrgentIndicator,
   indicatorMessageKey,
-  sanitizeIndicatorIds,
 } from '../../src/lib/constants/intakeIndicators'
+import { COMMUNITY_INTAKE_INDICATORS, COMPANY_INTAKE_INDICATORS, NATION_INTAKE_INDICATORS } from '../../src/lib/constants/orgIntakeIndicators.generated'
+import { SUPPORT_AREA_LABELS_JA } from '../../src/lib/constants/supportAreas.generated'
+import { AREA_LABEL_WORDING, orgIndicatorWording } from '../ledger/orgWording'
 
 // ID の重複なし・大項目が定義済み・18 には選択肢がない
 const ids = INTAKE_INDICATORS.map((i) => i.id)
@@ -44,21 +43,31 @@ for (const [category, label] of Object.entries(INTAKE_CATEGORIES)) {
   assert.equal(ja.category[category], label, `messages/ja の大項目 ${category} が定数と違う`)
 }
 
-// 選択の正規化: 不正 ID・重複を落とし、上限で切る
-assert.deepEqual(sanitizeIndicatorIds(['1.1.1', 'x', '1.1.1', '3.4.2', '8.5.2', '11.1.1']), ['1.1.1', '3.4.2', '8.5.2'])
 assert.equal(MAX_INDICATOR_SELECTIONS, 3)
-assert.deepEqual(sanitizeIndicatorIds(null), [])
 
-// 大項目: 重複なし・選んだ順。0 個なら 18
-assert.deepEqual(categoriesFromIndicators(['11.1.1', '1.1.1', '1.2.1']), [11, 1])
-assert.deepEqual(categoriesFromIndicators([]), [NEIGHBOR_CATEGORY])
+// 会社・地域の選択肢: messages/ja は定数と一致し、en・es には空でない訳がある(訳がないと画面に日本語が残る)
+const en = JSON.parse(readFileSync('messages/en/sdgs.json', 'utf8'))
+const es = JSON.parse(readFileSync('messages/es/sdgs.json', 'utf8'))
+for (const [subject, options] of [['COMPANY', COMPANY_INTAKE_INDICATORS], ['COMMUNITY', COMMUNITY_INTAKE_INDICATORS]] as const) {
+  assert.equal(Object.keys(ja.orgIndicator[subject]).length, options.length, `messages/ja の ${subject} の件数が定数と違う`)
+  for (const o of options) {
+    const key = indicatorMessageKey(o.id)
+    assert.equal(ja.orgIndicator[subject][key], o.text, `messages/ja の ${subject} ${o.id} が定数と違う`)
+    for (const [locale, data] of [['en', en], ['es', es]] as const) {
+      const text = data.orgIndicator[subject][key]
+      assert.ok(typeof text === 'string' && text.trim() !== '' && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(text), `messages/${locale} の ${subject} ${o.id} に訳がない`)
+    }
+  }
+}
 
-// 緊急
-assert.equal(hasUrgentIndicator(['1.1.1', '3.4.2']), true)
-assert.equal(hasUrgentIndicator(['1.1.1']), false)
-
-// AI に渡す文
-assert.equal(buildIntakeTextForAi('選んだ困りごと', ['A', 'B'], ' 本文 '), '選んだ困りごと: A、B\n\n本文')
-assert.equal(buildIntakeTextForAi('選んだ困りごと', [], '本文'), '本文')
+// アプリで直した文言が、取り込みで前の文に戻っていない
+for (const o of [...COMPANY_INTAKE_INDICATORS, ...COMMUNITY_INTAKE_INDICATORS, ...NATION_INTAKE_INDICATORS]) {
+  assert.equal(orgIndicatorWording(o.text), o.text, `${o.id} の直した文言が前の文に戻っている`)
+}
+for (const [subject, labels] of Object.entries(AREA_LABEL_WORDING)) {
+  for (const [goal, label] of Object.entries(labels)) {
+    assert.equal((SUPPORT_AREA_LABELS_JA as Record<string, Record<string, string>>)[subject][goal], label, `${subject} の大項目 ${goal} が前の名前に戻っている`)
+  }
+}
 
 console.log('intakeIndicators: ok')

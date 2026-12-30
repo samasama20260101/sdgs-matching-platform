@@ -1,27 +1,57 @@
 'use client';
 
-import { Languages } from 'lucide-react';
+// 言語の切り替え。ヘッダーには翻訳の印だけを出し、押すとそれぞれの言語で書いた名前の一覧が開く
+// (どの言語の人にも同じ印で見つけられ、選ぶときは自分の言語の名前で選べる)。
+import { useEffect, useId, useRef, useState } from 'react';
+import { LineIcon } from '@/components/app/LineIcon';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/navigation';
-import { LANGUAGE_SWITCHER_ENABLED, localeLabels, locales, type AppLocale } from '@/i18n/routing';
+import { localeLabels, locales, type AppLocale } from '@/i18n/routing';
+import { rememberChosenLocale, samePagePath } from '@/lib/client/locale';
 import { supabase } from '@/lib/supabase/client';
 
-export function LanguageSwitcher() {
+// onNight: 紺の面の上に置くとき
+export function LanguageSwitcher({ onNight = false }: { onNight?: boolean } = {}) {
   const locale = useLocale() as AppLocale;
   const pathname = usePathname();
   const router = useRouter();
   const t = useTranslations('common.locale');
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listId = useId();
+
+  // 外を押す・Esc で閉じる
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    rootRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
 
   const handleChange = (nextLocale: AppLocale) => {
-    if (!LANGUAGE_SWITCHER_ENABLED) return;
-    sessionStorage.setItem('localeRestored', '1');
-    document.cookie = `NEXT_LOCALE=${nextLocale}; path=/; samesite=lax`;
-    router.replace(pathname, { locale: nextLocale });
+    setOpen(false);
+    if (nextLocale === locale) return;
+    rememberChosenLocale(nextLocale);
+    router.replace(samePagePath(pathname), { locale: nextLocale });
 
+    // ログイン中なら本人の言語として残す(知らせと訳の言語に使う)
     void supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) return;
-      return fetch('/api/profile', {
-        method: 'POST',
+      return fetch('/api/me', {
+        method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.access_token}`,
@@ -33,24 +63,42 @@ export function LanguageSwitcher() {
     });
   };
 
-  if (!LANGUAGE_SWITCHER_ENABLED) return null;
-
   return (
-    <label className="inline-flex items-center gap-2 text-sm text-gray-600">
-      <Languages className="hidden sm:block h-4 w-4" aria-hidden="true" />
-      <span className="sr-only">{t('label')}</span>
-      <select
-        value={locale}
-        onChange={(event) => handleChange(event.target.value as AppLocale)}
-        className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-700 shadow-sm transition-colors hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-        aria-label={t('label')}
+    <div ref={rootRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={`${t('label')}: ${localeLabels[locale]}`}
+        title={t('label')}
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((v) => !v)}
+        className={`flex h-11 w-11 items-center justify-center rounded-tool focus-visible:outline-2 ${onNight ? 'text-white hover:bg-night-soft focus-visible:outline-white' : 'text-ink hover:bg-kinari focus-visible:outline-night'}`}
       >
-        {locales.map((option) => (
-          <option key={option} value={option}>
-            {localeLabels[option]}
-          </option>
-        ))}
-      </select>
-    </label>
+        <LineIcon name="language" size={22} />
+      </button>
+      {open && (
+        <ul
+          id={listId}
+          aria-label={t('label')}
+          className="absolute right-0 top-full z-30 mt-1 min-w-[160px] rounded-tool border border-line bg-paper py-1"
+        >
+          {locales.map((option) => (
+            <li key={option}>
+              <button
+                type="button"
+                lang={option}
+                aria-current={option === locale ? 'true' : undefined}
+                onClick={() => handleChange(option)}
+                className="flex min-h-[44px] w-full items-center justify-between gap-4 px-4 text-left text-body text-ink hover:bg-kinari focus-visible:bg-kinari focus-visible:outline-none"
+              >
+                <span className={option === locale ? 'font-bold' : undefined}>{localeLabels[option]}</span>
+                {option === locale && <LineIcon name="check" size={16} className="text-night" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

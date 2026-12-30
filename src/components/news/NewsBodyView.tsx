@@ -2,12 +2,7 @@
 // 書式は4規則だけ: 空行=段落 / 行頭「## 」=小見出し / 文中の http(s) URL は自動リンク / URL を1行だけで置くと OGP カード
 // React 要素で組み立てるので dangerouslySetInnerHTML は使わない。
 import React from 'react'
-import { parseNewsBody } from '@/lib/news/bodyBlocks'
-
-// URL は ASCII だけ(日本語の文が URL の直後に続いても巻き込まない)。末尾の句読点・閉じ括弧は URL に含めない
-const URL_SOURCE = "https?:\\/\\/[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+,;=%]+"
-const TRAILING_PUNCTUATION = /[.,;:!?)\]'"]+$/
-const URL_ONLY_LINE = new RegExp(`^${URL_SOURCE}$`)
+import { cardUrlOf, parseNewsBody, TRAILING_PUNCTUATION, URL_SOURCE } from '@/lib/news/bodyBlocks'
 
 function linkify(text: string, keyPrefix: string): React.ReactNode[] {
   const pattern = new RegExp(URL_SOURCE, 'g')
@@ -24,7 +19,7 @@ function linkify(text: string, keyPrefix: string): React.ReactNode[] {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-teal-600 underline decoration-teal-300 underline-offset-2 break-all hover:text-teal-700"
+        className="break-all text-night underline underline-offset-4"
       >
         {url}
       </a>
@@ -39,20 +34,19 @@ function linkify(text: string, keyPrefix: string): React.ReactNode[] {
 export function NewsBodyView({ body, renderLinkCard }: { body: string; renderLinkCard: (url: string, key: number) => React.ReactNode }) {
   const blocks = parseNewsBody(body)
   return (
-    <div className="space-y-5 text-[15px] leading-8 text-gray-700 sm:text-base">
+    <div className="flex flex-col gap-4 text-lead leading-[1.9] text-ink">
       {blocks.map((block, blockIndex) => {
         if (block.kind === 'heading') {
           return (
-            <h2 key={blockIndex} className="pt-4 text-lg font-bold text-gray-900">
+            <h2 key={blockIndex} className="m-0 pt-4 font-heading text-head font-bold leading-[1.6] text-pretty">
               {block.text}
             </h2>
           )
         }
-        if (block.lines.length === 1 && URL_ONLY_LINE.test(block.lines[0])) {
-          return renderLinkCard(block.lines[0].replace(TRAILING_PUNCTUATION, ''), blockIndex)
-        }
+        const cardUrl = cardUrlOf(block)
+        if (cardUrl) return renderLinkCard(cardUrl, blockIndex)
         return (
-          <p key={blockIndex}>
+          <p key={blockIndex} className="m-0">
             {block.lines.map((line, lineIndex) => (
               <React.Fragment key={lineIndex}>
                 {lineIndex > 0 && <br />}

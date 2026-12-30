@@ -1,10 +1,13 @@
 // お知らせ(参加団体)の本文に置く「サイト内の団体ページ」のタイル用データ(サーバー・クライアント共用の部分)。
 // 本文の最後に団体ページのアドレスを 1 行で置くと、表示のときにタイルへ置き換わる(DB の列は増やさない)。
+import type { OrgKind } from '@/lib/domain/orgKind'
 
 export type SupporterTileData = {
   id: string
   name: string
-  supporterType: string | null
+  // 団体の写真の公開のアドレス(#178)。なければ null
+  photoUrl: string | null
+  supporterType: OrgKind | null
   createdAt: string
   bio: string | null
   resolvedCount: number
@@ -18,7 +21,7 @@ export const SUPPORTER_PAGE_ORIGIN = 'https://app.samasama.site'
 export const supporterPageUrl = (id: string) => `${SUPPORTER_PAGE_ORIGIN}/supporters/${id}`
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const SUPPORTER_PATH = new RegExp(`^/(?:(?:ja|en|zh)/)?supporters/(${UUID})/?$`, 'i')
+const SUPPORTER_PATH = new RegExp(`^/(?:(?:ja|en|es)/)?supporters/(${UUID})/?$`, 'i')
 // このサイトとして扱うホスト(本番・Staging やプレビュー・手元)
 const isSiteHost = (host: string) =>
   host === 'app.samasama.site' || host.startsWith('localhost:') || host === 'localhost' || /^sdgs-matching-platform[a-z0-9-]*\.vercel\.app$/.test(host)
@@ -34,6 +37,9 @@ export function supporterIdFromUrl(url: string): string | null {
   }
 }
 
-export function yearsSince(iso: string) {
-  return Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60 * 24 * 365)))
+// 「2026年5月から参加」。登録して1年たっていなくても「1年目」としない(公開の団体ページと同じ書き方)
+export function joinedSinceJa(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${new Intl.DateTimeFormat('ja-JP', { year: 'numeric', month: 'long', timeZone: 'Asia/Tokyo' }).format(date)}から参加`
 }

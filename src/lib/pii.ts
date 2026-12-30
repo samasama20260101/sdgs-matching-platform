@@ -1,5 +1,5 @@
 // AI に渡す直前の個人情報マスク(層1: 正規表現)。
-// 出典: /admin/mask-lab の層1ルールを移植したもの(2026-09-26)。ルールを変えるときは両方を揃える。
+// 出典: 検証ページ /admin/mask-lab の層1ルールを移植したもの(2026-09-26)。検証ページは v2.0 で外した(タグ archive/mask-lab-2026-11)。
 // サーバー(AI 呼び出し)と、体験ページ /trial のブラウザ内表示の両方から使う。外部通信も副作用もない純関数だけを置く。
 //
 // 位置づけ(2026-09-01 の壁打ちで決定):
@@ -8,6 +8,8 @@
 // - 層2(形態素解析による人名・地名・組織名)は未導入。必要になればここに足す
 //
 // 使い方: classifySDGs などの AI 呼び出しが内部で maskPii を呼ぶので、呼び出し側は生の相談文を渡してよい。
+
+import { AMOUNT_AFTER, detectPhones } from './piiPhone'
 
 export type PiiCategory = 'url' | 'email' | 'sns' | 'postal' | 'phone' | 'dob' | 'date' | 'address' | 'number'
 
@@ -27,15 +29,21 @@ export const PII_PLACEHOLDERS: Record<PiiCategory, string> = {
 export type PiiSpan = { start: number; end: number; cat: PiiCategory }
 type Span = PiiSpan
 
+// SNS の ID。「LINE ID: tanaka_123」のほか、「LINEのIDは abc_123」「インスタのIDがabc」のように助詞が入る形も拾う(#229)。
+// 助詞のあとに英数字が続くだけの普通の文を消さないよう、数と単位(「IDが2023年に」「IDを100個」)と、サービスの名前(「IDはLINEの設定で」)は ID とみなさない
+const SNS_ID_VALUE = String.raw`(?![0-9]+(?:年|月|日|円|人|回|件|個|時|分|歳|万|千|か月|ヶ月|つ))(?!(?:LINE|SNS|Instagram|Twitter|TikTok|Facebook|Google|Yahoo|URL)(?![A-Za-z0-9_.-]))[A-Za-z0-9_.-]{3,}`
+const SNS_ID = String.raw`(?:LINE|ライン|Instagram|インスタ(?:グラム)?|Twitter|TikTok|X)\s*(?:の)?\s*(?:ID|ＩＤ|アイディー?)\s*(?:[:：=]|(?:は|が|も|を|って)[、,:]?)?\s*(?:「${SNS_ID_VALUE}」|${SNS_ID_VALUE})`
+
 // 配列順 = 重なったときの優先順
 const REGEX_RULES: { cat: PiiCategory; re: () => RegExp }[] = [
   { cat: 'url', re: () => /https?:\/\/[^\s　]+/g },
   { cat: 'email', re: () => /[A-Za-z0-9._%+-]+\s{0,2}@\s{0,2}[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g },
   // LINE ID: tanaka_123 / @handle 形式
-  { cat: 'sns', re: () => /(?:LINE|ライン|Instagram|インスタ(?:グラム)?|Twitter|TikTok|X)\s*(?:の)?\s*(?:ID|ＩＤ|アイディー?)\s*[:：]?\s*[A-Za-z0-9_.-]{3,}|@[A-Za-z0-9_.]{3,}/g },
+  { cat: 'sns', re: () => new RegExp(`${SNS_ID}|@[A-Za-z0-9_.]{3,}`, 'g') },
   { cat: 'postal', re: () => /〒\s*[0-9０-９]{3}[-−ー‐]?[0-9０-９]{4}|(?<![0-9-])[0-9]{3}[-−ー‐][0-9]{4}(?![0-9-])/g },
-  // 数字の途中(「1000000円」の 000000 など)から拾わないよう、前後が数字でないことを条件にする
-  { cat: 'phone', re: () => /(?<![0-9０-９])(?:\+81[-−ー‐\s]?|0|０)[0-9０-９]{1,4}[-−ー‐()（）.・\s]?[0-9０-９]{1,4}[-−ー‐()（）.・\s]?[0-9０-９]{3,4}(?![0-9０-９])/g },
+  // 日本の番号の形。海外の番号と、ほかの区切り方は piiPhone.ts
+  // 数字の途中(「1000000円」「100,000円」「100 000 円」の 000 など)から拾わないよう、前後が数字でないことを条件にする
+  { cat: 'phone', re: () => /(?<![0-9０-９][, ]?)(?!000)(?:\+81[-−ー‐\s]?|0|０)[0-9０-９]{1,4}[-−ー‐()（）.・\s]?[0-9０-９]{1,4}[-−ー‐()（）.・\s]?[0-9０-９]{3,4}(?![0-9０-９])/g },
   // 年つきの日付。「生まれ/生」が付くものだけ生年月日、それ以外は【日付】(退去予告日などを生年月日と誤解させない)。
   // 「来週の3月2日」のような年なしの予定日は拾わない
   { cat: 'dob', re: () => /(?:19|20|１９|２０)[0-9０-９]{2}\s*年\s*[0-9０-９]{1,2}\s*月\s*[0-9０-９]{1,2}\s*日\s*(?:生まれ|生)/g },
@@ -44,8 +52,8 @@ const REGEX_RULES: { cat: PiiCategory; re: () => RegExp }[] = [
   { cat: 'address', re: () => /(?:[一-龥]{2,3}[都道府県])?[一-龥ぁ-んァ-ヶー]{1,8}(?:市|区|郡|町|村)(?:[一-龥ぁ-んァ-ヶー]{1,10})?(?:[0-9０-９一二三四五六七八九十]{1,4}(?:丁目|番地|番|号|[-−ー‐])\s?){1,4}[0-9０-９]{0,4}(?:号室|号)?/g },
   // 建物名+部屋番号。部屋番号がない建物名はひらがなを含めない(助詞・動詞への食い込み防止)
   { cat: 'address', re: () => /(?:コーポ|ハイツ|メゾン|アパート|マンション|レジデンス)[一-龥ぁ-んァ-ヶーA-Za-z0-9０-９]{0,12}?[0-9０-９]{1,4}\s?号室?|(?:コーポ|ハイツ|メゾン|アパート|マンション|レジデンス)[一-龥ァ-ヶーA-Za-z0-9０-９]{0,12}|[0-9０-９]{1,4}号室/g },
-  // 口座番号・マイナンバー等の7桁以上の数字列。直後が「円」の金額は相談の核心なので伏せない
-  { cat: 'number', re: () => /(?<![0-9])[0-9]{7,}(?![0-9円])/g },
+  // 口座番号・マイナンバー等の7桁以上の数字列。直後が通貨の金額は相談の核心なので伏せない
+  { cat: 'number', re: () => new RegExp(`(?<![0-9])[0-9]{7,}(?![0-9]|${AMOUNT_AFTER})`, 'g') },
 ]
 
 const CAT_ORDER: PiiCategory[] = ['url', 'email', 'sns', 'postal', 'phone', 'dob', 'date', 'address', 'number']
@@ -63,7 +71,7 @@ function normalizeForDetection(original: string): string {
 
 function detectSpans(original: string): Span[] {
   const text = normalizeForDetection(original)
-  const spans: Span[] = []
+  const spans: Span[] = detectPhones(text).map((s) => ({ ...s, cat: 'phone' }))
   for (const rule of REGEX_RULES) {
     const re = rule.re()
     let m: RegExpExecArray | null
@@ -97,9 +105,10 @@ export function detectPiiSpans(original: string): PiiSpan[] {
 export type MaskResult = { text: string; counts: Partial<Record<PiiCategory, number>> }
 
 // 検出した箇所を印に置き換えた文と、種類ごとの件数(ログ用。原文は返さない)
-export function maskPiiDetailed(original: string): MaskResult {
+// keep: 伏せずに残す種類(お知らせの材料の日付。src/lib/news/draftMask.ts)
+export function maskPiiDetailed(original: string, { keep = [] }: { keep?: readonly PiiCategory[] } = {}): MaskResult {
   if (!original) return { text: original, counts: {} }
-  const spans = resolveOverlaps(detectSpans(original))
+  const spans = resolveOverlaps(detectSpans(original).filter((s) => !keep.includes(s.cat)))
   if (spans.length === 0) return { text: original, counts: {} }
   const counts: Partial<Record<PiiCategory, number>> = {}
   let out = ''

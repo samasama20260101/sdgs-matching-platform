@@ -5,13 +5,13 @@ import { NewsBodyView } from '@/components/news/NewsBodyView'
 import { SupporterTile } from '@/components/news/SupporterTile'
 import { supporterIdFromUrl } from '@/lib/news/supporterTile'
 
-export function NewsBody({ body }: { body: string }) {
+export function NewsBody({ body, postId }: { body: string; postId: string }) {
   return (
     <NewsBodyView
       body={body}
       renderLinkCard={(url, key) => {
         const supporterId = supporterIdFromUrl(url)
-        return supporterId ? <SupporterTile key={key} id={supporterId} /> : <LinkPreviewCard key={key} url={url} />
+        return supporterId ? <SupporterTile key={key} id={supporterId} /> : <LinkPreviewCard key={key} url={url} postId={postId} />
       }}
     />
   )
