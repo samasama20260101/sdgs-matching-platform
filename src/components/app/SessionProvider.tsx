@@ -15,6 +15,7 @@ import { useKeepLocale } from '@/lib/client/keepLocale'
 import { canRestoreLocale, LOCALE_RESTORED_KEY, samePagePath } from '@/lib/client/locale'
 import { clearTabRecords, signOutEverywhere, signOutHere } from '@/lib/client/signOut'
 import { useStoredValue } from '@/lib/client/storedValue'
+import { followTappedNotice } from '@/lib/client/tappedNotice'
 import { dropOthersPush, dropPush, endPush } from '@/lib/client/webPush'
 import { canSupportAtAge } from '@/lib/domain/age'
 
@@ -83,6 +84,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (signedOut) void dropPush()
     else if (pushUserId) void dropOthersPush()
   }, [signedOut, pushUserId])
+  useEffect(() => (pushUserId ? followTappedNotice() : undefined), [pushUserId])
 
   // 本人が選んだ言語に合わせる(セッションのあいだ1回だけ。そのあとは画面の切り替えを優先する)
   useEffect(() => {

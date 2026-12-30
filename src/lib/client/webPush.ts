@@ -6,6 +6,7 @@
 //   - 一度もオンにしていない端末では、購読がないことを端末の中で見るだけで、通信しない
 import { apiFetch } from '@/lib/client/api'
 import { isHomeScreenApp } from '@/lib/client/homeScreen'
+import { forgetNotice } from '@/lib/client/tappedNotice'
 import { pushSupportOf, type PushSupport } from '@/lib/domain/pushSupport'
 
 const PATH = '/api/me/push'
@@ -49,7 +50,7 @@ async function matchRegistered(): Promise<{ publicKey: string | null; on: boolea
   const [{ publicKey, endpointHashes }, subscription] = await Promise.all([apiFetch<Registered>(PATH), currentSubscription()])
   if (!publicKey || !subscription) return { publicKey, on: false }
   const on = endpointHashes.includes(await hashOf(subscription.endpoint))
-  if (!on) await subscription.unsubscribe()
+  if (!on) await Promise.all([subscription.unsubscribe(), forgetNotice()])
   return { publicKey, on }
 }
 
@@ -66,7 +67,7 @@ export function dropOthersPush(): Promise<void> {
 // ログインしていない状態で開いたとき・ログインが切れたとき。サーバーの行は、宛先が使えなくなったあと、次に送ったときに消える
 export function dropPush(): Promise<void> {
   return oneAtATime(async () => {
-    await (await currentSubscription())?.unsubscribe()
+    await Promise.all([forgetNotice(), currentSubscription().then((s) => s?.unsubscribe())])
   }).catch((e: unknown) => console.warn('[push] unsubscribe:', e))
 }
 

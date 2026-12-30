@@ -6,15 +6,18 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { stubModules } from './apiOnPostgres'
 import { pushSupportOf } from '../../src/lib/domain/pushSupport'
+import { tappedNoticeUrl } from '../../src/lib/domain/tappedNotice'
 
 // ---- 端末の中で動く sw.js ----
 const ORIGIN = 'https://app.example'
 type Shown = { title: string; body: string; path: unknown }
 // iosApp: iPhone のホーム画面のアプリ。画面が残っていると、openWindow は前に出すだけで null を返す
-function worker(openWindows: string[] = [], iosApp = false) {
+function worker(openWindows: string[] = [], iosApp = false, cacheBroken = false) {
   const handlers: Record<string, (e: unknown) => void> = {}
   const shown: Shown[] = [], opened: string[] = [], moved: [string, string][] = []
   let claimed = 0
+  let note: string | null = null
+  const caches = { open: async () => ({ put: async (_: string, r: Response) => { if (cacheBroken) throw new Error('quota'); note = await r.text() } }), delete: async () => { note = null; return true } }
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type: string, f: (e: unknown) => void) => { handlers[type] = f },
@@ -25,11 +28,12 @@ function worker(openWindows: string[] = [], iosApp = false) {
       openWindow: async (url: string) => { opened.push(url); return iosApp && openWindows.length ? null : { url } },
     },
   }
-  runInNewContext(readFileSync('public/sw.js', 'utf8'), { self, URL })
+  runInNewContext(readFileSync('public/sw.js', 'utf8'), { self, URL, caches, Response, console: { warn: () => undefined } })
   const fire = async (type: string, event: object) => { let work: Promise<unknown> | undefined; handlers[type]({ ...event, waitUntil: (p: Promise<unknown>) => { work = p } }); assert.ok(work, 'waitUntil を呼んでいない'); await work }
   return {
     handlers, shown, opened, moved,
     claimed: () => claimed,
+    note: () => (note ? JSON.parse(note) as { url: string; at?: number; tapped?: number } : null),
     activate: () => fire('activate', {}),
     push: (data: unknown) => fire('push', { data }),
     click: (path: unknown) => fire('notificationclick', { notification: { close: () => undefined, data: { path } } }),
@@ -70,6 +74,36 @@ test('sw.js: iPhone のホーム画面のアプリが裏に残っていたら、
   // 通知をオンにした画面を、読み直す前から受け持つ(受け持っていない画面は移せない)
   await left.activate()
   assert.equal(left.claimed(), 1)
+})
+
+test('sw.js: 出した通知の行き先を控える。押したことが届いたら消し、画面が残っていなければ「押された」と残す。控えられなくても通知は出す', async () => {
+  const data = { json: () => ({ title: 'T', body: 'B', path: '/talk' }) }
+  const left = worker([`${ORIGIN}/me`], true)
+  await left.push(data)
+  assert.equal(left.note()?.url, `${ORIGIN}/talk`)
+  assert.ok(left.note()?.at)
+  await left.click('/talk')
+  assert.equal(left.note(), null)
+  const closed = worker([], true)
+  await closed.push({ json: () => ({ title: 'T', body: 'B', path: '//evil.example/x' }) })
+  assert.equal(closed.note()?.url, `${ORIGIN}/`)
+  await closed.click('/talk')
+  assert.deepEqual([closed.note()?.url, closed.note()?.at, typeof closed.note()?.tapped], [`${ORIGIN}/talk`, undefined, 'number'])
+  const broken = worker([], true, true)
+  await broken.push(data)
+  await broken.click('/talk')
+  assert.deepEqual([broken.shown.length, broken.opened], [1, [`${ORIGIN}/talk`]])
+})
+
+test('画面の側: 裏にいるあいだに届いた通知が残っていなければ、押されたとみて移る', () => {
+  const at = { url: 'u', at: 100 }
+  assert.equal(tappedNoticeUrl(at, 200, 50, false), 'u')
+  assert.equal(tappedNoticeUrl(at, 200, 50, true), null) // 残っている = アイコンから開いた
+  assert.equal(tappedNoticeUrl(at, 200, 150, false), null) // 画面を見ているあいだに届いた
+  assert.equal(tappedNoticeUrl(at, 200, null, false), null) // 立ち上がったばかりで、いつの通知か分からない
+  assert.equal(tappedNoticeUrl(null, 200, 50, false), null)
+  assert.equal(tappedNoticeUrl({ url: 'u', tapped: 100 }, 200, null, false), 'u')
+  assert.equal(tappedNoticeUrl({ url: 'u', tapped: 100 }, 60_100, null, false), null)
 })
 
 test('sw.js: 画面の読み込みに関わらない(fetch を受けない)', () => {
