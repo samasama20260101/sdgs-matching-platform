@@ -788,7 +788,7 @@ SELECT correct_absence('<application_id>', '<運営の users.id>', '<理由>');
 
 **ホーム画面に追加したときの開き方**。iOS 26 からは、鍵がなく manifest の `display` が `browser` でも、ホーム画面に追加したサイトは既定でアプリとして開く(「Web アプリとして開く」が初めからオン)。iOS 18 までの iPhone と Android では、鍵を入れて `display` が `standalone` になった環境でだけ、アプリとして開く。どちらも、通知を使わない人を含む。
 
-iPhone のホーム画面のアプリを終了してアイコンから開き直したあとは、通知を押したことが `public/sw.js` に届かず、前に見ていた画面のまま開く(iPhone 16・iOS 27.2 の実機、2026-12-30)。行き先を通知に書く方式(Declarative Web Push)でも移らなかった。そこで、`public/sw.js` が最後に出した通知の行き先と時刻を端末の中(Cache の `notice`)に控え、画面の側(`src/lib/client/tappedNotice.ts`)が前に出たときに、その通知が端末の一覧から消えていれば「押された」とみて行き先へ移す。通知を押さずに一覧から消してアプリを開いたときも、行き先へ移る。控えはログアウトすると消える。
+iPhone のホーム画面のアプリを終了してアイコンから開き直したあとは、通知を押したことが `public/sw.js` に届かず、前に見ていた画面のまま開く(iPhone 16・iOS 27.2 の実機、2026-12-30)。行き先を通知に書く方式(Declarative Web Push)でも移らなかった。そこで、`public/sw.js` が最後に出した通知の行き先と時刻を端末の中(IndexedDB の `notice`)に控え、画面の側(`src/lib/client/tappedNotice.ts`)が前に出たときに、その通知が端末の一覧から消えていれば「押された」とみて行き先へ移す。通知を押さずに一覧から消してアプリを開いたときも、行き先へ移る。控えはログアウトすると消える。Cache には置かない(通知を受ける `public/sw.js` と画面が別々に動いていて、開いたままの画面から新しい控えが見えないことがある)。
 
 iPhone・iPad では、アプリとして開くと、端末の中の保存が Safari と分かれるので(Android では分かれない)、ログインは同じ窓の中で終える必要がある。LINE には、LINE のアプリに切り替えない指定(`disable_auto_login=true`)を、iPhone・iPad のアプリでだけ付ける。LINE のメールアドレスとパスワードを登録していない人は、Google かメールでログインする(`src/lib/client/homeScreen.ts`・`src/lib/domain/lineLogin.ts`)。**ログインの作りを変えたら、鍵の有無と関係なく、iPhone の実機で、ホーム画面から開いて LINE・Google・メールのコードのログインを確かめる。**
 

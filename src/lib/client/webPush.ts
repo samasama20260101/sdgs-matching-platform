@@ -67,7 +67,8 @@ export function dropOthersPush(): Promise<void> {
 // ログインしていない状態で開いたとき・ログインが切れたとき。サーバーの行は、宛先が使えなくなったあと、次に送ったときに消える
 export function dropPush(): Promise<void> {
   return oneAtATime(async () => {
-    await Promise.all([forgetNotice(), currentSubscription().then((s) => s?.unsubscribe())])
+    const subscription = await currentSubscription()
+    if (subscription) await Promise.all([subscription.unsubscribe(), forgetNotice()])
   }).catch((e: unknown) => console.warn('[push] unsubscribe:', e))
 }
 

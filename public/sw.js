@@ -25,16 +25,20 @@ function urlOf(path) {
 }
 
 // 最後に出した通知の控え。iPhone では、押したことがここに届かないことがあり、そのときは画面の側(src/lib/client/tappedNotice.ts)がこれを見て移る。
-// 残せなくても、通知は出す
-const NOTES = 'notice'
-const LAST = '/notice-last'
-const keep = async (note) => {
-  try {
-    await (await caches.open(NOTES)).put(LAST, new Response(JSON.stringify(note)))
-  } catch (e) {
-    console.warn('[push] keep:', e)
+// Cache でなく IndexedDB に置く。iPhone ではここと画面が別々に動いていて、Cache だと、開いたままの画面から新しい控えが見えない(実機で確かめた)。
+// note が null なら消す。残せなくても、通知は出す
+const keep = (note) => new Promise((resolve, reject) => {
+  const opening = indexedDB.open('notice', 1)
+  opening.onupgradeneeded = () => opening.result.createObjectStore('last')
+  opening.onerror = () => reject(opening.error)
+  opening.onsuccess = () => {
+    const db = opening.result
+    const work = db.transaction('last', 'readwrite')
+    work.objectStore('last').put(note, 'last')
+    work.oncomplete = () => { db.close(); resolve() }
+    work.onabort = () => { db.close(); reject(work.error) }
   }
-}
+}).catch((e) => console.warn('[push] keep:', e))
 
 // 通知をオンにした画面を、読み直さなくても受け持つ。受け持っていない画面は、下の navigate で移せない
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
@@ -57,7 +61,7 @@ self.addEventListener('notificationclick', (event) => {
     const [left] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     // iPhone のホーム画面のアプリは画面が 1 つで、裏に残っていると、openWindow は前に出すだけで null を返す(iOS 27.2 で確かめた)。残っている画面を移す。
     // 画面が 1 つも残っていないと、行き先でなく最初の画面が開くことがあるので、控えに残して画面の側に任せる
-    const noted = left ? caches.delete(NOTES).catch(() => undefined) : keep({ url, tapped: Date.now() })
+    const noted = keep(left ? null : { url, tapped: Date.now() })
     if (!(await self.clients.openWindow(url))) await left?.navigate(url)
     await noted
   })())
