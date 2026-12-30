@@ -12,21 +12,29 @@ import { useWithdrawnNotice } from '@/lib/client/withdrawnNotice'
 import { Footer } from '@/components/app/Footer'
 import { LineIcon } from '@/components/app/LineIcon'
 import { Mark } from '@/components/app/Mark'
+import { NamiaGlow } from '@/components/app/NamiaGlow'
 import { cx, Notified, SectionLabel } from '@/components/app/ui'
 
-// 夜の海に灯がひとつともり、輪が広がる。題の面の飾り
+// 夜の海にナミアが立ち、おなかの光から輪が広がる。題の面の飾り(共有画像 public/og-image.png と同じ絵柄)
+function NamiaLight({ size, rings, className }: { size: number; rings: number[]; className: string }) {
+  const max = rings[rings.length - 1]
+  return (
+    <div aria-hidden className={cx('pointer-events-none absolute', className)}>
+      {/* 輪の中心は、NamiaGlow の光の位置(52%・73%)に合わせる */}
+      <svg viewBox={`${-max} ${-max} ${max * 2} ${max * 2}`} width={max * 2} height={max * 2} className="absolute left-[52%] top-[73%] max-w-none -translate-x-1/2 -translate-y-1/2">
+        {rings.map((r) => <circle key={r} r={r - 1} fill="none" stroke="var(--color-night-soft)" />)}
+      </svg>
+      <NamiaGlow size={size} alt="" />
+    </div>
+  )
+}
+
 function Light() {
   return (
     <>
       {/* スマホ: 文の下の右寄り */}
-      <svg viewBox="0 0 160 160" aria-hidden className="pointer-events-none absolute -bottom-6 right-4 h-40 w-40 desk:hidden">
-        {[20, 44, 72].map((r) => <circle key={r} cx="80" cy="80" r={r} fill="none" stroke="var(--color-night-soft)" />)}
-        <circle cx="80" cy="80" r="4" fill="var(--color-tomoshibi)" />
-      </svg>
-      <svg viewBox="0 0 720 900" preserveAspectRatio="xMidYMax slice" aria-hidden className="pointer-events-none absolute inset-0 hidden h-full w-full desk:block">
-        {[40, 88, 152, 232].map((r) => <circle key={r} cx="480" cy="700" r={r} fill="none" stroke="var(--color-night-soft)" vectorEffect="non-scaling-stroke" />)}
-        <circle cx="480" cy="700" r="8" fill="var(--color-tomoshibi)" />
-      </svg>
+      <NamiaLight size={96} rings={[50, 78, 108]} className="bottom-2 right-7 desk:hidden" />
+      <NamiaLight size={220} rings={[120, 176, 240, 316]} className="bottom-10 right-[18%] hidden desk:block" />
     </>
   )
 }
@@ -80,7 +88,7 @@ function EntryInner() {
       <header className="relative flex flex-col overflow-hidden bg-night px-6 pb-36 text-white max-[22.5rem]:px-4 desk:px-16 desk:pb-16 desk:pt-8">
         <Light />
         <div className="relative flex h-14 items-center justify-between">
-          <span className="flex items-center gap-2"><Mark onNight /><span className="whitespace-nowrap font-logo text-lead font-[700] desk:text-head">{tShell('brand')}</span></span>
+          <span className="flex items-center gap-2"><Mark onNight /><span className="whitespace-nowrap font-logo text-[clamp(0.875rem,4.3vw,1.125rem)] font-[700] desk:text-head">{tShell('brand')}</span></span>
           <div className="desk:hidden">{tools(true)}</div>
         </div>
         <div className="relative flex flex-col gap-4 pt-12 desk:gap-6 desk:pt-32">
