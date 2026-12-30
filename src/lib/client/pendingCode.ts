@@ -1,11 +1,13 @@
 'use client'
 
-// メールのコードを待っている状態を、このタブに置く・読む・消す。決まりは src/lib/domain/pendingCode.ts
+// メールのコードを待っている状態を、この端末に置く・読む・消す。決まりは src/lib/domain/pendingCode.ts
+//   - localStorage に置く。iPhone のホーム画面から開いたアプリは、メールを見ているあいだに終了されると sessionStorage が消え、
+//     戻ったときにアドレスの入力からやり直しになる(iOS 26.4・27.2 で確かめた)
 import { parsePendingCode, PENDING_CODE_KEY, type PendingCode } from '@/lib/domain/pendingCode'
 
 export function savePendingCode(pending: PendingCode) {
   try {
-    window.sessionStorage.setItem(PENDING_CODE_KEY, JSON.stringify(pending))
+    window.localStorage.setItem(PENDING_CODE_KEY, JSON.stringify(pending))
   } catch {
     // 置けない端末では、読み直すとアドレスの入力からになる
   }
@@ -13,7 +15,7 @@ export function savePendingCode(pending: PendingCode) {
 
 export function clearPendingCode() {
   try {
-    window.sessionStorage.removeItem(PENDING_CODE_KEY)
+    window.localStorage.removeItem(PENDING_CODE_KEY)
   } catch {
     // 使えない端末では、そもそも置けていない
   }
@@ -22,7 +24,7 @@ export function clearPendingCode() {
 // 期限が過ぎたもの・壊れたものは消す
 export function readPendingCode(): PendingCode | null {
   try {
-    const pending = parsePendingCode(window.sessionStorage.getItem(PENDING_CODE_KEY), Date.now())
+    const pending = parsePendingCode(window.localStorage.getItem(PENDING_CODE_KEY), Date.now())
     if (!pending) clearPendingCode()
     return pending
   } catch {
