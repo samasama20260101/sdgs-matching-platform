@@ -1,5 +1,5 @@
 // スマホへの通知(Web Push)を受け取り、押されたら画面を開く。登録するのは、本人が「マイページ」で通知をオンにしたときだけ(src/lib/client/webPush.ts)。
-// 画面の読み込みには関わらない(fetch を受けず、何も保存しない)。古い画面が残って出る、ということを起こさないため
+// 画面の読み込みには関わらない(fetch を受けず、画面を保存しない)。古い画面が残って出る、ということを起こさないため
 const FALLBACK = { title: '明日もsamasama', body: '新しい通知があります', path: '/' }
 
 // 届いた中身を読めなくても、必ず 1 つ出す(出さない通知が続くと、iPhone が通知の許可を取り消すことがある)
@@ -24,13 +24,29 @@ function urlOf(path) {
   }
 }
 
+// 最後に出した通知の控え。iPhone では、押したことがここに届かないことがあり、そのときは画面の側(src/lib/client/tappedNotice.ts)がこれを見て移る。
+// 残せなくても、通知は出す
+const NOTES = 'notice'
+const LAST = '/notice-last'
+const keep = async (note) => {
+  try {
+    await (await caches.open(NOTES)).put(LAST, new Response(JSON.stringify(note)))
+  } catch (e) {
+    console.warn('[push] keep:', e)
+  }
+}
+
 // 通知をオンにした画面を、読み直さなくても受け持つ。受け持っていない画面は、下の navigate で移せない
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 
 self.addEventListener('push', (event) => {
   const { title, body, path } = read(event.data)
+  const at = Date.now()
   // 文はどれも同じなので、いくつも並べず、新しい 1 つに置き換える(renotify: 置き換えたときも鳴らす)
-  event.waitUntil(self.registration.showNotification(title, { body, icon: '/icon-192.png', tag: 'notice', renotify: true, data: { path } }))
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(title, { body, icon: '/icon-192.png', tag: 'notice', renotify: true, data: { path, at } }),
+    keep({ url: urlOf(path), at }),
+  ]))
 })
 
 self.addEventListener('notificationclick', (event) => {
@@ -40,7 +56,9 @@ self.addEventListener('notificationclick', (event) => {
     // 行き先は、いつも開く。同じ画面をもう開いているかは、client.url では分からない(最初に開いたときの URL のままで、アプリの中で移っても変わらない)
     const [left] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     // iPhone のホーム画面のアプリは画面が 1 つで、裏に残っていると、openWindow は前に出すだけで null を返す(iOS 27.2 で確かめた)。残っている画面を移す。
-    // アイコンから開き直したあとの iPhone では、押したことがここに届かず、前の画面のまま前に出ることがある(実機で確かめた。直せていない)
+    // 画面が 1 つも残っていないと、行き先でなく最初の画面が開くことがあるので、控えに残して画面の側に任せる
+    const noted = left ? caches.delete(NOTES).catch(() => undefined) : keep({ url, tapped: Date.now() })
     if (!(await self.clients.openWindow(url))) await left?.navigate(url)
+    await noted
   })())
 })
