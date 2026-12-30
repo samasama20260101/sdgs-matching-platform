@@ -62,13 +62,15 @@ test('この端末だけのログアウトは、ほかの端末に触らない',
 
 test('ログアウトすると書きかけの相談をタブに残さない。入り直す流れでは残す', () => {
   const tab = new Map<string, string>()
-  Object.assign(globalThis, { window: { sessionStorage: { removeItem: (k: string) => void tab.delete(k) } } })
+  const device = new Map<string, string>()
+  const remover = (map: Map<string, string>) => ({ removeItem: (k: string) => void map.delete(k) })
+  Object.assign(globalThis, { window: { sessionStorage: remover(tab), localStorage: remover(device) } })
   tab.set(DRAFT_STORAGE_KEY, '{}')
-  tab.set(PENDING_CODE_KEY, '{}')
+  device.set(PENDING_CODE_KEY, '{}')
   clearTabRecords(true)
   assert.equal(tab.has(DRAFT_STORAGE_KEY), true)
   // メールのコード待ち(アドレス)は、いつも残さない
-  assert.equal(tab.has(PENDING_CODE_KEY), false)
+  assert.equal(device.has(PENDING_CODE_KEY), false)
   clearTabRecords(false)
   assert.equal(tab.has(DRAFT_STORAGE_KEY), false)
 })

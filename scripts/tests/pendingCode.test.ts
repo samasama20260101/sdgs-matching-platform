@@ -5,15 +5,16 @@ import { readFileSync } from 'node:fs'
 import { EMAIL_CODE_TTL_MS, parsePendingCode, PENDING_CODE_KEY, resendWait } from '../../src/lib/domain/pendingCode'
 import { clearPendingCode, readPendingCode, savePendingCode } from '../../src/lib/client/pendingCode'
 
-const tab = new Map<string, string>()
-const sessionStorage = {
-  getItem: (k: string) => tab.get(k) ?? null,
-  setItem: (k: string, v: string) => void tab.set(k, v),
-  removeItem: (k: string) => void tab.delete(k),
+const device = new Map<string, string>()
+const localStorage = {
+  getItem: (k: string) => device.get(k) ?? null,
+  setItem: (k: string, v: string) => void device.set(k, v),
+  removeItem: (k: string) => void device.delete(k),
 }
 const NOW = 1_800_000_000_000
 const pending = { email: 'a@example.com', sentAt: NOW }
-beforeEach(() => { tab.clear(); Object.assign(globalThis, { window: { sessionStorage } }) })
+// window に localStorage だけを置く(sessionStorage に戻すと、読めずに落ちる。iPhone のホーム画面のアプリが終了されると、そちらは消える)
+beforeEach(() => { device.clear(); Object.assign(globalThis, { window: { localStorage } }) })
 
 test('期限は、Auth のコードの有効期限と同じ', () => {
   for (const env of ['staging', 'production']) {
@@ -36,15 +37,15 @@ test('もう一度送れるまでの残りは、送ったときから数える',
 test('置くのはアドレスと時刻だけ。期限が過ぎたら、読んだときに消す', () => {
   const fresh = { email: 'a@example.com', sentAt: Date.now() }
   savePendingCode(fresh)
-  assert.deepEqual([JSON.parse(tab.get(PENDING_CODE_KEY)!), readPendingCode()], [fresh, fresh])
+  assert.deepEqual([JSON.parse(device.get(PENDING_CODE_KEY)!), readPendingCode()], [fresh, fresh])
   clearPendingCode()
   assert.equal(readPendingCode(), null)
   savePendingCode({ ...fresh, sentAt: Date.now() - EMAIL_CODE_TTL_MS })
-  assert.deepEqual([readPendingCode(), tab.size], [null, 0])
+  assert.deepEqual([readPendingCode(), device.size], [null, 0])
 })
 
 test('保存を使えない端末でも止まらない', () => {
-  Object.assign(globalThis, { window: { get sessionStorage() { throw new Error('denied') } } })
+  Object.assign(globalThis, { window: { get localStorage() { throw new Error('denied') } } })
   savePendingCode(pending)
   clearPendingCode()
   assert.equal(readPendingCode(), null)
