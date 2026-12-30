@@ -475,10 +475,10 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=
 ### 5.6 切り替え当日の通しの手順(#191)
 
 DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.3。ここは、それらを当日にどの順でつなぐかを書く。
-**本番に触る手順(前日までの 6 と、当日の全部)は、内容と時刻を見せて、直前に明示の OK をもらってから始める。**
+**本番に触る手順(前日までの 6 と、当日の全部)は、内容と時刻を見せて、明示の OK をもらってから始める。** 2027-01-04 の分は、前日の夜に岡本さんからまとめて OK をもらい、Claude が進める(2026-12-31 岡本さん)。OK をもらった手順に無い操作が要るときは、止めて聞く。
 
 - **DB の移行を流す人**: 代表の了承と、当日の岡本さんの OK をもらってから、Claude が Supabase の CLI で流す(§5.1 の 4)
-- **時刻の目安**(2027-01-04、JST): 9:30 に当日の 1 を始め、12:00 ごろに 11 の公開。**14:00 までに公開できなければ、v1 に戻すかを岡本さんが決める**(戻し方は「うまくいかないとき」)
+- **時刻の目安**(2027-01-04、JST): 6:00 に当日の 1 を始め、8:00 ごろに 11 の公開。1 時間のメールの数の上限(当日の 4 の中)は、前日の夜に済ませておく。**確かめることが 1 つでも通らなければ公開せず、メンテナンスのまま止めて、直して公開するか v1 に戻すかを岡本さんが決める**(戻し方は「うまくいかないとき」)
 
 考え方:
 - 本番の Worker は、秘密の値 `MAINTENANCE_MODE=true` を入れたまま先に出しておく。Worker の Secret は入れる・消すとすぐに変わるので、公開はこの値を消すだけになる(デプロイし直さない)
@@ -502,7 +502,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 | 2 | DB を移す: §5.5 の手順 1〜7(件数 → 写し → `v2_01` から最後まで → 確かめ → 掲載台帳 → 埋め込み) | §5.5 の確かめの件数が合う |
 | 3 | DB に 2 つ入れる: コーディネーターの本契約の年額(§5.3.1)と、岡本さんの運営アカウント(先に代表の了承をもらう。管理 API の `auth.admin.createUser()` で作り、`users` に `role = 'ADMIN'` の行を足す。SQL だけで作らない。認証アプリの登録は、6 で初めて入ったとき) | `coordinator_plans` の `ANNUAL` に値がある。`users` の `ADMIN` が 1 つ増えている |
 | 4 | Auth を v2 にする: `config diff` で変わる項目を見てから `config push --workdir ops/supabase-auth/production`(captcha は `false` のまま。渡す値と変わる項目は下)。先に Supabase の画面で 1 時間のメールの数を 300 以上にする(§2.5)。LINE を使うなら `line-provider.mjs` を本番の値で流す | もう一度 `config diff` をして、書いた項目の差がない(`double_confirm_changes` も。`mailer_autoconfirm` は push の前から `false` なので、判定に使わない。§2.5)。**文面の中身は diff に出ない**ので、6 で届いたメールを目で見る |
-| 5 | `CF_PRODUCTION_DEPLOY` を `true` にし、dev → main の PR をマージする(代表か岡本さんが GitHub の画面で) | Actions の production のデプロイが成功。Vercel も main を拾って出し直すが、`MAINTENANCE_MODE` のままなので表には出ない |
+| 5 | `CF_PRODUCTION_DEPLOY` を `true` にし、dev → main の PR をマージする(2027-01-04 の 1 回だけ、岡本さんに任された Claude が行う。ふだんは代表か岡本さんが GitHub の画面で) | Actions の production のデプロイが成功。Vercel も main を拾って出し直すが、`MAINTENANCE_MODE` のままなので表には出ない |
 | 6 | DNS を替える前に確かめる: `https://samasama-app-production.samasama.workers.dev/api/maintenance-bypass?token=<値>&redirect=/` を開き、下の「確かめること」の 1〜5 を見る | 1〜5 が通る。**Google のボタンとボットよけの部品は、ここでは動かなくて正しい**(どちらも `app.samasama.site` だけを登録しているため。コードは印なしで届く)。この 2 つは 8 と 9 で見る |
 | 7 | DNS を替える: Cloudflare の samasama.site の `app` を、同じレコードのまま `AAAA` `100::`(プロキシ済み)に書き換える(消して作り直さない。消すと、その間に引いた人が 30 分ほど開けなくなる)。前の値(CNAME の向き先・TTL)は控えておく | `curl -sI https://app.samasama.site/` の `server` が `cloudflare` |
 | 8 | `app.samasama.site` で「確かめること」を全部見る(通り抜けの Cookie はアドレスごとなので、開き直す)。Google でも入る | 全部通る。Google で入れて、Google の画面に `supabase.co` が出ない |
@@ -541,7 +541,7 @@ DB の中の手順は §5.5、規約の確定は §4.1、ボットよけは §2.
 | いつ | 戻し方 |
 |---|---|
 | 1〜4 の途中 | §5.5 の「戻し方」(その日のバックアップに戻す)→ Auth を v1 の値に戻す(4 の前の `config diff` の結果を控えておく)→ Vercel の `MAINTENANCE_MODE` を `false` に戻して再デプロイ |
-| 5〜8 | メンテナンスのまま直す。DNS だけ戻しても、DB が v2 なので v1 の画面は動かない。14:00 までに公開できず、岡本さんが戻すと決めたら、上の行と同じに全部戻し、main は `git revert` の PR で v1 に戻す(DNS は控えた CNAME に書き戻す) |
+| 5〜8 | メンテナンスのまま直す。DNS だけ戻しても、DB が v2 なので v1 の画面は動かない。岡本さんが戻すと決めたら、上の行と同じに全部戻し、main は `git revert` の PR で v1 に戻す(DNS は控えた CNAME に書き戻す) |
 | 11 のあと | 戻すと v2 で入った相談が消えるので、戻さずに直す。急ぐときは `MAINTENANCE_MODE` を入れ直して止める |
 
 #### 公開のあと
