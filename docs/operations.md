@@ -788,6 +788,8 @@ SELECT correct_absence('<application_id>', '<運営の users.id>', '<理由>');
 
 **ホーム画面に追加したときの開き方**。iOS 26 からは、鍵がなく manifest の `display` が `browser` でも、ホーム画面に追加したサイトは既定でアプリとして開く(「Web アプリとして開く」が初めからオン)。iOS 18 までの iPhone と Android では、鍵を入れて `display` が `standalone` になった環境でだけ、アプリとして開く。どちらも、通知を使わない人を含む。
 
+iPhone で通知を押したとき、行き先の画面へ移らず、前に見ていた画面や最初の画面が開くことがある(iPhone 16・iOS 27.2 の実機、2026-12-30)。アプリを閉じてアイコンから開き直したあとは、押したことが `public/sw.js` に届かない。行き先を通知に書く方式(Declarative Web Push)でも移らなかった。通知は届き、押せばアプリは前に出る。
+
 iPhone・iPad では、アプリとして開くと、端末の中の保存が Safari と分かれるので(Android では分かれない)、ログインは同じ窓の中で終える必要がある。LINE には、LINE のアプリに切り替えない指定(`disable_auto_login=true`)を、iPhone・iPad のアプリでだけ付ける。LINE のメールアドレスとパスワードを登録していない人は、Google かメールでログインする(`src/lib/client/homeScreen.ts`・`src/lib/domain/lineLogin.ts`)。**ログインの作りを変えたら、鍵の有無と関係なく、iPhone の実機で、ホーム画面から開いて LINE・Google・メールのコードのログインを確かめる。**
 
 **開ける**。鍵は環境ごとに別の 1 組を作る。値を画面に出さず、3 つを 1 回で Secret に入れる(`<アプリの URL>` は、その環境の `APP_ORIGIN`)。デプロイし直さなくてよい。
