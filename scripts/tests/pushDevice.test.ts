@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { stubModules } from './apiOnPostgres'
+import { fakeIndexedDb } from './fakeIndexedDb'
 import { pushSupportOf } from '../../src/lib/domain/pushSupport'
 import { tappedNoticeUrl } from '../../src/lib/domain/tappedNotice'
 
@@ -12,12 +13,10 @@ import { tappedNoticeUrl } from '../../src/lib/domain/tappedNotice'
 const ORIGIN = 'https://app.example'
 type Shown = { title: string; body: string; path: unknown }
 // iosApp: iPhone のホーム画面のアプリ。画面が残っていると、openWindow は前に出すだけで null を返す
-function worker(openWindows: string[] = [], iosApp = false, cacheBroken = false) {
+function worker(openWindows: string[] = [], iosApp = false, storage = fakeIndexedDb()) {
   const handlers: Record<string, (e: unknown) => void> = {}
   const shown: Shown[] = [], opened: string[] = [], moved: [string, string][] = []
   let claimed = 0
-  let note: string | null = null
-  const caches = { open: async () => ({ put: async (_: string, r: Response) => { if (cacheBroken) throw new Error('quota'); note = await r.text() } }), delete: async () => { note = null; return true } }
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type: string, f: (e: unknown) => void) => { handlers[type] = f },
@@ -28,12 +27,12 @@ function worker(openWindows: string[] = [], iosApp = false, cacheBroken = false)
       openWindow: async (url: string) => { opened.push(url); return iosApp && openWindows.length ? null : { url } },
     },
   }
-  runInNewContext(readFileSync('public/sw.js', 'utf8'), { self, URL, caches, Response, console: { warn: () => undefined } })
+  runInNewContext(readFileSync('public/sw.js', 'utf8'), { self, URL, indexedDB: storage.indexedDB, console: { warn: () => undefined } })
   const fire = async (type: string, event: object) => { let work: Promise<unknown> | undefined; handlers[type]({ ...event, waitUntil: (p: Promise<unknown>) => { work = p } }); assert.ok(work, 'waitUntil を呼んでいない'); await work }
   return {
     handlers, shown, opened, moved,
     claimed: () => claimed,
-    note: () => (note ? JSON.parse(note) as { url: string; at?: number; tapped?: number } : null),
+    note: storage.note,
     activate: () => fire('activate', {}),
     push: (data: unknown) => fire('push', { data }),
     click: (path: unknown) => fire('notificationclick', { notification: { close: () => undefined, data: { path } } }),
@@ -89,7 +88,7 @@ test('sw.js: 出した通知の行き先を控える。押したことが届い�
   assert.equal(closed.note()?.url, `${ORIGIN}/`)
   await closed.click('/talk')
   assert.deepEqual([closed.note()?.url, closed.note()?.at, typeof closed.note()?.tapped], [`${ORIGIN}/talk`, undefined, 'number'])
-  const broken = worker([], true, true)
+  const broken = worker([], true, fakeIndexedDb(true))
   await broken.push(data)
   await broken.click('/talk')
   assert.deepEqual([broken.shown.length, broken.opened], [1, [`${ORIGIN}/talk`]])
