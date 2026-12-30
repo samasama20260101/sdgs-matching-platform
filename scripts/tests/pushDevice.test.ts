@@ -13,7 +13,7 @@ type Shown = { title: string; body: string; path: unknown }
 // iosApp: iPhone のホーム画面のアプリ。画面が残っていると、openWindow は前に出すだけで null を返す
 function worker(openWindows: string[] = [], iosApp = false) {
   const handlers: Record<string, (e: unknown) => void> = {}
-  const shown: Shown[] = [], opened: string[] = [], focused: string[] = [], moved: [string, string][] = []
+  const shown: Shown[] = [], opened: string[] = [], moved: [string, string][] = []
   let claimed = 0
   const self = {
     location: { origin: ORIGIN },
@@ -21,14 +21,14 @@ function worker(openWindows: string[] = [], iosApp = false) {
     registration: { showNotification: async (title: string, o: { body: string; data: { path: unknown } }) => { shown.push({ title, body: o.body, path: o.data.path }) } },
     clients: {
       claim: async () => { claimed++ },
-      matchAll: async () => openWindows.map((url) => ({ url, focus: async () => { focused.push(url) }, navigate: async (to: string) => { moved.push([url, to]) } })),
+      matchAll: async () => openWindows.map((url) => ({ url, navigate: async (to: string) => { moved.push([url, to]) } })),
       openWindow: async (url: string) => { opened.push(url); return iosApp && openWindows.length ? null : { url } },
     },
   }
   runInNewContext(readFileSync('public/sw.js', 'utf8'), { self, URL })
   const fire = async (type: string, event: object) => { let work: Promise<unknown> | undefined; handlers[type]({ ...event, waitUntil: (p: Promise<unknown>) => { work = p } }); assert.ok(work, 'waitUntil を呼んでいない'); await work }
   return {
-    handlers, shown, opened, focused, moved,
+    handlers, shown, opened, moved,
     claimed: () => claimed,
     activate: () => fire('activate', {}),
     push: (data: unknown) => fire('push', { data }),
@@ -45,10 +45,19 @@ test('sw.js: 届いた文を出す。中身が壊れていても空でも、必�
   assert.deepEqual(w.shown, [{ title: 'samasama', body: 'You have a new notice', path: '/en/home' }, ...Array(8).fill(FALLBACK)])
 })
 
-test('sw.js: 押すとアプリの中の画面だけを開く。開いてある同じ画面は前に出し、ほかの画面の行き先は変えない', async () => {
-  const w = worker([`${ORIGIN}/consult/new`, `${ORIGIN}/talk`])
+test('sw.js: 押すとアプリの中の画面だけを開く。開いてあるほかの画面の行き先は変えない', async () => {
+  const w = worker([`${ORIGIN}/consult/new`])
   for (const path of ['/en/support/cases/1?face=org:2', '/talk', '//evil.example/x', '/\\evil.example/x', '/\t/evil.example', 'https://evil.example/', 'javascript:alert(1)', undefined, 1]) await w.click(path)
-  assert.deepEqual([w.opened, w.focused, w.moved], [[`${ORIGIN}/en/support/cases/1?face=org:2`, ...Array(7).fill(`${ORIGIN}/`)], [`${ORIGIN}/talk`], []])
+  assert.deepEqual([w.opened, w.moved], [[`${ORIGIN}/en/support/cases/1?face=org:2`, `${ORIGIN}/talk`, ...Array(7).fill(`${ORIGIN}/`)], []])
+})
+
+// client.url は最初に開いたときの URL のまま。行き先と同じでも、アプリの中で別の画面へ移っていることがある
+test('sw.js: 行き先と同じ URL で開いた画面があっても、行き先を開く', async () => {
+  for (const ios of [false, true]) {
+    const w = worker([`${ORIGIN}/talk`], ios)
+    await w.click('/talk')
+    assert.deepEqual([w.opened, w.moved], [[`${ORIGIN}/talk`], ios ? [[`${ORIGIN}/talk`, `${ORIGIN}/talk`]] : []])
+  }
 })
 
 test('sw.js: iPhone のホーム画面のアプリが裏に残っていたら、その画面を行き先へ移す。閉じていたら開くだけ', async () => {

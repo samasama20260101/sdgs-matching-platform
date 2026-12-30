@@ -37,11 +37,10 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url = urlOf(event.notification.data?.path)
   event.waitUntil((async () => {
-    // その画面をもう開いていれば前に出す。ほかの画面は書きかけのことがあるので、行き先を変えずに新しく開く
-    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const opened = windows.find((w) => w.url === url)
-    if (opened) return opened.focus()
-    // iPhone のホーム画面のアプリは画面が 1 つで、裏に残っていると、openWindow は前に出すだけで null を返す(iOS 27.2 で確かめた)。残っている画面を移す
-    if (!(await self.clients.openWindow(url))) await windows[0]?.navigate(url)
+    // 行き先は、いつも開く。同じ画面をもう開いているかは、client.url では分からない(最初に開いたときの URL のままで、アプリの中で移っても変わらない)
+    const [left] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    // iPhone のホーム画面のアプリは画面が 1 つで、裏に残っていると、openWindow は前に出すだけで null を返す(iOS 27.2 で確かめた)。残っている画面を移す。
+    // アイコンから開き直したあとの iPhone では、押したことがここに届かず、前の画面のまま前に出ることがある(実機で確かめた。直せていない)
+    if (!(await self.clients.openWindow(url))) await left?.navigate(url)
   })())
 })
