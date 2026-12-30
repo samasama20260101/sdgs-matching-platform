@@ -1,15 +1,17 @@
 // 共有したときに出る画像 public/og-image.png を描き直す。実行: npx tsx scripts/og-image.mts
-// 見た目は入口の画面(src/app/[locale]/page.tsx の紺の面)にそろえる。入口の題や対応する言語を変えたら、ここも直して描き直す。
+// 見た目は入口の画面(src/app/[locale]/page.tsx の紺の面)にそろえる。題と説明は入口の文言(messages/ja/app.json の entry)から読む。
+// 入口の題・説明や対応する言語を変えたら描き直す。
 // 字は Google Fonts から、使う文字だけを取り寄せる
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createElement as h, type CSSProperties, type ReactNode } from 'react'
 import { ImageResponse } from 'next/og.js'
 import sharp from 'sharp'
 
 const BRAND = '明日もsamasama'
-const TITLE = ['困っていることを、', 'ここに置いていってください']
-const LEAD = ['名前や電話番号は聞きません。', 'あなたに合う支え手と、相談できる支援団体におつなぎします。']
+const entry = JSON.parse(readFileSync(new URL('../messages/ja/app.json', import.meta.url), 'utf8')).entry as { title: string; lead: string }
+const TITLE = entry.title.split('<br></br>').map((line) => line.replace(/<[^>]+>/g, ''))
+const LEAD = entry.lead.split(/(?<=。)/)
 const LANGUAGES = '日本語 ・ English ・ Español'
 
 async function font(family: string, weight: 400 | 700, text: string) {
