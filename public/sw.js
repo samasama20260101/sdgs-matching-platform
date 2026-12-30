@@ -24,6 +24,9 @@ function urlOf(path) {
   }
 }
 
+// 通知をオンにした画面を、読み直さなくても受け持つ。受け持っていない画面は、下の navigate で移せない
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+
 self.addEventListener('push', (event) => {
   const { title, body, path } = read(event.data)
   // 文はどれも同じなので、いくつも並べず、新しい 1 つに置き換える(renotify: 置き換えたときも鳴らす)
@@ -37,6 +40,8 @@ self.addEventListener('notificationclick', (event) => {
     // その画面をもう開いていれば前に出す。ほかの画面は書きかけのことがあるので、行き先を変えずに新しく開く
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const opened = windows.find((w) => w.url === url)
-    await (opened ? opened.focus() : self.clients.openWindow(url))
+    if (opened) return opened.focus()
+    // iPhone のホーム画面のアプリは画面が 1 つで、裏に残っていると、openWindow は前に出すだけで null を返す(iOS 27.2 で確かめた)。残っている画面を移す
+    if (!(await self.clients.openWindow(url))) await windows[0]?.navigate(url)
   })())
 })
